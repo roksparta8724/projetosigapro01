@@ -42,3 +42,7 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 
 ## Anexos no formulário inicial (30/11)
 - O checklist é renderizado antes da gravação, com seleção e remoção de PDFs por categoria. Envio somente após criação do rascunho, recuperação parcial pelo identificador salvo e deduplicação por categoria e SHA-256. Teste de interação React incluído no gate de preview; não substitui teste de navegador autenticado com R2 real.
+
+## Retentativas e checklist histórico
+- Chave idempotente por município/autor para criar minuta; evita duplicidade em reenvio da mesma operação. Política de documentação gravada no primeiro protocolo e mantida na reapresentação; alterações de política auditadas. Registros anteriores sem snapshot não recebem histórico fabricado.
+- Migração neon/migrations/20261130_zzzzzzzzzzz_service_idempotency_policy_snapshot_v4.sql. A promoção continua condicionada às evidências reais e migrações compatíveis com produção.
