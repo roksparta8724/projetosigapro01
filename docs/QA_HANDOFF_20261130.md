@@ -39,3 +39,6 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 - Modelo inicial: Manual de Campo Limpo Paulista, item 11, p. 19 (https://ecrie.com.br/sistema/conteudos/arquivo/a_167_2_14_22012024101724.pdf). Seis grupos obrigatórios, procuração e complementos por aplicabilidade. Administrador municipal pode configurar checklist e fonte; IPTU obrigatório.
 - Novo número utiliza contador municipal oficial, mesmo prefixo e ano, no envio completo; preserva SA legados. Taxa, assinatura e certidão ainda não integradas a este fluxo.
 - Migração: neon/migrations/20261130_zzzzzzzzzz_predial_documents_shared_protocol_v3.sql.
+
+## Anexos no formulário inicial (30/11)
+- O checklist é renderizado antes da gravação, com seleção e remoção de PDFs por categoria. Envio somente após criação do rascunho, recuperação parcial pelo identificador salvo e deduplicação por categoria e SHA-256. Teste de interação React incluído no gate de preview; não substitui teste de navegador autenticado com R2 real.
