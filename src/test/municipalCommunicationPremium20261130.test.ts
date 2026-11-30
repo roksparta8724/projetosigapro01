@@ -1,0 +1,6 @@
+import {describe,it,expect} from "vitest";import {readFileSync} from "node:fs";
+describe("Comunicação institucional",()=>{
+ it("não permite assinatura por consentimento sem confirmação segura",()=>{const sql=readFileSync("neon/migrations/20261130_zzzz_communication_institutional_password_v1.sql","utf8");expect(sql).toContain("Confirme sua senha pelo serviço seguro");expect(sql).toContain("public.current_auth_subject()");expect(sql).toContain("password_reauth");const api=readFileSync("api/e-sign-artifact.ts","utf8");expect(api).toContain("confirmed.identity.id!==c.auth_subject");expect(api).toContain("reauthenticateWithPassword(c.email,password)");});
+ it("usa organograma municipal e preserva snapshot",()=>{const sql=readFileSync("neon/migrations/20261130_zzzz_communication_institutional_password_v1.sql","utf8");expect(sql).toContain("WITH RECURSIVE person");expect(sql).toContain("d.municipality_id=m");expect(sql).toContain("signerContext");expect(sql).toContain("recipient_context");});
+ it("a interface não chama diretamente doc_sign",()=>{const ui=readFileSync("src/pages/saas/MunicipalTiAdministration.tsx","utf8");expect(ui).not.toContain('rpc("doc_sign"');expect(ui).toContain("signMunicipalCommunication(m,doc.id,credential)");expect(ui).toContain('type="password"');expect(ui).toContain("folder:\"comunicacoes\",search");});
+});

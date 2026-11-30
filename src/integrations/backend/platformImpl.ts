@@ -5204,3 +5204,11 @@ export async function setRemoteMunicipalStaffIdentityPrimary(municipalityId:stri
 }
 
 export async function municipalTiWorkspace<T=unknown>(municipalityId:string,action:string,payload:Record<string,unknown>={}):Promise<T>{if(!db||!isNeonBackend)throw Error("Gestão TI exige o Neon.");const {data,error}=await db.rpc("municipal_ti_workspace_v1",{m:municipalityId,a:action,payload});if(error)throw Error(error.message||"Operação não autorizada.");if(!data||typeof data!=="object")throw Error("Operação não confirmada.");return data as T;}
+
+export async function signMunicipalCommunication(municipalityId:string,documentId:string,password:string){
+ const sessionResult=await db?.auth?.getSession?.();const session=sessionResult?.data?.session;
+ const token=session?.access_token||session?.accessToken||session?.token;
+ if(!token)throw Error("Sessão expirada. Entre novamente.");
+ const response=await fetch("/api/e-sign-artifact?action=municipal-communication",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},cache:"no-store",body:JSON.stringify({municipalityId,documentId,password})});
+ const result=await response.json().catch(()=>null);if(!response.ok||result?.ok!==true)throw Error(result?.error||"Assinatura não confirmada.");return result.result;
+}
