@@ -46,3 +46,6 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 ## Retentativas e checklist histórico
 - Chave idempotente por município/autor para criar minuta; evita duplicidade em reenvio da mesma operação. Política de documentação gravada no primeiro protocolo e mantida na reapresentação; alterações de política auditadas. Registros anteriores sem snapshot não recebem histórico fabricado.
 - Migração neon/migrations/20261130_zzzzzzzzzzz_service_idempotency_policy_snapshot_v4.sql. A promoção continua condicionada às evidências reais e migrações compatíveis com produção.
+
+- Retomada R2: identificador determinístico por município, requerimento, categoria e SHA, com verificação dos bytes e confirmação da referência no banco. Não sobrescreve PDFs já existentes. Teste real de armazenamento ainda exigido.
+- A migração v4 foi preparada, mas a execução no Neon foi bloqueada pela ferramenta. O cliente envia uma chave opcional que a versão v3 ignora; a idempotência de criação e o snapshot só estarão ativos após aplicar e testar v4. Nenhuma publicação oficial autorizada pelo gate enquanto houver pendências.
