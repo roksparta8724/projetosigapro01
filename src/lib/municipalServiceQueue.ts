@@ -17,3 +17,7 @@ export function validateMunicipalPdfBatch(files: readonly {name:string;size:numb
   }
   return null;
 }
+
+/** Reject renamed/truncated files before any network write. Same signature boundaries as the server. */
+export function hasMunicipalPdfMarkers(head:string,tail:string){return head.startsWith("%PDF-")&&tail.includes("%%EOF");}
+export async function validateMunicipalPdfContents(files:readonly File[]):Promise<void>{for(const file of files){const [head,tail]=await Promise.all([file.slice(0,5).text(),file.slice(Math.max(0,file.size-2048)).text()]);if(!hasMunicipalPdfMarkers(head,tail))throw Error("PDF inválido ou incompleto: "+file.name+". Selecione o documento original.");}}

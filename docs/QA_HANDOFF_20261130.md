@@ -49,3 +49,6 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 
 - Retomada R2: identificador determinístico por município, requerimento, categoria e SHA, com verificação dos bytes e confirmação da referência no banco. Não sobrescreve PDFs já existentes. Teste real de armazenamento ainda exigido.
 - A migração v4 foi preparada, mas a execução no Neon foi bloqueada pela ferramenta. O cliente envia uma chave opcional que a versão v3 ignora; a idempotência de criação e o snapshot só estarão ativos após aplicar e testar v4. Nenhuma publicação oficial autorizada pelo gate enquanto houver pendências.
+
+## Validação local de PDFs e isolamento das comunicações
+- Conferência de marcadores PDF antes de iniciar gravação/envio em lote. Retentativa só remove arquivo local após confirmação do servidor, inclusive duplicatas. Anexos de expediente isolados por município/documento e protegidos contra ações concorrentes. Novos testes adicionados ao gate existente.

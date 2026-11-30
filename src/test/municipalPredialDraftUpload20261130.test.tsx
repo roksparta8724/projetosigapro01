@@ -28,10 +28,10 @@ describe("Anexos visíveis no novo requerimento",()=>{
  expect(mock.upload).not.toHaveBeenCalled();
  await waitFor(()=>expect(screen.getByText("0/6 categorias preenchidas")).toBeInTheDocument());
  });
- it("retoma arquivo cujo conteúdo já está confirmado sem repetir o envio",async()=>{
+ it("revalida no servidor o arquivo já registrado antes de descartar a seleção",async()=>{
  const file=new File(["%PDF-1.7"],"iptu.pdf"),item={id:1,kind:"iptu",file};
  const upload=vi.fn(),confirmed=vi.fn();await sendMunicipalDraftFiles([item],[{id:"a",filename:"iptu.pdf",size_bytes:file.size,document_kind:"iptu",sha256:"hash"}],upload,confirmed,async()=>"hash");
- expect(upload).not.toHaveBeenCalled();expect(confirmed).toHaveBeenCalledWith(item);
+ expect(upload).toHaveBeenCalledOnce();expect(confirmed).toHaveBeenCalledWith(item);
  });
  it("mantém os arquivos não confirmados após falha parcial",async()=>{
  const a={id:1,kind:"iptu",file:new File(["%PDF-1.7"],"a.pdf")},b={id:2,kind:"matricula",file:new File(["%PDF-1.7"],"b.pdf")};
@@ -40,3 +40,5 @@ describe("Anexos visíveis no novo requerimento",()=>{
  expect(confirmed).toHaveBeenCalledTimes(1);expect(confirmed).toHaveBeenCalledWith(a);
  });
 });
+
+it("não descarta duplicatas locais se o envio do primeiro arquivo falhar",async()=>{const file=new File(["%PDF-1.7"],"iptu.pdf"),a={id:1,kind:"iptu",file},b={id:2,kind:"iptu",file};const upload=vi.fn().mockRejectedValue(Error("falha")),confirmed=vi.fn();await expect(sendMunicipalDraftFiles([a,b],[],upload,confirmed,async()=>"same")).rejects.toThrow("falha");expect(confirmed).not.toHaveBeenCalled();});
