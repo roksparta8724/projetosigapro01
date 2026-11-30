@@ -5212,3 +5212,5 @@ export async function signMunicipalCommunication(municipalityId:string,documentI
  const response=await fetch("/api/e-sign-artifact?action=municipal-communication",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},cache:"no-store",body:JSON.stringify({municipalityId,documentId,password})});
  const result=await response.json().catch(()=>null);if(!response.ok||result?.ok!==true)throw Error(result?.error||"Assinatura não confirmada.");return result.result;
 }
+
+export async function municipalCommunicationThread<T=unknown>(municipalityId:string|null,action:string,payload:Record<string,unknown>={}):Promise<T>{if(!db||!isNeonBackend)throw Error("Comunicação exige conexão institucional.");const {data,error}=await db.rpc("municipal_communication_thread_v1",{m:municipalityId,a:action,payload});if(error||!data)throw Error(error?.message||"Conversa não confirmada.");return data as T;}
