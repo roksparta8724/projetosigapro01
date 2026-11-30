@@ -34,3 +34,8 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 - Fila com sequenciamento de consultas, falha explícita, pesquisa do número SA completo; visualização de PDF autorizado em nova aba e layout responsivo.
 - Roteamento para unidades habilitadas por lotação atual ou alternável, com retorno justificado à triagem. Não criar lotações reais automaticamente. Migração `neon/migrations/20261130_zzzzzzzzz_service_routing_acceptance_v2.sql`.
 - Gate comercial ampliado para 16 provas: inclui jornada autenticada, TI/memorando, certidão administrativa, gov.br/ICP, legislação e mobile/desempenho. Todas continuam pendentes até evidência revisada no SHA exato.
+
+## Numeração predial — documentação e sequência oficial
+- Modelo inicial: Manual de Campo Limpo Paulista, item 11, p. 19 (https://ecrie.com.br/sistema/conteudos/arquivo/a_167_2_14_22012024101724.pdf). Seis grupos obrigatórios, procuração e complementos por aplicabilidade. Administrador municipal pode configurar checklist e fonte; IPTU obrigatório.
+- Novo número utiliza contador municipal oficial, mesmo prefixo e ano, no envio completo; preserva SA legados. Taxa, assinatura e certidão ainda não integradas a este fluxo.
+- Migração: neon/migrations/20261130_zzzzzzzzzz_predial_documents_shared_protocol_v3.sql.

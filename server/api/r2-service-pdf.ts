@@ -17,18 +17,19 @@ export default async function handler(req:ApiReq,res:Res){
  if(!UUID.test(m)||!UUID.test(documentId)){json(res,400,{error:"Requerimento inválido."});return;}
  const rpc=<T,>(a:string,payload:Record<string,unknown>)=>callDataApiRpc<T>(req,"municipal_service_v1",{m,a,payload:{id:documentId,...payload}});
  if(b.operation==="upload"){
- const filename=String(b.filename||"").trim(),encoded=String(b.base64||"");
+ const filename=String(b.filename||"").trim(),encoded=String(b.base64||""),documentKind=String(b.documentKind||"complementar");
+ if(!["identificacao","iptu","matricula","propriedade","cnd","projeto_habite","procuracao","complementar"].includes(documentKind)){json(res,400,{error:"Categoria documental inválida."});return;}
  if(!filename||filename.length>180||!filename.toLowerCase().endsWith(".pdf")||/[\r\n/\\]/.test(filename)||encoded.length>4000000||!encoded){json(res,400,{error:"Selecione um PDF de até 3 MB."});return;}
  const bytes=Buffer.from(encoded,"base64");
  if(bytes.length<6||bytes.length>MAX||bytes.subarray(0,5).toString("ascii")!=="%PDF-"||!bytes.subarray(Math.max(0,bytes.length-2048)).includes(Buffer.from("%%EOF"))){json(res,415,{error:"O arquivo não é um PDF válido de até 3 MB."});return;}
  const secret=readEnv("E_SIGNATURE_SERVER_SECRET");if(secret.length<32||createHash("sha256").update(secret).digest("hex")!=="b90c8fd07d7b6232b4043961d8b9cb65e289628ce7b6b759fc7997d93c0533cd"){json(res,503,{error:"Serviço de anexos indisponível."});return;}
- const permission=await rpc<{ok:boolean}>("authorize_upload",{filename,sizeBytes:bytes.length});
+ const permission=await rpc<{ok:boolean}>("authorize_upload",{filename,sizeBytes:bytes.length,documentKind});
  if(!permission.ok||permission.payload?.ok!==true){json(res,403,{error:permission.error||"Envio não autorizado."});return;}
  const id=randomUUID(),sha256=createHash("sha256").update(bytes).digest("hex"),objectKey="municipalities/"+m+"/service-pdfs/"+documentId+"/"+id+".pdf";
  const s=await target(req,m,objectKey);
  await s.client.send(new PutObjectCommand({Bucket:s.bucket,Key:s.objectKey,Body:bytes,ContentType:"application/pdf",Metadata:{sha256},IfNoneMatch:"*"}));
  await assertStoredDocumentBytes(s.client,{bucket:s.bucket,objectKey:s.objectKey,expectedSha256:sha256,expectedBytes:bytes.length,contentType:"application/pdf",maxBytes:MAX,requirePdf:true});
- const saved=await rpc<{ok:boolean}>("register",{filename,sizeBytes:bytes.length,attachmentId:id,objectKey,sha256,serverSecret:secret});
+ const saved=await rpc<{ok:boolean}>("register",{filename,sizeBytes:bytes.length,attachmentId:id,objectKey,sha256,documentKind,serverSecret:secret});
  if(!saved.ok||saved.payload?.ok!==true){json(res,409,{error:saved.error||"Não foi possível vincular o PDF ao requerimento."});return;}
  json(res,200,{ok:true,id});return;
  }
