@@ -1,0 +1,31 @@
+
+/* Scoped to municipal employee cards; retain role colors without white masks. */
+:is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true]{
+ --staff-role-bg:#23394e;--staff-role-ink:#edf4fb;--staff-role-border:#7791a8;
+ background:#1a2c40!important;color:#edf4fb!important;border-color:#526b82!important;box-shadow:none;
+}
+:is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true][data-user-role=financeiro]{--staff-role-bg:#17452e;--staff-role-ink:#c5fce0;--staff-role-border:#6eb88d}
+:is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true]:is([data-user-role=analista],[data-user-role=prefeitura_supervisor]){--staff-role-bg:#193f60;--staff-role-ink:#dcf0ff;--staff-role-border:#78b8de}
+:is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true][data-user-role=fiscal]{--staff-role-bg:#553b10;--staff-role-ink:#ffecb2;--staff-role-border:#d9ad65}
+:is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true][data-user-role=prefeitura_admin]{--staff-role-bg:#40305c;--staff-role-ink:#eee1ff;--staff-role-border:#bda0e5}
+:is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true] :is([data-municipal-user-header],[data-municipal-user-body]){
+ background:#1a2c40!important;color:#edf4fb!important;border-color:#526b82!important;
+}
+:is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true] :is([data-municipal-user-avatar-frame],[data-municipal-user-role-badge],[data-municipal-user-lotation]){
+ background:var(--staff-role-bg)!important;color:var(--staff-role-ink)!important;border-color:var(--staff-role-border)!important;-webkit-text-fill-color:currentColor;
+}
+:is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true] [data-municipal-user-lotation] :is(p,span,svg){color:var(--staff-role-ink)!important;-webkit-text-fill-color:currentColor;stroke:currentColor}
+:is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true] :is([data-municipal-user-editor],[data-municipal-user-security]){
+ background:#23394e!important;color:#edf4fb!important;border-color:#526b82!important;
+}
+:is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true] :is(input,[role=combobox]){
+ background:#102235!important;color:#edf4fb!important;-webkit-text-fill-color:#edf4fb!important;border-color:#879eb3!important;
+}
+:is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true] [data-municipal-user-actions]{border-color:#526b82!important}
+:is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true] [data-button-variant=outline]{
+ background:#23394e!important;color:#edf4fb!important;border-color:#879eb3!important;
+}
+:is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true] [data-button-variant=outline] :is(svg,span){color:#edf4fb!important;-webkit-text-fill-color:currentColor;stroke:currentColor}
+:is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true] [data-button-variant=outline]:hover:not(:disabled){background:#304b63!important}
+:is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true] :is(p,span).text-slate-500{color:#bfcfe0!important;-webkit-text-fill-color:#bfcfe0!important}
+:is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true] [data-municipal-user-editor] :is(div,p)[class~="bg-white"]{background:#23394e!important;color:#edf4fb!important;border-color:#526b82!important}

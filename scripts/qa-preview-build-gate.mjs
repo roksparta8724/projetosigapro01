@@ -130,8 +130,17 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
     "src/test/staticInPlaceRefresh20261118.test.ts",
     "src/test/municipalTiNavigation20261128.test.ts",
     "src/test/municipalLoginIdentity20261128.test.ts",
+    "src/test/loginTransport20261130.test.ts",
+    "src/test/municipalPredialService20261130.test.ts",
+    "src/test/municipalPredialDraftUpload20261130.test.tsx",
+    "src/test/municipalPremiumAccessibility20261130.test.ts",
     "src/test/municipalOrganizationTree20261128.test.tsx",
     "src/test/secureTransitionPremium20261128.test.tsx",
+    "src/test/municipalAdminNavigation20261127.test.tsx",
+    "src/test/municipalCommunicationPremium20261130.test.ts",
+    "src/test/municipalCommunicationProjectThread20261130.test.ts",
+    "src/test/municipalCommunicationPdf20261130.test.ts",
+    "src/test/municipalCommunicationPaper20261130.test.ts",
     "src/test/municipalTiWorkspace20261128.test.ts",
     "src/test/municipalMultiDepartmentStaff20261118.test.ts",
     "src/test/municipalStaffLegacyAssignment20261119.test.tsx",
@@ -193,7 +202,9 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
     "src/test/closedProcessLifecycleQa.test.ts",
     "src/test/paidTriageDocumentReturnFlow.test.ts",
   ]);
-  run("current-qa-proof-control-tests",["--test","scripts/qa-r2-original-bytes.test.mjs","scripts/qa-r2-dam-exact-recovery.test.mjs","scripts/qa-visual-provider-config.test.mjs"]);
+  // Keep finance, signatures, original PDFs, legal and AI regressions on the active QA branch too.
+  run("integration-regression-tests",["node_modules/vitest/vitest.mjs","run","--maxWorkers=2",...TESTS]);
+  run("current-qa-proof-control-tests",["--test","scripts/qa-commercial-acceptance.test.mjs","scripts/qa-commercial-evidence-provenance.test.mjs","scripts/qa-r2-original-bytes.test.mjs","scripts/qa-r2-dam-exact-recovery.test.mjs","scripts/qa-visual-provider-config.test.mjs","scripts/qa-linked-payment-document-guards.test.mjs"]);
   run("current-qa-provider-config",["scripts/qa-visual-provider-config.mjs"]);
   run("current-qa-original-byte-audit",["scripts/qa-r2-original-bytes.mjs"]);
   run("current-qa-live-readonly-integrations",["node_modules/vitest/vitest.mjs","run","--maxWorkers=1","server/qa-live-current-readiness.test.ts"],{SIGAPRO_QA_LIVE_READONLY_CHECKS:"true"});
@@ -220,7 +231,7 @@ if(process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_GIT_COMMIT_REF===BRANC
   // Only local static checks; none of these routines call a real provider.
   run("typecheck",["node_modules/typescript/bin/tsc","-p","tsconfig.app.json","--noEmit"]);
   run("eslint",["node_modules/eslint/bin/eslint.js","."]);
-  run("proof-control-tests",["--test","scripts/qa-commercial-acceptance.test.mjs","scripts/qa-commercial-evidence-provenance.test.mjs","scripts/qa-r2-original-bytes.test.mjs","scripts/qa-r2-dam-exact-recovery.test.mjs","scripts/qa-visual-provider-config.test.mjs"]);
+  run("proof-control-tests",["--test","scripts/qa-commercial-acceptance.test.mjs","scripts/qa-commercial-evidence-provenance.test.mjs","scripts/qa-r2-original-bytes.test.mjs","scripts/qa-r2-dam-exact-recovery.test.mjs","scripts/qa-visual-provider-config.test.mjs","scripts/qa-linked-payment-document-guards.test.mjs"]);
   run("focused-tests",["node_modules/vitest/vitest.mjs","run",
       "--maxWorkers=2",...TESTS]);
   // Best-effort inspection; missing private credentials do not count as acceptance.

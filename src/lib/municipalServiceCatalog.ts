@@ -26,7 +26,7 @@ export const municipalServiceCategories: ReadonlyArray<{
   {
     "id": "certidoes_consultas",
     "label": "Certidões e Consultas",
-    "description": "Numeração, uso do solo e consulta prévia",
+    "description": "Uso do solo e consulta prévia",
     "available": true
   },
   {
@@ -201,10 +201,10 @@ export function getMunicipalServicesForCategory(categoryId: MunicipalServiceCate
   if (!categoryId) return [];
   return existingServices.filter((service) =>
     service.categoryId === categoryId && processTypeCatalog.includes(service.type) &&
-    !isOccupancyPermitProcessType(service.type));
+    !isOccupancyPermitProcessType(service.type) && service.id !== "certidao_numeracao");
 }
 
 export function activeMunicipalServices() {
   return existingServices.filter((service) =>
-    processTypeCatalog.includes(service.type) && !isOccupancyPermitProcessType(service.type));
+    processTypeCatalog.includes(service.type) && !isOccupancyPermitProcessType(service.type) && service.id !== "certidao_numeracao");
 }

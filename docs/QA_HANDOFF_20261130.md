@@ -1,0 +1,66 @@
+# SIGAPRO — continuidade de homologação
+
+Branch: `fix/homologacao-geral-sei-dashboard-bank-20261113`. Produção preservada em `7d1f861`.
+
+## Evidência consolidada
+- TI: delegações, permissões, memorandos, provisionamento de identidade sintética real e limpeza de teste verificados no banco.
+- Reabertura de documentos, conciliação sandbox, conclusão Habite-se, proteção de alvará, revisão e ativação urbanística: ensaios transacionais revertidos.
+- Novo controle: status/flag de pagamento vinculados coerentes e documentos invalidados excluídos da triagem automática e despacho. Quatro verificações diretas aprovadas nesta migração.
+- R2: investigação por SHA dos bytes, distinção de falha de acesso; nenhum arquivo histórico substituído.
+- Não promover produção automaticamente. As migrações desta branch ainda não estão na produção.
+
+## Aceite restante — não equivale a testes simulados
+| Dependência | Evidência exigida |
+|---|---|
+| Banco | PIX disponível, boleto liquidado e webhook autenticado; sem cobrança real sem autorização |
+| PDF histórico | SHA-256 dos bytes originais, não regenerar |
+| Backup R2/Neon | Bucket dedicado, credenciais limitadas, restauração isolada |
+| Gov.br / ICP-Brasil | PDF certificado e validado com integração autorizada |
+| IA externa | Autorização explícita, provedor e projeto sintético representativo |
+| Legislação | Fonte oficial revisada e ativada pelo município |
+| Navegador | Sessões autenticadas e percurso completo em perfis distintos, desktop/mobile |
+
+Não há aprovação comercial integral. A próxima auditoria deve verificar o HEAD e o deployment READY correspondente, os logs do gate e as evidências acima, sem repetir ensaios já aprovados ou fabricar aceite.
+
+## Novos módulos (30/11/2026)
+- Comunicações: folha institucional compartilhada, busca de autor/destino, organograma, assinatura com reautenticação, conversas internas e externas vinculadas, PDFs privados. Ensaios de autorização SQL aprovados; não equivale à assinatura real com senha ou transferência R2.
+- Serviços administrativos: numeração predial independente, Protocolo → Fiscalização → Cadastro/IPTU → retorno e conclusão. 12 verificações SQL reversíveis na migração original; não houve emissão de certidão assinada.
+- Navegação integrada publicada em QA (commit ab90587, deployment dpl_AJPHgqzx5mcqLSWuTrsf3WoASq9A READY).
+- Pacote de aceite adicional: lotação IPTU/FISC e contrato correto, proteção da exclusão genérica de anexos, contabilização conjunta de armazenamento, retificação auditada. Migração neon/migrations/20261130_zzzzzzzz_municipal_services_integrated_acceptance_v1.sql.
+- FISC/IPTU existem na Prefeitura de teste, mas sem servidores ativos lotados. Não criar contas ou modificar lotações reais automaticamente.
+- A homologação e produção continuam isoladas. Certidão predial assinada, envio/recebimento real de PDFs e login cronometrado em navegador permanecem critérios de aceite, além das integrações externas acima. Não confundir testes de SQL com percurso autenticado real.
+
+## Pacote operacional posterior
+- Fila com sequenciamento de consultas, falha explícita, pesquisa do número SA completo; visualização de PDF autorizado em nova aba e layout responsivo.
+- Roteamento para unidades habilitadas por lotação atual ou alternável, com retorno justificado à triagem. Não criar lotações reais automaticamente. Migração `neon/migrations/20261130_zzzzzzzzz_service_routing_acceptance_v2.sql`.
+- Gate comercial ampliado para 16 provas: inclui jornada autenticada, TI/memorando, certidão administrativa, gov.br/ICP, legislação e mobile/desempenho. Todas continuam pendentes até evidência revisada no SHA exato.
+
+## Numeração predial — documentação e sequência oficial
+- Modelo inicial: Manual de Campo Limpo Paulista, item 11, p. 19 (https://ecrie.com.br/sistema/conteudos/arquivo/a_167_2_14_22012024101724.pdf). Seis grupos obrigatórios, procuração e complementos por aplicabilidade. Administrador municipal pode configurar checklist e fonte; IPTU obrigatório.
+- Novo número utiliza contador municipal oficial, mesmo prefixo e ano, no envio completo; preserva SA legados. Taxa, assinatura e certidão ainda não integradas a este fluxo.
+- Migração: neon/migrations/20261130_zzzzzzzzzz_predial_documents_shared_protocol_v3.sql.
+
+## Anexos no formulário inicial (30/11)
+- O checklist é renderizado antes da gravação, com seleção e remoção de PDFs por categoria. Envio somente após criação do rascunho, recuperação parcial pelo identificador salvo e deduplicação por categoria e SHA-256. Teste de interação React incluído no gate de preview; não substitui teste de navegador autenticado com R2 real.
+
+## Retentativas e checklist histórico
+- Chave idempotente por município/autor para criar minuta; evita duplicidade em reenvio da mesma operação. Política de documentação gravada no primeiro protocolo e mantida na reapresentação; alterações de política auditadas. Registros anteriores sem snapshot não recebem histórico fabricado.
+- Migração neon/migrations/20261130_zzzzzzzzzzz_service_idempotency_policy_snapshot_v4.sql. A promoção continua condicionada às evidências reais e migrações compatíveis com produção.
+
+- Retomada R2: identificador determinístico por município, requerimento, categoria e SHA, com verificação dos bytes e confirmação da referência no banco. Não sobrescreve PDFs já existentes. Teste real de armazenamento ainda exigido.
+- A migração v4 foi preparada, mas a execução no Neon foi bloqueada pela ferramenta. O cliente envia uma chave opcional que a versão v3 ignora; a idempotência de criação e o snapshot só estarão ativos após aplicar e testar v4. Nenhuma publicação oficial autorizada pelo gate enquanto houver pendências.
+
+## Validação local de PDFs e isolamento das comunicações
+- Conferência de marcadores PDF antes de iniciar gravação/envio em lote. Retentativa só remove arquivo local após confirmação do servidor, inclusive duplicatas. Anexos de expediente isolados por município/documento e protegidos contra ações concorrentes. Novos testes adicionados ao gate existente.
+
+## Revisão de contraste e preflight de publicação (30/11)
+- Contrato compartilhado de contraste, foco de teclado, estados selecionados e ações móveis para serviços municipais, TI e comunicações. Testes numéricos WCAG de pares fixos e verificações de integração no gate de homologação; não equivalem a inspeção visual em navegador.
+- Checklist exibe a fonte histórica quando o banco a devolve; troca de aba não descarta seleção; datas inválidas tratadas na folha institucional.
+- Preflight de catálogo em docs/municipal-release-schema-preflight.sql, sem dados pessoais nem mutações. A consulta anterior confirmou 10 tabelas com RLS e 5 RPCs protegidas em QA, contra 3 tabelas e 2 RPCs em produção. A v4 não foi aplicada. Não mesclar PR #168 até validação e aplicação das migrações.
+
+## Aceite SQL real e proteção de produção
+- Migração v4 aplicada com sucesso no Neon QA; preflight 26/26. Ensaio transacional com cinco perfis fictícios: idempotência, bloqueio de protocolo sem PDF, autorização de anexos, protocolo oficial, snapshot após alteração normativa, fiscalização, cadastro, retorno, conclusão e seis eventos de auditoria. Dados de teste revertidos, zero resíduos de perfis, requerimentos e política. Não houve upload real ao R2 nem assinatura de certidão.
+- Preview cbad863 READY. Produção permanece anterior: snapshot recusado por branch não raiz, cópia de segurança recusada por limite de branches. Janela de recuperação do projeto: 21600 segundos; nenhum snapshot listado. Sem alteração de produção nesta rodada.
+
+## Pente-fino de cards no tema escuro
+- Paleta explícita local para o layout institucional inverse-main e tema dark, com superfícies, texto secundário, campos, anexos, avisos, estados ativos e botões. Revisão de navegação, numeração predial, TI, comunicações e cards de servidores; tratamento de modal portado e preservação da impressão. Testes numéricos de texto e controles adicionados. Validação visual autenticada ainda necessária.

@@ -41,6 +41,30 @@
     {
       "id": "external_dashboard",
       "status": "pending"
+    },
+    {
+      "id": "authenticated_browser_journey",
+      "status": "pending"
+    },
+    {
+      "id": "ti_memo_signature",
+      "status": "pending"
+    },
+    {
+      "id": "administrative_service_certificate",
+      "status": "pending"
+    },
+    {
+      "id": "govbr_icp_signature",
+      "status": "pending"
+    },
+    {
+      "id": "municipal_legal_activation",
+      "status": "pending"
+    },
+    {
+      "id": "mobile_accessibility_performance",
+      "status": "pending"
     }
   ]
 }

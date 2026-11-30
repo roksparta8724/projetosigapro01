@@ -259,6 +259,7 @@ export default async function handler(req: Req, res: Res) {
     }
     const ttl = signedR2Ttl(expiresIn, bucket === documentsBucket);
 
+    if(/\/(?:communication-pdfs|service-pdfs)\//i.test(objectKey)){json(res,403,{error:"Use a área protegida de anexos da comunicação."});return;}
     const municipalityId = extractMunicipalityId(objectKey);
     if (objectKey.includes("/dam-originals/")) {
       const match = /^municipalities\/([a-f0-9-]{36})\/processes\/([a-f0-9-]{36})\/dam-originals\/([a-f0-9-]{36})\/[a-f0-9]{64}\.pdf$/.exec(objectKey);

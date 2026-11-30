@@ -80,9 +80,10 @@ import { formatDisplayText, humanizeRoleLabel } from "@/lib/displayText";
 import { formatInstitutionPhone, hasInstitutionEmail, shouldRepeatInstitutionLocality } from "@/lib/institutionFooterPresentation";
 import { resolveTopbarProcessDestination } from "@/lib/topbarProcessDestination";
 import { buildProcessPath, can, canAccessMunicipalArea,
-  getSessionLandingPath, isMunicipalTiDepartmentLabel, desktopThemePresets, getVisibleProcessesByScope, isExternalProfessionalRole, isInternalRole, mobileThemePresets, parseMarker, roleLabels, type Permission } from "@/lib/platform";
+  getSessionLandingPath, isMunicipalTiDepartmentLabel, municipalAdministrativeServiceDepartment, desktopThemePresets, getVisibleProcessesByScope, isExternalProfessionalRole, isInternalRole, mobileThemePresets, parseMarker, roleLabels, type Permission } from "@/lib/platform";
 import type { PlanModuleName } from "@/lib/planEntitlements";
-import { AppSidebar } from "@/components/platform/AppSidebar";
+import { AppSidebar, type AppSidebarItem } from "@/components/platform/AppSidebar";
+import { MUNICIPAL_ADMIN_SECTIONS } from "@/lib/municipalAdminNavigation";
 import { InstitutionalLogo } from "@/components/platform/InstitutionalLogo";
 import { UserAvatar } from "@/components/platform/UserAvatar";
 import { TopbarBrandMark } from "@/components/platform/TopbarBrandMark";
@@ -164,8 +165,10 @@ const navItems = [
     children: [
       { to: "/prefeitura/protocolos", label: "Visão geral", icon: LayoutDashboard },
       { to: "/prefeitura/protocolos/novo", label: "Novo protocolo", icon: PlusCircle },
+      { to: "/prefeitura/servicos", label: "Numeração predial e serviços", icon: FileText },
     ],
   },
+  { key: "municipal-services", to: "/prefeitura/servicos", label: "Serviços administrativos", icon: FileText, permission: "manage_own_profile" as Permission, essential: true, internalOnly: true, module: undefined as PlanModuleName | undefined },
   { key: "analysis", to: "/prefeitura/analise", label: "Análise", icon: Search, permission: "review_processes" as Permission, module: "Analise tecnica" as PlanModuleName },
   {
     key: "finance",
@@ -205,9 +208,11 @@ const navItems = [
         { to: "/externo/controle", label: "Processos", icon: FileBarChart2 },
         { to: "/externo/protocolar", label: "Novo protocolo", icon: ListChecks },
         { to: "/externo/habite-se", label: "Habite-se", icon: FileText },
+        { to: "/externo/servicos", label: "Numeração predial", icon: FileText },
         { to: "/externo/pagamentos", label: "Pagamentos", icon: Wallet },
         { to: "/externo/historico", label: "Histórico", icon: History },
         { to: "/externo/mensagens", label: "Mensagens", icon: Mail },
+        { to: "/externo/comunicacoes", label: "Comunicações da Prefeitura", icon: FileText },
         { to: "/externo", label: "Resumo da conta", icon: LayoutDashboard },
       ],
     },
@@ -230,6 +235,7 @@ const navItems = [
 const managementNavItems = ["/master", "/master/planos", "/prefeitura", "/prefeitura/organograma", "/prefeitura/arrecadacao", "/configuracoes"];
 
 const operationalNavItems = [
+  "/prefeitura/servicos",
   "/dashboard",
   "/prefeitura/ti",
   "/prefeitura/comunicacoes",
@@ -672,6 +678,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
 
   const itScope=session.municipalityId??session.tenantId??"";
   const activeTiDepartment=isInternalRole(session.role)&&session.role!=="prefeitura_admin"&&isMunicipalTiDepartmentLabel(session.department);
+  const serviceDepartment=session.role!=="prefeitura_admin"&&isInternalRole(session.role)?municipalAdministrativeServiceDepartment(session.department):null;
   const itIdentity=String(session.id)+":"+itScope+":"+session.role+":"+(session.department??"");
   const [itPermission,setItPermission]=useState<{key:string;allowed:boolean}>({key:"",allowed:false});
   useEffect(()=>{
@@ -685,8 +692,11 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
       if ("internalOnly" in item && item.internalOnly && !isInternalRole(session.role)) return null;
 
       const isExternalProfessional = isExternalProfessionalRole(session.role);
-      if(item.to==="/prefeitura/comunicacoes"&&(!itScope||!["prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"].includes(session.role)||(itPermission.key===itIdentity&&itPermission.allowed)))return null;
-      if(item.to==="/prefeitura"&&session.role==="prefeitura_admin"&&itScope)return null;
+      if(item.to==="/prefeitura/servicos"&&session.role!=="prefeitura_admin"&&!serviceDepartment&&!/protocolo/i.test(session.department||""))return null;
+      if(item.to==="/prefeitura/servicos"&&serviceDepartment&&planEntitlements.isDenialConfirmed&&!planEntitlements.canUseModule(serviceDepartment==="fiscal"?"Analise tecnica":"Financeiro"))return null;
+      if(item.to==="/prefeitura/servicos"&&session.role!=="prefeitura_admin"&&canAccessMunicipalArea(session,"protocolos")&&can(session,"manage_protocols")&&!(planEntitlements.isDenialConfirmed&&!planEntitlements.canUseModule("Protocolo digital")))return null;
+      if(item.to==="/prefeitura/comunicacoes"&&(!itScope||!["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"].includes(session.role)||activeTiDepartment))return null;
+      // Keep municipal administration accessible alongside TI.
       if(activeTiDepartment&&item.to!=="/prefeitura/ti"&&item.to!=="/notificacoes"&&item.to!=="/dashboard")return null;
       if(item.to==="/prefeitura/ti"&&!activeTiDepartment&&!(itScope&&session.role==="prefeitura_admin")&&!(itPermission.key===itIdentity&&itPermission.allowed))return null;
 
@@ -719,6 +729,8 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
         return null;
       }
       const visibleChildren = (item.children ?? []).filter(
+        (child) => child.to!=="/prefeitura/servicos"||session.role!=="prefeitura_admin"
+      ).filter(
         (child) =>
           !("permission" in child) ||
           !child.permission ||
@@ -730,8 +742,11 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
       return { ...item, children: item.to==="/prefeitura/ti"&&session.role==="prefeitura_supervisor"?visibleChildren.filter(child=>child.to!=="/prefeitura/ti/equipe"):visibleChildren };
     })
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
-  const visibleNavItemsResolved = visibleNavItems.flatMap((item) => {
+  const visibleNavItemsResolved = visibleNavItems.flatMap<AppSidebarItem>((item) => {
     if(activeTiDepartment&&item.to==="/dashboard")return [];
+    if(item.to==="/prefeitura/servicos"&&serviceDepartment)return [{...item,label:serviceDepartment==="fiscal"?"Fiscalização":"Cadastro Imobiliário / IPTU"}];
+    if(session.role==="prefeitura_admin"&&item.to==="/prefeitura/organograma")return [];
+    if(session.role==="prefeitura_admin"&&item.to==="/prefeitura")return [{...item,label:"Administração municipal",children:MUNICIPAL_ADMIN_SECTIONS.map(section=>({to:section.to,label:section.label,icon:section.value==="usuarios"?UserRound:section.value==="organograma"?Network:section.value==="historico"?History:section.value==="fila"?ListChecks:LayoutDashboard}))}];
     if ((session.role === "master_admin" || session.role === "master_ops") && item.to === "/master") {
       return [{ ...item, label: "Cadastro e Gestão" }];
     }
@@ -1076,8 +1091,8 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     };
   }, [loading, session.id, location.pathname, activeInstitutionId, inverseMainTheme]);
 
-  const processShortcutPath = activeTiDepartment ? "/prefeitura/ti/memorandos" : resolveTopbarProcessDestination(session.role);
-  const processShortcutLabel = activeTiDepartment ? "Memorandos e comunicações" : "Processos";
+  const processShortcutPath = activeTiDepartment ? "/prefeitura/ti/memorandos" : serviceDepartment?"/prefeitura/servicos":resolveTopbarProcessDestination(session.role);
+  const processShortcutLabel = activeTiDepartment ? "Memorandos e comunicações" : serviceDepartment?"Serviços da unidade":"Processos";
 
   const resetMarkerEditor = () => {
     setEditingMarkerId(null);
@@ -2566,6 +2581,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
         {(!focusMode || focusSidebarOpen) ? (
           <AppSidebar
             pathname={location.pathname}
+            search={location.search}
             groups={sidebarGroups}
             expanded={focusMode ? true : sidebarExpanded}
             mobileOpen={mobileSidebarOpen}

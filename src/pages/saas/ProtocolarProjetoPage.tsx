@@ -53,6 +53,7 @@ import {
   workTypeCatalog,
 } from "@/lib/platform";
 import { externalTabs, getExternalTabByPath } from "@/lib/externalTabs";
+import "@/styles/sigapro-service-navigation.css";
 import { ProtocolTechnicalResponsibility } from "@/components/platform/ProtocolTechnicalResponsibility";
 import { isolateCounterProfessionalDraft, isLicensedProfessionalActivity, shouldAutofillTechnicalLead } from "@/lib/counterProtocolProfessional";
 import { isGuideSettled } from "@/lib/guideOriginal";
@@ -1132,6 +1133,7 @@ export function ProtocolarProjetoPage({
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (!remotePreProtocolNumber&&!isHabiteSeMode&&/numeracao predial/i.test(form.tipo.normalize("NFD").replace(/[\u0300-\u036f]/g,""))){navigate(isCounterProtocol?"/prefeitura/servicos":"/externo/servicos");return;}
     if (remotePreProtocolNumber && !remoteDraftWritable) {
       setStatus("A edição permanece bloqueada enquanto o pré-protocolo não for confirmado como pendente pelo banco. Consulte o acompanhamento do processo.");
       return;
@@ -1531,7 +1533,7 @@ export function ProtocolarProjetoPage({
       <PageShell>
         <form className="sig-page-shell space-y-5" onSubmit={handleSubmit}>
           {import.meta.env.VITE_SIGAPRO_NEON_ISOLATED === "true" ? (
-            <div role="status" data-qa-protocol-sandbox="true" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm font-semibold leading-6 text-amber-950">
+            <div role="status" data-qa-protocol-sandbox="true" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm font-semibold leading-6 text-amber-950 dark:border-[#d9ad65] dark:bg-[#553b10] dark:text-[#ffecb2]">
               HOMOLOGAÇÃO LOCAL — Os documentos anexados serão guardados somente neste computador, em ambiente isolado do repositório oficial.
               O pré-protocolo será registrado apenas no banco de testes SIGAPRO e a guia poderá ser visualizada como NÃO PAGÁVEL.
               Utilize documentos fictícios para os testes. Nenhum pagamento será cobrado ou confirmado.
@@ -1572,14 +1574,14 @@ export function ProtocolarProjetoPage({
             </div>
             <div data-protocol-intro-actions="true" className="flex min-w-0 shrink-0 flex-wrap items-center gap-2 lg:justify-end">
               <Button type="button" variant="outline"
-                className="h-9 rounded-[10px] border-[#bbd0df] bg-white px-3.5 text-xs font-semibold text-[#1e4e6c] shadow-sm hover:border-[#8fbbd3] hover:bg-[#f1f9fe]"
+                className="h-9 rounded-[10px] border-[#bbd0df] bg-white px-3.5 text-xs font-semibold text-[#1e4e6c] shadow-sm hover:border-[#8fbbd3] hover:bg-[#f1f9fe] dark:border-[#879eb3] dark:bg-[#23394e] dark:text-[#edf4fb] dark:hover:bg-[#304b63]"
                 disabled={savingDraft || submitting || hasPendingDocumentUpload}
                 onClick={() => navigate(-1)}>
                 <ArrowLeft className="mr-1.5 h-4 w-4" />
                 Voltar
               </Button>
               <Button type="button" variant="outline"
-                className="h-9 rounded-[10px] border-[#bbd0df] bg-white px-3.5 text-xs font-semibold text-[#1e4e6c] shadow-sm hover:border-[#8fbbd3] hover:bg-[#f1f9fe]"
+                className="h-9 rounded-[10px] border-[#bbd0df] bg-white px-3.5 text-xs font-semibold text-[#1e4e6c] shadow-sm hover:border-[#8fbbd3] hover:bg-[#f1f9fe] dark:border-[#879eb3] dark:bg-[#23394e] dark:text-[#edf4fb] dark:hover:bg-[#304b63]"
                 disabled={savingDraft || submitting || hasPendingDocumentUpload}
                 onClick={() => navigate(isCounterProtocol ? "/prefeitura/protocolos" : "/externo/controle")}>
                 <LogOut className="mr-1.5 h-4 w-4" />
@@ -1596,7 +1598,9 @@ export function ProtocolarProjetoPage({
                 const target = externalTabs.find((tab) => tab.value === value);
                 if (target) navigate(target.route);
               }}
-              className="mb-2"
+              className="mb-2 sig-service-navigation"
+              persistInUrl={false}
+              disabled={savingDraft || submitting || hasPendingDocumentUpload}
             />
           ) : null}
 
@@ -1623,7 +1627,7 @@ export function ProtocolarProjetoPage({
           {!isHabiteSeMode ? (
             <SectionCard
               title="1. Serviço municipal"
-              description="Primeiro escolha a categoria e o serviço. O SIGAPRO preserva os checklists, a cobrança e as etapas do tipo selecionado."
+              description="Escolha a categoria do projeto ou acesse a numeração predial, que possui tramitação administrativa independente."
               icon={ClipboardList}
               contentClassName="space-y-5"
             >
@@ -1658,6 +1662,13 @@ export function ProtocolarProjetoPage({
                     </button>
                   );
                 })}
+                {!remotePreProtocolNumber&&<button
+                  type="button"
+                  data-service-category="numeracao_predial"
+                  disabled={serviceSelectionLocked || savingDraft || submitting || hasPendingDocumentUpload}
+                  onClick={()=>navigate(isCounterProtocol?"/prefeitura/servicos?novo=numeracao":"/externo/servicos?novo=numeracao")}
+                  className="sig-predial-service-card flex min-h-[122px] flex-col items-start gap-2 rounded-2xl border border-border bg-card p-4 text-left transition-colors hover:border-sky-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:cursor-not-allowed disabled:opacity-65"
+                ><span className="flex w-full items-center justify-between gap-2"><MapPinned className="h-5 w-5 text-primary"/><span className="sig-predial-service-label">Fluxo próprio</span></span><span className="text-sm font-bold leading-5 text-card-foreground">Numeração predial</span><span className="text-xs leading-5 text-muted-foreground">Requerimento, documentos e conferência cadastral, sem aprovação de projeto.</span></button>}
               </div>
               <div className="grid gap-3 md:grid-cols-2">
                 <div className="space-y-2">

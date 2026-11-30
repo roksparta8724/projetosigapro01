@@ -91,6 +91,7 @@ const PersistentPortalFrameLayout = lazy(() =>
 const MasterAdminPage = lazy(() => import("@/pages/saas/MasterAdminPage").then((module) => ({ default: module.MasterAdminPage })));
 const PlatformStaffCreationPage = lazy(() => import("@/pages/saas/PlatformStaffCreationPage").then((module) => ({ default: module.PlatformStaffCreationPage })));
 const TenantAdminPage = lazy(() => import("@/pages/saas/TenantAdminPage").then((module) => ({ default: module.TenantAdminPage })));
+const ExternalMunicipalCommunicationsPage = lazy(()=>import("@/pages/saas/ExternalMunicipalCommunicationsPage").then(module=>({default:module.ExternalMunicipalCommunicationsPage})));
 const MunicipalCommunicationsPage = lazy(() => import("@/pages/saas/MunicipalCommunicationsPage").then(module=>({default:module.MunicipalCommunicationsPage})));
 const MunicipalItPage = lazy(() => import("@/pages/saas/MunicipalItPage").then(module=>({default:module.MunicipalItPage})));
 const MunicipalStaffCreationPage = lazy(() => import("@/pages/saas/MunicipalStaffCreationPage").then((module) => ({ default: module.MunicipalStaffCreationPage })));
@@ -110,6 +111,7 @@ const ExternalPaymentsPage = lazy(() => import("@/pages/saas/ExternalPaymentsPag
 const ExternalHistoryPage = lazy(() => import("@/pages/saas/ExternalHistoryPage").then((module) => ({ default: module.ExternalHistoryPage })));
 const ExternalMessagesPage = lazy(() => import("@/pages/saas/ExternalMessagesPage").then((module) => ({ default: module.ExternalMessagesPage })));
 const OwnerPortalPage = lazy(() => import("@/pages/saas/OwnerPortalPage").then((module) => ({ default: module.OwnerPortalPage })));
+const MunicipalServicesPage = lazy(()=>import("@/pages/saas/MunicipalServicesPage").then(module=>({default:module.MunicipalServicesPage})));
 const ProtocolarProjetoPage = lazy(() => import("@/pages/saas/ProtocolarProjetoPage").then((module) => ({ default: module.ProtocolarProjetoPage })));
 const ProcessDetailPage = lazy(() => import("@/pages/saas/ProcessDetailPage").then((module) => ({ default: module.ProcessDetailPage })));
 const DocumentAnalysisPage = lazy(() => import("@/pages/saas/DocumentAnalysisPage").then((module) => ({ default: module.DocumentAnalysisPage })));
@@ -388,6 +390,7 @@ const AppRoutes = () => {
             </PermissionRoute>
           }
         />
+        <Route path="/externo/comunicacoes" element={<PermissionRoute permission="submit_processes"><PlanModuleRoute module="Acesso externo"><ExternalMunicipalCommunicationsPage/></PlanModuleRoute></PermissionRoute>}/>
         <Route path="/prefeitura/comunicacoes" element={<PermissionRoute permission="manage_own_profile" allowedRoles={["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"]}><MunicipalCommunicationsPage /></PermissionRoute>} />
         <Route path="/prefeitura/ti/*" element={<PermissionRoute permission="manage_own_profile" allowedRoles={["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"]}><MunicipalItPage /></PermissionRoute>} />
         <Route path="/prefeitura/arrecadacao" element={<PermissionRoute permission="view_collection_settings"><PlanModuleRoute module="Configurações"><CollectionSettingsPage /></PlanModuleRoute></PermissionRoute>} />
@@ -419,6 +422,8 @@ const AppRoutes = () => {
             </PermissionRoute>
           }
         />
+        <Route path="/prefeitura/servicos" element={<PermissionRoute permission="manage_own_profile"><MunicipalServicesPage/></PermissionRoute>}/>
+        <Route path="/externo/servicos" element={<PermissionRoute permission="view_own_processes"><MunicipalServicesPage/></PermissionRoute>}/>
         <Route
           path="/prefeitura/protocolos/novo"
           element={

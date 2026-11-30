@@ -1,4 +1,5 @@
-import { FormEvent, useEffect, useLayoutEffect, useState } from "react";
+import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { retryLoginTransport } from "@/lib/loginTransport";
 import {
   BadgeCheck,
   CheckCircle2,
@@ -73,6 +74,7 @@ export function AcessoPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
 
   // Avoid inheriting the previous process page's scroll offset on login.
   useLayoutEffect(() => {
@@ -84,7 +86,8 @@ export function AcessoPage() {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (submitting) return;
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setError("");
 
@@ -114,18 +117,18 @@ export function AcessoPage() {
         role,
         result.municipalityId ?? null,
         async (method, args) => {
-          const response = await backendClient.rpc(method, args);
+          const response = await retryLoginTransport(async () => await backendClient.rpc(method, args), (r) => r?.error);
           return {
             data: response.data,
             error: response.error ? { message: response.error.message } : null,
           };
         },
         async () => {
-          const response=await backendClient.rpc("municipal_ti_login_context_v1",{m:result.municipalityId??""});
+          const response=await retryLoginTransport(async()=>await backendClient.rpc("municipal_ti_login_context_v1",{m:result.municipalityId??""}),(r)=>r?.error);
           if(response.error)throw Error(response.error.message||"Lotação não confirmada.");
-          const data=response.data as {isTi?:boolean;allowed?:boolean}|null;
+          const data=response.data as {isTi?:boolean;allowed?:boolean;serviceMode?:"fiscal"|"cadastro"|null}|null;
           if(!data||typeof data.isTi!=="boolean"||typeof data.allowed!=="boolean")throw Error("Lotação não confirmada.");
-          return {isTi:data.isTi,allowed:data.allowed};
+          return {isTi:data.isTi,allowed:data.allowed,serviceMode:data.serviceMode};
         },
       );
       if (decision.ok === false) {
@@ -137,6 +140,7 @@ export function AcessoPage() {
     } catch {
       setError("Não foi possível concluir o acesso institucional. Confirme sua conexão e tente novamente.");
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
