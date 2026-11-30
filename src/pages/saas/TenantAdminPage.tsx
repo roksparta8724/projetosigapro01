@@ -196,6 +196,7 @@ function resolveMunicipalRoleFromDepartment(
     return "analista";
   }
 
+  if (/iptu|cadastro imobili|receitas imobili/.test(normalized)) return "setor_intersetorial";
   if (/finance|financa|fazenda|tesour|arrecad|tribut/.test(normalized)) {
     return "financeiro";
   }
@@ -1619,6 +1620,7 @@ export function TenantAdminPage() {
                 description="Lista hierárquica de secretarias, diretorias e unidades. Pesquise, expanda ou recolha cada nível."
                 icon={Network}
               >
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3"><span className="text-xs font-semibold text-muted-foreground">Unidades de atendimento</span>{[{code:"FISC",name:"Fiscalização",unitType:"departamento",description:"Vistorias e fiscalização municipal"},{code:"IPTU",name:"Cadastro Imobiliário / IPTU",unitType:"setor",description:"Inscrições municipais e receitas imobiliárias"}].map(unit=><Button key={unit.code} type="button" size="sm" variant="outline" disabled={orgBusy||departments.some(d=>d.code===unit.code)} onClick={()=>{setEditingDepartmentId(null);setOrgForm({...unit,parentDepartmentId:"",email:"",phone:""});setTimeout(()=>document.getElementById("municipal-org-editor")?.scrollIntoView({behavior:"smooth"}),0);}}>{departments.some(d=>d.code===unit.code)?unit.name+" · cadastrada":"Criar "+unit.name}</Button>)}</div>
                 <MunicipalOrganizationChart
                   departments={activeDepartments}
                   emptyMessage="Nenhuma unidade cadastrada. Crie a primeira estrutura ao lado para disponibilizar o organograma institucional."

@@ -1132,6 +1132,7 @@ export function ProtocolarProjetoPage({
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (!remotePreProtocolNumber&&!isHabiteSeMode&&/numeracao predial/i.test(form.tipo.normalize("NFD").replace(/[\u0300-\u036f]/g,""))){navigate(isCounterProtocol?"/prefeitura/servicos":"/externo/servicos");return;}
     if (remotePreProtocolNumber && !remoteDraftWritable) {
       setStatus("A edição permanece bloqueada enquanto o pré-protocolo não for confirmado como pendente pelo banco. Consulte o acompanhamento do processo.");
       return;
@@ -1529,6 +1530,7 @@ export function ProtocolarProjetoPage({
       }
     >
       <PageShell>
+        {!isHabiteSeMode&&!remotePreProtocolNumber&&<section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground"><div><strong>Numeração predial e certidões administrativas</strong><p className="text-xs text-muted-foreground">Solicitação independente, sem o fluxo de aprovação de projetos.</p></div><Button asChild variant="outline"><Link to={isCounterProtocol?"/prefeitura/servicos":"/externo/servicos"}>Solicitar numeração predial</Link></Button></section>}
         <form className="sig-page-shell space-y-5" onSubmit={handleSubmit}>
           {import.meta.env.VITE_SIGAPRO_NEON_ISOLATED === "true" ? (
             <div role="status" data-qa-protocol-sandbox="true" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm font-semibold leading-6 text-amber-950">

@@ -167,6 +167,7 @@ const navItems = [
       { to: "/prefeitura/protocolos/novo", label: "Novo protocolo", icon: PlusCircle },
     ],
   },
+  { key: "municipal-services", to: "/prefeitura/servicos", label: "Serviços administrativos", icon: FileText, permission: "manage_own_profile" as Permission, essential: true, internalOnly: true, module: undefined as PlanModuleName | undefined },
   { key: "analysis", to: "/prefeitura/analise", label: "Análise", icon: Search, permission: "review_processes" as Permission, module: "Analise tecnica" as PlanModuleName },
   {
     key: "finance",
@@ -206,6 +207,7 @@ const navItems = [
         { to: "/externo/controle", label: "Processos", icon: FileBarChart2 },
         { to: "/externo/protocolar", label: "Novo protocolo", icon: ListChecks },
         { to: "/externo/habite-se", label: "Habite-se", icon: FileText },
+        { to: "/externo/servicos", label: "Numeração predial", icon: FileText },
         { to: "/externo/pagamentos", label: "Pagamentos", icon: Wallet },
         { to: "/externo/historico", label: "Histórico", icon: History },
         { to: "/externo/mensagens", label: "Mensagens", icon: Mail },
@@ -232,6 +234,7 @@ const navItems = [
 const managementNavItems = ["/master", "/master/planos", "/prefeitura", "/prefeitura/organograma", "/prefeitura/arrecadacao", "/configuracoes"];
 
 const operationalNavItems = [
+  "/prefeitura/servicos",
   "/dashboard",
   "/prefeitura/ti",
   "/prefeitura/comunicacoes",
@@ -687,6 +690,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
       if ("internalOnly" in item && item.internalOnly && !isInternalRole(session.role)) return null;
 
       const isExternalProfessional = isExternalProfessionalRole(session.role);
+      if(item.to==="/prefeitura/servicos"&&session.role!=="prefeitura_admin"&&!/protocolo|fiscaliza|cadastro imobili|iptu/i.test(session.department||""))return null;
       if(item.to==="/prefeitura/comunicacoes"&&(!itScope||!["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"].includes(session.role)||activeTiDepartment))return null;
       // Keep municipal administration accessible alongside TI.
       if(activeTiDepartment&&item.to!=="/prefeitura/ti"&&item.to!=="/notificacoes"&&item.to!=="/dashboard")return null;
