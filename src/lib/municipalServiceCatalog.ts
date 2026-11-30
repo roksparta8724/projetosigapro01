@@ -26,7 +26,7 @@ export const municipalServiceCategories: ReadonlyArray<{
   {
     "id": "certidoes_consultas",
     "label": "Certidões e Consultas",
-    "description": "Numeração, uso do solo e consulta prévia",
+    "description": "Uso do solo e consulta prévia",
     "available": true
   },
   {

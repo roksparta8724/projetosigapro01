@@ -165,6 +165,7 @@ const navItems = [
     children: [
       { to: "/prefeitura/protocolos", label: "Visão geral", icon: LayoutDashboard },
       { to: "/prefeitura/protocolos/novo", label: "Novo protocolo", icon: PlusCircle },
+      { to: "/prefeitura/servicos", label: "Numeração predial e serviços", icon: FileText },
     ],
   },
   { key: "municipal-services", to: "/prefeitura/servicos", label: "Serviços administrativos", icon: FileText, permission: "manage_own_profile" as Permission, essential: true, internalOnly: true, module: undefined as PlanModuleName | undefined },
@@ -691,6 +692,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
 
       const isExternalProfessional = isExternalProfessionalRole(session.role);
       if(item.to==="/prefeitura/servicos"&&session.role!=="prefeitura_admin"&&!/protocolo|fiscaliza|cadastro imobili|iptu/i.test(session.department||""))return null;
+      if(item.to==="/prefeitura/servicos"&&session.role!=="prefeitura_admin"&&canAccessMunicipalArea(session,"protocolos")&&can(session,"manage_protocols")&&!(planEntitlements.isDenialConfirmed&&!planEntitlements.canUseModule("Protocolo digital")))return null;
       if(item.to==="/prefeitura/comunicacoes"&&(!itScope||!["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"].includes(session.role)||activeTiDepartment))return null;
       // Keep municipal administration accessible alongside TI.
       if(activeTiDepartment&&item.to!=="/prefeitura/ti"&&item.to!=="/notificacoes"&&item.to!=="/dashboard")return null;
@@ -725,6 +727,8 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
         return null;
       }
       const visibleChildren = (item.children ?? []).filter(
+        (child) => child.to!=="/prefeitura/servicos"||session.role!=="prefeitura_admin"
+      ).filter(
         (child) =>
           !("permission" in child) ||
           !child.permission ||

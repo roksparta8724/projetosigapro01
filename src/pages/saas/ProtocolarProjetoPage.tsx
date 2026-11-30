@@ -53,6 +53,7 @@ import {
   workTypeCatalog,
 } from "@/lib/platform";
 import { externalTabs, getExternalTabByPath } from "@/lib/externalTabs";
+import "@/styles/sigapro-service-navigation.css";
 import { ProtocolTechnicalResponsibility } from "@/components/platform/ProtocolTechnicalResponsibility";
 import { isolateCounterProfessionalDraft, isLicensedProfessionalActivity, shouldAutofillTechnicalLead } from "@/lib/counterProtocolProfessional";
 import { isGuideSettled } from "@/lib/guideOriginal";
@@ -1530,7 +1531,6 @@ export function ProtocolarProjetoPage({
       }
     >
       <PageShell>
-        {!isHabiteSeMode&&!remotePreProtocolNumber&&<section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground"><div><strong>Numeração predial e certidões administrativas</strong><p className="text-xs text-muted-foreground">Solicitação independente, sem o fluxo de aprovação de projetos.</p></div><Button asChild variant="outline"><Link to={isCounterProtocol?"/prefeitura/servicos":"/externo/servicos"}>Solicitar numeração predial</Link></Button></section>}
         <form className="sig-page-shell space-y-5" onSubmit={handleSubmit}>
           {import.meta.env.VITE_SIGAPRO_NEON_ISOLATED === "true" ? (
             <div role="status" data-qa-protocol-sandbox="true" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm font-semibold leading-6 text-amber-950">
@@ -1598,7 +1598,9 @@ export function ProtocolarProjetoPage({
                 const target = externalTabs.find((tab) => tab.value === value);
                 if (target) navigate(target.route);
               }}
-              className="mb-2"
+              className="mb-2 sig-service-navigation"
+              persistInUrl={false}
+              disabled={savingDraft || submitting || hasPendingDocumentUpload}
             />
           ) : null}
 
@@ -1625,7 +1627,7 @@ export function ProtocolarProjetoPage({
           {!isHabiteSeMode ? (
             <SectionCard
               title="1. Serviço municipal"
-              description="Primeiro escolha a categoria e o serviço. O SIGAPRO preserva os checklists, a cobrança e as etapas do tipo selecionado."
+              description="Escolha a categoria do projeto ou acesse a numeração predial, que possui tramitação administrativa independente."
               icon={ClipboardList}
               contentClassName="space-y-5"
             >
@@ -1660,6 +1662,13 @@ export function ProtocolarProjetoPage({
                     </button>
                   );
                 })}
+                {!remotePreProtocolNumber&&<button
+                  type="button"
+                  data-service-category="numeracao_predial"
+                  disabled={serviceSelectionLocked || savingDraft || submitting || hasPendingDocumentUpload}
+                  onClick={()=>navigate(isCounterProtocol?"/prefeitura/servicos?novo=numeracao":"/externo/servicos?novo=numeracao")}
+                  className="sig-predial-service-card flex min-h-[122px] flex-col items-start gap-2 rounded-2xl border border-border bg-card p-4 text-left transition-colors hover:border-sky-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:cursor-not-allowed disabled:opacity-65"
+                ><span className="flex w-full items-center justify-between gap-2"><MapPinned className="h-5 w-5 text-primary"/><span className="sig-predial-service-label">Fluxo próprio</span></span><span className="text-sm font-bold leading-5 text-card-foreground">Numeração predial</span><span className="text-xs leading-5 text-muted-foreground">Requerimento, documentos e conferência cadastral, sem aprovação de projeto.</span></button>}
               </div>
               <div className="grid gap-3 md:grid-cols-2">
                 <div className="space-y-2">
