@@ -57,3 +57,15 @@ describe("SIGAPRO — vigência civil da norma urbanística",()=>{
   expect(selectUrbanRegulation([qa],municipality,qa.zone_code,qa.use_code,"2026-11-09")).toBeNull();
  });
 });
+
+
+describe("SIGAPRO — integridade numérica da transcrição legal",()=>{
+ it("exige correspondência do limite com o número literal e rejeita fragmentos de outros números",()=>{
+  const sql=readFileSync("neon/migrations/20261130_zz_urban_numeric_transcription_consistency_v1.sql","utf8");
+  expect(sql).toContain("replace(btrim(_raw),',','.')::numeric is distinct from (_entry->>'limit')::numeric");
+  expect(sql).toContain("Valor numérico divergente da transcrição conferida.");
+  expect(sql).toContain("Valor transcrito não corresponde a um número completo na fonte.");
+  expect(sql).toContain("public.save_urban_regulation_draft_v1");
+  expect(sql).not.toContain("public.activate_urban_regulation_v");
+ });
+});
