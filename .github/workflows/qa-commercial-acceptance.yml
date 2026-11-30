@@ -84,5 +84,5 @@ jobs:
         run: node --test scripts/qa-commercial-acceptance.test.mjs
       - name: Public outstanding-check report (not an approval)
         run: node scripts/qa-commercial-acceptance.mjs --report
-      - name: Enforce ten reviewed private proofs for the tested SHA
+      - name: Enforce all sixteen reviewed private proofs for the tested SHA
         run: node scripts/qa-commercial-acceptance.mjs --enforce

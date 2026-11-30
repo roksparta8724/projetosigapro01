@@ -29,3 +29,8 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 - Pacote de aceite adicional: lotação IPTU/FISC e contrato correto, proteção da exclusão genérica de anexos, contabilização conjunta de armazenamento, retificação auditada. Migração neon/migrations/20261130_zzzzzzzz_municipal_services_integrated_acceptance_v1.sql.
 - FISC/IPTU existem na Prefeitura de teste, mas sem servidores ativos lotados. Não criar contas ou modificar lotações reais automaticamente.
 - A homologação e produção continuam isoladas. Certidão predial assinada, envio/recebimento real de PDFs e login cronometrado em navegador permanecem critérios de aceite, além das integrações externas acima. Não confundir testes de SQL com percurso autenticado real.
+
+## Pacote operacional posterior
+- Fila com sequenciamento de consultas, falha explícita, pesquisa do número SA completo; visualização de PDF autorizado em nova aba e layout responsivo.
+- Roteamento para unidades habilitadas por lotação atual ou alternável, com retorno justificado à triagem. Não criar lotações reais automaticamente. Migração `neon/migrations/20261130_zzzzzzzzz_service_routing_acceptance_v2.sql`.
+- Gate comercial ampliado para 16 provas: inclui jornada autenticada, TI/memorando, certidão administrativa, gov.br/ICP, legislação e mobile/desempenho. Todas continuam pendentes até evidência revisada no SHA exato.

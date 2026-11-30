@@ -8,6 +8,7 @@ export const REQUIRED=Object.freeze([
   "tenant_isolation","ai_real_plan","pdf_original","bank_settlement",
   "bank_worker_privileges","neon_r2_recovery","master_dashboard",
   "city_dashboard","analyst_dashboard","external_dashboard",
+  "authenticated_browser_journey","ti_memo_signature","administrative_service_certificate","govbr_icp_signature","municipal_legal_activation","mobile_accessibility_performance",
 ]);
 const HASH=/^[0-9a-f]{64}$/,SHA=/^[0-9a-f]{40}$/;
 
@@ -18,7 +19,7 @@ const HASH=/^[0-9a-f]{64}$/,SHA=/^[0-9a-f]{40}$/;
  * SHA of the build actually used for the acceptance tests.
  *
  * This validates provenance/bytes, NOT the technical truth of the evidence.
- * A human reviewer must still inspect the 10 test results.
+ * A human reviewer must still inspect all required test results.
  */
 export function acceptance(manifest,sha,readArtifact){
   const failures=[];

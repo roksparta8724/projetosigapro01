@@ -11,9 +11,9 @@ const approved=()=>REQUIRED.map(id=>({id,status:"approved",sha,reviewer:"Analist
 const check=(items,read=()=>body,releaseSha=sha)=>
   acceptance({version:1,environment:"qa",releaseSha,checks:items},sha,read);
 
-test("current project must not pass without ten real approval proofs",()=>{
+test("current project must not pass without all sixteen real approval proofs",()=>{
   const result=check(REQUIRED.map(id=>({id,status:"pending"})));
-  assert.equal(result.ready,false);assert.equal(result.required,10);
+  assert.equal(result.ready,false);assert.equal(result.required,16);
   assert.ok(result.failures.includes("NOT_APPROVED:bank_settlement"));
   assert.ok(result.failures.includes("NOT_APPROVED:neon_r2_recovery"));
 });
@@ -57,3 +57,5 @@ test("enforce NEVER reads a tracked checklist as proof or infers a mutable CI SH
   assert.equal(publicReport.sha,sha);
   assert.match(publicReport.manifestPath,/docs\/QA_COMMERCIAL_ACCEPTANCE\.json$/);
 });
+
+test("new administrative, signature and browser gates cannot be omitted",()=>{for(const id of ["authenticated_browser_journey","ti_memo_signature","administrative_service_certificate","govbr_icp_signature","municipal_legal_activation","mobile_accessibility_performance"]){const result=check(approved().filter(x=>x.id!==id));assert.equal(result.ready,false);assert.ok(result.failures.includes("MISSING:"+id));}});
