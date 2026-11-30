@@ -4,3 +4,4 @@ describe("Comunicação institucional",()=>{
  it("usa organograma municipal e preserva snapshot",()=>{const sql=readFileSync("neon/migrations/20261130_zzzz_communication_institutional_password_v1.sql","utf8");expect(sql).toContain("WITH RECURSIVE person");expect(sql).toContain("d.municipality_id=m");expect(sql).toContain("signerContext");expect(sql).toContain("recipient_context");});
  it("a interface não chama diretamente doc_sign",()=>{const ui=readFileSync("src/pages/saas/MunicipalTiAdministration.tsx","utf8");expect(ui).not.toContain('rpc("doc_sign"');expect(ui).toContain("signMunicipalCommunication(m,doc.id,credential)");expect(ui).toContain('type="password"');expect(ui).toContain("folder:\"comunicacoes\",search");});
 });
+ it("preserva a seleção do servidor ao refinar a pesquisa",()=>{const ui=readFileSync("src/pages/saas/MunicipalTiAdministration.tsx","utf8");expect(ui).toContain("setSelectedPerson(r)");expect(ui).toContain("personCard(selectedPerson");});
