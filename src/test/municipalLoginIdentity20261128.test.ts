@@ -8,6 +8,7 @@ describe("Login municipal: isolamento de identidade",()=>{
  expect(code).toContain("if (mismatchedSubject) throw new Error");
  expect(code).toContain("normalizeEmail(data.user.email) !== normalized");
  const manual=code.split("signIn: async (email, password) => {")[1];
+ expect(manual).toContain("isNeonBackend && hadPreviousIdentity");
  expect(manual.indexOf("await backendClient.auth.signOut()")).toBeLessThan(manual.indexOf("await backendClient.auth.signInWithPassword"));
  });
  it("administrador não depende de delegação de suporte",async()=>{

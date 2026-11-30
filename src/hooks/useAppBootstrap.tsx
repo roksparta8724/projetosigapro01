@@ -1,4 +1,5 @@
 import { authEmailErrorMessage } from "@/lib/authEmailError";
+import { retryLoginTransport, safeLoginError, isTransientLoginTransport } from "@/lib/loginTransport";
 /* eslint-disable react-refresh/only-export-components */
 /* eslint-disable react-hooks/exhaustive-deps */
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -418,7 +419,9 @@ async function loadProfileByUserId(userId: string): Promise<AppBootstrapProfile 
         await new Promise((resolve) => window.setTimeout(resolve, delayMs));
       }
 
-      const contextResult = await backendClient.rpc("get_current_profile_context");
+      let contextResult;
+      try { contextResult = await backendClient.rpc("get_current_profile_context"); }
+      catch (error) { if (!isTransientLoginTransport(error)) throw error; lastProfileError = error; continue; }
       if (contextResult.error) {
         lastProfileError = contextResult.error;
         continue;
@@ -453,6 +456,7 @@ async function loadProfileByUserId(userId: string): Promise<AppBootstrapProfile 
     }
 
     if (mismatchedSubject) throw new Error("A sessão anterior não corresponde à conta atual. Entre novamente para confirmar a identidade.");
+    if (isTransientLoginTransport(lastProfileError)) throw new Error(safeLoginError(lastProfileError));
     console.warn("[Bootstrap][Profile] Neon Auth sem profile ativo após tentativas de resolução", {
       userId,
       error: lastProfileError,
@@ -1075,6 +1079,7 @@ export function AppBootstrapProvider({ children }: { children: React.ReactNode }
         }
         if (manualSignInRef.current || explicitSignOutRef.current) return { ok: false, message: "O encerramento da sessão anterior ainda está em andamento." };
         const normalized = normalizeEmail(email);
+        const hadPreviousIdentity = Boolean(lastAuthUserIdRef.current || lastStableRef.current.authUserId || hasNeonBrowserSessionMarker());
         // Reuse only the municipality already resolved for THIS hostname on
         // the public login screen. A fresh auth profile and the backend
         // has_tenant_access check still validate that it belongs to this user.
@@ -1111,15 +1116,21 @@ export function AppBootstrapProvider({ children }: { children: React.ReactNode }
           // Manual sign-in is an explicit identity boundary, unlike F5 or a department switch.
           // End any previous Neon session before authenticating another account.
           clearIdentity();
-          if (isNeonBackend) {
+          if (isNeonBackend && hadPreviousIdentity) {
             try { await backendClient.auth.signOut(); } catch { /* Subject validation below remains mandatory. */ }
           }
           if (!isCurrentSignIn()) return { ok: false, message: "A autenticação foi interrompida." };
 
-          let signInResult = await backendClient.auth.signInWithPassword({
-            email: normalized,
-            password,
-          });
+          // On a clean login, do not create an unnecessary logout request.
+          // A retry is sequential and only for a settled transport cancellation.
+          const authenticate = () => retryLoginTransport(
+            async () => {
+              if (!isCurrentSignIn()) throw new Error("A autenticação foi interrompida.");
+              return await backendClient.auth.signInWithPassword({ email: normalized, password });
+            },
+            (result) => result?.error,
+          );
+          let signInResult = await authenticate();
 
           if (
             signInResult.error &&
@@ -1134,20 +1145,14 @@ export function AppBootstrapProvider({ children }: { children: React.ReactNode }
             } catch {
               // A autenticação seguinte continua sendo a fonte de verdade.
             }
-            signInResult = await backendClient.auth.signInWithPassword({
-              email: normalized,
-              password,
-            });
+            signInResult = await authenticate();
           }
 
           if (!isCurrentSignIn()) return { ok: false, message: "A autenticação foi interrompida." };
           const { data, error: signInError } = signInResult;
           if (signInError || !data.user) {
             const rawMessage = signInError?.message || "Falha ao autenticar.";
-            const translatedMessage = /invalid email or password/i.test(rawMessage)
-              ? "E-mail ou senha incorretos."
-              : rawMessage;
-            return { ok: false, message: translatedMessage };
+            return { ok: false, message: safeLoginError(rawMessage) };
           }
 
           if (isNeonBackend && normalizeEmail(data.user.email) !== normalized) {
@@ -1243,7 +1248,7 @@ export function AppBootstrapProvider({ children }: { children: React.ReactNode }
 
           return { ok: true, role: mappedRole, municipalityId: nextProfile?.municipalityId ?? null };
         } catch (err) {
-          const message = err instanceof Error ? err.message : "Falha ao autenticar.";
+          const message = safeLoginError(err);
           if (!isCurrentSignIn()) return { ok: false, message: "A autenticação foi interrompida." };
           try {
             if (isNeonBackend) {
