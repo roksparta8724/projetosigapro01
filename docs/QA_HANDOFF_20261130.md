@@ -57,3 +57,7 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 - Contrato compartilhado de contraste, foco de teclado, estados selecionados e ações móveis para serviços municipais, TI e comunicações. Testes numéricos WCAG de pares fixos e verificações de integração no gate de homologação; não equivalem a inspeção visual em navegador.
 - Checklist exibe a fonte histórica quando o banco a devolve; troca de aba não descarta seleção; datas inválidas tratadas na folha institucional.
 - Preflight de catálogo em docs/municipal-release-schema-preflight.sql, sem dados pessoais nem mutações. A consulta anterior confirmou 10 tabelas com RLS e 5 RPCs protegidas em QA, contra 3 tabelas e 2 RPCs em produção. A v4 não foi aplicada. Não mesclar PR #168 até validação e aplicação das migrações.
+
+## Aceite SQL real e proteção de produção
+- Migração v4 aplicada com sucesso no Neon QA; preflight 26/26. Ensaio transacional com cinco perfis fictícios: idempotência, bloqueio de protocolo sem PDF, autorização de anexos, protocolo oficial, snapshot após alteração normativa, fiscalização, cadastro, retorno, conclusão e seis eventos de auditoria. Dados de teste revertidos, zero resíduos de perfis, requerimentos e política. Não houve upload real ao R2 nem assinatura de certidão.
+- Preview cbad863 READY. Produção permanece anterior: snapshot recusado por branch não raiz, cópia de segurança recusada por limite de branches. Janela de recuperação do projeto: 21600 segundos; nenhum snapshot listado. Sem alteração de produção nesta rodada.
