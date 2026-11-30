@@ -218,6 +218,7 @@ export default async function handler(req: Req, res: Res) {
       return;
     }
 
+    if (/\/(?:communication-pdfs|service-pdfs)\//i.test(objectKey)) { json(res,409,{error:"PDF institucional preservado; exclusão direta não permitida."});return; }
     const municipalityId = extractMunicipalityId(objectKey);
     if (objectKey.includes("/dam-originals/") ||
         /^municipalities\/[a-f0-9-]{36}\/analysis-signed-fiches\//i.test(objectKey)) {

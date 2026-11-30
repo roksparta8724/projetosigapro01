@@ -80,7 +80,7 @@ import { formatDisplayText, humanizeRoleLabel } from "@/lib/displayText";
 import { formatInstitutionPhone, hasInstitutionEmail, shouldRepeatInstitutionLocality } from "@/lib/institutionFooterPresentation";
 import { resolveTopbarProcessDestination } from "@/lib/topbarProcessDestination";
 import { buildProcessPath, can, canAccessMunicipalArea,
-  getSessionLandingPath, isMunicipalTiDepartmentLabel, desktopThemePresets, getVisibleProcessesByScope, isExternalProfessionalRole, isInternalRole, mobileThemePresets, parseMarker, roleLabels, type Permission } from "@/lib/platform";
+  getSessionLandingPath, isMunicipalTiDepartmentLabel, municipalAdministrativeServiceDepartment, desktopThemePresets, getVisibleProcessesByScope, isExternalProfessionalRole, isInternalRole, mobileThemePresets, parseMarker, roleLabels, type Permission } from "@/lib/platform";
 import type { PlanModuleName } from "@/lib/planEntitlements";
 import { AppSidebar, type AppSidebarItem } from "@/components/platform/AppSidebar";
 import { MUNICIPAL_ADMIN_SECTIONS } from "@/lib/municipalAdminNavigation";
@@ -678,6 +678,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
 
   const itScope=session.municipalityId??session.tenantId??"";
   const activeTiDepartment=isInternalRole(session.role)&&session.role!=="prefeitura_admin"&&isMunicipalTiDepartmentLabel(session.department);
+  const serviceDepartment=session.role!=="prefeitura_admin"&&isInternalRole(session.role)?municipalAdministrativeServiceDepartment(session.department):null;
   const itIdentity=String(session.id)+":"+itScope+":"+session.role+":"+(session.department??"");
   const [itPermission,setItPermission]=useState<{key:string;allowed:boolean}>({key:"",allowed:false});
   useEffect(()=>{
@@ -691,7 +692,8 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
       if ("internalOnly" in item && item.internalOnly && !isInternalRole(session.role)) return null;
 
       const isExternalProfessional = isExternalProfessionalRole(session.role);
-      if(item.to==="/prefeitura/servicos"&&session.role!=="prefeitura_admin"&&!/protocolo|fiscaliza|cadastro imobili|iptu/i.test(session.department||""))return null;
+      if(item.to==="/prefeitura/servicos"&&session.role!=="prefeitura_admin"&&!serviceDepartment&&!/protocolo/i.test(session.department||""))return null;
+      if(item.to==="/prefeitura/servicos"&&serviceDepartment&&planEntitlements.isDenialConfirmed&&!planEntitlements.canUseModule(serviceDepartment==="fiscal"?"Analise tecnica":"Financeiro"))return null;
       if(item.to==="/prefeitura/servicos"&&session.role!=="prefeitura_admin"&&canAccessMunicipalArea(session,"protocolos")&&can(session,"manage_protocols")&&!(planEntitlements.isDenialConfirmed&&!planEntitlements.canUseModule("Protocolo digital")))return null;
       if(item.to==="/prefeitura/comunicacoes"&&(!itScope||!["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"].includes(session.role)||activeTiDepartment))return null;
       // Keep municipal administration accessible alongside TI.
@@ -742,6 +744,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
   const visibleNavItemsResolved = visibleNavItems.flatMap<AppSidebarItem>((item) => {
     if(activeTiDepartment&&item.to==="/dashboard")return [];
+    if(item.to==="/prefeitura/servicos"&&serviceDepartment)return [{...item,label:serviceDepartment==="fiscal"?"Fiscalização":"Cadastro Imobiliário / IPTU"}];
     if(session.role==="prefeitura_admin"&&item.to==="/prefeitura/organograma")return [];
     if(session.role==="prefeitura_admin"&&item.to==="/prefeitura")return [{...item,label:"Administração municipal",children:MUNICIPAL_ADMIN_SECTIONS.map(section=>({to:section.to,label:section.label,icon:section.value==="usuarios"?UserRound:section.value==="organograma"?Network:section.value==="historico"?History:section.value==="fila"?ListChecks:LayoutDashboard}))}];
     if ((session.role === "master_admin" || session.role === "master_ops") && item.to === "/master") {
@@ -1088,8 +1091,8 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     };
   }, [loading, session.id, location.pathname, activeInstitutionId, inverseMainTheme]);
 
-  const processShortcutPath = activeTiDepartment ? "/prefeitura/ti/memorandos" : resolveTopbarProcessDestination(session.role);
-  const processShortcutLabel = activeTiDepartment ? "Memorandos e comunicações" : "Processos";
+  const processShortcutPath = activeTiDepartment ? "/prefeitura/ti/memorandos" : serviceDepartment?"/prefeitura/servicos":resolveTopbarProcessDestination(session.role);
+  const processShortcutLabel = activeTiDepartment ? "Memorandos e comunicações" : serviceDepartment?"Serviços da unidade":"Processos";
 
   const resetMarkerEditor = () => {
     setEditingMarkerId(null);

@@ -38,7 +38,7 @@ export async function verifyLoginLandingAccess(
   role: string | null,
   municipalityId: string | null,
   rpc: LoginAccessRpc,
-  resolveMunicipalContext?: () => Promise<{ isTi: boolean; allowed: boolean }>,
+  resolveMunicipalContext?: () => Promise<{ isTi: boolean; allowed: boolean; serviceMode?: "fiscal"|"cadastro"|null }>,
 ): Promise<LoginLandingDecision> {
   let path = getRoleLandingPath(role);
   if (role === "master_admin" || role === "master_ops") return { ok: true, path };
@@ -60,6 +60,9 @@ export async function verifyLoginLandingAccess(
         if (!context.allowed) return {ok:false,message:"O acesso ao TI ainda não foi liberado pelo administrador da Prefeitura."};
         path="/prefeitura/ti";
         module="Configurações";
+      } else if(context.serviceMode==="fiscal"||context.serviceMode==="cadastro") {
+        path="/prefeitura/servicos";
+        module=context.serviceMode==="fiscal"?"Analise tecnica":"Financeiro";
       }
     }
 
@@ -92,6 +95,7 @@ export async function preloadLoginLanding(path: string): Promise<void> {
     case "/master": await import("@/pages/saas/MasterAdminPage"); return;
     case "/prefeitura": await import("@/pages/saas/TenantAdminPage"); return;
     case "/prefeitura/ti": await import("@/pages/saas/MunicipalItPage"); return;
+    case "/prefeitura/servicos": await import("@/pages/saas/MunicipalServicesPage"); return;
     case "/prefeitura/analise": await import("@/pages/saas/AnalystDeskPage"); return;
     case "/prefeitura/financeiro": await import("@/pages/saas/FinanceDeskPage"); return;
     case "/prefeitura/protocolos": await import("@/pages/saas/ProtocolDeskPage"); return;

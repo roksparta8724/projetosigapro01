@@ -2738,12 +2738,18 @@ export function isMunicipalTiDepartmentLabel(value:string|null|undefined){
     return /^(?:ti(?: (?:sis|inf|ace|seg|sd))?(?: |$)|tecnologia da informacao$|sistemas e suporte$|infraestrutura e redes$|seguranca da informacao$|administracao de usuarios e permissoes$|gestao de usuarios e permissoes$|central de atendimento tecnico$)/.test(name);
   });
 }
+export function municipalAdministrativeServiceDepartment(value:string|null|undefined):"fiscal"|"cadastro"|null {
+ const normalized=normalizeDepartmentAccessLabel(value);
+ if(/\biptu\b|\bcadastro imobiliario\b|\breceitas imobiliarias\b/.test(normalized))return "cadastro";
+ if(/^(fisc|fisc fiscalizacao|fiscalizacao)$/.test(normalized)||String(value??"").split(/\s*\/\s*|\s*>\s*/).some(part=>/^(fisc|fisc fiscalizacao|fiscalizacao)$/.test(normalizeDepartmentAccessLabel(part))))return "fiscal";
+ return null;
+}
 export type MunicipalOperationalArea = "protocolos" | "analise" | "financeiro";
 
 export function resolveSessionOperationalArea(
   session: Pick<SessionUser, "role" | "department" | "title">,
 ): MunicipalOperationalArea | "" {
-  if(isMunicipalTiDepartmentLabel(session.department))return "";
+  if(isMunicipalTiDepartmentLabel(session.department)||municipalAdministrativeServiceDepartment(session.department)==="cadastro")return "";
   const explicitDepartment = resolveDepartmentAccessBucket(session.department || "");
   if (
     explicitDepartment === "protocolos" ||
@@ -2806,6 +2812,7 @@ export function getRoleLandingPath(role: UserRole | string | null | undefined) {
 
 export function getSessionLandingPath(session: SessionUser) {
   if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)&&isMunicipalTiDepartmentLabel(session.department))return "/prefeitura/ti";
+  if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)&&municipalAdministrativeServiceDepartment(session.department))return "/prefeitura/servicos";
   if (isInternalRole(session.role) && session.role !== "prefeitura_admin") {
     const area = resolveSessionOperationalArea(session);
     const required = area === "protocolos" ? "manage_protocols" : area === "analise" ? "review_processes" : area === "financeiro" ? "manage_financial" : null;

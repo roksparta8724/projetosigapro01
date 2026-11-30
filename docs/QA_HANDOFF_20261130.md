@@ -21,3 +21,11 @@ Branch: `fix/homologacao-geral-sei-dashboard-bank-20261113`. Produção preserva
 | Navegador | Sessões autenticadas e percurso completo em perfis distintos, desktop/mobile |
 
 Não há aprovação comercial integral. A próxima auditoria deve verificar o HEAD e o deployment READY correspondente, os logs do gate e as evidências acima, sem repetir ensaios já aprovados ou fabricar aceite.
+
+## Novos módulos (30/11/2026)
+- Comunicações: folha institucional compartilhada, busca de autor/destino, organograma, assinatura com reautenticação, conversas internas e externas vinculadas, PDFs privados. Ensaios de autorização SQL aprovados; não equivale à assinatura real com senha ou transferência R2.
+- Serviços administrativos: numeração predial independente, Protocolo → Fiscalização → Cadastro/IPTU → retorno e conclusão. 12 verificações SQL reversíveis na migração original; não houve emissão de certidão assinada.
+- Navegação integrada publicada em QA (commit ab90587, deployment dpl_AJPHgqzx5mcqLSWuTrsf3WoASq9A READY).
+- Pacote de aceite adicional: lotação IPTU/FISC e contrato correto, proteção da exclusão genérica de anexos, contabilização conjunta de armazenamento, retificação auditada. Migração neon/migrations/20261130_zzzzzzzz_municipal_services_integrated_acceptance_v1.sql.
+- FISC/IPTU existem na Prefeitura de teste, mas sem servidores ativos lotados. Não criar contas ou modificar lotações reais automaticamente.
+- A homologação e produção continuam isoladas. Certidão predial assinada, envio/recebimento real de PDFs e login cronometrado em navegador permanecem critérios de aceite, além das integrações externas acima. Não confundir testes de SQL com percurso autenticado real.
