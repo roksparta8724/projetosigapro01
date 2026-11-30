@@ -59,20 +59,20 @@ export async function identifyExactSource(client,bucket,row) {
   const result=await listScopedCandidates(client,bucket,row);
   if(result.status!=="SCANNED")return {status:result.status};
   const expected=expectedDamKey(row);
+  let uncertain=false;
   for(const item of result.items.slice(0,45)){
     if(item.Key===expected)continue;
     try{
       const head=await client.send(new HeadObjectCommand({Bucket:bucket,Key:item.Key}));
-      const storedSha=String(head.Metadata?.sha256||"").toLowerCase();
+      // Metadata is only advisory; the immutable SHA of the actual bytes is authoritative.
       const contentLength=Number(head.ContentLength||0);
-      if(contentLength<6||contentLength>MAX_BYTES||
-         (storedSha&&storedSha!==row.original_pdf_sha256))continue;
+      if(!Number.isSafeInteger(contentLength)||contentLength<6||contentLength>MAX_BYTES){uncertain=true;continue;}
       const result=await client.send(new GetObjectCommand({Bucket:bucket,Key:item.Key}));
       if(!await verifyPdfStream(result.Body,row.original_pdf_sha256))continue;
       return {status:"EXACT_SHA_SOURCE_FOUND",sourceKey:item.Key,size:contentLength};
-    }catch{/* A candidate is not evidence until all exact bytes pass SHA. */}
+    }catch{uncertain=true;/* Access failures must not be reported as an exhaustive search. */}
   }
-  if(result.items.length>45)return {status:"SCAN_UNCERTAIN"};
+  if(uncertain||result.items.length>45)return {status:"SCAN_UNCERTAIN"};
   return {status:"EXACT_SHA_SOURCE_NOT_FOUND"};
 }
 
@@ -127,16 +127,21 @@ export async function searchAndRestoreQaOriginal(env=process.env) {
       secretAccessKey:String(env.R2_SECRET_ACCESS_KEY)}});
   try{
     // Verify canonical first; a present but corrupt original is NEVER overwritten.
+    let canonicalCorrupt=false;
     try{
       const resp=await client.send(new GetObjectCommand({Bucket:bucket,Key:canonical}));
-      return await verifyPdfStream(resp.Body,row.original_pdf_sha256)
-        ?"ALREADY_PRESENT_VERIFIED":"INTEGRITY_MISMATCH";
+      if(await verifyPdfStream(resp.Body,row.original_pdf_sha256))return "ALREADY_PRESENT_VERIFIED";
+      canonicalCorrupt=true;
     }catch(e){
       if(e?.$metadata?.httpStatusCode!==404 &&
         !["NotFound","NoSuchKey"].includes(String(e?.name||"")))
         return "NOT_VERIFIED_CANONICAL_ACCESS";
     }
     const found=await identifyExactSource(client,bucket,row);
+    // Even if an exact backup exists, never overwrite a present corrupt original.
+    if(canonicalCorrupt)return found.status==="EXACT_SHA_SOURCE_FOUND"
+      ?"CORRUPT_CANONICAL_EXACT_BACKUP_FOUND_READONLY"
+      :found.status==="EXACT_SHA_SOURCE_NOT_FOUND"?"INTEGRITY_MISMATCH":"CORRUPT_CANONICAL_SCAN_UNCERTAIN";
     if(found.status!=="EXACT_SHA_SOURCE_FOUND")return found.status;
     if(!qaRecoveryWriteAuthorized(env))return "EXACT_SHA_SOURCE_FOUND_READONLY";
     // Source is a fully hashed byte-for-byte copy in the SAME municipality.
@@ -169,6 +174,6 @@ export async function searchAndRestoreQaOriginal(env=process.env) {
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const result=await searchAndRestoreQaOriginal();
   console.log("SIGAPRO_QA_DAM_EXACT_SHA_RECOVERY "+result);
-  if(result==="INTEGRITY_MISMATCH"||result==="RESTORE_WRITE_FAILED")
+  if(result==="INTEGRITY_MISMATCH"||result==="RESTORE_WRITE_FAILED"||result.startsWith("CORRUPT_CANONICAL_"))
     process.exitCode=2;
 }

@@ -83,3 +83,20 @@ test("recovery is read-only until a dedicated QA bucket is explicitly authorized
  assert.equal(qaRecoveryWriteAuthorized({...authorized,VERCEL_ENV:"production"}),false);
  assert.equal(qaRecoveryWriteAuthorized({...authorized,SIGAPRO_QA_R2_RECOVERY_BUCKET:"sigapro-qa-other"}),false);
 });
+
+test("unreadable candidates are not reported as an exhaustive missing backup",async()=>{
+ const client={send:async cmd=>{
+  if(cmd.constructor.name==="ListObjectsV2Command")return {Contents:[{Key:alternate,Size:bytes.length}],IsTruncated:false};
+  throw Object.assign(Error("Access denied"),{name:"AccessDenied"});
+ }};
+ assert.equal((await identifyExactSource(client,"qa-docs",row)).status,"SCAN_UNCERTAIN");
+});
+test("stale object metadata cannot hide an exact SHA match",async()=>{
+ const client={send:async cmd=>{
+  if(cmd.constructor.name==="ListObjectsV2Command")return {Contents:[{Key:alternate,Size:bytes.length}],IsTruncated:false};
+  if(cmd.constructor.name==="HeadObjectCommand")return {ContentLength:bytes.length,Metadata:{sha256:"0".repeat(64)}};
+  if(cmd.constructor.name==="GetObjectCommand")return {Body:Readable.from([bytes])};
+  throw Error("unexpected");
+ }};
+ assert.equal((await identifyExactSource(client,"qa-docs",row)).status,"EXACT_SHA_SOURCE_FOUND");
+});
