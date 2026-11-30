@@ -7,3 +7,5 @@
 .dark .sig-predial-service-label{background:#183c32;color:#d5f5e7}
 @media(min-width:1500px){.sig-service-navigation>div{grid-template-columns:repeat(8,minmax(0,1fr))}}
 @media(max-width:800px){.sig-service-navigation>div{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.sig-service-navigation .sig-nav-item:focus-visible{outline:2px solid #17648a;outline-offset:2px}.dark .sig-service-navigation .sig-nav-item:focus-visible{outline-color:#93d9ff}.sig-service-navigation .sig-nav-item svg{flex-shrink:0}.sig-service-navigation .sig-nav-item>*{min-width:0}.sig-service-navigation .sig-nav-item[aria-current=page] :is(svg,span,strong,small){color:inherit!important}.sig-service-navigation .sig-nav-item[aria-current=page] svg{stroke:currentColor!important}@media(max-width:380px){.sig-service-navigation>div{grid-template-columns:1fr}}

@@ -52,3 +52,8 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 
 ## Validação local de PDFs e isolamento das comunicações
 - Conferência de marcadores PDF antes de iniciar gravação/envio em lote. Retentativa só remove arquivo local após confirmação do servidor, inclusive duplicatas. Anexos de expediente isolados por município/documento e protegidos contra ações concorrentes. Novos testes adicionados ao gate existente.
+
+## Revisão de contraste e preflight de publicação (30/11)
+- Contrato compartilhado de contraste, foco de teclado, estados selecionados e ações móveis para serviços municipais, TI e comunicações. Testes numéricos WCAG de pares fixos e verificações de integração no gate de homologação; não equivalem a inspeção visual em navegador.
+- Checklist exibe a fonte histórica quando o banco a devolve; troca de aba não descarta seleção; datas inválidas tratadas na folha institucional.
+- Preflight de catálogo em docs/municipal-release-schema-preflight.sql, sem dados pessoais nem mutações. A consulta anterior confirmou 10 tabelas com RLS e 5 RPCs protegidas em QA, contra 3 tabelas e 2 RPCs em produção. A v4 não foi aplicada. Não mesclar PR #168 até validação e aplicação das migrações.

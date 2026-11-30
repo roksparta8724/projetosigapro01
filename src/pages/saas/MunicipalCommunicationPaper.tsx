@@ -7,7 +7,7 @@ type Props={municipalityId:string;municipalityName?:string;kind:string;number?:n
 const labels:Record<string,string>={memorando:"Memorando",oficio:"Ofício",despacho:"Despacho"};
 export function officialMunicipalityName(value?:string){const name=value?.trim()||"";return !name?"Prefeitura Municipal":/prefeitura/i.test(name)?name:"Prefeitura Municipal de "+name;}
 export function communicationTemplate(kind:string){return kind==="despacho"?"Encaminho o presente despacho para análise e providências cabíveis.\n\n":kind==="oficio"?"Cumprimentando cordialmente, encaminho o presente ofício para ciência e providências cabíveis.\n\n":"Encaminho o presente memorando para ciência e providências cabíveis.\n\n";}
-const dateLabel=(date?:string)=>date?new Date(date).toLocaleDateString("pt-BR",{day:"2-digit",month:"long",year:"numeric",timeZone:"America/Sao_Paulo"}):"Na data da assinatura eletrônica";
+const dateLabel=(date?:string)=>!date?"Na data da assinatura eletrônica":Number.isFinite(Date.parse(date))?new Date(date).toLocaleDateString("pt-BR",{day:"2-digit",month:"long",year:"numeric",timeZone:"America/Sao_Paulo"}):"Data não disponível";
 function Person({person,fallback}:{person?:Identity|null;fallback:string}){return <><strong>{person?.full_name||person?.name||fallback}</strong>{person?.title&&<span>{person.title}</span>}{person?.organogram&&<small>{person.organogram}</small>}</>;}
 export function MunicipalCommunicationPaper({municipalityId,municipalityName,kind,number,createdAt,signedAt,subject,body="",author,signer,recipient,recipientName,process,onBodyChange,onInsertTemplate,disabled,children,printId}:Props){
  const {headerBranding}=useInstitutionBranding(municipalityId);
@@ -16,7 +16,7 @@ export function MunicipalCommunicationPaper({municipalityId,municipalityName,kin
  const logo=headerBranding.logoUrl||headerBranding.fallbackLogoUrl||"";
  const name=officialMunicipalityName(author?.municipality||municipalityName);
  const title=labels[kind]||"Comunicação oficial";
- const documentNumber=number!=null?String(number).padStart(6,"0")+"/"+(createdAt?new Date(createdAt).getFullYear():""):"Numeração automática ao salvar";
+ const documentNumber=number!=null?String(number).padStart(6,"0")+"/"+(createdAt&&Number.isFinite(Date.parse(createdAt))?new Intl.DateTimeFormat("pt-BR",{year:"numeric",timeZone:"America/Sao_Paulo"}).format(new Date(createdAt)):"—"):"Numeração automática ao salvar";
  const editing=Boolean(onBodyChange)&&!preview;
  useLayoutEffect(()=>{if(area.current){area.current.style.height="auto";area.current.style.height=Math.max(240,area.current.scrollHeight)+"px";}},[body,editing]);
  return <div className="mc-paper-workspace">
