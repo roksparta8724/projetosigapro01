@@ -64,3 +64,82 @@
 }
 
 :is(.ms-hero,.mc-institution)>button[data-ui=button][data-button-variant=default] :is(svg,span,strong,small){color:#12334c!important}
+
+/* The institutional inverse layout is independent of root shadcn tokens.
+   Resolve the entire local surface palette, not only the text color. */
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ms-shell,.mc-shell,.ti-workspace,.ti-admin-workspace,.mc-dialog),
+body:has([data-layout-mode="inverse-main"]) .mc-dialog {
+ color-scheme:dark;
+ --background:212 49% 12%;--foreground:210 40% 96%;
+ --card:211 39% 17%;--card-foreground:210 40% 96%;
+ --popover:211 39% 17%;--popover-foreground:210 40% 96%;
+ --muted:211 35% 22%;--muted-foreground:211 29% 80%;
+ --accent:210 36% 25%;--accent-foreground:210 40% 96%;
+ --secondary:211 35% 22%;--secondary-foreground:210 40% 96%;
+ --border:211 24% 36%;--input:211 24% 47%;--ring:200 100% 79%;
+ --municipal-surface:#1a2c40;--municipal-ink:#edf4fb;
+ --municipal-secondary:#bfcfe0;--municipal-raised:#23394e;
+ --municipal-line:#526b82;--municipal-accent:#a1ddf5;
+ --municipal-selected-bg:#145477;--municipal-selected-ink:#ffffff;
+ --municipal-control-line:#879eb3;--municipal-focus:#93d9ff;
+ --municipal-alert-bg:#553b10;--municipal-alert-ink:#ffecb2;
+}
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ms-shell,.mc-shell,.ti-workspace,.ti-admin-workspace,.mc-dialog) :is(.ms-card,.ms-draft-documents,.mc-card,.mc-doc,.ti-panel,.ti-kpi,.ti-memorandum,.ti-tabs,.mc-paper-workspace){
+ background:var(--municipal-surface)!important;color:var(--municipal-ink)!important;border-color:var(--municipal-line)!important;
+}
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ms-shell,.mc-shell,.ti-workspace,.ti-admin-workspace) :is(.ms-row,.ms-file,.ms-doc-row,.ms-option,.ms-selected,.mc-list-row,.mc-person,.mc-message,.mc-process-link,.mc-picker-toggle,.ti-shortcut,.ti-org-node,.ti-flow span,.ti-table th,.ti-empty){
+ background:var(--municipal-raised)!important;color:var(--municipal-ink)!important;border-color:var(--municipal-line)!important;
+}
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ms-shell,.mc-shell,.ti-workspace,.ti-admin-workspace) :is(.ms-card,.mc-card,.ti-panel,.ti-kpi) :is(h2,h3,h4,strong,label,dt,dd):not(.mc-paper *):not(button *):not(.ti-org-root *):not(.ti-alert *):not(.ti-success *):not(.ti-signature *){
+ color:var(--municipal-ink)!important;-webkit-text-fill-color:currentColor;
+}
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ms-shell,.mc-shell,.ti-workspace,.ti-admin-workspace) :is(.ms-card p,.ms-card small,.mc-subtle,.mc-kicker,.mc-file small,.ti-panel small,.ti-empty):not(.mc-paper *):not(button *):not(.ti-alert *):not(.ti-success *):not(.ti-signature *):not(.ti-org-root *){
+ color:var(--municipal-secondary)!important;-webkit-text-fill-color:currentColor;
+}
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ms-shell,.mc-shell,.ti-workspace,.ti-admin-workspace,.mc-dialog) :is(input:not([type=file]):not([type=checkbox]):not([type=radio]),select,textarea):not(.mc-paper-input){
+ background:#102235!important;color:#edf4fb!important;-webkit-text-fill-color:currentColor;border-color:#879eb3!important;
+}
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ms-shell,.mc-shell,.ti-workspace,.ti-admin-workspace,.mc-dialog) :is(input,textarea)::placeholder{color:#bfcfe0!important;-webkit-text-fill-color:#bfcfe0;opacity:1}
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ms-attach-control,.mc-picker-toggle){background:#23394e!important;color:#edf4fb!important;border-color:#879eb3!important}
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ms-attach-control,.mc-picker-toggle) :is(span,svg){color:inherit!important;-webkit-text-fill-color:currentColor;stroke:currentColor}
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ms-file,.mc-file,.mc-person,.ms-doc-row,.ms-staged-file,.ti-kpi,.ti-shortcut) > svg{color:#a1ddf5!important;stroke:currentColor}
+:is(.dark,[data-layout-mode="inverse-main"]) .ms-error{background:#553b10!important;color:#ffecb2!important;border-color:#d9ad65!important}
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ti-alert,.ti-success,.ti-signature,.mc-status[data-status=draft],.ti-status){
+ -webkit-text-fill-color:currentColor;
+}
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ti-alert,.ti-success,.ti-signature) :is(p,small,strong,span,svg){color:inherit!important;-webkit-text-fill-color:currentColor}
+:is(.dark,[data-layout-mode="inverse-main"]) .ti-alert{background:#5b2529!important;color:#ffd6d6!important}
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ti-success,.ti-signature){background:#17452e!important;color:#c5fce0!important}
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ms-tabs,.mc-tabs,.ti-tabs) button:not([aria-pressed=true]):not([aria-current=page]){background:#23394e!important;color:#edf4fb!important;border:1px solid #526b82}
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ms-tabs,.mc-tabs,.ti-tabs) button:not([aria-pressed=true]):not([aria-current=page]):hover:not(:disabled){background:#304b63!important}
+:is(.ms-tabs,.mc-tabs,.ti-tabs,.mc-pick) button[aria-pressed=true],:is(.ms-tabs,.mc-tabs,.ti-tabs) button[aria-current=page]{
+ background:#145477!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#8cc7e3!important;
+}
+:is(.ms-tabs,.mc-tabs,.ti-tabs,.mc-pick) button[aria-pressed=true] :is(span,small,strong,svg),:is(.ms-tabs,.mc-tabs,.ti-tabs) button[aria-current=page] :is(span,small,strong,svg){
+ color:#fff!important;-webkit-text-fill-color:#fff!important;stroke:currentColor!important;
+}
+:is(.dark,[data-layout-mode="inverse-main"]) .mc-pick button:not([aria-pressed=true]){background:#23394e!important;color:#edf4fb!important;border-color:#526b82!important}
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ms-shell,.mc-shell,.ti-workspace,.ti-admin-workspace,.mc-dialog) [data-button-variant=outline],
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ms-shell,.mc-shell,.ti-workspace,.ti-admin-workspace,.mc-dialog) [data-button-variant=secondary]{
+ background:#23394e!important;color:#edf4fb!important;border:1px solid #879eb3!important;
+}
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ms-shell,.mc-shell,.ti-workspace,.ti-admin-workspace,.mc-dialog) [data-button-variant=outline]:hover:not(:disabled),
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ms-shell,.mc-shell,.ti-workspace,.ti-admin-workspace,.mc-dialog) [data-button-variant=secondary]:hover:not(:disabled){background:#304b63!important}
+:is(.dark,[data-layout-mode="inverse-main"]) :is(.ms-shell,.mc-shell,.ti-workspace,.ti-admin-workspace,.mc-dialog) :is([data-button-variant=outline],[data-button-variant=secondary]) :is(span,svg){color:inherit!important;-webkit-text-fill-color:currentColor;stroke:currentColor}
+.ti-hero button.ti-hero-action[data-ui=button],.ti-hero button.ti-hero-action[data-ui=button] :is(svg,span){color:#142a3d!important;-webkit-text-fill-color:#142a3d!important;stroke:currentColor!important}
+.ti-hero button.ti-hero-action[data-ui=button]{background:#f2c86c!important}
+.ti-hero button.ti-hero-action[data-ui=button]:hover:not(:disabled){background:#ffe2a0!important}
+:is(.dark,[data-layout-mode="inverse-main"]) .mc-paper{
+ --paper-ink:#e8eff8;--paper-secondary:#b8c9d9;--paper-line:#526b82;--paper-accent:#a1ddf5;background:#172a3b!important;border-color:#526b82!important;color:var(--paper-ink)!important;
+}
+:is(.dark,[data-layout-mode="inverse-main"]) .mc-paper .mc-paper-input{color:var(--paper-ink)!important;-webkit-text-fill-color:var(--paper-ink)!important;background:transparent!important}
+:is(.dark,[data-layout-mode="inverse-main"]) .mc-paper .mc-paper-input::placeholder{color:var(--paper-secondary)!important;-webkit-text-fill-color:var(--paper-secondary)!important}
+:is(.dark,[data-layout-mode="inverse-main"]) .mc-paper .mc-signature{background:transparent!important;color:var(--paper-ink)!important;border-color:var(--paper-line)!important;border-left-color:#7ae8aa!important}
+body:has([data-layout-mode="inverse-main"]) .mc-dialog{background:#1a2c40!important;color:#edf4fb!important;border-color:#526b82!important}
+body:has([data-layout-mode="inverse-main"]) .mc-dialog :is(p,label,h2,h3){color:#edf4fb!important}
+body:has([data-layout-mode="inverse-main"]) .mc-dialog :is(input,textarea){background:#102235!important;color:#edf4fb!important;border-color:#879eb3!important}
+body:has([data-layout-mode="inverse-main"]) .mc-dialog [data-button-variant=outline]{background:#23394e!important;color:#edf4fb!important;border-color:#879eb3!important}
+@media print{
+ body:has(#ti-print-document) #ti-print-document.mc-paper{background:#fff!important;color:#172b40!important;--paper-ink:#172b40;--paper-secondary:#506176;--paper-line:#d4dce5;--paper-accent:#155575}
+ body:has(#ti-print-document) #ti-print-document.mc-paper :is(p,span,strong,small,dd,dt,svg,textarea){color:#172b40!important;-webkit-text-fill-color:#172b40!important}
+}

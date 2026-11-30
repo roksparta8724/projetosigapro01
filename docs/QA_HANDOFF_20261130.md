@@ -61,3 +61,6 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 ## Aceite SQL real e proteção de produção
 - Migração v4 aplicada com sucesso no Neon QA; preflight 26/26. Ensaio transacional com cinco perfis fictícios: idempotência, bloqueio de protocolo sem PDF, autorização de anexos, protocolo oficial, snapshot após alteração normativa, fiscalização, cadastro, retorno, conclusão e seis eventos de auditoria. Dados de teste revertidos, zero resíduos de perfis, requerimentos e política. Não houve upload real ao R2 nem assinatura de certidão.
 - Preview cbad863 READY. Produção permanece anterior: snapshot recusado por branch não raiz, cópia de segurança recusada por limite de branches. Janela de recuperação do projeto: 21600 segundos; nenhum snapshot listado. Sem alteração de produção nesta rodada.
+
+## Pente-fino de cards no tema escuro
+- Paleta explícita local para o layout institucional inverse-main e tema dark, com superfícies, texto secundário, campos, anexos, avisos, estados ativos e botões. Revisão de navegação, numeração predial, TI, comunicações e cards de servidores; tratamento de modal portado e preservação da impressão. Testes numéricos de texto e controles adicionados. Validação visual autenticada ainda necessária.

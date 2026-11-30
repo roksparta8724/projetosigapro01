@@ -1,3 +1,5 @@
+import "@/styles/municipal-admin-dark-cards.css";
+import "@/styles/sigapro-service-navigation.css";
 import { municipalAdminSection, MUNICIPAL_ADMIN_SECTIONS } from "@/lib/municipalAdminNavigation";
 import { findMunicipalUnitNameConflict, suggestDistinctMunicipalUnitName } from "@/lib/municipalUnitName";
 import { FormEvent, useEffect, useMemo, useState } from "react";
