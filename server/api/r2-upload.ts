@@ -399,6 +399,7 @@ export default async function handler(req: Req, res: Res) {
       return;
     }
 
+    if(/\/communication-pdfs\//i.test(objectKey)){json(res,403,{error:"Use a área protegida de anexos da comunicação."});return;}
     conflictObjectKey = objectKey;
     const municipalityId = extractMunicipalityId(objectKey);
     // Require a real profile identity for every avatar upload, regardless
