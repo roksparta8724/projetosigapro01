@@ -91,7 +91,7 @@ BEGIN
  IF a='submit' AND can_edit THEN
  IF NOT EXISTS(SELECT 1 FROM public.municipal_service_pdfs WHERE request_id=d.id) THEN RAISE EXCEPTION 'Anexe a documentação do requerimento antes de protocolar.';END IF;
  IF d.kind='numeracao' THEN
- SELECT array_agg(k ORDER BY k) INTO missing_docs FROM unnest(required_docs) k WHERE NOT EXISTS(SELECT 1 FROM public.municipal_service_pdfs f WHERE f.request_id=d.id AND f.municipality_id=m AND f.document_kind=k);
+ SELECT array_agg(k ORDER BY k) INTO missing_docs FROM unnest(required_docs) k WHERE NOT EXISTS(SELECT 1 FROM public.municipal_service_pdfs pdf WHERE pdf.request_id=d.id AND pdf.municipality_id=m AND pdf.document_kind=k);
  IF cardinality(coalesce(missing_docs,ARRAY[]::text[]))>0 THEN RAISE EXCEPTION 'Checklist documental incompleto: %',array_to_string(missing_docs,', ');END IF;END IF;
  IF d.number IS NULL AND d.protocol_number IS NULL THEN
  SELECT nullif(btrim(ms.protocol_prefix),'') INTO prefix FROM public.municipality_settings ms WHERE ms.municipality_id=m LIMIT 1;
