@@ -131,6 +131,7 @@ const AiAssistantPage = lazy(() => import("@/pages/saas/AiAssistantPage").then((
 // authenticated bootstrap. No protected React component is mounted by preload.
 // It prevents a second lazy download gap after the session has been resolved.
 function preloadCurrentInternalRoute(pathname: string): Promise<unknown> | null {
+  if (["/prefeitura/servicos","/prefeitura/fiscalizacao","/prefeitura/cadastro-imobiliario","/externo/servicos"].includes(pathname)) return import("@/pages/saas/MunicipalServicesPage");
   if (pathname.startsWith("/dashboard")) return import("@/pages/saas/DashboardHomePage");
   if (pathname.startsWith("/master/planos")) return import("@/pages/saas/MasterPlansPage");
   if (pathname.startsWith("/master/equipe/novo")) return import("@/pages/saas/PlatformStaffCreationPage");
@@ -423,6 +424,8 @@ const AppRoutes = () => {
           }
         />
         <Route path="/prefeitura/servicos" element={<PermissionRoute permission="manage_own_profile"><MunicipalServicesPage/></PermissionRoute>}/>
+        <Route path="/prefeitura/fiscalizacao" element={<PermissionRoute permission="manage_own_profile"><MunicipalServicesPage/></PermissionRoute>}/>
+        <Route path="/prefeitura/cadastro-imobiliario" element={<PermissionRoute permission="manage_own_profile"><MunicipalServicesPage/></PermissionRoute>}/>
         <Route path="/externo/servicos" element={<PermissionRoute permission="view_own_processes"><MunicipalServicesPage/></PermissionRoute>}/>
         <Route
           path="/prefeitura/protocolos/novo"

@@ -1,8 +1,11 @@
-﻿/* eslint-disable react-hooks/exhaustive-deps */
+import {useConfirmedMunicipalTiAdminAccess} from "@/hooks/useMunicipalTiAdminAccess";
+import {tiSettingsSection} from "@/lib/municipalTiSections";
+import {MunicipalDelegatedSettings} from "./MunicipalDelegatedSettings";
+/* eslint-disable react-hooks/exhaustive-deps */
 import { FormEvent, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { useRef } from "react";
 import { ArrowLeft, Bell, Building2, Calculator, CheckCircle2, Flag, Image as ImageIcon, Landmark, Link2, MonitorCog, Palette, ReceiptText, RefreshCw, ScrollText, ShieldPlus, Wallet } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import {useLocation, useNavigate } from "react-router-dom";
 import { canEditUrbanLegislationManagement } from "@/lib/urbanLegislationAccess";
 import { FileDropZone, type UploadedFileItem } from "@/components/platform/FileDropZone";
 import { ImageFrameEditor } from "@/components/platform/ImageFrameEditor";
@@ -211,7 +214,12 @@ type MercadoPagoHealth = {
   error?: string;
 };
 
-export function ConfiguracoesPage({ legislationWorkspace = false }: { legislationWorkspace?: boolean } = {}) {
+export function ConfiguracoesPage(props: { legislationWorkspace?: boolean } = {}) {
+ const location=useLocation();const {session}=usePlatformSession();const access=useConfirmedMunicipalTiAdminAccess();const section=new URLSearchParams(location.search).get("secao");const selected=tiSettingsSection(section,session.role==="prefeitura_admin"?{admin:true}:access);
+ if(!props.legislationWorkspace&&selected)return <MunicipalDelegatedSettings key={session.id+":"+session.department+":"+selected.section} section={selected}/>;
+ return <InstitutionalSettingsPage {...props}/>;
+}
+function InstitutionalSettingsPage({ legislationWorkspace = false }: { legislationWorkspace?: boolean } = {}) {
   const navigate = useNavigate();
   const { session } = usePlatformSession();
   const tenantContext = useTenant();

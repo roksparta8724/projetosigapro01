@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { Building2, Network, Plus, Pencil, ChevronDown, ChevronRight, Search, X, Users } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -160,7 +160,7 @@ export function MunicipalOrganizationChart({
           const expandable=childCount>0||staff.length>0;
           const hierarchyTone=depth===0?"root":depth===1?"child":"nested";
           return <li key={department.id} data-organogram-node="true" data-organogram-root={depth===0?"true":"false"} data-unit-type={department.unitType||"unidade"} data-unit-adjunct={adjunct?"true":"false"} data-depth={depth} data-org-hierarchy-row={hierarchyTone} className="min-w-0 bg-card text-card-foreground">
-            <div data-organogram-unit-header="true" className="flex min-w-0 items-center gap-2 py-2 pr-2 hover:bg-muted/50" style={{paddingInlineStart:8+Math.min(depth,5)*16}}>
+            <div data-organogram-unit-header="true" className="flex min-w-0 items-center gap-2 py-2 pr-2 hover:bg-muted/50" style={{paddingInlineStart:8+Math.min(depth,5)*16,"--org-indent":(8+Math.min(depth,5)*12)+"px"} as CSSProperties}>
               {expandable?<button type="button" aria-expanded={open} aria-label={(open?"Recolher ":"Expandir ")+department.name} disabled={searching} onClick={()=>toggle(department.id)} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{open?<ChevronDown size={17}/>:<ChevronRight size={17}/>}</button>:<span className="flex h-9 w-9 shrink-0 items-center justify-center text-muted-foreground" aria-hidden="true"><Building2 size={16}/></span>}
               <div data-organogram-unit-copy="true" className="min-w-0 flex-1">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -174,7 +174,7 @@ export function MunicipalOrganizationChart({
                 {onEdit&&<button type="button" data-organogram-edit="true" aria-label={"Editar "+department.name} title="Editar unidade" onClick={()=>onEdit(department)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Pencil size={15}/></button>}
               </div>}
             </div>
-            {staff.length>0&&open&&<ul aria-label={"Equipe de "+department.name} className="mb-2 space-y-1 pr-2" style={{paddingInlineStart:48+Math.min(depth,5)*12}}>{staff.map(member=><li key={member.id} className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"><Users size={13} className="shrink-0"/><span className="break-words [overflow-wrap:anywhere]">{member.name}</span></li>)}</ul>}
+            {staff.length>0&&open&&<ul aria-label={"Equipe de "+department.name} className="mb-2 space-y-1 pr-2" style={{paddingInlineStart:48+Math.min(depth,5)*12}}>{staff.map(member=><li key={member.id} data-organogram-member="true" className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"><Users size={13} className="shrink-0"/><span className="break-words [overflow-wrap:anywhere]">{member.name}</span></li>)}</ul>}
           </li>;
         })}
       </ul>

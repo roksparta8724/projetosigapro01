@@ -58,10 +58,10 @@ export async function verifyLoginLandingAccess(
       const context = await resolveMunicipalContext();
       if (context.isTi) {
         if (!context.allowed) return {ok:false,message:"O acesso ao TI ainda não foi liberado pelo administrador da Prefeitura."};
-        path="/prefeitura/ti";
+        path="/prefeitura";
         module="Configurações";
       } else if(context.serviceMode==="fiscal"||context.serviceMode==="cadastro") {
-        path="/prefeitura/servicos";
+        path=context.serviceMode==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario";
         module=context.serviceMode==="fiscal"?"Analise tecnica":"Financeiro";
       }
     }
@@ -95,6 +95,8 @@ export async function preloadLoginLanding(path: string): Promise<void> {
     case "/master": await import("@/pages/saas/MasterAdminPage"); return;
     case "/prefeitura": await import("@/pages/saas/TenantAdminPage"); return;
     case "/prefeitura/ti": await import("@/pages/saas/MunicipalItPage"); return;
+    case "/prefeitura/fiscalizacao":
+    case "/prefeitura/cadastro-imobiliario":
     case "/prefeitura/servicos": await import("@/pages/saas/MunicipalServicesPage"); return;
     case "/prefeitura/analise": await import("@/pages/saas/AnalystDeskPage"); return;
     case "/prefeitura/financeiro": await import("@/pages/saas/FinanceDeskPage"); return;
