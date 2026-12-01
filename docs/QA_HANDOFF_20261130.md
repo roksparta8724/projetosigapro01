@@ -64,3 +64,10 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 
 ## Pente-fino de cards no tema escuro
 - Paleta explícita local para o layout institucional inverse-main e tema dark, com superfícies, texto secundário, campos, anexos, avisos, estados ativos e botões. Revisão de navegação, numeração predial, TI, comunicações e cards de servidores; tratamento de modal portado e preservação da impressão. Testes numéricos de texto e controles adicionados. Validação visual autenticada ainda necessária.
+
+## Pós-publicação PR 168 e prevenção de regressão
+- Merge oficial 81119ac, 11 migrações aplicadas, 26/26 catálogo, 14/14 funções idênticas QA/prod. Cache Data API de produção atualizado após PGRST202; manter refresh explícito após toda migração. Não alterar grants para resolver cache.
+- Recuperação limitada de leituras municipais, sem repetir gravações; ação manual de consulta na tela predial, timeout e mensagem institucional no servidor. Testes locais e smoke HTTP real somente com token dedicado; ausência de token é NOT_VERIFIED, nunca PASS. Para bloquear release por ausência de evidência configure SIGAPRO_REQUIRE_RPC_SMOKE=true com credencial dedicada em ambiente protegido. Não utilizar conta de cliente nem expor tokens.
+
+## Atendimento presencial municipal
+- Corrige divergência Administração/Protocolo: lotação ativa de área protocolar, papel autorizado e exclusão explícita de TI/FISC/IPTU. Origem balcao/digital derivada no servidor; registros anteriores ficam sem origem inventada. Rascunho e auditoria pertencem ao servidor, requerente é o cidadão. Nova migração v5 e ensaio transacional específico.

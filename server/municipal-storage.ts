@@ -88,6 +88,8 @@ export async function callDataApiRpc<T = unknown>(
 
   try {
     const response = await fetch(`${getDataApiUrl()}/rpc/${fn}`, {
+      signal: AbortSignal.timeout(15000),
+      cache: "no-store",
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -100,7 +102,8 @@ export async function callDataApiRpc<T = unknown>(
       payload && typeof payload === "object" && "message" in (payload as Record<string, unknown>)
         ? String((payload as Record<string, unknown>).message || "")
         : "";
-    return { ok: response.ok, status: response.status, payload, error };
+    const catalogMissing = payload && typeof payload === "object" && ("code" in payload) && (payload as Record<string, unknown>).code === "PGRST202";
+    return { ok: response.ok, status: response.status, payload, error: catalogMissing ? "Serviço municipal temporariamente indisponível. Consulte novamente; nenhuma gravação foi confirmada." : error };
   } catch {
     return { ok: false, status: 503, payload: null, error: "Serviço de configuração indisponível." };
   }

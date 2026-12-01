@@ -134,6 +134,7 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
     "src/test/municipalPredialService20261130.test.ts",
     "src/test/municipalPredialDraftUpload20261130.test.tsx",
     "src/test/municipalPremiumAccessibility20261130.test.ts",
+    "src/test/municipalRpcRecovery20261130.test.ts",
     "src/test/municipalOrganizationTree20261128.test.tsx",
     "src/test/secureTransitionPremium20261128.test.tsx",
     "src/test/municipalAdminNavigation20261127.test.tsx",
@@ -205,6 +206,7 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
   // Keep finance, signatures, original PDFs, legal and AI regressions on the active QA branch too.
   run("integration-regression-tests",["node_modules/vitest/vitest.mjs","run","--maxWorkers=2",...TESTS]);
   run("current-qa-proof-control-tests",["--test","scripts/qa-commercial-acceptance.test.mjs","scripts/qa-commercial-evidence-provenance.test.mjs","scripts/qa-r2-original-bytes.test.mjs","scripts/qa-r2-dam-exact-recovery.test.mjs","scripts/qa-visual-provider-config.test.mjs","scripts/qa-linked-payment-document-guards.test.mjs"]);
+  run("municipal-rpc-http-contract",["scripts/municipal-rpc-release-smoke.mjs"]);
   run("current-qa-provider-config",["scripts/qa-visual-provider-config.mjs"]);
   run("current-qa-original-byte-audit",["scripts/qa-r2-original-bytes.mjs"]);
   run("current-qa-live-readonly-integrations",["node_modules/vitest/vitest.mjs","run","--maxWorkers=1","server/qa-live-current-readiness.test.ts"],{SIGAPRO_QA_LIVE_READONLY_CHECKS:"true"});
@@ -274,4 +276,10 @@ if(process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_GIT_COMMIT_REF===BRANC
 
   console.log("[SIGAPRO_QA_BUILD_GATE] PASS focused preview gate; "+
     "commercial E2E/official regulation/bank confirmation remain separately required.");
+}
+
+// Production builds also validate the new RPC recovery contract; no mutation or provider call.
+if(process.env.VERCEL_ENV==="production"){
+ run("production-municipal-rpc-regression",["node_modules/vitest/vitest.mjs","run","--maxWorkers=2","src/test/municipalRpcRecovery20261130.test.ts","src/test/municipalPredialService20261130.test.ts","src/test/municipalPremiumAccessibility20261130.test.ts"]);
+ run("production-municipal-rpc-http-contract",["scripts/municipal-rpc-release-smoke.mjs"]);
 }
