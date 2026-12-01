@@ -1,3 +1,4 @@
+import {institutionalMenuLabel} from "@/lib/institutionalTypography";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDownIcon, ChevronRightIcon, CloseIcon } from "@/components/platform/PremiumIcons";
@@ -129,7 +130,7 @@ function SidebarInner({
                           type="button"
                           ref={shouldBindActiveRef ? activeItemRef : undefined}
                           onClick={() => onToggleItem?.(item.to)}
-                          title={item.label}
+                          title={institutionalMenuLabel(item.label)}
                           aria-expanded={isExpanded}
                           data-sidebar-active={parentActive ? "true" : "false"}
                           data-sigapro-nav-icon-contrast={darkSurface ? "light-ink" : "dark-ink"}
@@ -171,7 +172,7 @@ function SidebarInner({
                                     : "font-medium text-slate-800",
                               )}
                             >
-                              {item.label}
+                              {institutionalMenuLabel(item.label)}
                             </span>
                           </span>
 
@@ -196,7 +197,7 @@ function SidebarInner({
                           ref={shouldBindActiveRef ? activeItemRef : undefined}
                           to={hasChildren ? item.children![0].to : item.to}
                           onClick={onNavigate}
-                          title={item.label}
+                          title={institutionalMenuLabel(item.label)}
                           aria-current={parentActive ? "page" : undefined}
                           data-sidebar-active={parentActive ? "true" : "false"}
                           data-sigapro-nav-icon-contrast={darkSurface ? "light-ink" : "dark-ink"}
@@ -238,7 +239,7 @@ function SidebarInner({
                                     : "font-medium text-slate-800",
                               )}
                             >
-                              {item.label}
+                              {institutionalMenuLabel(item.label)}
                             </span>
                           </span>
                         </Link>
@@ -262,7 +263,7 @@ function SidebarInner({
                                   key={child.to}
                                   ref={childActive ? activeItemRef : undefined}
                                   to={child.to}
-                                  title={child.label}
+                                  title={institutionalMenuLabel(child.label)}
                                   onClick={onNavigate}
                                   aria-current={childActive ? "page" : undefined}
                                   data-sidebar-active={childActive ? "true" : "false"}
@@ -294,7 +295,7 @@ function SidebarInner({
                                   ) : (
                                     <ChevronRightIcon className={cn("h-3.5 w-3.5 shrink-0", childActive ? (darkSurface ? "text-[var(--sig-primary-deep)]" : "text-slate-600") : darkSurface ? "!text-[#d7ebf8]" : "text-slate-500")} />
                                   )}
-                                  <span className="min-w-0 flex-1 whitespace-normal break-words leading-[1.35] [overflow-wrap:anywhere]">{child.label}</span>
+                                  <span className="min-w-0 flex-1 whitespace-normal break-words leading-[1.35] [overflow-wrap:anywhere]">{institutionalMenuLabel(child.label)}</span>
                                 </Link>
                               );
                             })}

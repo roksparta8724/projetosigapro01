@@ -1,3 +1,4 @@
+import {institutionalMenuLabel,SIGAPRO_INSTITUTIONAL_NAME} from "@/lib/institutionalTypography";
 ﻿import {
   AccountCard,
   Bell,
@@ -845,7 +846,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     visibleNavItemsResolved.forEach((item) => {
       items.push({
         id: `page-${item.to}`,
-        label: item.label,
+        label: institutionalMenuLabel(item.label),
         description: "Acesso rápido",
         group: "Páginas",
         onSelect: () => navigate(item.to),
@@ -853,8 +854,8 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
       (item.children ?? []).forEach((child) => {
         items.push({
           id: `page-${child.to}`,
-          label: child.label,
-          description: item.label,
+          label: institutionalMenuLabel(child.label),
+          description: institutionalMenuLabel(item.label),
           group: "Páginas",
           onSelect: () => navigate(child.to),
         });
@@ -1060,7 +1061,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
   const inverseMainTheme = inverseThemeHint || !!activeThemePreset?.inverseMain;
   const darkTopbar = inverseMainTheme || isDarkSurface(primaryColor, 0.7);
   const topbarBrandTitle = "SIGAPRO";
-  const topbarBrandSubtitle = "Sistema integrado de gestão e aprovação de projetos";
+  const topbarBrandSubtitle = SIGAPRO_INSTITUTIONAL_NAME;
   const topbarGhostButton = "sig-topbar-control sig-topbar-ghost";
   const topbarSearchButton = "sig-topbar-control sig-topbar-searchbar";
   const topbarIconButton = "sig-topbar-control sig-topbar-icon-button";
@@ -1660,7 +1661,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
                 style={{ "--sig-primary-deep": darken(primaryColor, 10) } as React.CSSProperties}
               >
                 <DropdownMenuLabel className="min-w-0 rounded-xl border border-white/10 bg-white/5 px-3 py-3">
-                  <div className="flex min-w-0 items-center gap-1.5"><MunicipalIdentityPrefix badge={authorityIdentity} dark/><p className="min-w-0 break-words text-sm font-semibold [overflow-wrap:anywhere]" title={fullUserName}>{displayUserName}</p></div>
+                  <div className="flex min-w-0 items-center gap-1.5"><MunicipalIdentityPrefix badge={authorityIdentity} dark/><p className="min-w-0 break-words text-sm font-semibold [overflow-wrap:anywhere]" title={fullUserName}>{fullUserName.toLocaleUpperCase("pt-BR")}</p></div>
                   <p className="mt-1 break-words text-xs text-white/85">{roleLabel}</p>
                   {session.department ? <p className="mt-1 break-words text-xs text-white/75">{session.department}</p> : null}
                   {session.email ? <p className="mt-1 break-words text-xs text-white/75 [overflow-wrap:anywhere]" title={session.email}>{displaySessionEmail}</p> : null}
@@ -2356,7 +2357,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
                         <div className="flex flex-wrap items-center gap-2">
                           <MunicipalIdentityPrefix badge={authorityIdentity} dark={darkTopbar}/>
                           <p className={cn("sig-fit-title text-[15px] font-semibold leading-tight", darkTopbar ? "text-white" : "text-slate-950")} title={fullUserName}>
-                            {displayUserName}
+                            {fullUserName.toLocaleUpperCase("pt-BR")}
                           </p>
                           <span
                             className={cn(
