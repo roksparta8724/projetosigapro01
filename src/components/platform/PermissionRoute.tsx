@@ -14,7 +14,7 @@ import { useMunicipalContextTransition } from "@/lib/municipalContextTransition"
 import { MunicipalTransitionSurface } from "@/components/platform/MunicipalTransitionSurface";
 import { getSessionLandingPath } from "@/lib/platform";
 import {MunicipalTiAdminAccessContext,useMunicipalTiAdminAccess,useMunicipalTiSessionAccess,tiSharedAdminSections} from "@/hooks/useMunicipalTiAdminAccess";
-import {tiCanonicalAdminLanding,tiCanonicalLegacyPath,tiSectionFromPath} from "@/lib/municipalTiSections";
+import {tiCanonicalAdminLanding,tiCanonicalLegacyPath,tiSectionFromPath,tiSettingsSection} from "@/lib/municipalTiSections";
 
 export function PermissionRoute({
   permission,
@@ -48,7 +48,7 @@ export function PermissionRoute({
   );
   const pathname=location.pathname.replace(/\/+$/,"")||"/";
   const legacyTiSection=tiSectionFromPath(pathname);
-  const isSharedTiRoute=pathname==="/prefeitura"||pathname==="/prefeitura/comunicacoes"||(["overview","staff","organization","history","docs"] as readonly (string|null)[]).includes(legacyTiSection);
+  const isSharedTiRoute=pathname==="/configuracoes"||pathname==="/prefeitura"||pathname==="/prefeitura/comunicacoes"||(["overview","staff","organization","history","docs"] as readonly (string|null)[]).includes(legacyTiSection);
   const sharedSessionAccess=useMunicipalTiSessionAccess();
   const localTiAccess=useMunicipalTiAdminAccess(session,!sharedSessionAccess&&hasStableAuthenticatedView&&storeIdentityConfirmed&&remoteSyncedForCurrentUser&&isSharedTiRoute);
   const tiSharedAccess=sharedSessionAccess??localTiAccess;
@@ -216,6 +216,7 @@ export function PermissionRoute({
   const tiDefault=tiCanonicalAdminLanding(tiSharedAccess.data);
   const tiHistory=Boolean(tiSharedAccess.data?.support&&tiSharedAccess.data.historyRead);
   const sharedAdminAllowed=activeTiDepartment&&sharedAdminPath&&(sharedSection==="usuarios"?tiSections.users:sharedSection==="organograma"?tiSections.organization:sharedSection==="historico"?tiHistory:false);
+  const sharedSettingsAllowed=activeTiDepartment&&pathname==="/configuracoes"&&Boolean(tiSettingsSection(sharedSection,tiSharedAccess.data));
   const sharedCommunicationsAllowed=activeTiDepartment&&pathname==="/prefeitura/comunicacoes"&&Boolean(tiSharedAccess.data?.support&&tiSharedAccess.data.communicationsRead);
   const departmentRouteAllowed =
     !isMunicipalEmployee ||
@@ -231,21 +232,22 @@ export function PermissionRoute({
     if(tiSharedAccess.error)return <SecureRoutePending failed title="Não foi possível confirmar as permissões do TI" detail="A consulta ao cadastro de autorizações falhou. Recarregue para tentar novamente; nenhum dado foi liberado." />;
     const canonical=tiCanonicalLegacyPath(pathname,tiSharedAccess.data);
     if(canonical)return <Navigate to={canonical} replace/>;
+    if(pathname==="/configuracoes"&&!sharedSettingsAllowed)return <Navigate to={tiDefault??"/prefeitura/ti"} replace/>;
     if(sharedAdminPath&&!sharedAdminAllowed)return <Navigate to={tiDefault??"/prefeitura/ti"} replace/>;
     if(pathname==="/prefeitura/comunicacoes"&&!sharedCommunicationsAllowed)return <Navigate to={tiDefault??"/prefeitura/ti"} replace/>;
   }
-  if(!isActuallyBlocked&&activeTiDepartment&&!sharedAdminAllowed&&!sharedCommunicationsAllowed&&!/^\/(?:prefeitura\/ti(?:\/|$)|perfil(?:\/|$)|notificacoes(?:\/|$))/.test(location.pathname))return <Navigate to="/prefeitura" replace/>;
+  if(!isActuallyBlocked&&activeTiDepartment&&!sharedAdminAllowed&&!sharedCommunicationsAllowed&&!sharedSettingsAllowed&&!/^\/(?:prefeitura\/ti(?:\/|$)|perfil(?:\/|$)|notificacoes(?:\/|$))/.test(location.pathname))return <Navigate to="/prefeitura" replace/>;
   if(!isActuallyBlocked&&isMunicipalEmployee&&isContextLanding&&storeIdentityConfirmed&&!permissionDataPending){
     const target=getSessionLandingPath(session);
-    if(target!==location.pathname&&!sharedCommunicationsAllowed)return <Navigate to={target} replace/>;
+    if(target!==location.pathname&&!sharedCommunicationsAllowed&&!sharedSettingsAllowed)return <Navigate to={target} replace/>;
   }
   const roleAllowed = !allowedRoles || allowedRoles.includes(session.role);
-  const permissionAllowed = ((can(session, permission) && departmentRouteAllowed) || (sharedAdminAllowed&&permission==="manage_tenant_users")) && roleAllowed;
+  const permissionAllowed = ((can(session, permission) && departmentRouteAllowed) || (sharedAdminAllowed&&permission==="manage_tenant_users")||(sharedSettingsAllowed&&permission==="manage_own_profile")) && roleAllowed;
   // A previous account's store must never supply department-specific privileges.
   const needsDepartmentContext = isMunicipalEmployee && Boolean(requiredOperationalArea ||
     ["manage_protocols", "review_processes", "manage_financial", "manage_fiscal_financial", "dispatch_interdepartmental", "sign_documents"].includes(permission));
   if (!isActuallyBlocked && permissionAllowed && (!needsDepartmentContext || storeIdentityConfirmed)) {
-    return (sharedAdminAllowed||sharedCommunicationsAllowed)?<MunicipalTiAdminAccessContext.Provider value={tiSharedAccess.data}>{children}</MunicipalTiAdminAccessContext.Provider>:<>{children}</>;
+    return (sharedAdminAllowed||sharedCommunicationsAllowed||sharedSettingsAllowed)?<MunicipalTiAdminAccessContext.Provider value={tiSharedAccess.data}>{children}</MunicipalTiAdminAccessContext.Provider>:<>{children}</>;
   }
   // A missing department/role during hydration is not a confirmed refusal.
   if (!isActuallyBlocked && permissionDataPending) return pendingAccess();

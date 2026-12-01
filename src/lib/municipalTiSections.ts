@@ -1,4 +1,4 @@
-export type TiCapabilities={allowed?:boolean;admin?:boolean;support?:boolean;authority?:boolean;requestRead?:boolean;requestEdit?:boolean;orgRead?:boolean;communicationsRead?:boolean;historyRead?:boolean};
+export type TiCapabilities={grants?:{folder:string;can_edit:boolean}[];allowed?:boolean;admin?:boolean;support?:boolean;authority?:boolean;requestRead?:boolean;requestEdit?:boolean;orgRead?:boolean;communicationsRead?:boolean;historyRead?:boolean};
 export const TI_SECTIONS=[
  {key:"overview",path:"/prefeitura/ti",label:"Visão Geral",description:"Central de atendimento técnico"},
  {key:"queue",path:"/prefeitura/ti/memorandos",label:"Solicitações de Acesso",description:"Memorandos de inclusão e liberação de servidores"},
@@ -31,7 +31,7 @@ export function tiCanonicalAdminLanding(c:TiCapabilities|null|undefined):string|
  if(c.orgRead)return "/prefeitura?secao=organograma";
  if(c.historyRead)return "/prefeitura?secao=historico";
  if(c.communicationsRead)return "/prefeitura/comunicacoes";
- return null;
+ const settings=tiSettingsAvailable(c)[0];return settings?"/configuracoes?secao="+settings.section:null;
 }
 export function tiCanonicalLegacyPath(path:string,c:TiCapabilities|null|undefined):string|null{
  if(!c?.support)return null;
@@ -44,3 +44,17 @@ export function tiCanonicalLegacyPath(path:string,c:TiCapabilities|null|undefine
  default:return null;
  }
 }
+
+export const TI_SETTING_SECTIONS=[
+ {folder:"diagnostico_integracoes",section:"ti-diagnostico",label:"Diagnóstico de integrações"},
+ {folder:"contatos_institucionais",section:"ti-contatos",label:"Contatos institucionais"},
+ {folder:"identidade_visual",section:"ti-identidade",label:"Paleta institucional"},
+] as const;
+export function tiSettingsAvailable(c:TiCapabilities|null|undefined){return TI_SETTING_SECTIONS.filter(s=>c?.admin||c?.support&&c.grants?.some(g=>g.folder===s.folder));}
+export function tiSettingsSection(section:string|null,c:TiCapabilities|null|undefined){return tiSettingsAvailable(c).find(s=>s.section===section);}
+export const TI_COMPETENCE_MODELS=[
+ {code:"TI-INF",label:"Infraestrutura e Redes",description:"Diagnóstico de armazenamento e integrações; auditoria.",folders:["diagnostico_integracoes","historico"]},
+ {code:"TI-SIS",label:"Sistemas e Suporte",description:"Contatos, paleta institucional, comunicações e diagnóstico.",folders:["contatos_institucionais","identidade_visual","comunicacoes","diagnostico_integracoes","historico"]},
+ {code:"TI-ACE",label:"Usuários e Permissões",description:"Servidores, lotações, organograma, memorandos e auditoria.",folders:["servidores","organograma","comunicacoes","historico"]},
+ {code:"TI",label:"Coordenação do TI",description:"Todas as competências técnicas delegáveis.",folders:["servidores","organograma","comunicacoes","historico","diagnostico_integracoes","contatos_institucionais","identidade_visual"]},
+] as const;
