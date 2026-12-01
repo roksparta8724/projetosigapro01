@@ -166,10 +166,10 @@ const navItems = [
     children: [
       { to: "/prefeitura/protocolos", label: "Visão geral", icon: LayoutDashboard },
       { to: "/prefeitura/protocolos/novo", label: "Novo protocolo", icon: PlusCircle },
-      { to: "/prefeitura/servicos", label: "Numeração predial e serviços", icon: FileText },
+      { to: "/prefeitura/servicos", label: "Numeração Predial", icon: FileText },
     ],
   },
-  { key: "municipal-services", to: "/prefeitura/servicos", label: "Serviços administrativos", icon: FileText, permission: "manage_own_profile" as Permission, essential: true, internalOnly: true, module: undefined as PlanModuleName | undefined },
+  { key: "municipal-services", to: "/prefeitura/servicos", label: "Numeração Predial", icon: FileText, permission: "manage_own_profile" as Permission, essential: true, internalOnly: true, module: undefined as PlanModuleName | undefined },
   { key: "analysis", to: "/prefeitura/analise", label: "Análise", icon: Search, permission: "review_processes" as Permission, module: "Analise tecnica" as PlanModuleName },
   {
     key: "finance",
@@ -237,6 +237,8 @@ const managementNavItems = ["/master", "/master/planos", "/prefeitura", "/prefei
 
 const operationalNavItems = [
   "/prefeitura/servicos",
+  "/prefeitura/fiscalizacao",
+  "/prefeitura/cadastro-imobiliario",
   "/dashboard",
   "/prefeitura/ti",
   "/prefeitura/comunicacoes",
@@ -730,7 +732,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
         return null;
       }
       const visibleChildren = (item.children ?? []).filter(
-        (child) => child.to!=="/prefeitura/servicos"||session.role!=="prefeitura_admin"
+        (child) => child.to!=="/prefeitura/servicos"||(session.role!=="prefeitura_admin"&&!serviceDepartment)
       ).filter(
         (child) =>
           !("permission" in child) ||
@@ -745,7 +747,8 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
   const visibleNavItemsResolved = visibleNavItems.flatMap<AppSidebarItem>((item) => {
     if(activeTiDepartment&&item.to==="/dashboard")return [];
-    if(item.to==="/prefeitura/servicos"&&serviceDepartment)return [{...item,label:serviceDepartment==="fiscal"?"Fiscalização":"Cadastro Imobiliário / IPTU"}];
+    if(item.to==="/prefeitura/servicos"&&serviceDepartment)return [{...item,to:serviceDepartment==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario",label:serviceDepartment==="fiscal"?"Fiscalização":"Cadastro Imobiliário / IPTU"}];
+    if(item.to==="/prefeitura/servicos"&&session.role==="prefeitura_admin")return [item,{...item,to:"/prefeitura/fiscalizacao",label:"Fiscalização"},{...item,to:"/prefeitura/cadastro-imobiliario",label:"Cadastro Imobiliário / IPTU"}];
     if(session.role==="prefeitura_admin"&&item.to==="/prefeitura/organograma")return [];
     if(session.role==="prefeitura_admin"&&item.to==="/prefeitura")return [{...item,label:"Administração municipal",children:MUNICIPAL_ADMIN_SECTIONS.map(section=>({to:section.to,label:section.label,icon:section.value==="usuarios"?UserRound:section.value==="organograma"?Network:section.value==="historico"?History:section.value==="fila"?ListChecks:LayoutDashboard}))}];
     if ((session.role === "master_admin" || session.role === "master_ops") && item.to === "/master") {
@@ -1092,7 +1095,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     };
   }, [loading, session.id, location.pathname, activeInstitutionId, inverseMainTheme]);
 
-  const processShortcutPath = activeTiDepartment ? "/prefeitura/ti/memorandos" : serviceDepartment?"/prefeitura/servicos":resolveTopbarProcessDestination(session.role);
+  const processShortcutPath = activeTiDepartment ? "/prefeitura/ti/memorandos" : serviceDepartment?(serviceDepartment==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario"):resolveTopbarProcessDestination(session.role);
   const processShortcutLabel = activeTiDepartment ? "Memorandos e comunicações" : serviceDepartment?"Serviços da unidade":"Processos";
 
   const resetMarkerEditor = () => {

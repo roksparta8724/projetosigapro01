@@ -61,7 +61,7 @@ export async function verifyLoginLandingAccess(
         path="/prefeitura/ti";
         module="Configurações";
       } else if(context.serviceMode==="fiscal"||context.serviceMode==="cadastro") {
-        path="/prefeitura/servicos";
+        path=context.serviceMode==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario";
         module=context.serviceMode==="fiscal"?"Analise tecnica":"Financeiro";
       }
     }
@@ -95,6 +95,8 @@ export async function preloadLoginLanding(path: string): Promise<void> {
     case "/master": await import("@/pages/saas/MasterAdminPage"); return;
     case "/prefeitura": await import("@/pages/saas/TenantAdminPage"); return;
     case "/prefeitura/ti": await import("@/pages/saas/MunicipalItPage"); return;
+    case "/prefeitura/fiscalizacao":
+    case "/prefeitura/cadastro-imobiliario":
     case "/prefeitura/servicos": await import("@/pages/saas/MunicipalServicesPage"); return;
     case "/prefeitura/analise": await import("@/pages/saas/AnalystDeskPage"); return;
     case "/prefeitura/financeiro": await import("@/pages/saas/FinanceDeskPage"); return;

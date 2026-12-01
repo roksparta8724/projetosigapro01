@@ -92,3 +92,6 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 
 ## Validação da tipografia
 - Build dbd119e: TypeScript e ESLint aprovados (0 erros, 71 avisos). Regressões: 632/637; cinco falhas em três arquivos por expectativas de capitalização antiga. Atualizadas exclusivamente as asserções de rótulos renderizados Visão Geral, Todos os Protocolos e Administração Municipal. Mantidos dados de entrada, verificações de rotas, cliques, ordenação e atributos de seleção. Revalidar gate completo antes de mesclar.
+
+## 01/12 — Separação de departamentos e cadastro imobiliário
+- Numeração Predial exclusiva em /prefeitura/servicos, sem cards de disponibilidade na fila e sem abertura de vistoria no formulário. Fiscalização /prefeitura/fiscalizacao e Cadastro Imobiliário/IPTU /prefeitura/cadastro-imobiliario com landing e navegação próprios. Base paginada de inscrições, compartilhada pelo vínculo predial; importação CSV controlada em lotes de 250, sem alterar existentes, com auditoria e escopo municipal. Não equivale a integração automática com ERP; depende de documentação/credenciais oficiais. Migração v7 em QA e teste de regressão. Não concede lotações.
