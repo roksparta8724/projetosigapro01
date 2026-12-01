@@ -109,3 +109,5 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 - Reutiliza a página oficial de usuários e organograma, sem perfil administrativo artificial. Cadastros novos seguem memorando assinado. Perfis privilegiados, autoedição, delegação e árvore TI permanecem protegidos. Outras áreas não recebem autorização implícita. Validar migração e sessão autenticada antes de produção.
 
 - V11: autorização de rota e página compartilhada por contexto React nativo, sem novo provedor global; preserva os testes de montagem Master. Normaliza níveis legados 'Nivel 3' e bloqueia sua edição pelo suporte. A migração não modifica os dados históricos.
+
+- V12: rotas antigas de cadastro, organograma, expediente e histórico agora encaminham para as páginas canônicas conforme delegação validada. O administrador conserva seu acesso integral; o suporte usa o menu administrativo, e somente atendimento e equipe permanecem na pasta TI. Corrigido agrupamento booleano da guarda de papéis (mantém roleAllowed obrigatório inclusive para TI). A consulta de usuários não renderiza uma lista vazia durante validação. Não altera permissões de legislação, contrato ou finanças.

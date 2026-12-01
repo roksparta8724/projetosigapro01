@@ -4,7 +4,7 @@ import { municipalAdminSection, MUNICIPAL_ADMIN_SECTIONS } from "@/lib/municipal
 import {useConfirmedMunicipalTiAdminAccess,tiSharedAdminSections,isOrdinaryMunicipalStaff} from "@/hooks/useMunicipalTiAdminAccess";
 import {isMunicipalTiDepartmentLabel} from "@/lib/platform";
 import { findMunicipalUnitNameConflict, suggestDistinctMunicipalUnitName } from "@/lib/municipalUnitName";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowLeft, Building2, CheckCircle2, ClipboardList, Clock3, ChevronDown, Network, PencilLine, Plus, Search, ShieldAlert, ShieldCheck, Undo2, UserCog, UserRoundCog, UserX, Users2, Wallet } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -56,6 +56,8 @@ import {
   type MunicipalDepartmentRecord,
 } from "@/integrations/backend/platform";
 import { getMunicipalityLogoOpenUrl } from "@/integrations/r2/client";
+
+const SharedTiHistory=lazy(()=>import("./MunicipalTiAdministration").then(m=>({default:m.MunicipalTiAdministration})));
 
 const tenantRoles: UserRole[] = ["prefeitura_admin", "prefeitura_supervisor", "analista", "financeiro", "setor_intersetorial", "fiscal", "profissional_externo", "property_owner", "proprietario_consulta"];
 
@@ -372,10 +374,9 @@ export function TenantAdminPage() {
   const tiSections=tiSharedAdminSections(tiAccess);
   const delegatedTi=session.role!=="prefeitura_admin"&&Boolean(tiAccess?.support);
   const requestedView=municipalAdminSection(location.pathname,location.search)??"fila";
-  const workspaceView:WorkspaceView=delegatedTi?(requestedView==="organograma"&&tiSections.organization?"organograma":tiSections.users?"usuarios":"organograma"):requestedView;
-  const sharedNavSections=MUNICIPAL_ADMIN_SECTIONS.filter(s=>!delegatedTi||(s.value==="usuarios"&&tiSections.users)||(s.value==="organograma"&&tiSections.organization));
+  const workspaceView:WorkspaceView=delegatedTi?(requestedView==="historico"&&tiAccess?.historyRead?"historico":requestedView==="organograma"&&tiSections.organization?"organograma":tiSections.users?"usuarios":tiSections.organization?"organograma":"historico"):requestedView;
+  const sharedNavSections=MUNICIPAL_ADMIN_SECTIONS.filter(s=>!delegatedTi||(s.value==="usuarios"&&tiSections.users)||(s.value==="organograma"&&tiSections.organization)||(s.value==="historico"&&tiAccess?.historyRead));
   const canEditOrg=session.role==="prefeitura_admin"||delegatedTi&&tiSections.editOrganization;
-  useEffect(()=>{if(delegatedTi&&!new URLSearchParams(location.search).has("secao"))navigate("/prefeitura?secao="+workspaceView,{replace:true,preventScrollReset:true});},[delegatedTi,location.search,navigate,workspaceView]);
   const [municipalRegistryRefresh, setMunicipalRegistryRefresh] = useState(0);
   const [municipalRegistry, setMunicipalRegistry] = useState<{
     identity: string; municipalityId: string; loaded: boolean;
@@ -1615,13 +1616,13 @@ export function TenantAdminPage() {
                   <span className="text-sky-100">Bloqueados <strong className="ml-1 font-semibold tabular-nums text-white">{municipalRegistryConfirmed ? tenantUsers.filter((user) => user.accountStatus === "blocked").length : "—"}</strong></span>
                 </div>
                 <Tabs value={segment} onValueChange={(value) => setSegment(value as UserSegment)}><TabsList className="flex h-auto min-w-0 flex-wrap justify-start gap-2 rounded-2xl bg-slate-100 p-1.5 dark:bg-slate-800"><TabsTrigger value="todos">Todos</TabsTrigger><TabsTrigger value="administradores">Administradores</TabsTrigger><TabsTrigger value="analistas">Analistas</TabsTrigger><TabsTrigger value="financeiro">Financeiro</TabsTrigger><TabsTrigger value="fiscal">Fiscal</TabsTrigger><TabsTrigger value="externos">Externos</TabsTrigger><TabsTrigger value="outros">Outros</TabsTrigger></TabsList></Tabs><div className="grid gap-3 xl:grid-cols-[minmax(0,1.58fr)_minmax(220px,0.74fr)_minmax(220px,0.74fr)] 2xl:grid-cols-[minmax(0,1.72fr)_minmax(236px,0.78fr)_minmax(236px,0.78fr)] xl:items-center"><div className="relative"><Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar nome, e-mail, setor ou categoria" className="h-11 rounded-2xl pl-10.5" /></div><Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as "todos" | AccountStatus)}><SelectTrigger className="h-11 rounded-2xl"><SelectValue placeholder="Status" /></SelectTrigger><SelectContent><SelectItem value="todos">Todos os status</SelectItem><SelectItem value="active">Ativo</SelectItem><SelectItem value="blocked">Bloqueado</SelectItem><SelectItem value="inactive">Inativo</SelectItem></SelectContent></Select><Select value={roleFilter} onValueChange={(value) => setRoleFilter(value as "todos" | UserRole)}><SelectTrigger className="h-11 rounded-2xl"><SelectValue placeholder="Perfil" /></SelectTrigger><SelectContent><SelectItem value="todos">Todos os perfis</SelectItem>{tenantRoles.map((role) => <SelectItem key={role} value={role}>{roleLabels[role]}</SelectItem>)}</SelectContent></Select></div>
-                <CompactUserRegistry users={filteredUsers} page={userPage}
+                {(!delegatedTi||municipalRegistryConfirmed)&&<CompactUserRegistry users={filteredUsers} page={userPage}
                   onPageChange={setUserPage}
                   filterKey={[segment, statusFilter, roleFilter, search, effectiveScopeId || ""].join(":")}
                   getAvatarProfile={(user) => getUserProfile(user.id, user.email) ?? null}
                   identityBadges={identityBadges}
                   renderDetails={renderUserCard}
-                  label="Usuários da Prefeitura" />
+                  label="Usuários da Prefeitura" />}
               </div>
               </div>
             </section>
@@ -1724,7 +1725,9 @@ export function TenantAdminPage() {
           </PageMainGrid>
         ) : null}
 
-        {workspaceView === "historico" ? (
+        {workspaceView === "historico" && delegatedTi ? (
+          <PageMainContent className="min-w-0 w-full"><Suspense fallback={<div className="min-h-28 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground" aria-busy="true">Consultando movimentações administrativas</div>}><SharedTiHistory mode="admin" fixedFolder="historico"/></Suspense></PageMainContent>
+        ) : workspaceView === "historico" ? (
           <PageMainGrid className="xl:grid-cols-[minmax(0,1.9fr)_minmax(300px,0.8fr)]">
             <PageMainContent>
               <TableCard title="Movimentações registradas" description="Consulta paginada. Clique no evento para ler os detalhes e acessar o processo." icon={Clock3}>

@@ -19,3 +19,9 @@ describe("Delegação operacional de TI",()=>{it("cria acesso padrão somente pa
 
 import {tiSharedAdminSections} from "@/hooks/useMunicipalTiAdminAccess";
 describe("TI na administração original",()=>{it("distingue leitura e edição",()=>{expect(tiSharedAdminSections({support:true,requestRead:true,orgRead:true,requestEdit:true,grants:[{folder:"servidores",can_edit:true},{folder:"organograma",can_edit:false}]})).toEqual({users:true,organization:true,editUsers:true,editOrganization:false});expect(tiSharedAdminSections({requestRead:true,orgRead:true})).toEqual({users:false,organization:false,editUsers:false,editOrganization:false});});});
+
+import {tiCanonicalAdminLanding,tiCanonicalLegacyPath} from "@/lib/municipalTiSections";
+describe("Rotas canônicas da administração compartilhada",()=>{
+ it("o TI autorizado não abre a central antiga nem o cadastro duplicado",()=>{const c={support:true,requestRead:true,orgRead:true,historyRead:true,communicationsRead:true};expect(tiCanonicalAdminLanding(c)).toBe("/prefeitura?secao=usuarios");expect(tiCanonicalLegacyPath("/prefeitura/ti",c)).toBe("/prefeitura?secao=usuarios");expect(tiCanonicalLegacyPath("/prefeitura/ti/servidores",c)).toBe("/prefeitura?secao=usuarios");expect(tiCanonicalLegacyPath("/prefeitura/ti/organograma",c)).toBe("/prefeitura?secao=organograma");expect(tiCanonicalLegacyPath("/prefeitura/ti/historico",c)).toBe("/prefeitura?secao=historico");expect(tiCanonicalLegacyPath("/prefeitura/ti/comunicacoes",c)).toBe("/prefeitura/comunicacoes");expect(tiCanonicalLegacyPath("/prefeitura/ti/memorandos",c)).toBeNull();});
+ it("não amplia permissões por URL",()=>{expect(tiCanonicalAdminLanding({support:true,orgRead:true})).toBe("/prefeitura?secao=organograma");expect(tiCanonicalLegacyPath("/prefeitura/ti/servidores",{support:true,orgRead:true})).toBeNull();expect(tiCanonicalAdminLanding({admin:true})).toBeNull();expect(tiCanonicalAdminLanding({requestRead:true})).toBeNull();});
+});

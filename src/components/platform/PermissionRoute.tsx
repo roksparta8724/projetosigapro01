@@ -14,6 +14,7 @@ import { useMunicipalContextTransition } from "@/lib/municipalContextTransition"
 import { MunicipalTransitionSurface } from "@/components/platform/MunicipalTransitionSurface";
 import { getSessionLandingPath } from "@/lib/platform";
 import {MunicipalTiAdminAccessContext,useMunicipalTiAdminAccess,tiSharedAdminSections} from "@/hooks/useMunicipalTiAdminAccess";
+import {tiCanonicalAdminLanding,tiCanonicalLegacyPath,tiSectionFromPath} from "@/lib/municipalTiSections";
 
 export function PermissionRoute({
   permission,
@@ -45,7 +46,10 @@ export function PermissionRoute({
     isAuthenticated && authenticatedUserId && businessUserId &&
     session.id === businessUserId && session.id !== "unknown" && session.role
   );
-  const tiSharedAccess=useMunicipalTiAdminAccess(session,hasStableAuthenticatedView&&storeIdentityConfirmed&&remoteSyncedForCurrentUser&&location.pathname==="/prefeitura");
+  const pathname=location.pathname.replace(/\/+$/,"")||"/";
+  const legacyTiSection=tiSectionFromPath(pathname);
+  const isSharedTiRoute=pathname==="/prefeitura"||pathname==="/prefeitura/comunicacoes"||(["overview","staff","organization","history","docs"] as readonly (string|null)[]).includes(legacyTiSection);
+  const tiSharedAccess=useMunicipalTiAdminAccess(session,hasStableAuthenticatedView&&storeIdentityConfirmed&&remoteSyncedForCurrentUser&&isSharedTiRoute);
   const requiresMasterPermission =
     permission === "view_master_dashboard" || permission === "manage_commercial_plans";
   const hasStableAuthenticatedMasterView =
@@ -205,9 +209,12 @@ export function PermissionRoute({
 
   const tiSections=tiSharedAdminSections(tiSharedAccess.data);
   const activeTiDepartment=isMunicipalEmployee&&isMunicipalTiDepartmentLabel(session.department);
-  const sharedAdminPath=location.pathname==="/prefeitura";
+  const sharedAdminPath=pathname==="/prefeitura";
   const sharedSection=new URLSearchParams(location.search).get("secao");
-  const sharedAdminAllowed=activeTiDepartment&&sharedAdminPath&&(sharedSection==="usuarios"?tiSections.users:sharedSection==="organograma"?tiSections.organization:!sharedSection&&(tiSections.users||tiSections.organization));
+  const tiDefault=tiCanonicalAdminLanding(tiSharedAccess.data);
+  const tiHistory=Boolean(tiSharedAccess.data?.support&&tiSharedAccess.data.historyRead);
+  const sharedAdminAllowed=activeTiDepartment&&sharedAdminPath&&(sharedSection==="usuarios"?tiSections.users:sharedSection==="organograma"?tiSections.organization:sharedSection==="historico"?tiHistory:false);
+  const sharedCommunicationsAllowed=activeTiDepartment&&pathname==="/prefeitura/comunicacoes"&&Boolean(tiSharedAccess.data?.support&&tiSharedAccess.data.communicationsRead);
   const departmentRouteAllowed =
     !isMunicipalEmployee ||
     (!isAdminOnlyMunicipalPath &&
@@ -217,22 +224,26 @@ export function PermissionRoute({
   const isContextLanding=location.state?.sigaproContextLanding===true;
   // During login/switch do not authorize a generic role while its active lotação is still resolving.
   if(!isActuallyBlocked&&isMunicipalEmployee&&(isContextLanding||isLegacyOperationalPath||location.pathname.startsWith("/prefeitura/ti"))&&(!storeIdentityConfirmed||permissionDataPending))return pendingAccess();
-  if(!isActuallyBlocked&&activeTiDepartment&&sharedAdminPath){
+  if(!isActuallyBlocked&&activeTiDepartment&&isSharedTiRoute){
     if(!storeIdentityConfirmed||permissionDataPending||tiSharedAccess.isPending)return pendingAccess();
-    if(!sharedAdminAllowed)return <Navigate to="/prefeitura/ti" replace/>;
+    if(tiSharedAccess.error)return <SecureRoutePending failed title="Não foi possível confirmar as permissões do TI" detail="A consulta ao cadastro de autorizações falhou. Recarregue para tentar novamente; nenhum dado foi liberado." />;
+    const canonical=tiCanonicalLegacyPath(pathname,tiSharedAccess.data);
+    if(canonical)return <Navigate to={canonical} replace/>;
+    if(sharedAdminPath&&!sharedAdminAllowed)return <Navigate to={tiDefault??"/prefeitura/ti"} replace/>;
+    if(pathname==="/prefeitura/comunicacoes"&&!sharedCommunicationsAllowed)return <Navigate to={tiDefault??"/prefeitura/ti"} replace/>;
   }
-  if(!isActuallyBlocked&&activeTiDepartment&&!sharedAdminAllowed&&!/^\/(?:prefeitura\/ti(?:\/|$)|perfil(?:\/|$)|notificacoes(?:\/|$))/.test(location.pathname))return <Navigate to="/prefeitura" replace/>;
+  if(!isActuallyBlocked&&activeTiDepartment&&!sharedAdminAllowed&&!sharedCommunicationsAllowed&&!/^\/(?:prefeitura\/ti(?:\/|$)|perfil(?:\/|$)|notificacoes(?:\/|$))/.test(location.pathname))return <Navigate to="/prefeitura" replace/>;
   if(!isActuallyBlocked&&isMunicipalEmployee&&isContextLanding&&storeIdentityConfirmed&&!permissionDataPending){
     const target=getSessionLandingPath(session);
-    if(target!==location.pathname)return <Navigate to={target} replace/>;
+    if(target!==location.pathname&&!sharedCommunicationsAllowed)return <Navigate to={target} replace/>;
   }
   const roleAllowed = !allowedRoles || allowedRoles.includes(session.role);
-  const permissionAllowed = (can(session, permission) && departmentRouteAllowed && roleAllowed) || (sharedAdminAllowed&&permission==="manage_tenant_users"&&roleAllowed);
+  const permissionAllowed = ((can(session, permission) && departmentRouteAllowed) || (sharedAdminAllowed&&permission==="manage_tenant_users")) && roleAllowed;
   // A previous account's store must never supply department-specific privileges.
   const needsDepartmentContext = isMunicipalEmployee && Boolean(requiredOperationalArea ||
     ["manage_protocols", "review_processes", "manage_financial", "manage_fiscal_financial", "dispatch_interdepartmental", "sign_documents"].includes(permission));
   if (!isActuallyBlocked && permissionAllowed && (!needsDepartmentContext || storeIdentityConfirmed)) {
-    return sharedAdminAllowed?<MunicipalTiAdminAccessContext.Provider value={tiSharedAccess.data}>{children}</MunicipalTiAdminAccessContext.Provider>:<>{children}</>;
+    return (sharedAdminAllowed||sharedCommunicationsAllowed)?<MunicipalTiAdminAccessContext.Provider value={tiSharedAccess.data}>{children}</MunicipalTiAdminAccessContext.Provider>:<>{children}</>;
   }
   // A missing department/role during hydration is not a confirmed refusal.
   if (!isActuallyBlocked && permissionDataPending) return pendingAccess();
@@ -308,7 +319,7 @@ function resolveAllowedArea(session: SessionUser) {
     case "master_ops":
       return "/master";
     case "prefeitura_admin":
-      return "/prefeitura/ti";
+      return "/prefeitura";
     case "profissional_externo":
       return "/externo";
     case "proprietario_consulta":
@@ -316,7 +327,7 @@ function resolveAllowedArea(session: SessionUser) {
       return "/proprietario";
     default:
       if (isInternalRole(session.role)) {
-        if(isMunicipalTiDepartmentLabel(session.department))return "/prefeitura/ti";
+        if(isMunicipalTiDepartmentLabel(session.department))return "/prefeitura";
         if (canAccessMunicipalArea(session, "protocolos")) return "/prefeitura/protocolos";
         if (canAccessMunicipalArea(session, "analise")) return "/prefeitura/analise";
         if (canAccessMunicipalArea(session, "financeiro")) return "/prefeitura/financeiro";

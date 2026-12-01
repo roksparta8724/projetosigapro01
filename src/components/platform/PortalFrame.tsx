@@ -1,4 +1,4 @@
-import {TI_SECTIONS,canOpenTiSection,tiSectionFromPath,type TiCapabilities} from "@/lib/municipalTiSections";
+import {TI_SECTIONS,canOpenTiSection,tiSectionFromPath,tiCanonicalAdminLanding,type TiCapabilities} from "@/lib/municipalTiSections";
 import {useConfirmedMunicipalTiAdminAccess} from "@/hooks/useMunicipalTiAdminAccess";
 import {institutionalMenuLabel,SIGAPRO_INSTITUTIONAL_NAME} from "@/lib/institutionalTypography";
 import {
@@ -241,6 +241,8 @@ const operationalNavItems = [
   "/prefeitura/cadastro-imobiliario",
   "/dashboard",
   "/prefeitura/ti",
+  "/prefeitura/ti/memorandos",
+  "/prefeitura/ti/equipe",
   "/prefeitura/comunicacoes",
   "/prefeitura/protocolos",
   "/prefeitura/analise",
@@ -692,7 +694,8 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     void municipalItCommand<TiCapabilities>(itScope,"access").then(result=>{if(active)setItPermission({...result,key:itIdentity,allowed:result.allowed===true});}).catch(()=>{if(active)setItPermission({key:itIdentity,allowed:false});});
     return ()=>{active=false;};
   },[itScope,itIdentity,session.role,sharedTiAccess]);
-  const tiSharedAdmin=activeTiDepartment&&itPermission.key===itIdentity&&itPermission.support&&(itPermission.requestRead||itPermission.orgRead);
+  const tiSharedHome=activeTiDepartment&&itPermission.key===itIdentity?tiCanonicalAdminLanding(itPermission):null;
+  const tiSharedAdmin=!!tiSharedHome;
   const visibleNavItems = navItems
     .map((item) => {
       if ("internalOnly" in item && item.internalOnly && !isInternalRole(session.role)) return null;
@@ -701,9 +704,9 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
       if(item.to==="/prefeitura/servicos"&&session.role!=="prefeitura_admin"&&!serviceDepartment&&!/protocolo/i.test(session.department||""))return null;
       if(item.to==="/prefeitura/servicos"&&serviceDepartment&&planEntitlements.isDenialConfirmed&&!planEntitlements.canUseModule(serviceDepartment==="fiscal"?"Analise tecnica":"Financeiro"))return null;
       if(item.to==="/prefeitura/servicos"&&session.role!=="prefeitura_admin"&&canAccessMunicipalArea(session,"protocolos")&&can(session,"manage_protocols")&&!(planEntitlements.isDenialConfirmed&&!planEntitlements.canUseModule("Protocolo digital")))return null;
-      if(item.to==="/prefeitura/comunicacoes"&&(!itScope||!["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"].includes(session.role)||activeTiDepartment))return null;
+      if(item.to==="/prefeitura/comunicacoes"&&(!itScope||!["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"].includes(session.role)||activeTiDepartment&&!itPermission.communicationsRead))return null;
       // Keep municipal administration accessible alongside TI.
-      if(activeTiDepartment&&item.to!=="/prefeitura/ti"&&item.to!=="/notificacoes"&&item.to!=="/dashboard"&&!(tiSharedAdmin&&item.to==="/prefeitura"))return null;
+      if(activeTiDepartment&&item.to!=="/prefeitura/ti"&&item.to!=="/notificacoes"&&item.to!=="/dashboard"&&!(tiSharedAdmin&&["/prefeitura","/prefeitura/comunicacoes"].includes(item.to)))return null;
       if(item.to==="/prefeitura/ti"&&!activeTiDepartment&&!(itScope&&session.role==="prefeitura_admin")&&!(itPermission.key===itIdentity&&itPermission.allowed))return null;
 
       if (item.to.startsWith("/externo") && !isExternalProfessional) return null;
@@ -745,7 +748,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
       const parentAllowed = can(session, item.permission)||(tiSharedAdmin&&item.to==="/prefeitura");
       if (!parentAllowed && visibleChildren.length === 0) return null;
       if (item.key && !item.essential && !isItemVisible(item.key as MenuPreferenceKey)) return null;
-      return { ...item, children: item.to==="/prefeitura/ti"?visibleChildren.filter(child=>{const section=tiSectionFromPath(child.to);return !!section&&(!tiSharedAdmin||!["staff","organization"].includes(section))&&canOpenTiSection(section,session.role==="prefeitura_admin"?{admin:true}:itPermission.key===itIdentity?itPermission:null);}):visibleChildren };
+      return { ...item, children: item.to==="/prefeitura/ti"?visibleChildren.filter(child=>{const section=tiSectionFromPath(child.to);return !!section&&(!tiSharedAdmin||!["overview","staff","organization","docs","history"].includes(section))&&canOpenTiSection(section,session.role==="prefeitura_admin"?{admin:true}:itPermission.key===itIdentity?itPermission:null);}):visibleChildren };
     })
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
   const visibleNavItemsResolved = visibleNavItems.flatMap<AppSidebarItem>((item) => {
@@ -753,7 +756,8 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     if(item.to==="/prefeitura/servicos"&&serviceDepartment)return [{...item,to:serviceDepartment==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario",label:serviceDepartment==="fiscal"?"Fiscalização":"Cadastro Imobiliário / IPTU"}];
     if(item.to==="/prefeitura/servicos"&&session.role==="prefeitura_admin")return [item,{...item,to:"/prefeitura/fiscalizacao",label:"Fiscalização"},{...item,to:"/prefeitura/cadastro-imobiliario",label:"Cadastro Imobiliário / IPTU"}];
     if(session.role==="prefeitura_admin"&&item.to==="/prefeitura/organograma")return [];
-    if(tiSharedAdmin&&item.to==="/prefeitura")return [{...item,label:"Administração municipal",children:MUNICIPAL_ADMIN_SECTIONS.filter(s=>s.value==="usuarios"?itPermission.requestRead:s.value==="organograma"?itPermission.orgRead:false).map(s=>({to:s.to,label:s.label,icon:s.value==="usuarios"?UserRound:Network}))}];
+    if(tiSharedAdmin&&item.to==="/prefeitura")return [{...item,label:"Administração municipal",children:MUNICIPAL_ADMIN_SECTIONS.filter(s=>s.value==="usuarios"?itPermission.requestRead:s.value==="organograma"?itPermission.orgRead:s.value==="historico"?itPermission.historyRead:false).map(s=>({to:s.to,label:s.label,icon:s.value==="usuarios"?UserRound:s.value==="historico"?History:Network}))}];
+    if(tiSharedAdmin&&item.to==="/prefeitura/ti")return item.children?.length?[{...item,to:item.children[0].to,label:"Atendimento de TI"}]:[];
     if(session.role==="prefeitura_admin"&&item.to==="/prefeitura")return [{...item,label:"Administração municipal",children:MUNICIPAL_ADMIN_SECTIONS.map(section=>({to:section.to,label:section.label,icon:section.value==="usuarios"?UserRound:section.value==="organograma"?Network:section.value==="historico"?History:section.value==="fila"?ListChecks:LayoutDashboard}))}];
     if ((session.role === "master_admin" || session.role === "master_ops") && item.to === "/master") {
       return [{ ...item, label: "Cadastro e Gestão" }];
@@ -1099,8 +1103,8 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     };
   }, [loading, session.id, location.pathname, activeInstitutionId, inverseMainTheme]);
 
-  const processShortcutPath = activeTiDepartment ? (itPermission.key===itIdentity&&canOpenTiSection("queue",itPermission)?"/prefeitura/ti/memorandos":"/prefeitura/ti") : serviceDepartment?(serviceDepartment==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario"):resolveTopbarProcessDestination(session.role);
-  const processShortcutLabel = activeTiDepartment ? (itPermission.key===itIdentity&&canOpenTiSection("queue",itPermission)?"Solicitações de Acesso":"Central de TI") : serviceDepartment?"Serviços da unidade":"Processos";
+  const processShortcutPath = activeTiDepartment ? (tiSharedHome??"/prefeitura/ti") : serviceDepartment?(serviceDepartment==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario"):resolveTopbarProcessDestination(session.role);
+  const processShortcutLabel = activeTiDepartment ? (tiSharedHome?"Administração Municipal":"Atendimento de TI") : serviceDepartment?"Serviços da unidade":"Processos";
 
   const resetMarkerEditor = () => {
     setEditingMarkerId(null);
