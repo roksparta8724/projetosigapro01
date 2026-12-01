@@ -80,3 +80,6 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 
 ## 01/12 — lote de integridade das comunicações
 - Rascunho de comunicação idempotente por município/autor/chave (v6); preserva os dados e arquivos não confirmados, valida lote antes de enviar, bloqueia ações concorrentes e assinatura com lista de anexos indisponível; consulta o resultado antes de repetir assinatura. Pré-flight inclui origem do atendimento e chave de comunicação. Sem mudanças de lotações ou integração externa.
+
+## 01/12 — estabilização visual de carregamento
+- Vídeo oficial mostra troca intermediária do painel de Comunicações por texto de permissões e posterior montagem, e fila de Serviços em duas etapas. Renderização inicial com estrutura final reservada, sem animação/pulso, sem falsos estados vazios e sem liberar ações antes da autorização. Consulta de documentos e acesso em paralelo (servidor continua autorizando cada RPC). Fila não reinicia por simples atualização do objeto de contexto, consultas de mesma página preservam linhas com ações desabilitadas, pesquisa/paginação invalidam respostas antigas. TI, caixa externa e conversa também revisados. Testes adicionados ao gate existente; verificação de navegador após build permanece necessária.
