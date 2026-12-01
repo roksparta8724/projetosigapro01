@@ -1094,8 +1094,8 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     };
   }, [loading, session.id, location.pathname, activeInstitutionId, inverseMainTheme]);
 
-  const processShortcutPath = activeTiDepartment ? "/prefeitura/ti/memorandos" : serviceDepartment?(serviceDepartment==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario"):resolveTopbarProcessDestination(session.role);
-  const processShortcutLabel = activeTiDepartment ? "Memorandos e comunicações" : serviceDepartment?"Serviços da unidade":"Processos";
+  const processShortcutPath = activeTiDepartment ? (itPermission.key===itIdentity&&canOpenTiSection("queue",itPermission)?"/prefeitura/ti/memorandos":"/prefeitura/ti") : serviceDepartment?(serviceDepartment==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario"):resolveTopbarProcessDestination(session.role);
+  const processShortcutLabel = activeTiDepartment ? (itPermission.key===itIdentity&&canOpenTiSection("queue",itPermission)?"Solicitações de Acesso":"Central de TI") : serviceDepartment?"Serviços da unidade":"Processos";
 
   const resetMarkerEditor = () => {
     setEditingMarkerId(null);

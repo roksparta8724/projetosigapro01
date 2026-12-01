@@ -2786,7 +2786,7 @@ export function getRoleLandingPath(role: UserRole | string | null | undefined) {
     case "admin_master":
       return "/master";
     case "prefeitura_admin":
-      return "/prefeitura/ti";
+      return "/prefeitura";
     case "prefeitura_supervisor":
       return "/prefeitura/analise";
     case "analista":

@@ -13,6 +13,6 @@ describe("Login municipal: isolamento de identidade",()=>{
  });
  it("administrador não depende de delegação de suporte",async()=>{
  const result=await verifyLoginLandingAccess("prefeitura_admin","12345678-1234-4123-8123-123456789012",async()=>({data:true,error:null}),async()=>{throw Error("A consulta TI não deve ser chamada para administrador");});
- expect(result).toEqual({ok:true,path:"/prefeitura/ti"});
+ expect(result).toEqual({ok:true,path:"/prefeitura"});
  });
 });

@@ -98,3 +98,6 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 
 ## TI — páginas administrativas independentes e delegação granular
 - Central, solicitações de acesso, comunicações, servidores, organograma, equipe, histórico e permissões em rotas próprias. Menu e página usam a mesma matriz de autorização; acesso direto sem autorização não monta a pasta. Mantém `municipal_ti_folder_grants` e as RPCs existentes; v8 expõe capacidades no comando access/list, sem criar papéis nem ampliar grants. Cadastro/lotação por memorando autorizado; manutenção de dados não equivale a poder de alterar funções privilegiadas, contrato ou delegação. Nenhum servidor real recebeu acesso automaticamente. Testes de matriz adicionados; build e aceite autenticado pendentes.
+
+## Correção do direcionamento após vídeo de 01/12
+- Alias de QA ainda apontava para 3ac44b9, anterior à divisão das páginas TI. Identificada também rota inicial indevida de prefeitura_admin para /prefeitura/ti; corrigida para /prefeitura. Suporte conserva /prefeitura/ti, com atalho do topbar condicionado às permissões. Títulos da central distinguem gestão administrativa e área técnica. Testes de landing atualizados. Compilação consolidada no mesmo alias necessária para disponibilizar a alteração.
