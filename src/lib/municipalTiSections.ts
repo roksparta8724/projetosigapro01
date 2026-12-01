@@ -1,4 +1,4 @@
-export type TiCapabilities={grants?:{folder:string;can_edit:boolean}[];allowed?:boolean;admin?:boolean;support?:boolean;authority?:boolean;requestRead?:boolean;requestEdit?:boolean;orgRead?:boolean;communicationsRead?:boolean;historyRead?:boolean};
+export type TiCapabilities={sectorCode?:string;grants?:{folder:string;can_edit:boolean}[];allowed?:boolean;admin?:boolean;support?:boolean;authority?:boolean;requestRead?:boolean;requestEdit?:boolean;orgRead?:boolean;communicationsRead?:boolean;historyRead?:boolean};
 export const TI_SECTIONS=[
  {key:"overview",path:"/prefeitura/ti",label:"Visão Geral",description:"Central de atendimento técnico"},
  {key:"queue",path:"/prefeitura/ti/memorandos",label:"Solicitações de Acesso",description:"Memorandos de inclusão e liberação de servidores"},
@@ -27,6 +27,7 @@ export function tiSectionFromPath(path:string):TiSection|null{return TI_SECTIONS
 // A single canonical administrative workspace; old TI links are compatibility aliases.
 export function tiCanonicalAdminLanding(c:TiCapabilities|null|undefined):string|null{
  if(!c?.support)return null;
+ const options=tiSettingsAvailable(c);if(c.sectorCode==="TI-INF"||c.sectorCode==="TI-SIS"){const preferred=options.find(s=>s.folder===(c.sectorCode==="TI-INF"?"diagnostico_integracoes":"contatos_institucionais"))??options[0];if(preferred)return "/configuracoes?secao="+preferred.section;}
  if(c.requestRead)return "/prefeitura?secao=usuarios";
  if(c.orgRead)return "/prefeitura?secao=organograma";
  if(c.historyRead)return "/prefeitura?secao=historico";

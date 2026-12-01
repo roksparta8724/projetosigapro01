@@ -239,7 +239,7 @@ export function PermissionRoute({
   if(!isActuallyBlocked&&activeTiDepartment&&!sharedAdminAllowed&&!sharedCommunicationsAllowed&&!sharedSettingsAllowed&&!/^\/(?:prefeitura\/ti(?:\/|$)|perfil(?:\/|$)|notificacoes(?:\/|$))/.test(location.pathname))return <Navigate to="/prefeitura" replace/>;
   if(!isActuallyBlocked&&isMunicipalEmployee&&isContextLanding&&storeIdentityConfirmed&&!permissionDataPending){
     const target=getSessionLandingPath(session);
-    if(target!==location.pathname&&!sharedCommunicationsAllowed&&!sharedSettingsAllowed)return <Navigate to={target} replace/>;
+    if(target!==location.pathname&&!sharedAdminAllowed&&!sharedCommunicationsAllowed&&!sharedSettingsAllowed)return <Navigate to={target} replace/>;
   }
   const roleAllowed = !allowedRoles || allowedRoles.includes(session.role);
   const permissionAllowed = ((can(session, permission) && departmentRouteAllowed) || (sharedAdminAllowed&&permission==="manage_tenant_users")||(sharedSettingsAllowed&&permission==="manage_own_profile")) && roleAllowed;
