@@ -20,11 +20,11 @@ describe("Navegação administrativa sincronizada",()=>{
  const desktop=within(container.querySelector("aside")!);
  expect(desktop.getByRole("link",{name:"Central TI"})).toHaveAttribute("aria-current","page");
  rerender(make("/prefeitura","?secao=usuarios"));
- expect(desktop.getByRole("button",{name:"Administração municipal"})).toHaveAttribute("aria-expanded","true");
+ expect(desktop.getByRole("button",{name:"Administração Municipal"})).toHaveAttribute("aria-expanded","true");
  expect(desktop.getByRole("link",{name:"Usuários"})).toHaveAttribute("aria-current","page");
  expect(container.querySelector("aside")!.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
- fireEvent.click(desktop.getByRole("button",{name:"Administração municipal"}));
- expect(desktop.getByRole("button",{name:"Administração municipal"})).toHaveAttribute("aria-expanded","false");
+ fireEvent.click(desktop.getByRole("button",{name:"Administração Municipal"}));
+ expect(desktop.getByRole("button",{name:"Administração Municipal"})).toHaveAttribute("aria-expanded","false");
  rerender(make("/prefeitura","?secao=historico"));
  expect(desktop.getByRole("link",{name:"Histórico"})).toHaveAttribute("aria-current","page");
  });

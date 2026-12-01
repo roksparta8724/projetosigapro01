@@ -89,3 +89,6 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 
 ## Correção do gate ESLint
 - Reproduzido no sandbox isolado com versões do package-lock: PortalFrame.tsx linha 2, no-irregular-whitespace, BOM U+FEFF deslocado pelo import de tipografia. Removido somente o BOM. ESLint --quiet sobre os arquivos TS/TSX modificados passou sem erros. Gate completo e publicação ainda exigem compilação.
+
+## Validação da tipografia
+- Build dbd119e: TypeScript e ESLint aprovados (0 erros, 71 avisos). Regressões: 632/637; cinco falhas em três arquivos por expectativas de capitalização antiga. Atualizadas exclusivamente as asserções de rótulos renderizados Visão Geral, Todos os Protocolos e Administração Municipal. Mantidos dados de entrada, verificações de rotas, cliques, ordenação e atributos de seleção. Revalidar gate completo antes de mesclar.

@@ -76,7 +76,7 @@ describe("SIGAPRO — navegação premium do Protocolo", () => {
     expect(nav).toBeInTheDocument();
     expect(nav?.querySelectorAll(".sig-nav-item")).toHaveLength(9);
     const buttons = Array.from(nav!.querySelectorAll("button"));
-    expect(buttons[0]).toHaveTextContent("Todos os protocolos");
+    expect(buttons[0]).toHaveTextContent("Todos os Protocolos");
     expect(buttons[buttons.length - 1]).toHaveTextContent("Resumo");
     fireEvent.click(screen.getByRole("button", { name: /Pagamentos/i }));
     expect(screen.getByTestId("active-tab")).toHaveTextContent("pagamentos");
