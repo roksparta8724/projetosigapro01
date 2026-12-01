@@ -1727,7 +1727,8 @@ export function TenantAdminPage() {
 
         {workspaceView === "historico" && delegatedTi ? (
           <PageMainContent className="min-w-0 w-full"><Suspense fallback={<div className="min-h-28 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground" aria-busy="true">Consultando movimentações administrativas</div>}><SharedTiHistory mode="admin" fixedFolder="historico"/></Suspense></PageMainContent>
-        ) : workspaceView === "historico" ? (
+        ) : workspaceView === "historico" ? (<>
+          {session.role==="prefeitura_admin"&&<PageMainContent><Suspense fallback={<div className="min-h-28 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground" aria-busy="true">Consultando auditoria administrativa</div>}><SharedTiHistory mode="admin" fixedFolder="historico"/></Suspense></PageMainContent>}
           <PageMainGrid className="xl:grid-cols-[minmax(0,1.9fr)_minmax(300px,0.8fr)]">
             <PageMainContent>
               <TableCard title="Movimentações registradas" description="Consulta paginada. Clique no evento para ler os detalhes e acessar o processo." icon={Clock3}>
@@ -1769,7 +1770,7 @@ export function TenantAdminPage() {
               </SectionCard>
             </PageSideContent>
           </PageMainGrid>
-        ) : null}
+        </>) : null}
       </PageShell>
     </PortalFrame>
   );
