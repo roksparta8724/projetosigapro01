@@ -140,6 +140,7 @@ export function MarkerSelector({
         <PopoverTrigger asChild>
           <button
             type="button"
+            data-process-marker-trigger="true"
             className={cn(
               "inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 shadow-sm transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-sky-500/50 dark:hover:bg-sky-950/40",
               markers.length > 0 && "border-sky-200 bg-sky-50/70 text-sky-800",

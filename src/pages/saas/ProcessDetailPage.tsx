@@ -3096,7 +3096,8 @@ export function ProcessDetailPage() {
               <Button
                 type="button"
                 variant="outline"
-                className="rounded-xl border-white/30 bg-white px-3 text-slate-800 hover:bg-slate-100"
+                data-hero-command="secondary"
+                className="rounded-xl px-3"
                 onClick={() => navigate(-1)}
               >
                 <ArrowLeft className="mr-2 h-4 w-4" />
@@ -3106,7 +3107,8 @@ export function ProcessDetailPage() {
             <Button
               type="button"
               variant="outline"
-              className="rounded-xl border-white/30 bg-white px-3 text-slate-800 hover:bg-slate-100"
+              data-hero-command="secondary"
+                className="rounded-xl px-3"
               onClick={() => navigate(processExitPath)}
             >
               <LogOut className="mr-2 h-4 w-4" />
