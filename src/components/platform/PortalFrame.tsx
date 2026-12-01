@@ -1,3 +1,4 @@
+import {TI_SECTIONS,canOpenTiSection,tiSectionFromPath,type TiCapabilities} from "@/lib/municipalTiSections";
 import {institutionalMenuLabel,SIGAPRO_INSTITUTIONAL_NAME} from "@/lib/institutionalTypography";
 import {
   AccountCard,
@@ -140,9 +141,7 @@ const navItems = [
   { key: "dashboard", to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, permission: "manage_own_profile" as Permission, essential: true, module: undefined as PlanModuleName | undefined },
   { key: "dashboard-tenant", to: "/prefeitura", label: "Prefeitura", icon: Landmark, permission: "manage_tenant_users" as Permission, essential: true, module: undefined as PlanModuleName | undefined },
   { key: "municipal-ti", to: "/prefeitura/ti", label: "Tecnologia da Informação", icon: MonitorCog, permission: "manage_own_profile" as Permission, essential: true, module: undefined as PlanModuleName | undefined, children: [
-    { to: "/prefeitura/ti", label: "Visão geral", icon: LayoutDashboard },
-    { to: "/prefeitura/ti/memorandos", label: "Memorandos e comunicações", icon: FileText },
-    { to: "/prefeitura/ti/equipe", label: "Equipe e organograma", icon: Network },
+    ...TI_SECTIONS.map(s=>({to:s.path,label:s.label,icon:s.key==="overview"?LayoutDashboard:s.key==="staff"||s.key==="team"?UserRound:s.key==="organization"?Network:s.key==="history"?History:s.key==="grants"?MonitorCog:FileText})),
   ] },
   { key: "municipal-comunicacoes", to: "/prefeitura/comunicacoes", label: "Comunicações oficiais", icon: FileText, permission: "manage_own_profile" as Permission, essential: true, internalOnly: true, module: undefined as PlanModuleName | undefined },
   { key: "municipal-organogram", to: "/prefeitura/organograma", label: "Organograma", icon: Network, permission: "manage_own_profile" as Permission, essential: true, module: undefined as PlanModuleName | undefined },
@@ -683,11 +682,11 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
   const activeTiDepartment=isInternalRole(session.role)&&session.role!=="prefeitura_admin"&&isMunicipalTiDepartmentLabel(session.department);
   const serviceDepartment=session.role!=="prefeitura_admin"&&isInternalRole(session.role)?municipalAdministrativeServiceDepartment(session.department):null;
   const itIdentity=String(session.id)+":"+itScope+":"+session.role+":"+(session.department??"");
-  const [itPermission,setItPermission]=useState<{key:string;allowed:boolean}>({key:"",allowed:false});
+  const [itPermission,setItPermission]=useState<TiCapabilities&{key:string}>({key:"",allowed:false});
   useEffect(()=>{
     let active=true;
     if(!itScope||!["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"].includes(session.role))return ()=>{active=false;};
-    void municipalItCommand<{allowed:boolean}>(itScope,"access").then(result=>{if(active)setItPermission({key:itIdentity,allowed:result.allowed===true});}).catch(()=>{if(active)setItPermission({key:itIdentity,allowed:false});});
+    void municipalItCommand<TiCapabilities>(itScope,"access").then(result=>{if(active)setItPermission({...result,key:itIdentity,allowed:result.allowed===true});}).catch(()=>{if(active)setItPermission({key:itIdentity,allowed:false});});
     return ()=>{active=false;};
   },[itScope,itIdentity,session.role]);
   const visibleNavItems = navItems
@@ -742,7 +741,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
       const parentAllowed = can(session, item.permission);
       if (!parentAllowed && visibleChildren.length === 0) return null;
       if (item.key && !item.essential && !isItemVisible(item.key as MenuPreferenceKey)) return null;
-      return { ...item, children: item.to==="/prefeitura/ti"&&session.role==="prefeitura_supervisor"?visibleChildren.filter(child=>child.to!=="/prefeitura/ti/equipe"):visibleChildren };
+      return { ...item, children: item.to==="/prefeitura/ti"?visibleChildren.filter(child=>{const section=tiSectionFromPath(child.to);return !!section&&canOpenTiSection(section,session.role==="prefeitura_admin"?{admin:true}:itPermission.key===itIdentity?itPermission:null);}):visibleChildren };
     })
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
   const visibleNavItemsResolved = visibleNavItems.flatMap<AppSidebarItem>((item) => {
