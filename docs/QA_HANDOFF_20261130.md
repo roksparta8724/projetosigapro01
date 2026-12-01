@@ -86,3 +86,6 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 
 ## 01/12 — tipografia e hierarquia institucional
 - Referência visual: gravação SIGAPRO/SEI Cidades, com contraste da descrição da marca degradado no hover e capitalização divergente dos menus. Aplica Title Case em rótulos de navegação e busca de páginas, preservando preposições, siglas e rotas. Marca completa em caixa alta, tamanho responsivo e contraste explícito inclusive em hover; nome de conta em caixa alta no painel. Fonte local Segoe UI/Arial sem dependência de download. Revisão de peso, espaçamento e quebra de texto no menu e guias. Não altera dados, permissões, rotas ou PDFs arquivados. Testes adicionados ao gate existente; inspeção visual após compilação pendente.
+
+## Correção do gate ESLint
+- Reproduzido no sandbox isolado com versões do package-lock: PortalFrame.tsx linha 2, no-irregular-whitespace, BOM U+FEFF deslocado pelo import de tipografia. Removido somente o BOM. ESLint --quiet sobre os arquivos TS/TSX modificados passou sem erros. Gate completo e publicação ainda exigem compilação.

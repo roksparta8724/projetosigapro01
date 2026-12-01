@@ -1,5 +1,5 @@
 import {institutionalMenuLabel,SIGAPRO_INSTITUTIONAL_NAME} from "@/lib/institutionalTypography";
-﻿import {
+import {
   AccountCard,
   Bell,
   BookOpenText,
