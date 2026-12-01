@@ -71,3 +71,6 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 
 ## Atendimento presencial municipal
 - Corrige divergência Administração/Protocolo: lotação ativa de área protocolar, papel autorizado e exclusão explícita de TI/FISC/IPTU. Origem balcao/digital derivada no servidor; registros anteriores ficam sem origem inventada. Rascunho e auditoria pertencem ao servidor, requerente é o cidadão. Nova migração v5 e ensaio transacional específico.
+
+## 01/12 — Continuidade pós PR 169
+- Site oficial confirmado READY em f79f1bd (dpl_6eXY6vJqj6eWe2jSwJVAmMa7D6YJ). Disponibilidade de destinos atualizável na interface; abertura no balcão não depende da disponibilidade de destino. Origem exibida sem inventar dados históricos. Movimentação confirmada seguida de falha de leitura bloqueia nova ação até reconsulta, sem repetir gravação. Testes de interação adicionados ao arquivo já incluído no gate. Não altera permissões nem lotações.
