@@ -77,3 +77,6 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 
 ## Consolidação de retentativas sem novos builds por ajuste
 - Base e4fec05 READY; alterações em lote sem migração adicional. Criação incerta mantém dados e chave idempotente até confirmação explícita; saída avisa para conferir fila. Tramitação, retificação e anexos bloqueiam novas ações se resultado/consulta não estiverem confirmados. Comunicação confere anexo ativo existente por nome, hash e tamanho e valida bytes R2 antes de reconhecer retentativa; reconcilia registro após falha de resposta, não promete unicidade entre uploads concorrentes. Lista indisponível desabilita edição e oferece reconsulta; downloads não provocam recarga da lista. Timeout nos dois endpoints de transferência. Testes de interação e regressão incluídos nos arquivos existentes do gate. Não cria permissões nem simula aceite externo.
+
+## 01/12 — lote de integridade das comunicações
+- Rascunho de comunicação idempotente por município/autor/chave (v6); preserva os dados e arquivos não confirmados, valida lote antes de enviar, bloqueia ações concorrentes e assinatura com lista de anexos indisponível; consulta o resultado antes de repetir assinatura. Pré-flight inclui origem do atendimento e chave de comunicação. Sem mudanças de lotações ou integração externa.
