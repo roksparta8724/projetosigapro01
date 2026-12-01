@@ -23,7 +23,7 @@ type Row={id:string;record_id?:string;full_name?:string;name?:string;email?:stri
 type Doc={id:string;number:number;kind:string;subject:string;body?:string;status:string;author_id:string;author_name:string;recipient_id?:string;external_recipient?:string;signed_at?:string;signature_sha256?:string;delivery_reference?:string;created_at:string;author_context?:Person;recipient_context?:Person;signed_snapshot?:{signerContext?:Person;authentication?:string};parent_id?:string;process_id?:string};
 type Detail={document:Doc;events:{actor_name:string;action:string;created_at:string}[]};
 import {TI_COMPETENCE_MODELS,TI_SETTING_SECTIONS} from "@/lib/municipalTiSections";
-const folders=[["servidores","Cadastro de servidores"],["organograma","Organograma municipal"],["historico","Histórico de movimentações"],["comunicacoes","Comunicações oficiais"],...TI_SETTING_SECTIONS.map(s=>[s.folder,s.label])];
+const folders=[["servidores","Cadastro de servidores"],["organograma","Organograma municipal"],["historico","Histórico de movimentações"],["comunicacoes","Comunicações oficiais"],...Array.from(new Map(TI_SETTING_SECTIONS.map(s=>[s.folder,s.folder==="diagnostico_integracoes"?"Diagnóstico de infraestrutura":s.label])).entries())];
 const types:Record<string,string>={memorando:"Memorando",oficio:"Ofício",despacho:"Despacho"};
 const states:Record<string,string>={draft:"Rascunho",sent:"Encaminhado",received:"Recebido",issued:"Emitido",delivered:"Expedição registrada"};
 const fmt=(v?:string)=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"}):"—";

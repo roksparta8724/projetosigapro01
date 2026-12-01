@@ -12,13 +12,18 @@ import {usePlatformSession} from "@/hooks/usePlatformSession";
 import {municipalTiWorkspace} from "@/integrations/backend/platform";
 import type {TI_SETTING_SECTIONS} from "@/lib/municipalTiSections";
 import "./municipal-delegated-settings.css";
+import {MunicipalInfrastructureWorkspace} from "./MunicipalInfrastructureWorkspace";
 type Section=typeof TI_SETTING_SECTIONS[number];
 type Connection={provider:string;environment?:string;status:string;last_test_status?:string;updated_at?:string};
 type Snapshot={canEdit:boolean;values?:Record<string,string|null>;storage?:Connection[];payments?:Connection[]};
-const fields={contatos_institucionais:[["email","E-mail oficial","email"],["phone","Telefone","tel"],["site","Site institucional","url"]],identidade_visual:[["primary_color","Cor principal","color"],["secondary_color","Cor secundária","color"],["accent_color","Cor de destaque","color"]],diagnostico_integracoes:[]} as const;
+const fields={contatos_institucionais:[["email","E-mail oficial","email"],["phone","Telefone","tel"],["site","Site institucional","url"]],identidade_visual:[["primary_color","Cor principal","color"],["secondary_color","Cor secundária","color"],["accent_color","Cor de destaque","color"]],diagnostico_integracoes:[],incidentes_tecnicos:[]} as const;
 const statusLabels:Record<string,string>={active:"Ativo",configured:"Configurado",validated:"Validado",ready:"Pronto",pending:"Pendente",draft:"Rascunho",disabled:"Desativado",inactive:"Inativo",error:"Falha",failed:"Falha",success:"Sucesso",ok:"Sucesso",test:"Teste",production:"Produção",sandbox:"Homologação",not_tested:"Não testado"};
 const label=(v?:string)=>v?statusLabels[v]??"Situação registrada (não classificada)":"Não informado";
 export function MunicipalDelegatedSettings({section}:{section:Section}){
+ if(section.folder==="diagnostico_integracoes"||section.folder==="incidentes_tecnicos")return <MunicipalInfrastructureWorkspace section={section}/>;
+ return <MunicipalContactSettings section={section}/>;
+}
+function MunicipalContactSettings({section}:{section:Section}){
  const {session}=usePlatformSession();const access=useConfirmedMunicipalTiAdminAccess();const sections=tiSettingsAvailable(session.role==="prefeitura_admin"?{admin:true}:access);const m=session.municipalityId??session.tenantId??"";const [data,setData]=useState<Snapshot|null>(null),[values,setValues]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  useEffect(()=>{let active=true;setData(null);setError("");void municipalTiWorkspace<Snapshot>(m,"config_read",{folder:section.folder}).then(r=>{if(active){setData(r);setValues(Object.fromEntries(Object.entries(r.values??{}).map(([k,v])=>[k,v??""])));}}).catch(e=>{if(active)setError(e instanceof Error?e.message:"Consulta não confirmada.");});return()=>{active=false;};},[m,section.folder]);
  const save=async()=>{if(busy||!data?.canEdit)return;setBusy(true);setError("");setNotice("");try{const r=await municipalTiWorkspace<Snapshot>(m,"config_write",{folder:section.folder,values});setData(r);setValues(Object.fromEntries(Object.entries(r.values??{}).map(([k,v])=>[k,v??""])));setNotice("Alteração confirmada no cadastro oficial.");}catch(e){setError(e instanceof Error?e.message:"Alteração não confirmada.");}finally{setBusy(false);}};
