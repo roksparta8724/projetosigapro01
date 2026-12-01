@@ -47,7 +47,8 @@ export function tiCanonicalLegacyPath(path:string,c:TiCapabilities|null|undefine
 }
 
 export const TI_SETTING_SECTIONS=[
- {folder:"diagnostico_integracoes",section:"ti-diagnostico",label:"Diagnóstico de integrações"},
+ {folder:"diagnostico_integracoes",section:"ti-diagnostico",label:"Integrações e APIs"},
+ {folder:"diagnostico_integracoes",section:"ti-armazenamento",label:"Dados e armazenamento"},
  {folder:"contatos_institucionais",section:"ti-contatos",label:"Contatos institucionais"},
  {folder:"identidade_visual",section:"ti-identidade",label:"Paleta institucional"},
 ] as const;

@@ -32,3 +32,7 @@ export function sidebarParentActive(pathname:string,search:string,item:{to:strin
  const current=normalize(pathname),target=normalize(item.to.split("?")[0]);
  return sidebarRouteActive(pathname,search,item.to)||current.startsWith(target+"/");
 }
+
+// Grouping operates on route paths; active selection still compares the full query.
+export function sidebarBasePath(to:string){return normalize(to.split(/[?#]/,1)[0]);}
+export function sidebarBelongsTo(to:string,paths:readonly string[]){return paths.includes(sidebarBasePath(to));}

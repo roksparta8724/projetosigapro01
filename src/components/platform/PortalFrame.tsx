@@ -86,7 +86,7 @@ import { buildProcessPath, can, canAccessMunicipalArea,
   getSessionLandingPath, isMunicipalTiDepartmentLabel, municipalAdministrativeServiceDepartment, desktopThemePresets, getVisibleProcessesByScope, isExternalProfessionalRole, isInternalRole, mobileThemePresets, parseMarker, roleLabels, type Permission } from "@/lib/platform";
 import type { PlanModuleName } from "@/lib/planEntitlements";
 import { AppSidebar, type AppSidebarItem } from "@/components/platform/AppSidebar";
-import { MUNICIPAL_ADMIN_SECTIONS } from "@/lib/municipalAdminNavigation";
+import {sidebarBelongsTo,sidebarBasePath, MUNICIPAL_ADMIN_SECTIONS } from "@/lib/municipalAdminNavigation";
 import { InstitutionalLogo } from "@/components/platform/InstitutionalLogo";
 import { UserAvatar } from "@/components/platform/UserAvatar";
 import { TopbarBrandMark } from "@/components/platform/TopbarBrandMark";
@@ -763,7 +763,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     if(item.to==="/prefeitura/servicos"&&serviceDepartment)return [{...item,to:serviceDepartment==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario",label:serviceDepartment==="fiscal"?"Fiscalização":"Cadastro Imobiliário / IPTU"}];
     if(item.to==="/prefeitura/servicos"&&session.role==="prefeitura_admin")return [item,{...item,to:"/prefeitura/fiscalizacao",label:"Fiscalização"},{...item,to:"/prefeitura/cadastro-imobiliario",label:"Cadastro Imobiliário / IPTU"}];
     if(session.role==="prefeitura_admin"&&item.to==="/prefeitura/organograma")return [];
-    if(activeTiDepartment&&item.to==="/configuracoes"&&tiSettings.length)return [{...item,to:"/configuracoes?secao="+tiSettings[0].section,label:"Cadastro e Gestão",children:tiSettings.map(s=>({to:"/configuracoes?secao="+s.section,label:s.label,icon:MonitorCog}))}];
+    if(activeTiDepartment&&item.to==="/configuracoes"&&tiSettings.length)return [{...item,label:"Cadastro e Gestão",children:tiSettings.map(s=>({to:"/configuracoes?secao="+s.section,label:s.label,icon:s.section==="ti-armazenamento"?Layers:s.section==="ti-diagnostico"?Network:s.section==="ti-contatos"?Mail:MonitorCog}))}];
     if(session.role==="prefeitura_admin"&&item.to==="/configuracoes")return [{...item,children:[...(item.children??[]),...tiSettingsAvailable({admin:true}).map(s=>({to:"/configuracoes?secao="+s.section,label:s.label,icon:MonitorCog}))]}];
     if(tiSharedAdmin&&item.to==="/prefeitura"&&!itPermission.requestRead&&!itPermission.orgRead&&!itPermission.historyRead)return [];
     if(tiSharedAdmin&&item.to==="/prefeitura")return [{...item,label:"Administração municipal",children:MUNICIPAL_ADMIN_SECTIONS.filter(s=>s.value==="usuarios"?itPermission.requestRead:s.value==="organograma"?itPermission.orgRead:s.value==="historico"?itPermission.historyRead:false).map(s=>({to:s.to,label:s.label,icon:s.value==="usuarios"?UserRound:s.value==="historico"?History:Network}))}];
@@ -793,9 +793,11 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
   const isAdministrativeSidebar =
     session.role === "master_admin" || session.role === "master_ops" || session.role === "prefeitura_admin" || tiSharedAdmin;
 
-  const visibleManagementItems = visibleNavItemsResolved.filter((item) => managementNavItems.includes(item.to));
+  const visibleManagementItems = visibleNavItemsResolved.filter((item) => sidebarBelongsTo(item.to,managementNavItems));
+  const tiTechnicalItems:AppSidebarItem[]=activeTiDepartment?visibleManagementItems.filter(item=>sidebarBasePath(item.to)==="/configuracoes").flatMap(item=>(item.children??[]).map(child=>({to:child.to,label:child.label,icon:child.icon??item.icon}))):[];
+  const tiTechnicalTitle=itPermission.sectorCode==="TI-INF"?"Infraestrutura e Redes":itPermission.sectorCode==="TI-SIS"?"Sistemas e Suporte":"Configurações técnicas";
   const visibleOperationalItems = visibleNavItemsResolved.filter((item) =>
-    isAdministrativeSidebar ? operationalNavItems.includes(item.to) : !managementNavItems.includes(item.to),
+    isAdministrativeSidebar ? sidebarBelongsTo(item.to,operationalNavItems) : !sidebarBelongsTo(item.to,managementNavItems),
   );
   const visibleFinanceItems = visibleOperationalItems.filter((item) => financeNavItems.includes(item.to));
   const visibleSupportItems = visibleOperationalItems.filter((item) => supportNavItems.includes(item.to));
@@ -806,14 +808,16 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
   const administrativeItems = isAdministrativeSidebar
     ? [
         ...(dashboardSidebarItem ? [dashboardSidebarItem] : []),
-        ...visibleManagementItems,
+        ...visibleManagementItems.filter(item=>!activeTiDepartment||sidebarBasePath(item.to)!=="/configuracoes"),
       ]
     : [];
   const operationalItems = isAdministrativeSidebar
     ? visiblePrimaryItems.filter((item) => item.to !== "/dashboard")
     : visiblePrimaryItems;
   const sidebarGroups = [
+    ...(tiTechnicalItems.length&&["TI-INF","TI-SIS"].includes(itPermission.sectorCode??"")?[{title:tiTechnicalTitle,items:tiTechnicalItems}]:[]),
     ...(isAdministrativeSidebar ? [{ title: "Administração", items: administrativeItems }] : []),
+    ...(tiTechnicalItems.length&&!["TI-INF","TI-SIS"].includes(itPermission.sectorCode??"")?[{title:tiTechnicalTitle,items:tiTechnicalItems}]:[]),
     { title: "Operação", items: operationalItems },
     { title: "Financeiro", items: visibleFinanceItems },
     { title: "Apoio", items: visibleSupportItems },
