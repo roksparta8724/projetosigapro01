@@ -129,12 +129,7 @@ body:has([data-layout-mode="inverse-main"]) .mc-dialog {
 .ti-hero button.ti-hero-action[data-ui=button],.ti-hero button.ti-hero-action[data-ui=button] :is(svg,span){color:#142a3d!important;-webkit-text-fill-color:#142a3d!important;stroke:currentColor!important}
 .ti-hero button.ti-hero-action[data-ui=button]{background:#f2c86c!important}
 .ti-hero button.ti-hero-action[data-ui=button]:hover:not(:disabled){background:#ffe2a0!important}
-:is(.dark,[data-layout-mode="inverse-main"]) .mc-paper{
- --paper-ink:#e8eff8;--paper-secondary:#b8c9d9;--paper-line:#526b82;--paper-accent:#a1ddf5;background:#172a3b!important;border-color:#526b82!important;color:var(--paper-ink)!important;
-}
-:is(.dark,[data-layout-mode="inverse-main"]) .mc-paper .mc-paper-input{color:var(--paper-ink)!important;-webkit-text-fill-color:var(--paper-ink)!important;background:transparent!important}
-:is(.dark,[data-layout-mode="inverse-main"]) .mc-paper .mc-paper-input::placeholder{color:var(--paper-secondary)!important;-webkit-text-fill-color:var(--paper-secondary)!important}
-:is(.dark,[data-layout-mode="inverse-main"]) .mc-paper .mc-signature{background:transparent!important;color:var(--paper-ink)!important;border-color:var(--paper-line)!important;border-left-color:#7ae8aa!important}
+/* Institutional paper uses its own fixed-light surface in municipal-communications-premium.css. */
 body:has([data-layout-mode="inverse-main"]) .mc-dialog{background:#1a2c40!important;color:#edf4fb!important;border-color:#526b82!important}
 body:has([data-layout-mode="inverse-main"]) .mc-dialog :is(p,label,h2,h3){color:#edf4fb!important}
 body:has([data-layout-mode="inverse-main"]) .mc-dialog :is(input,textarea){background:#102235!important;color:#edf4fb!important;border-color:#879eb3!important}
