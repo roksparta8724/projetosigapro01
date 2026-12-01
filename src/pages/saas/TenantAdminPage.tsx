@@ -1,6 +1,8 @@
 import "@/styles/municipal-admin-dark-cards.css";
 import "@/styles/sigapro-service-navigation.css";
 import { municipalAdminSection, MUNICIPAL_ADMIN_SECTIONS } from "@/lib/municipalAdminNavigation";
+import {useMunicipalTiAdminAccess,tiSharedAdminSections,isOrdinaryMunicipalStaff} from "@/hooks/useMunicipalTiAdminAccess";
+import {isMunicipalTiDepartmentLabel} from "@/lib/platform";
 import { findMunicipalUnitNameConflict, suggestDistinctMunicipalUnitName } from "@/lib/municipalUnitName";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowLeft, Building2, CheckCircle2, ClipboardList, Clock3, ChevronDown, Network, PencilLine, Plus, Search, ShieldAlert, ShieldCheck, Undo2, UserCog, UserRoundCog, UserX, Users2, Wallet } from "lucide-react";
@@ -49,6 +51,7 @@ import {
   assignRemoteProfileDepartment,
   listRemoteInternalMunicipalDepartments,
   listRemoteMunicipalUserRegistry,
+  manageRemoteUserAccess,
   upsertRemoteMunicipalDepartment,
   type MunicipalDepartmentRecord,
 } from "@/integrations/backend/platform";
@@ -365,7 +368,13 @@ export function TenantAdminPage() {
     scopeKey: authorizedAvatarViewerId || "",
     intervalMs: 8000,
   });
-  const workspaceView:WorkspaceView=municipalAdminSection(location.pathname,location.search)??"fila";
+  const tiAccess=useMunicipalTiAdminAccess(session,Boolean(authorizedAvatarViewerId));
+  const tiSections=tiSharedAdminSections(tiAccess.data);
+  const delegatedTi=session.role!=="prefeitura_admin"&&Boolean(tiAccess.data?.support);
+  const requestedView=municipalAdminSection(location.pathname,location.search)??"fila";
+  const workspaceView:WorkspaceView=delegatedTi?(requestedView==="organograma"&&tiSections.organization?"organograma":tiSections.users?"usuarios":"organograma"):requestedView;
+  const sharedNavSections=MUNICIPAL_ADMIN_SECTIONS.filter(s=>!delegatedTi||(s.value==="usuarios"&&tiSections.users)||(s.value==="organograma"&&tiSections.organization));
+  const canEditOrg=session.role==="prefeitura_admin"||delegatedTi&&tiSections.editOrganization;
   const [municipalRegistryRefresh, setMunicipalRegistryRefresh] = useState(0);
   const [municipalRegistry, setMunicipalRegistry] = useState<{
     identity: string; municipalityId: string; loaded: boolean;
@@ -380,7 +389,7 @@ export function TenantAdminPage() {
   useEffect(() => {
     if (workspaceView !== "usuarios" || !effectiveScopeId || !session.id ||
         session.id === "unknown" ||
-        !["prefeitura_admin", "prefeitura_supervisor"].includes(session.role)) return;
+        !(["prefeitura_admin", "prefeitura_supervisor"].includes(session.role)||delegatedTi&&tiSections.users)) return;
     let active = true;
     setMunicipalRegistry({
       identity: session.id, municipalityId: effectiveScopeId,
@@ -406,13 +415,14 @@ export function TenantAdminPage() {
         });
       });
     return () => { active = false; };
-  }, [effectiveScopeId, session.id, session.role, workspaceView, municipalRegistryRefresh]);
+  }, [effectiveScopeId, session.id, session.role, workspaceView, municipalRegistryRefresh,delegatedTi,tiSections.users]);
 
   const activeInstitution = municipality ?? institutions.find((item) => item.id === effectiveScopeId) ?? null;
   const tenantUsers = useMemo(() => {
     if (municipalRegistryConfirmed) return municipalRegistry.users;
+    if(delegatedTi)return [];
     return sessionUsers.filter((user) => matchesOperationalScope(effectiveScopeId, user));
-  }, [effectiveScopeId, sessionUsers, municipalRegistryConfirmed, municipalRegistry.users]);
+  }, [effectiveScopeId, sessionUsers, municipalRegistryConfirmed, municipalRegistry.users,delegatedTi]);
   const tenantProcesses = useMemo(() => processes.filter((process) => matchesOperationalScope(effectiveScopeId, process)), [effectiveScopeId, processes]);
   const internalTenantUsers = useMemo(
     () =>
@@ -646,6 +656,8 @@ export function TenantAdminPage() {
       return;
     }
     if (savingUserId) return;
+    const target=tenantUsers.find(u=>u.id===userId);
+    if(delegatedTi&&(!target||!canManageAccount(target)||!isOrdinaryMunicipalStaff(editForm.role)||Number(editForm.accessLevel)>2||isMunicipalTiDepartmentLabel(editForm.department))) {setEditStatusMessage("Perfil ou lotação reservados ao administrador.");return;}
 
     setSavingUserId(userId);
     setEditStatusMessage("Salvando alterações...");
@@ -655,7 +667,7 @@ export function TenantAdminPage() {
         ? resolveMunicipalRoleFromDepartment(editForm.department, editForm.role)
         : editForm.role;
 
-      const updated = await updateTenantUser(userId, {
+      const changes = {
         name: normalizedName,
         role: resolvedRole,
         profileLabel: ["profissional_externo","prefeitura_supervisor"].includes(resolvedRole) ? editForm.profileLabel : "",
@@ -663,7 +675,8 @@ export function TenantAdminPage() {
         department: selectedDepartment?.name ?? editForm.department.trim(),
         userType: resolvedRole === "profissional_externo" ? "Profissional externo" : "Funcionário da Prefeitura",
         accessLevel: Number(editForm.accessLevel) as 1 | 2 | 3,
-      });
+      };
+      const updated=delegatedTi&&target&&effectiveScopeId?{...target,...await manageRemoteUserAccess({userId,municipalityId:effectiveScopeId,...changes})}:await updateTenantUser(userId,changes);
 
       if (!updated) {
         throw new Error("Usuário não encontrado no banco.");
@@ -687,7 +700,7 @@ export function TenantAdminPage() {
         );
       }
 
-      if (effectiveScopeId) {
+      if (effectiveScopeId && (!delegatedTi||target?.department!==changes.department)) {
         await assignRemoteProfileDepartment({
           municipalityId: effectiveScopeId,
           profileId: userId,
@@ -710,7 +723,7 @@ export function TenantAdminPage() {
   const distinctOrgName = orgNameConflict ? suggestDistinctMunicipalUnitName(orgForm.name,orgForm.unitType,departments,editingDepartmentId,orgForm.parentDepartmentId,orgForm.code) : "";
   const handleCreateDepartment = async (event: FormEvent) => {
     event.preventDefault();
-    if (!effectiveScopeId || !orgForm.name.trim() || orgBusy) return;
+    if (!effectiveScopeId || !orgForm.name.trim() || orgBusy || !canEditOrg) return;
     setOrgError(false);
     if(orgNameConflict){setOrgError(true);setStatusMessage("O nome já pertence a outra unidade. Escolha um nome distinto.");return;}
     if (
@@ -772,7 +785,7 @@ export function TenantAdminPage() {
   };
 
   const handleDeactivateDepartment = async () => {
-    if (!effectiveScopeId || !editingDepartmentId || orgBusy) return;
+    if (!effectiveScopeId || !editingDepartmentId || orgBusy || !canEditOrg) return;
     const current = activeDepartments.find((item) => item.id === editingDepartmentId);
     if (!current) return;
     if (!window.confirm(`Deseja desativar a unidade ${current.code || current.name}?`)) return;
@@ -806,24 +819,25 @@ export function TenantAdminPage() {
   const canManageAccount = (user: SessionUser) =>
     user.id !== session.id &&
     user.role !== "master_admin" &&
-    user.role !== "master_ops";
+    user.role !== "master_ops" && (!delegatedTi||(tiSections.editUsers&&isOrdinaryMunicipalStaff(user.role)&&user.accessLevel<=2&&!isMunicipalTiDepartmentLabel(user.department)));
+  const changeDelegatedStatus=async(user:SessionUser,status:AccountStatus,reason?:string):Promise<SessionUser>=>{if(!effectiveScopeId||!canManageAccount(user))throw Error("Ação não autorizada.");return {...user,...await manageRemoteUserAccess({userId:user.id,municipalityId:effectiveScopeId,accountStatus:status,reason})};};
   const handleBlockToggle = (user: SessionUser) => {
     if (!canManageAccount(user)) { setStatusMessage("A conta Master não pode ser alterada pela administração municipal."); return; }
     if (user.accountStatus === "blocked") {
       if (!window.confirm(`Deseja desbloquear ${user.name}?`)) return;
-      void runUserCommand(user.id, () => setUserAccountStatus({ userId: user.id, status: "active", actor: session.id }), (updated) => `Conta de ${updated.name} desbloqueada.`);
+      void runUserCommand(user.id, () => delegatedTi?changeDelegatedStatus(user,"active"):setUserAccountStatus({ userId: user.id, status: "active", actor: session.id }), (updated) => `Conta de ${updated.name} desbloqueada.`);
       return;
     }
     const reason = window.prompt(`Informe o motivo do bloqueio de ${user.name}:`, user.blockReason || "Bloqueio administrativo");
     if (reason === null) return;
-    void runUserCommand(user.id, () => setUserAccountStatus({ userId: user.id, status: "blocked", actor: session.id, reason }), (updated) => `Conta de ${updated.name} bloqueada.`);
+    void runUserCommand(user.id, () => delegatedTi?changeDelegatedStatus(user,"blocked",reason):setUserAccountStatus({ userId: user.id, status: "blocked", actor: session.id, reason }), (updated) => `Conta de ${updated.name} bloqueada.`);
   };
   const handleDeactivate = (user: SessionUser) => {
     if (!canManageAccount(user)) { setStatusMessage("A conta Master não pode ser alterada pela administração municipal."); return; }
     if (!window.confirm(`Deseja desativar a conta de ${user.name}? Esta ação pode ser revertida depois.`)) return;
     const reason = window.prompt("Informe a justificativa da desativação:", user.blockReason || "Conta desativada administrativamente");
     if (reason === null) return;
-    void runUserCommand(user.id, () => deleteUserAccount({ userId: user.id, actor: session.id, reason }), (updated) => `Conta de ${updated.name} marcada como inativa.`);
+    void runUserCommand(user.id, () => delegatedTi?changeDelegatedStatus(user,"inactive",reason):deleteUserAccount({ userId: user.id, actor: session.id, reason }), (updated) => `Conta de ${updated.name} marcada como inativa.`);
   };
 
   // Single premium process table, not one expanding card per process.
@@ -1008,8 +1022,8 @@ export function TenantAdminPage() {
                 >
                   <SelectTrigger className="h-11 rounded-2xl bg-white"><SelectValue placeholder="Selecione o perfil" /></SelectTrigger>
                   <SelectContent>
-                    {tenantRoles.map((role) => <SelectItem key={role} value={role}>{roleLabels[role]}</SelectItem>)}
-                    {municipalProfilePresets.map((profile) => (
+                    {tenantRoles.filter(role=>!delegatedTi||isOrdinaryMunicipalStaff(role)).map((role) => <SelectItem key={role} value={role}>{roleLabels[role]}</SelectItem>)}
+                    {!delegatedTi&&municipalProfilePresets.map((profile) => (
                       <SelectItem key={profile.key} value={profile.key}>{profile.label}</SelectItem>
                     ))}
                   </SelectContent>
@@ -1022,7 +1036,7 @@ export function TenantAdminPage() {
                   <SelectContent>
                     <SelectItem value="1">Nível 1 - Operacional</SelectItem>
                     <SelectItem value="2">Nível 2 - Coordenação</SelectItem>
-                    <SelectItem value="3">Nível 3 - Gestão total</SelectItem>
+                    {!delegatedTi&&<SelectItem value="3">Nível 3 - Gestão total</SelectItem>}
                   </SelectContent>
                 </Select>
               </div>
@@ -1160,11 +1174,11 @@ export function TenantAdminPage() {
             className="border-slate-200/90 shadow-[0_8px_20px_rgba(15,23,42,0.04)]"
             value={workspaceView}
             onChange={(value) => {
-              const target=MUNICIPAL_ADMIN_SECTIONS.find(section=>section.value===value);
+              const target=sharedNavSections.find(section=>section.value===value);
               if(target)navigate(target.to,{preventScrollReset:true});
             }}
             persistInUrl={false}
-            items={MUNICIPAL_ADMIN_SECTIONS.map(({value,label,helper})=>({value,label,helper}))}
+            items={sharedNavSections.map(({value,label,helper})=>({value,label,helper}))}
           />
         </section>
 
@@ -1569,14 +1583,14 @@ export function TenantAdminPage() {
                     <p className="mt-0.5 text-[11px] leading-4 text-sky-100">Servidores, perfis e lotações da Prefeitura</p>
                   </div>
                 </div>
-                <Button type="button" variant="outline"
+                {(!delegatedTi||tiSections.editUsers)&&<Button type="button" variant="outline"
                   onClick={() => {
-                    navigate("/prefeitura/usuarios/novo");
+                    navigate(delegatedTi?"/prefeitura/ti/memorandos":"/prefeitura/usuarios/novo");
                   }}
                   className="sig-dark-action-btn h-9 min-h-9 rounded-[11px] border-white/25 bg-white/10 px-3 text-white hover:border-white/40 hover:bg-white/20 hover:text-white">
                   <Plus className="mr-1.5 h-4 w-4 text-sky-100" />
-                  Criar servidor
-                </Button>
+                  {delegatedTi?"Cadastrar por memorando":"Criar servidor"}
+                </Button>}
               </header>
               <div data-municipal-users-content="true" className="min-w-0 w-full space-y-3 p-3 sm:p-4">
             {(!municipalRegistryConfirmed) ? (
@@ -1622,16 +1636,16 @@ export function TenantAdminPage() {
                 description="Lista hierárquica de secretarias, diretorias e unidades. Pesquise, expanda ou recolha cada nível."
                 icon={Network}
               >
-                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3"><span className="text-xs font-semibold text-muted-foreground">Unidades de atendimento</span>{[{code:"FISC",name:"Fiscalização",unitType:"departamento",description:"Vistorias e fiscalização municipal"},{code:"IPTU",name:"Cadastro Imobiliário / IPTU",unitType:"setor",description:"Inscrições municipais e receitas imobiliárias"}].map(unit=><Button key={unit.code} type="button" size="sm" variant="outline" disabled={orgBusy||departments.some(d=>d.code===unit.code)} onClick={()=>{setEditingDepartmentId(null);setOrgForm({...unit,parentDepartmentId:"",email:"",phone:""});setTimeout(()=>document.getElementById("municipal-org-editor")?.scrollIntoView({behavior:"smooth"}),0);}}>{departments.some(d=>d.code===unit.code)?unit.name+" · cadastrada":"Criar "+unit.name}</Button>)}</div>
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3"><span className="text-xs font-semibold text-muted-foreground">Unidades de atendimento</span>{[{code:"FISC",name:"Fiscalização",unitType:"departamento",description:"Vistorias e fiscalização municipal"},{code:"IPTU",name:"Cadastro Imobiliário / IPTU",unitType:"setor",description:"Inscrições municipais e receitas imobiliárias"}].map(unit=><Button key={unit.code} type="button" size="sm" variant="outline" disabled={!canEditOrg||orgBusy||departments.some(d=>d.code===unit.code)} onClick={()=>{setEditingDepartmentId(null);setOrgForm({...unit,parentDepartmentId:"",email:"",phone:""});setTimeout(()=>document.getElementById("municipal-org-editor")?.scrollIntoView({behavior:"smooth"}),0);}}>{departments.some(d=>d.code===unit.code)?unit.name+" · cadastrada":"Criar "+unit.name}</Button>)}</div>
                 <MunicipalOrganizationChart
                   departments={activeDepartments}
                   emptyMessage="Nenhuma unidade cadastrada. Crie a primeira estrutura ao lado para disponibilizar o organograma institucional."
-                  onEdit={session.role==="prefeitura_admin"?handleEditDepartment:undefined}
-                  onAddChild={session.role==="prefeitura_admin" ? (id)=>{setEditingDepartmentId(null);setOrgForm({code:"",name:"",unitType:"departamento",parentDepartmentId:id,description:"",email:"",phone:""});document.getElementById("municipal-org-editor")?.scrollIntoView({block:"nearest",behavior:"smooth"});} : undefined}
+                  onEdit={canEditOrg?handleEditDepartment:undefined}
+                  onAddChild={canEditOrg ? (id)=>{setEditingDepartmentId(null);setOrgForm({code:"",name:"",unitType:"departamento",parentDepartmentId:id,description:"",email:"",phone:""});document.getElementById("municipal-org-editor")?.scrollIntoView({block:"nearest",behavior:"smooth"});} : undefined}
                 />
               </TableCard>
             </PageMainContent>
-            <PageSideContent>
+            {canEditOrg&&<PageSideContent>
               <SectionCard
                 title={editingDepartmentId ? "Ajustar unidade" : "Montar organograma"}
                 description={editingDepartmentId ? "Altere sigla, nome, nível, unidade superior e dados institucionais." : "Crie a estrutura conforme a realidade de cada Prefeitura. O quadro interno exibe somente as siglas das unidades."}
@@ -1639,8 +1653,8 @@ export function TenantAdminPage() {
                 contentClassName="space-y-4"
               >
                 <form id="municipal-org-editor" className="space-y-4" onSubmit={handleCreateDepartment}>
-                  {!editingDepartmentId && session.role==="prefeitura_admin" ? <div className="space-y-2 rounded-2xl border border-sky-200 bg-sky-50/60 p-3 dark:border-sky-800 dark:bg-sky-950/30"><Label>Modelos de secretarias e diretorias</Label><Select value="__custom" onValueChange={value=>{const preset=authorityUnitPresets.find(p=>p.code===value);if(preset)setOrgForm(current=>({...current,...preset,parentDepartmentId:""}));}}><SelectTrigger className="h-11 rounded-xl"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="__custom">Escolher modelo ou criar unidade própria</SelectItem>{authorityUnitPresets.map(p=><SelectItem key={p.code} value={p.code}>{p.name}</SelectItem>)}</SelectContent></Select><p className="text-xs leading-5 text-slate-600 dark:text-slate-300">Ajuste o nome e a unidade superior antes de salvar. Deixe a sigla vazia para geração automática.</p></div>:null}
-                  {!editingDepartmentId && session.role==="prefeitura_admin" ? <div className="flex flex-wrap gap-2">{adjunctUnitTemplates.map(template=><Button key={template.unitType} type="button" variant="outline" size="sm" className="rounded-xl dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" onClick={()=>setOrgForm(current=>({...current,name:template.name,unitType:template.unitType,code:""}))}>{template.label}</Button>)}</div>:null}
+                  {!editingDepartmentId && canEditOrg ? <div className="space-y-2 rounded-2xl border border-sky-200 bg-sky-50/60 p-3 dark:border-sky-800 dark:bg-sky-950/30"><Label>Modelos de secretarias e diretorias</Label><Select value="__custom" onValueChange={value=>{const preset=authorityUnitPresets.find(p=>p.code===value);if(preset)setOrgForm(current=>({...current,...preset,parentDepartmentId:""}));}}><SelectTrigger className="h-11 rounded-xl"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="__custom">Escolher modelo ou criar unidade própria</SelectItem>{authorityUnitPresets.map(p=><SelectItem key={p.code} value={p.code}>{p.name}</SelectItem>)}</SelectContent></Select><p className="text-xs leading-5 text-slate-600 dark:text-slate-300">Ajuste o nome e a unidade superior antes de salvar. Deixe a sigla vazia para geração automática.</p></div>:null}
+                  {!editingDepartmentId && canEditOrg ? <div className="flex flex-wrap gap-2">{adjunctUnitTemplates.map(template=><Button key={template.unitType} type="button" variant="outline" size="sm" className="rounded-xl dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" onClick={()=>setOrgForm(current=>({...current,name:template.name,unitType:template.unitType,code:""}))}>{template.label}</Button>)}</div>:null}
                   <div className="space-y-2">
                     <Label>Sigla {orgForm.code.trim()?"(manual)":"(automática)"}</Label>
                     <Input value={orgForm.code} onChange={(event) => setOrgForm((current) => ({ ...current, code: event.target.value.toUpperCase() }))} placeholder={suggestedOrgCode || "Automática"} maxLength={8} />
@@ -1705,7 +1719,7 @@ export function TenantAdminPage() {
                   ) : null}
                 </form>
               </SectionCard>
-            </PageSideContent>
+            </PageSideContent>}
           </PageMainGrid>
         ) : null}
 

@@ -13,6 +13,7 @@ import { SecureRoutePending } from "@/components/platform/SecureRoutePending";
 import { useMunicipalContextTransition } from "@/lib/municipalContextTransition";
 import { MunicipalTransitionSurface } from "@/components/platform/MunicipalTransitionSurface";
 import { getSessionLandingPath } from "@/lib/platform";
+import {useMunicipalTiAdminAccess,tiSharedAdminSections} from "@/hooks/useMunicipalTiAdminAccess";
 
 export function PermissionRoute({
   permission,
@@ -44,6 +45,7 @@ export function PermissionRoute({
     isAuthenticated && authenticatedUserId && businessUserId &&
     session.id === businessUserId && session.id !== "unknown" && session.role
   );
+  const tiSharedAccess=useMunicipalTiAdminAccess(session,hasStableAuthenticatedView&&storeIdentityConfirmed&&remoteSyncedForCurrentUser);
   const requiresMasterPermission =
     permission === "view_master_dashboard" || permission === "manage_commercial_plans";
   const hasStableAuthenticatedMasterView =
@@ -201,23 +203,31 @@ export function PermissionRoute({
           ? "financeiro"
           : null;
 
+  const tiSections=tiSharedAdminSections(tiSharedAccess.data);
+  const activeTiDepartment=isMunicipalEmployee&&isMunicipalTiDepartmentLabel(session.department);
+  const sharedAdminPath=location.pathname==="/prefeitura";
+  const sharedSection=new URLSearchParams(location.search).get("secao");
+  const sharedAdminAllowed=activeTiDepartment&&sharedAdminPath&&(sharedSection==="usuarios"?tiSections.users:sharedSection==="organograma"?tiSections.organization:!sharedSection&&(tiSections.users||tiSections.organization));
   const departmentRouteAllowed =
     !isMunicipalEmployee ||
     (!isAdminOnlyMunicipalPath &&
       (!requiredOperationalArea || canAccessMunicipalArea(session, requiredOperationalArea)));
 
-  const activeTiDepartment=isMunicipalEmployee&&isMunicipalTiDepartmentLabel(session.department);
   const isLegacyOperationalPath=Boolean(requiredOperationalArea)||location.pathname.startsWith("/prefeitura/processos")||location.pathname.startsWith("/dashboard")||location.pathname==="/historico";
   const isContextLanding=location.state?.sigaproContextLanding===true;
   // During login/switch do not authorize a generic role while its active lotação is still resolving.
   if(!isActuallyBlocked&&isMunicipalEmployee&&(isContextLanding||isLegacyOperationalPath||location.pathname.startsWith("/prefeitura/ti"))&&(!storeIdentityConfirmed||permissionDataPending))return pendingAccess();
-  if(!isActuallyBlocked&&activeTiDepartment&&!/^\/(?:prefeitura\/ti(?:\/|$)|perfil(?:\/|$)|notificacoes(?:\/|$))/.test(location.pathname))return <Navigate to="/prefeitura/ti" replace/>;
+  if(!isActuallyBlocked&&activeTiDepartment&&sharedAdminPath){
+    if(!storeIdentityConfirmed||permissionDataPending||tiSharedAccess.isPending)return pendingAccess();
+    if(!sharedAdminAllowed)return <Navigate to="/prefeitura/ti" replace/>;
+  }
+  if(!isActuallyBlocked&&activeTiDepartment&&!sharedAdminAllowed&&!/^\/(?:prefeitura\/ti(?:\/|$)|perfil(?:\/|$)|notificacoes(?:\/|$))/.test(location.pathname))return <Navigate to="/prefeitura" replace/>;
   if(!isActuallyBlocked&&isMunicipalEmployee&&isContextLanding&&storeIdentityConfirmed&&!permissionDataPending){
     const target=getSessionLandingPath(session);
     if(target!==location.pathname)return <Navigate to={target} replace/>;
   }
   const roleAllowed = !allowedRoles || allowedRoles.includes(session.role);
-  const permissionAllowed = can(session, permission) && departmentRouteAllowed && roleAllowed;
+  const permissionAllowed = (can(session, permission) && departmentRouteAllowed && roleAllowed) || (sharedAdminAllowed&&permission==="manage_tenant_users"&&roleAllowed);
   // A previous account's store must never supply department-specific privileges.
   const needsDepartmentContext = isMunicipalEmployee && Boolean(requiredOperationalArea ||
     ["manage_protocols", "review_processes", "manage_financial", "manage_fiscal_financial", "dispatch_interdepartmental", "sign_documents"].includes(permission));

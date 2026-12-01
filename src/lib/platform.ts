@@ -2811,7 +2811,7 @@ export function getRoleLandingPath(role: UserRole | string | null | undefined) {
 }
 
 export function getSessionLandingPath(session: SessionUser) {
-  if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)&&isMunicipalTiDepartmentLabel(session.department))return "/prefeitura/ti";
+  if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)&&isMunicipalTiDepartmentLabel(session.department))return "/prefeitura";
   if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)&&municipalAdministrativeServiceDepartment(session.department))return municipalAdministrativeServiceDepartment(session.department)==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario";
   if (isInternalRole(session.role) && session.role !== "prefeitura_admin") {
     const area = resolveSessionOperationalArea(session);

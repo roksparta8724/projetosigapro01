@@ -1,6 +1,6 @@
 import {TI_SECTIONS,canOpenTiSection,tiSectionFromPath,type TiCapabilities,type TiSection} from "@/lib/municipalTiSections";
 import {useCallback,useEffect,useState,type FormEvent} from "react";
-import {Link,useLocation,useNavigate} from "react-router-dom";
+import {Link,Navigate,useLocation,useNavigate} from "react-router-dom";
 import {MonitorCog,FileText,ShieldCheck,Users,Network,CheckCircle2,Plus,ArrowLeft,Clock,Printer} from "lucide-react";
 import {PortalFrame} from "@/components/platform/PortalFrame";
 import {PageShell} from "@/components/platform/PageShell";
@@ -60,8 +60,8 @@ function MunicipalItWorkspace(){
  {!sectionAllowed&&<section className="ti-panel"><h2>Área Restrita</h2><p>Esta página não foi liberada para seu perfil. Solicite a autorização ao administrador municipal.</p><Link to="/prefeitura/ti">Voltar à Central de TI</Link></section>}
  {sectionAllowed&&tab==="overview"&&<section className="ti-panel"><h2>Administração Técnica</h2><p>{data.admin?"Gerencie a equipe técnica, os acessos delegados e as solicitações de atendimento.":"Seu espaço de trabalho contém exclusivamente as funções técnicas liberadas pelo administrador municipal."}</p><div className="ti-shortcuts ti-scoped-shortcuts">{TI_SECTIONS.filter(s=>s.key!=="overview"&&canOpenTiSection(s.key,data)).map(s=>{const Icon=sectionIcon(s.key);return <Link key={s.key} className="ti-shortcut" to={s.path}><Icon size={22}/><div><strong>{s.label}</strong><small>{s.description}</small></div></Link>;})}</div>{data.admin&&<div className="ti-restricted-note"><ShieldCheck size={20}/><div><strong>Administração Institucional</strong><p>Configurações gerais, segurança, perfis privilegiados e decisões administrativas continuam na área exclusiva do administrador.</p><Link to="/prefeitura?secao=visao-geral">Acessar Administração Municipal</Link></div></div>}</section>}
  {sectionAllowed&&tab==="docs"&&<MunicipalTiAdministration mode="docs"/>}
- {sectionAllowed&&tab==="staff"&&<MunicipalTiAdministration mode="admin" fixedFolder="servidores"/>}
- {sectionAllowed&&tab==="organization"&&<MunicipalTiAdministration mode="admin" fixedFolder="organograma"/>}
+ {sectionAllowed&&tab==="staff"&&<Navigate to="/prefeitura?secao=usuarios" replace/>}
+ {sectionAllowed&&tab==="organization"&&<Navigate to="/prefeitura?secao=organograma" replace/>}
  {sectionAllowed&&tab==="history"&&<MunicipalTiAdministration mode="admin" fixedFolder="historico"/>}
  {sectionAllowed&&tab==="grants"&&data.admin&&<MunicipalTiAdministration mode="grants"/>}
  {sectionAllowed&&tab==="queue"&&canReadRequests&&<section className="ti-panel"><div className="ti-section-head"><div><h2>Caixa de memorandos</h2><p>Da solicitação assinada à liberação do servidor.</p></div><select aria-label="Filtrar situação" className={field} value={filter} onChange={e=>{setFilter(e.target.value);setOffset(0);}}><option value="">Todas as situações</option>{Object.entries(statuses).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></div>

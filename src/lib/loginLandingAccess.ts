@@ -58,7 +58,7 @@ export async function verifyLoginLandingAccess(
       const context = await resolveMunicipalContext();
       if (context.isTi) {
         if (!context.allowed) return {ok:false,message:"O acesso ao TI ainda não foi liberado pelo administrador da Prefeitura."};
-        path="/prefeitura/ti";
+        path="/prefeitura";
         module="Configurações";
       } else if(context.serviceMode==="fiscal"||context.serviceMode==="cadastro") {
         path=context.serviceMode==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario";

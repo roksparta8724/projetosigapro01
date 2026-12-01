@@ -104,3 +104,6 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 
 ## TI operacional — delegação padrão v9
 - A autorização geral de TI existente agora inicializa pastas operacionais padrão: servidores, organograma, comunicações em operação e histórico em consulta, apenas para delegações ativas concedidas pelo ADM da mesma prefeitura e lotação TI confirmada. ON CONFLICT DO NOTHING preserva restrições explícitas. Novas liberações pelo administrador inicializam o mesmo conjunto; revogações preservadas. Registro de migração identificado como sistema, sem atribuir ação fictícia a pessoa. Busca paginada de servidores/unidades no cadastro real. Mantidas restrições de perfis privilegiados, contratos, identidade e lotações sensíveis; criação de servidor por memorando autorizado. QA antes de qualquer produção.
+
+## TI — administração compartilhada V10
+- Reutiliza a página oficial de usuários e organograma, sem perfil administrativo artificial. Cadastros novos seguem memorando assinado. Perfis privilegiados, autoedição, delegação e árvore TI permanecem protegidos. Outras áreas não recebem autorização implícita. Validar migração e sessão autenticada antes de produção.
