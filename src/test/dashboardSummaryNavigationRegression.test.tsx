@@ -52,7 +52,7 @@ describe("dashboard nav must not redirect away from Visão geral", () => {
     expect(screen.getByRole("button", { name: /visão geral/i })).toHaveAttribute("data-nav-active", "true");
     const nav = screen.getByRole("button", { name: /visão geral/i }).closest("section");
     expect(nav).toHaveAttribute("data-summary-first", "true");
-    expect(nav?.querySelector("button")?.textContent).toContain("Visão geral");
+    expect(nav?.querySelector("button")?.textContent).toContain("Visão Geral");
   });
 
   it("does not allow legacy secao search params to override a clicked tab", () => {
@@ -98,7 +98,7 @@ describe("dashboard nav must not redirect away from Visão geral", () => {
     const nav = screen.getByRole("button", { name: /visão geral/i }).closest("section");
     expect(nav).toHaveAttribute("data-summary-position", "last");
     expect(nav?.querySelector("button")?.textContent).toContain("Carteira");
-    expect(nav?.querySelector("button:last-child")?.textContent).toContain("Visão geral");
+    expect(nav?.querySelector("button:last-child")?.textContent).toContain("Visão Geral");
   });
 
   it("moves the summary tab to the end without the explicit summaryFirst prop", () => {
@@ -107,7 +107,7 @@ describe("dashboard nav must not redirect away from Visão geral", () => {
       value="visao-geral" onChange={() => {}} persistInUrl={false} /></MemoryRouter>);
     const buttons = screen.getAllByRole("button");
     expect(buttons[0]).toHaveTextContent("Fila");
-    expect(buttons[buttons.length - 1]).toHaveTextContent("Visão geral");
+    expect(buttons[buttons.length - 1]).toHaveTextContent("Visão Geral");
   });
 
   it("keeps the Master Carteira open with no query parameter and permits its summary", () => {

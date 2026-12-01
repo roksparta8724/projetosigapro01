@@ -1,3 +1,4 @@
+import {institutionalMenuLabel} from "@/lib/institutionalTypography";
 import { type ComponentType } from "react";
 import { AppIcon } from "@/components/platform/AppIcon";
 import { cn } from "@/lib/utils";
@@ -262,9 +263,9 @@ export function InternalSectionNav({
                   "sig-nav-item-label sig-fit-title text-sm font-medium",
                   active ? "!text-white" : "text-slate-900",
                 )}
-                title={item.label}
+                title={institutionalMenuLabel(item.label)}
               >
-                {item.label}
+                {institutionalMenuLabel(item.label)}
               </span>
               {item.helper ? (
                 <span

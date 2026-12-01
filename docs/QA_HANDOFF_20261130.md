@@ -71,3 +71,24 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 
 ## Atendimento presencial municipal
 - Corrige divergência Administração/Protocolo: lotação ativa de área protocolar, papel autorizado e exclusão explícita de TI/FISC/IPTU. Origem balcao/digital derivada no servidor; registros anteriores ficam sem origem inventada. Rascunho e auditoria pertencem ao servidor, requerente é o cidadão. Nova migração v5 e ensaio transacional específico.
+
+## 01/12 — Continuidade pós PR 169
+- Site oficial confirmado READY em f79f1bd (dpl_6eXY6vJqj6eWe2jSwJVAmMa7D6YJ). Disponibilidade de destinos atualizável na interface; abertura no balcão não depende da disponibilidade de destino. Origem exibida sem inventar dados históricos. Movimentação confirmada seguida de falha de leitura bloqueia nova ação até reconsulta, sem repetir gravação. Testes de interação adicionados ao arquivo já incluído no gate. Não altera permissões nem lotações.
+
+## Consolidação de retentativas sem novos builds por ajuste
+- Base e4fec05 READY; alterações em lote sem migração adicional. Criação incerta mantém dados e chave idempotente até confirmação explícita; saída avisa para conferir fila. Tramitação, retificação e anexos bloqueiam novas ações se resultado/consulta não estiverem confirmados. Comunicação confere anexo ativo existente por nome, hash e tamanho e valida bytes R2 antes de reconhecer retentativa; reconcilia registro após falha de resposta, não promete unicidade entre uploads concorrentes. Lista indisponível desabilita edição e oferece reconsulta; downloads não provocam recarga da lista. Timeout nos dois endpoints de transferência. Testes de interação e regressão incluídos nos arquivos existentes do gate. Não cria permissões nem simula aceite externo.
+
+## 01/12 — lote de integridade das comunicações
+- Rascunho de comunicação idempotente por município/autor/chave (v6); preserva os dados e arquivos não confirmados, valida lote antes de enviar, bloqueia ações concorrentes e assinatura com lista de anexos indisponível; consulta o resultado antes de repetir assinatura. Pré-flight inclui origem do atendimento e chave de comunicação. Sem mudanças de lotações ou integração externa.
+
+## 01/12 — estabilização visual de carregamento
+- Vídeo oficial mostra troca intermediária do painel de Comunicações por texto de permissões e posterior montagem, e fila de Serviços em duas etapas. Renderização inicial com estrutura final reservada, sem animação/pulso, sem falsos estados vazios e sem liberar ações antes da autorização. Consulta de documentos e acesso em paralelo (servidor continua autorizando cada RPC). Fila não reinicia por simples atualização do objeto de contexto, consultas de mesma página preservam linhas com ações desabilitadas, pesquisa/paginação invalidam respostas antigas. TI, caixa externa e conversa também revisados. Testes adicionados ao gate existente; verificação de navegador após build permanece necessária.
+
+## 01/12 — tipografia e hierarquia institucional
+- Referência visual: gravação SIGAPRO/SEI Cidades, com contraste da descrição da marca degradado no hover e capitalização divergente dos menus. Aplica Title Case em rótulos de navegação e busca de páginas, preservando preposições, siglas e rotas. Marca completa em caixa alta, tamanho responsivo e contraste explícito inclusive em hover; nome de conta em caixa alta no painel. Fonte local Segoe UI/Arial sem dependência de download. Revisão de peso, espaçamento e quebra de texto no menu e guias. Não altera dados, permissões, rotas ou PDFs arquivados. Testes adicionados ao gate existente; inspeção visual após compilação pendente.
+
+## Correção do gate ESLint
+- Reproduzido no sandbox isolado com versões do package-lock: PortalFrame.tsx linha 2, no-irregular-whitespace, BOM U+FEFF deslocado pelo import de tipografia. Removido somente o BOM. ESLint --quiet sobre os arquivos TS/TSX modificados passou sem erros. Gate completo e publicação ainda exigem compilação.
+
+## Validação da tipografia
+- Build dbd119e: TypeScript e ESLint aprovados (0 erros, 71 avisos). Regressões: 632/637; cinco falhas em três arquivos por expectativas de capitalização antiga. Atualizadas exclusivamente as asserções de rótulos renderizados Visão Geral, Todos os Protocolos e Administração Municipal. Mantidos dados de entrada, verificações de rotas, cliques, ordenação e atributos de seleção. Revalidar gate completo antes de mesclar.

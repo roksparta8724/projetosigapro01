@@ -4,7 +4,7 @@
 @tailwind utilities;
 
 .sig-public-display {
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Segoe UI", Arial, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: -0.035em;
@@ -71,7 +71,7 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: "Segoe UI", Arial, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     letter-spacing: 0;
     font-size: 14px;
     line-height: 1.5;
@@ -130,7 +130,7 @@
   h4,
   h5,
   h6 {
-    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: "Segoe UI", Arial, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     letter-spacing: -0.018em;
     color: hsl(var(--foreground));
   }
@@ -11444,3 +11444,20 @@ html body #root .sig-premium-topbar[data-account-dock="true"] :is([data-topbar-m
     max-height:calc(100dvh - var(--sig-topbar-height,60px) - 1px)!important;
   }
 }
+
+/* Institutional typography — stable local fonts, deliberate title case in React.
+   Brand colors override generic hover/selected text rules in every shell theme. */
+html body #root .sig-premium-topbar[data-account-dock="true"] .sig-topbar-brand-cluster{min-width:0;flex-shrink:1;gap:10px!important}
+html body #root .sig-premium-topbar[data-account-dock="true"] .sig-topbar-brand-copy{min-width:0;flex:1 1 auto;max-width:460px!important}
+html body #root .sig-premium-topbar[data-account-dock="true"] .sig-topbar-brand-title{font-size:15px!important;line-height:1.12!important;letter-spacing:.14em!important;font-weight:750!important;color:#fff!important;-webkit-text-fill-color:#fff!important;margin:0!important;text-shadow:none!important}
+html body #root .sig-premium-topbar[data-account-dock="true"] .sig-topbar-brand-subtitle{font-size:clamp(9px,.82vw,11px)!important;line-height:1.22!important;letter-spacing:.035em!important;font-weight:500!important;color:#e4eff8!important;-webkit-text-fill-color:#e4eff8!important;white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;text-transform:uppercase!important;max-width:460px!important;max-height:none!important;overflow:visible!important;text-overflow:clip!important;margin-top:3px!important;text-shadow:none!important}
+html body #root .sig-premium-topbar[data-account-dock="true"] .sig-topbar-brand-cluster:is(:hover,:focus-visible,:active) .sig-topbar-brand-subtitle{color:#e4eff8!important;-webkit-text-fill-color:#e4eff8!important}
+html body #root .sig-sidebar-panel .sig-sidebar-label>span{font-size:13px!important;font-weight:600!important;line-height:1.35!important;letter-spacing:0!important;white-space:normal;overflow-wrap:normal;word-break:normal}
+html body #root .sig-sidebar-panel .sig-sidebar-subitem>span:not([aria-hidden]){font-size:12.5px!important;font-weight:500!important;line-height:1.4!important;letter-spacing:0!important;overflow-wrap:break-word;word-break:normal}
+html body #root .sig-sidebar-panel .sig-sidebar-subitem[aria-current="page"]>span:not([aria-hidden]){font-weight:650!important}
+html body #root .sig-sidebar-panel .sig-sidebar-group-title{font-size:10.5px!important;line-height:1.35!important;letter-spacing:.075em!important}
+html body #root .sig-section-nav .sig-nav-item-label{font-size:13px!important;font-weight:600!important;line-height:1.35!important;letter-spacing:0!important;overflow-wrap:break-word;word-break:normal}
+html body #root .sig-section-nav .sig-nav-item-helper{font-size:11.5px!important;line-height:1.4!important;letter-spacing:0!important}
+@media(max-width:1279px){html body #root .sig-premium-topbar[data-account-dock="true"] .sig-topbar-brand-subtitle{font-size:9px!important;letter-spacing:.015em!important}}
+@media(max-width:1023px){html body #root .sig-premium-topbar[data-account-dock="true"] .sig-topbar-brand-copy{max-width:260px!important}html body #root .sig-premium-topbar[data-account-dock="true"] .sig-topbar-brand-title{font-size:13px!important}html body #root .sig-premium-topbar[data-account-dock="true"] .sig-topbar-brand-subtitle{font-size:8.5px!important;line-height:1.18!important;letter-spacing:0!important;overflow-wrap:break-word!important}}
+@media(max-width:420px){html body #root .sig-premium-topbar[data-account-dock="true"] .sig-topbar-brand-cluster{gap:6px!important}html body #root .sig-premium-topbar[data-account-dock="true"] .sig-topbar-brand-subtitle{font-size:8px!important;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden!important}}

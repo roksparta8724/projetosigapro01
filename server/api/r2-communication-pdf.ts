@@ -22,14 +22,19 @@ export default async function handler(req:ApiReq,res:Res){
  const bytes=Buffer.from(encoded,"base64");
  if(bytes.length<6||bytes.length>MAX||bytes.subarray(0,5).toString("ascii")!=="%PDF-"||!bytes.subarray(Math.max(0,bytes.length-2048)).includes(Buffer.from("%%EOF"))){json(res,415,{error:"O arquivo não é um PDF válido de até 3 MB."});return;}
  const secret=readEnv("E_SIGNATURE_SERVER_SECRET");if(secret.length<32||createHash("sha256").update(secret).digest("hex")!=="b90c8fd07d7b6232b4043961d8b9cb65e289628ce7b6b759fc7997d93c0533cd"){json(res,503,{error:"Serviço de anexos indisponível."});return;}
+ const sha256=createHash("sha256").update(bytes).digest("hex");
+ // A retry may follow a successful write whose response was lost. Check only authorized, active attachments and verify their actual stored bytes.
+ const existing=await rpc<{rows:{id:string;sha256:string;size_bytes:number;filename:string}[];canEdit:boolean}>("list",{});
+ const previous=existing.ok&&existing.payload?.canEdit?existing.payload.rows?.find(a=>a.sha256===sha256&&Number(a.size_bytes)===bytes.length&&a.filename===filename):undefined;
+ if(previous&&UUID.test(previous.id)){const key="municipalities/"+m+"/communication-pdfs/"+documentId+"/"+previous.id+".pdf";const prior=await target(req,m,key);await assertStoredDocumentBytes(prior.client,{bucket:prior.bucket,objectKey:prior.objectKey,expectedSha256:sha256,expectedBytes:bytes.length,contentType:"application/pdf",maxBytes:MAX,requirePdf:true});json(res,200,{ok:true,id:previous.id,replayed:true});return;}
  const permission=await rpc<{ok:boolean}>("authorize_upload",{filename,sizeBytes:bytes.length});
  if(!permission.ok||permission.payload?.ok!==true){json(res,403,{error:permission.error||"Envio não autorizado."});return;}
- const id=randomUUID(),sha256=createHash("sha256").update(bytes).digest("hex"),objectKey="municipalities/"+m+"/communication-pdfs/"+documentId+"/"+id+".pdf";
+ const id=randomUUID(),objectKey="municipalities/"+m+"/communication-pdfs/"+documentId+"/"+id+".pdf";
  const s=await target(req,m,objectKey);
  await s.client.send(new PutObjectCommand({Bucket:s.bucket,Key:s.objectKey,Body:bytes,ContentType:"application/pdf",Metadata:{sha256},IfNoneMatch:"*"}));
  await assertStoredDocumentBytes(s.client,{bucket:s.bucket,objectKey:s.objectKey,expectedSha256:sha256,expectedBytes:bytes.length,contentType:"application/pdf",maxBytes:MAX,requirePdf:true});
  const saved=await rpc<{ok:boolean}>("register",{filename,sizeBytes:bytes.length,attachmentId:id,objectKey,sha256,serverSecret:secret});
- if(!saved.ok||saved.payload?.ok!==true){json(res,409,{error:saved.error||"Não foi possível vincular o PDF ao rascunho."});return;}
+ if(!saved.ok||saved.payload?.ok!==true){const confirmed=await rpc<{rows:{id:string;sha256:string;size_bytes:number}[]}>("list",{});if(!confirmed.ok||!confirmed.payload?.rows?.some(a=>a.id===id&&a.sha256===sha256&&Number(a.size_bytes)===bytes.length)){json(res,409,{error:saved.error||"Não foi possível vincular o PDF ao rascunho."});return;}}
  json(res,200,{ok:true,id});return;
  }
  if(b.operation==="read"){
