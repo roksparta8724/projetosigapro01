@@ -43,7 +43,7 @@ export function ProcessDetailHero({
 
   return (
     <section data-process-detail-hero="premium" aria-label="Resumo do processo"
-      className="sig-detail-hero">
+      data-surface="adaptive-card" data-hero-contrast="v22" className="sig-detail-hero">
       <div className="sig-detail-hero-main">
         <div className="sig-detail-hero-heading">
           <span className="sig-detail-hero-icon" aria-hidden="true">
