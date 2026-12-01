@@ -1,4 +1,5 @@
 import {TI_SECTIONS,canOpenTiSection,tiSectionFromPath,type TiCapabilities} from "@/lib/municipalTiSections";
+import {useConfirmedMunicipalTiAdminAccess} from "@/hooks/useMunicipalTiAdminAccess";
 import {institutionalMenuLabel,SIGAPRO_INSTITUTIONAL_NAME} from "@/lib/institutionalTypography";
 import {
   AccountCard,
@@ -682,13 +683,15 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
   const activeTiDepartment=isInternalRole(session.role)&&session.role!=="prefeitura_admin"&&isMunicipalTiDepartmentLabel(session.department);
   const serviceDepartment=session.role!=="prefeitura_admin"&&isInternalRole(session.role)?municipalAdministrativeServiceDepartment(session.department):null;
   const itIdentity=String(session.id)+":"+itScope+":"+session.role+":"+(session.department??"");
-  const [itPermission,setItPermission]=useState<TiCapabilities&{key:string}>({key:"",allowed:false});
+  const sharedTiAccess=useConfirmedMunicipalTiAdminAccess();
+  const [itPermissionState,setItPermission]=useState<TiCapabilities&{key:string}>({key:"",allowed:false});
+  const itPermission=sharedTiAccess?{...sharedTiAccess,key:itIdentity}:itPermissionState;
   useEffect(()=>{
     let active=true;
-    if(!itScope||!["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"].includes(session.role))return ()=>{active=false;};
+    if(sharedTiAccess||!itScope||!["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"].includes(session.role))return ()=>{active=false;};
     void municipalItCommand<TiCapabilities>(itScope,"access").then(result=>{if(active)setItPermission({...result,key:itIdentity,allowed:result.allowed===true});}).catch(()=>{if(active)setItPermission({key:itIdentity,allowed:false});});
     return ()=>{active=false;};
-  },[itScope,itIdentity,session.role]);
+  },[itScope,itIdentity,session.role,sharedTiAccess]);
   const tiSharedAdmin=activeTiDepartment&&itPermission.key===itIdentity&&itPermission.support&&(itPermission.requestRead||itPermission.orgRead);
   const visibleNavItems = navItems
     .map((item) => {

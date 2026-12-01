@@ -13,7 +13,7 @@ import { SecureRoutePending } from "@/components/platform/SecureRoutePending";
 import { useMunicipalContextTransition } from "@/lib/municipalContextTransition";
 import { MunicipalTransitionSurface } from "@/components/platform/MunicipalTransitionSurface";
 import { getSessionLandingPath } from "@/lib/platform";
-import {useMunicipalTiAdminAccess,tiSharedAdminSections} from "@/hooks/useMunicipalTiAdminAccess";
+import {MunicipalTiAdminAccessContext,useMunicipalTiAdminAccess,tiSharedAdminSections} from "@/hooks/useMunicipalTiAdminAccess";
 
 export function PermissionRoute({
   permission,
@@ -45,7 +45,7 @@ export function PermissionRoute({
     isAuthenticated && authenticatedUserId && businessUserId &&
     session.id === businessUserId && session.id !== "unknown" && session.role
   );
-  const tiSharedAccess=useMunicipalTiAdminAccess(session,hasStableAuthenticatedView&&storeIdentityConfirmed&&remoteSyncedForCurrentUser);
+  const tiSharedAccess=useMunicipalTiAdminAccess(session,hasStableAuthenticatedView&&storeIdentityConfirmed&&remoteSyncedForCurrentUser&&location.pathname==="/prefeitura");
   const requiresMasterPermission =
     permission === "view_master_dashboard" || permission === "manage_commercial_plans";
   const hasStableAuthenticatedMasterView =
@@ -232,7 +232,7 @@ export function PermissionRoute({
   const needsDepartmentContext = isMunicipalEmployee && Boolean(requiredOperationalArea ||
     ["manage_protocols", "review_processes", "manage_financial", "manage_fiscal_financial", "dispatch_interdepartmental", "sign_documents"].includes(permission));
   if (!isActuallyBlocked && permissionAllowed && (!needsDepartmentContext || storeIdentityConfirmed)) {
-    return <>{children}</>;
+    return sharedAdminAllowed?<MunicipalTiAdminAccessContext.Provider value={tiSharedAccess.data}>{children}</MunicipalTiAdminAccessContext.Provider>:<>{children}</>;
   }
   // A missing department/role during hydration is not a confirmed refusal.
   if (!isActuallyBlocked && permissionDataPending) return pendingAccess();

@@ -107,3 +107,5 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 
 ## TI — administração compartilhada V10
 - Reutiliza a página oficial de usuários e organograma, sem perfil administrativo artificial. Cadastros novos seguem memorando assinado. Perfis privilegiados, autoedição, delegação e árvore TI permanecem protegidos. Outras áreas não recebem autorização implícita. Validar migração e sessão autenticada antes de produção.
+
+- V11: autorização de rota e página compartilhada por contexto React nativo, sem novo provedor global; preserva os testes de montagem Master. Normaliza níveis legados 'Nivel 3' e bloqueia sua edição pelo suporte. A migração não modifica os dados históricos.

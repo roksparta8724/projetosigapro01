@@ -1,7 +1,7 @@
 import "@/styles/municipal-admin-dark-cards.css";
 import "@/styles/sigapro-service-navigation.css";
 import { municipalAdminSection, MUNICIPAL_ADMIN_SECTIONS } from "@/lib/municipalAdminNavigation";
-import {useMunicipalTiAdminAccess,tiSharedAdminSections,isOrdinaryMunicipalStaff} from "@/hooks/useMunicipalTiAdminAccess";
+import {useConfirmedMunicipalTiAdminAccess,tiSharedAdminSections,isOrdinaryMunicipalStaff} from "@/hooks/useMunicipalTiAdminAccess";
 import {isMunicipalTiDepartmentLabel} from "@/lib/platform";
 import { findMunicipalUnitNameConflict, suggestDistinctMunicipalUnitName } from "@/lib/municipalUnitName";
 import { FormEvent, useEffect, useMemo, useState } from "react";
@@ -368,13 +368,14 @@ export function TenantAdminPage() {
     scopeKey: authorizedAvatarViewerId || "",
     intervalMs: 8000,
   });
-  const tiAccess=useMunicipalTiAdminAccess(session,Boolean(authorizedAvatarViewerId));
-  const tiSections=tiSharedAdminSections(tiAccess.data);
-  const delegatedTi=session.role!=="prefeitura_admin"&&Boolean(tiAccess.data?.support);
+  const tiAccess=useConfirmedMunicipalTiAdminAccess();
+  const tiSections=tiSharedAdminSections(tiAccess);
+  const delegatedTi=session.role!=="prefeitura_admin"&&Boolean(tiAccess?.support);
   const requestedView=municipalAdminSection(location.pathname,location.search)??"fila";
   const workspaceView:WorkspaceView=delegatedTi?(requestedView==="organograma"&&tiSections.organization?"organograma":tiSections.users?"usuarios":"organograma"):requestedView;
   const sharedNavSections=MUNICIPAL_ADMIN_SECTIONS.filter(s=>!delegatedTi||(s.value==="usuarios"&&tiSections.users)||(s.value==="organograma"&&tiSections.organization));
   const canEditOrg=session.role==="prefeitura_admin"||delegatedTi&&tiSections.editOrganization;
+  useEffect(()=>{if(delegatedTi&&!new URLSearchParams(location.search).has("secao"))navigate("/prefeitura?secao="+workspaceView,{replace:true,preventScrollReset:true});},[delegatedTi,location.search,navigate,workspaceView]);
   const [municipalRegistryRefresh, setMunicipalRegistryRefresh] = useState(0);
   const [municipalRegistry, setMunicipalRegistry] = useState<{
     identity: string; municipalityId: string; loaded: boolean;
