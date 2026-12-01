@@ -101,3 +101,6 @@ Não há aprovação comercial integral. A próxima auditoria deve verificar o H
 
 ## Correção do direcionamento após vídeo de 01/12
 - Alias de QA ainda apontava para 3ac44b9, anterior à divisão das páginas TI. Identificada também rota inicial indevida de prefeitura_admin para /prefeitura/ti; corrigida para /prefeitura. Suporte conserva /prefeitura/ti, com atalho do topbar condicionado às permissões. Títulos da central distinguem gestão administrativa e área técnica. Testes de landing atualizados. Compilação consolidada no mesmo alias necessária para disponibilizar a alteração.
+
+## TI operacional — delegação padrão v9
+- A autorização geral de TI existente agora inicializa pastas operacionais padrão: servidores, organograma, comunicações em operação e histórico em consulta, apenas para delegações ativas concedidas pelo ADM da mesma prefeitura e lotação TI confirmada. ON CONFLICT DO NOTHING preserva restrições explícitas. Novas liberações pelo administrador inicializam o mesmo conjunto; revogações preservadas. Registro de migração identificado como sistema, sem atribuir ação fictícia a pessoa. Busca paginada de servidores/unidades no cadastro real. Mantidas restrições de perfis privilegiados, contratos, identidade e lotações sensíveis; criação de servidor por memorando autorizado. QA antes de qualquer produção.
