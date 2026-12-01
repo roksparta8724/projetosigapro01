@@ -29,3 +29,43 @@
 :is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true] [data-button-variant=outline]:hover:not(:disabled){background:#304b63!important}
 :is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true] :is(p,span).text-slate-500{color:#bfcfe0!important;-webkit-text-fill-color:#bfcfe0!important}
 :is(.dark,[data-layout-mode="inverse-main"]) [data-municipal-user-card=true] [data-municipal-user-editor] :is(div,p)[class~="bg-white"]{background:#23394e!important;color:#edf4fb!important;border-color:#526b82!important}
+
+/* Municipal shared admin: explicit local surfaces in both institutional dark families.
+   Keep semantic status badges, document paper and branded headers independent. */
+html body #root :is([data-layout-mode="inverse-main"],.dark) .sig-main-shell .sig-municipal-admin-stable{
+ color-scheme:dark;
+ --background:212 49% 12%;--foreground:210 40% 96%;--card:211 39% 17%;--card-foreground:210 40% 96%;
+ --muted:211 35% 22%;--muted-foreground:211 29% 80%;--border:211 24% 36%;--input:211 24% 47%;--ring:200 100% 79%;
+}
+html body #root :is([data-layout-mode="inverse-main"],.dark) .sig-main-shell .sig-municipal-admin-stable :is([data-municipal-org-quick-actions],[data-municipal-org-pending]){
+ background:#14283b!important;border-color:#526b82!important;color:#edf4fb!important;box-shadow:none!important;
+}
+html body #root :is([data-layout-mode="inverse-main"],.dark) .sig-main-shell .sig-municipal-admin-stable [data-municipal-org-quick-actions] :is(span,button){
+ color:#edf4fb!important;-webkit-text-fill-color:#edf4fb!important;
+}
+html body #root :is([data-layout-mode="inverse-main"],.dark) .sig-main-shell .sig-municipal-admin-stable [data-municipal-org-quick-actions] button{
+ background:#23394e!important;border-color:#718da3!important;box-shadow:none!important;white-space:normal!important;height:auto;min-height:34px;opacity:1!important;
+}
+html body #root :is([data-layout-mode="inverse-main"],.dark) .sig-main-shell .sig-municipal-admin-stable [data-municipal-org-quick-actions] button:disabled{
+ background:#1b3044!important;border-color:#526b82!important;color:#bfcfe0!important;-webkit-text-fill-color:#bfcfe0!important;cursor:default;
+}
+html body #root :is([data-layout-mode="inverse-main"],.dark) .sig-main-shell .sig-municipal-admin-stable [data-sigapro-user-registry="compact"] :is([data-mobile-registry-scroll],table,thead,tbody,tr[data-sigapro-user-row],td[data-sigapro-user-expanded]){
+ background:#14283b!important;color:#edf4fb!important;border-color:#526b82!important;box-shadow:none!important;
+}
+html body #root :is([data-layout-mode="inverse-main"],.dark) .sig-main-shell .sig-municipal-admin-stable [data-sigapro-user-registry="compact"] thead{background:#23394e!important;}
+html body #root :is([data-layout-mode="inverse-main"],.dark) .sig-main-shell .sig-municipal-admin-stable [data-sigapro-user-registry="compact"] tr[data-sigapro-user-row]:hover>td{background:#203b51!important;}
+html body #root :is([data-layout-mode="inverse-main"],.dark) .sig-main-shell .sig-municipal-admin-stable [data-sigapro-user-registry="compact"] :is(p,th,td,nav>span):not([data-municipal-user-card] *):not([data-registry-status] *){
+ color:#edf4fb!important;-webkit-text-fill-color:#edf4fb!important;
+}
+html body #root :is([data-layout-mode="inverse-main"],.dark) .sig-main-shell .sig-municipal-admin-stable [data-sigapro-user-registry="compact"] :is(button[class~="bg-white"],[data-sigapro-user-registry] button[class~="bg-slate-50"]):not([data-municipal-user-card] *){
+ background:#23394e!important;border-color:#718da3!important;color:#edf4fb!important;-webkit-text-fill-color:#edf4fb!important;
+}
+html body #root :is([data-layout-mode="inverse-main"],.dark) .sig-main-shell .sig-municipal-admin-stable :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),[role=combobox]){
+ background:#102235!important;color:#edf4fb!important;-webkit-text-fill-color:#edf4fb!important;border-color:#718da3!important;
+}
+html body #root :is([data-layout-mode="inverse-main"],.dark) .sig-main-shell .sig-municipal-admin-stable input::placeholder{color:#bfcfe0!important;-webkit-text-fill-color:#bfcfe0!important;opacity:1;}
+.sig-municipal-admin-stable :is(.sig-section-card,.sig-main-grid,.sig-main-content,.sig-side-content,[data-municipal-users-pane],[data-municipal-admin-nav],[data-organogram-node],[data-municipal-org-quick-actions]){
+ animation:none!important;transition:none!important;
+}
+.sig-municipal-admin-stable :is(.sig-section-card,[data-municipal-users-pane]){transform:none!important;}
+.sig-municipal-admin-stable [data-municipal-org-quick-actions] button{max-width:100%;overflow-wrap:anywhere;}

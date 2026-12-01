@@ -5,6 +5,9 @@ import type {TiCapabilities} from "@/lib/municipalTiSections";
 export type TiAdminAccess=TiCapabilities & {grants?:{folder:string;can_edit:boolean}[]};
 export const MunicipalTiAdminAccessContext=createContext<TiAdminAccess|undefined>(undefined);
 export const useConfirmedMunicipalTiAdminAccess=()=>useContext(MunicipalTiAdminAccessContext);
+export type TiAccessResult={data?:TiAdminAccess;isPending:boolean;error:boolean};
+export const MunicipalTiSessionAccessContext=createContext<TiAccessResult|null>(null);
+export const useMunicipalTiSessionAccess=()=>useContext(MunicipalTiSessionAccessContext);
 export function useMunicipalTiAdminAccess(session:SessionUser,enabled=true){
  const m=session.municipalityId??session.tenantId??"";
  const active=enabled&&isInternalRole(session.role)&&session.role!=="prefeitura_admin"&&isMunicipalTiDepartmentLabel(session.department)&&!!m&&session.id!=="unknown";
@@ -13,11 +16,16 @@ export function useMunicipalTiAdminAccess(session:SessionUser,enabled=true){
  useEffect(()=>{
   if(!active)return;
   let live=true;
-  setState({key,ready:false});
+  setState(previous=>previous.key===key&&previous.ready?previous:{key,ready:false});
+  let inFlight=false;
+  const refresh=()=>{if(!live||inFlight)return;inFlight=true;
   void Promise.all([municipalItCommand<TiCapabilities>(m,"access"),municipalTiWorkspace<{support:boolean;grants:{folder:string;can_edit:boolean}[]}>(m,"access")]).then(([caps,workspace])=>{
    if(live)setState({key,ready:true,data:caps.support&&workspace.support?{...caps,grants:workspace.grants}:{}});
-  }).catch(()=>{if(live)setState({key,ready:true,error:true});});
-  return()=>{live=false;};
+  }).catch(()=>{if(live)setState({key,ready:true,error:true});}).finally(()=>{inFlight=false;});};
+  refresh();
+  window.addEventListener("focus",refresh);
+  const interval=window.setInterval(refresh,60000);
+  return()=>{live=false;window.removeEventListener("focus",refresh);window.clearInterval(interval);};
  },[active,key,m]);
  return {data:active&&state.key===key&&state.ready?state.data:undefined,isPending:active&&(state.key!==key||!state.ready),error:active&&state.key===key&&state.error===true};
 }

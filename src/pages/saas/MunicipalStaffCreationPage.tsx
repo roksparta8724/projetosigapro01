@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PortalFrame } from "@/components/platform/PortalFrame";
 import { PageShell } from "@/components/platform/PageShell";
+import "@/styles/municipal-admin-dark-cards.css";
 import { usePlatformData } from "@/hooks/usePlatformData";
 import { usePlatformSession } from "@/hooks/usePlatformSession";
 import { useMunicipality } from "@/hooks/useMunicipality";
@@ -218,7 +219,7 @@ export function MunicipalStaffCreationPage() {
 
   return (
     <PortalFrame eyebrow="Administração da Prefeitura" title="Cadastrar servidor" hideSectionHeader>
-      <PageShell>
+      <PageShell className="sig-municipal-admin-stable municipal-stable-workspace">
         <section data-sigapro-create-user-page="dedicated" aria-labelledby="staff-page-title"
           className="min-w-0 overflow-hidden rounded-[24px] border border-[#c4d9e8] bg-[#f8fbfe] shadow-[0_16px_40px_rgba(12,41,65,0.1)] dark:border-slate-700 dark:bg-slate-900">
           <header className="flex min-w-0 flex-wrap items-center justify-between gap-4 bg-[linear-gradient(110deg,#0d304b,#13516e)] px-5 py-6 text-white sm:px-7">

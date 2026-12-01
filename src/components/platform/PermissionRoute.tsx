@@ -13,7 +13,7 @@ import { SecureRoutePending } from "@/components/platform/SecureRoutePending";
 import { useMunicipalContextTransition } from "@/lib/municipalContextTransition";
 import { MunicipalTransitionSurface } from "@/components/platform/MunicipalTransitionSurface";
 import { getSessionLandingPath } from "@/lib/platform";
-import {MunicipalTiAdminAccessContext,useMunicipalTiAdminAccess,tiSharedAdminSections} from "@/hooks/useMunicipalTiAdminAccess";
+import {MunicipalTiAdminAccessContext,useMunicipalTiAdminAccess,useMunicipalTiSessionAccess,tiSharedAdminSections} from "@/hooks/useMunicipalTiAdminAccess";
 import {tiCanonicalAdminLanding,tiCanonicalLegacyPath,tiSectionFromPath} from "@/lib/municipalTiSections";
 
 export function PermissionRoute({
@@ -49,7 +49,9 @@ export function PermissionRoute({
   const pathname=location.pathname.replace(/\/+$/,"")||"/";
   const legacyTiSection=tiSectionFromPath(pathname);
   const isSharedTiRoute=pathname==="/prefeitura"||pathname==="/prefeitura/comunicacoes"||(["overview","staff","organization","history","docs"] as readonly (string|null)[]).includes(legacyTiSection);
-  const tiSharedAccess=useMunicipalTiAdminAccess(session,hasStableAuthenticatedView&&storeIdentityConfirmed&&remoteSyncedForCurrentUser&&isSharedTiRoute);
+  const sharedSessionAccess=useMunicipalTiSessionAccess();
+  const localTiAccess=useMunicipalTiAdminAccess(session,!sharedSessionAccess&&hasStableAuthenticatedView&&storeIdentityConfirmed&&remoteSyncedForCurrentUser&&isSharedTiRoute);
+  const tiSharedAccess=sharedSessionAccess??localTiAccess;
   const requiresMasterPermission =
     permission === "view_master_dashboard" || permission === "manage_commercial_plans";
   const hasStableAuthenticatedMasterView =
@@ -223,9 +225,9 @@ export function PermissionRoute({
   const isLegacyOperationalPath=Boolean(requiredOperationalArea)||location.pathname.startsWith("/prefeitura/processos")||location.pathname.startsWith("/dashboard")||location.pathname==="/historico";
   const isContextLanding=location.state?.sigaproContextLanding===true;
   // During login/switch do not authorize a generic role while its active lotação is still resolving.
-  if(!isActuallyBlocked&&isMunicipalEmployee&&(isContextLanding||isLegacyOperationalPath||location.pathname.startsWith("/prefeitura/ti"))&&(!storeIdentityConfirmed||permissionDataPending))return pendingAccess();
+  if(!isActuallyBlocked&&isMunicipalEmployee&&(isContextLanding||isLegacyOperationalPath||location.pathname.startsWith("/prefeitura/ti"))&&(!storeIdentityConfirmed||(permissionDataPending&&!tiSharedAccess.data)))return pendingAccess();
   if(!isActuallyBlocked&&activeTiDepartment&&isSharedTiRoute){
-    if(!storeIdentityConfirmed||permissionDataPending||tiSharedAccess.isPending)return pendingAccess();
+    if(!storeIdentityConfirmed||tiSharedAccess.isPending||(permissionDataPending&&!tiSharedAccess.data))return pendingAccess();
     if(tiSharedAccess.error)return <SecureRoutePending failed title="Não foi possível confirmar as permissões do TI" detail="A consulta ao cadastro de autorizações falhou. Recarregue para tentar novamente; nenhum dado foi liberado." />;
     const canonical=tiCanonicalLegacyPath(pathname,tiSharedAccess.data);
     if(canonical)return <Navigate to={canonical} replace/>;

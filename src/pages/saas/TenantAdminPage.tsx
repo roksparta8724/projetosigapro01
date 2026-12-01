@@ -393,10 +393,7 @@ export function TenantAdminPage() {
         session.id === "unknown" ||
         !(["prefeitura_admin", "prefeitura_supervisor"].includes(session.role)||delegatedTi&&tiSections.users)) return;
     let active = true;
-    setMunicipalRegistry({
-      identity: session.id, municipalityId: effectiveScopeId,
-      loaded: false, users: [], error: null,
-    });
+    setMunicipalRegistry(previous=>previous.identity===session.id&&previous.municipalityId===effectiveScopeId&&previous.loaded?{...previous,error:null}:{identity:session.id,municipalityId:effectiveScopeId,loaded:false,users:[],error:null});
     void listRemoteMunicipalUserRegistry()
       .then((result) => {
         if (!active) return;
@@ -485,6 +482,8 @@ export function TenantAdminPage() {
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({ name: "", email: "", role: "analista" as UserRole, profileLabel: "", title: "", accessLevel: "1", department: "", userType: "" });
   const [departments, setDepartments] = useState<MunicipalDepartmentRecord[]>([]);
+  const [departmentScope,setDepartmentScope]=useState("");
+  const [departmentLoaded,setDepartmentLoaded]=useState(false);
   const [orgBusy, setOrgBusy] = useState(false);
   const [editingDepartmentId, setEditingDepartmentId] = useState<string | null>(null);
   const [orgForm, setOrgForm] = useState({
@@ -503,19 +502,20 @@ export function TenantAdminPage() {
       setDepartments([]);
       return () => { active = false; };
     }
+    setDepartmentLoaded(false);
     void listRemoteInternalMunicipalDepartments(effectiveScopeId)
       .then((rows) => {
-        if (active) setDepartments(rows);
+        if (active) {setDepartments(rows);setDepartmentScope(session.id+":"+effectiveScopeId);setDepartmentLoaded(true);}
       })
       .catch((error) => {
         if (active) setStatusMessage(error instanceof Error ? error.message : "Não foi possível carregar o organograma.");
       });
     return () => { active = false; };
-  }, [effectiveScopeId]);
+  }, [effectiveScopeId,session.id]);
 
   const activeDepartments = useMemo(
-    () => departments.filter((item) => item.isActive).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "pt-BR")),
-    [departments],
+    () => (departmentScope===session.id+":"+effectiveScopeId?departments:[]).filter((item) => item.isActive).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "pt-BR")),
+    [departments,departmentScope,session.id,effectiveScopeId],
   );
 
   useEffect(() => {
@@ -1164,8 +1164,8 @@ export function TenantAdminPage() {
   return (
     <PortalFrame eyebrow="Administração da Prefeitura"
       title={municipalityName || activeInstitution?.name || "Administração da Prefeitura"}
-      hideSectionHeader={workspaceView === "usuarios"}>
-      <PageShell>
+      hideSectionHeader={true}>
+      <PageShell className="sig-municipal-admin-stable municipal-stable-workspace">
         <section data-municipal-admin-nav="true" className="min-w-0 space-y-2">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-muted-foreground">
             <Building2 className="h-4 w-4 shrink-0" aria-hidden="true"/>
@@ -1638,13 +1638,13 @@ export function TenantAdminPage() {
                 description="Lista hierárquica de secretarias, diretorias e unidades. Pesquise, expanda ou recolha cada nível."
                 icon={Network}
               >
-                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3"><span className="text-xs font-semibold text-muted-foreground">Unidades de atendimento</span>{[{code:"FISC",name:"Fiscalização",unitType:"departamento",description:"Vistorias e fiscalização municipal"},{code:"IPTU",name:"Cadastro Imobiliário / IPTU",unitType:"setor",description:"Inscrições municipais e receitas imobiliárias"}].map(unit=><Button key={unit.code} type="button" size="sm" variant="outline" disabled={!canEditOrg||orgBusy||departments.some(d=>d.code===unit.code)} onClick={()=>{setEditingDepartmentId(null);setOrgForm({...unit,parentDepartmentId:"",email:"",phone:""});setTimeout(()=>document.getElementById("municipal-org-editor")?.scrollIntoView({behavior:"smooth"}),0);}}>{departments.some(d=>d.code===unit.code)?unit.name+" · cadastrada":"Criar "+unit.name}</Button>)}</div>
-                <MunicipalOrganizationChart
+                <div data-municipal-org-quick-actions="true" className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3"><span className="text-xs font-semibold text-muted-foreground">Unidades de atendimento</span>{[{code:"FISC",name:"Fiscalização",unitType:"departamento",description:"Vistorias e fiscalização municipal"},{code:"IPTU",name:"Cadastro Imobiliário / IPTU",unitType:"setor",description:"Inscrições municipais e receitas imobiliárias"}].map(unit=><Button key={unit.code} type="button" size="sm" variant="outline" disabled={!departmentLoaded||!canEditOrg||orgBusy||activeDepartments.some(d=>d.code===unit.code)} onClick={()=>{setEditingDepartmentId(null);setOrgForm({...unit,parentDepartmentId:"",email:"",phone:""});setTimeout(()=>document.getElementById("municipal-org-editor")?.scrollIntoView({behavior:"smooth"}),0);}}>{activeDepartments.some(d=>d.code===unit.code)?unit.name+" · cadastrada":"Criar "+unit.name}</Button>)}</div>
+                {!departmentLoaded&&departmentScope!==session.id+":"+effectiveScopeId?<div data-municipal-org-pending="true" className="min-h-40 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground" role="status">Consultando as unidades oficiais da Prefeitura.</div>:<MunicipalOrganizationChart
                   departments={activeDepartments}
                   emptyMessage="Nenhuma unidade cadastrada. Crie a primeira estrutura ao lado para disponibilizar o organograma institucional."
                   onEdit={canEditOrg?handleEditDepartment:undefined}
                   onAddChild={canEditOrg ? (id)=>{setEditingDepartmentId(null);setOrgForm({code:"",name:"",unitType:"departamento",parentDepartmentId:id,description:"",email:"",phone:""});document.getElementById("municipal-org-editor")?.scrollIntoView({block:"nearest",behavior:"smooth"});} : undefined}
-                />
+                />}
               </TableCard>
             </PageMainContent>
             {canEditOrg&&<PageSideContent>
@@ -1706,7 +1706,7 @@ export function TenantAdminPage() {
                     <Label>Telefone</Label>
                     <Input value={orgForm.phone} onChange={(event) => setOrgForm((current) => ({ ...current, phone: event.target.value }))} placeholder="Opcional" />
                   </div>
-                  <Button type="submit" disabled={orgBusy || !orgForm.name.trim() || Boolean(orgNameConflict)} className="sig-force-dark-action h-12 w-full rounded-2xl bg-slate-950 !text-white hover:bg-slate-900">
+                  <Button type="submit" disabled={!departmentLoaded || orgBusy || !orgForm.name.trim() || Boolean(orgNameConflict)} className="sig-force-dark-action h-12 w-full rounded-2xl bg-slate-950 !text-white hover:bg-slate-900">
                     {orgBusy ? "Salvando..." : editingDepartmentId ? "Salvar alterações" : "Adicionar ao organograma"}
                   </Button>
                   {editingDepartmentId ? (

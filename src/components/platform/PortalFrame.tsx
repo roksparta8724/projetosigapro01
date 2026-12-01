@@ -1,5 +1,5 @@
 import {TI_SECTIONS,canOpenTiSection,tiSectionFromPath,tiCanonicalAdminLanding,type TiCapabilities} from "@/lib/municipalTiSections";
-import {useConfirmedMunicipalTiAdminAccess} from "@/hooks/useMunicipalTiAdminAccess";
+import {MunicipalTiSessionAccessContext,useMunicipalTiAdminAccess,useMunicipalTiSessionAccess,useConfirmedMunicipalTiAdminAccess} from "@/hooks/useMunicipalTiAdminAccess";
 import {institutionalMenuLabel,SIGAPRO_INSTITUTIONAL_NAME} from "@/lib/institutionalTypography";
 import {
   AccountCard,
@@ -331,6 +331,7 @@ const PersistentPortalFrameContext = createContext<
 export function PersistentPortalFrameLayout() {
   const auth = useAuthGateway();
   const { session } = usePlatformSession();
+  const {storeIdentityConfirmed}=usePlatformData();
   const [presentation, setPresentation] = useState<PortalFramePresentation>({
     title: "SIGAPRO", eyebrow: "Ambiente institucional",
     focusMode: false, compactHeader: true, hideSectionHeader: false,
@@ -365,10 +366,12 @@ export function PersistentPortalFrameLayout() {
     admissibleSession && cachedSessionIdentity?.id === session.id &&
     hasValidRefreshContinuity();
   const canMountInstitutionalFrame = verifiedSession || sameAccountRefresh;
+  const tiSessionAccess=useMunicipalTiAdminAccess(session,verifiedSession&&storeIdentityConfirmed);
 
   if (!canMountInstitutionalFrame) return <Outlet />;
 
   return (
+    <MunicipalTiSessionAccessContext.Provider value={tiSessionAccess}>
     <PersistentPortalFrameContext.Provider value={setPresentationIfChanged}>
       <PortalFrameSurface {...presentation}>
         {/* Only the page BODY suspends. The institutional topbar, menu, avatar
@@ -378,6 +381,7 @@ export function PersistentPortalFrameLayout() {
         </Suspense>
       </PortalFrameSurface>
     </PersistentPortalFrameContext.Provider>
+    </MunicipalTiSessionAccessContext.Provider>
   );
 }
 
@@ -685,15 +689,17 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
   const activeTiDepartment=isInternalRole(session.role)&&session.role!=="prefeitura_admin"&&isMunicipalTiDepartmentLabel(session.department);
   const serviceDepartment=session.role!=="prefeitura_admin"&&isInternalRole(session.role)?municipalAdministrativeServiceDepartment(session.department):null;
   const itIdentity=String(session.id)+":"+itScope+":"+session.role+":"+(session.department??"");
-  const sharedTiAccess=useConfirmedMunicipalTiAdminAccess();
+  const tiSessionAccess=useMunicipalTiSessionAccess();
+  const routeTiAccess=useConfirmedMunicipalTiAdminAccess();
+  const sharedTiAccess=tiSessionAccess?.data??routeTiAccess;
   const [itPermissionState,setItPermission]=useState<TiCapabilities&{key:string}>({key:"",allowed:false});
   const itPermission=sharedTiAccess?{...sharedTiAccess,key:itIdentity}:itPermissionState;
   useEffect(()=>{
     let active=true;
-    if(sharedTiAccess||!itScope||!["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"].includes(session.role))return ()=>{active=false;};
+    if((tiSessionAccess&&activeTiDepartment)||sharedTiAccess||!itScope||!["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"].includes(session.role))return ()=>{active=false;};
     void municipalItCommand<TiCapabilities>(itScope,"access").then(result=>{if(active)setItPermission({...result,key:itIdentity,allowed:result.allowed===true});}).catch(()=>{if(active)setItPermission({key:itIdentity,allowed:false});});
     return ()=>{active=false;};
-  },[itScope,itIdentity,session.role,sharedTiAccess]);
+  },[itScope,itIdentity,session.role,sharedTiAccess,activeTiDepartment,Boolean(tiSessionAccess)]);
   const tiSharedHome=activeTiDepartment&&itPermission.key===itIdentity?tiCanonicalAdminLanding(itPermission):null;
   const tiSharedAdmin=!!tiSharedHome;
   const visibleNavItems = navItems

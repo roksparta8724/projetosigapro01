@@ -28,7 +28,7 @@ export function SecureRoutePending({
   return (
     <>
       <div role="status" aria-live="polite" data-sigapro-route-pending={surface} className="pointer-events-none fixed inset-x-0 top-0 z-[90] h-[3px] overflow-hidden bg-transparent">
-        <div className="h-full w-1/3 rounded-r-full bg-sky-600 motion-safe:animate-pulse dark:bg-sky-400" aria-hidden="true"/>
+        <div className="h-full w-1/3 rounded-r-full bg-sky-600 dark:bg-sky-400" aria-hidden="true"/>
         <span className="sr-only">{title}: {detail}</span>
       </div>
       {slow || failed ? (
