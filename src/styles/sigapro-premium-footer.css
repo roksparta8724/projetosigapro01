@@ -202,3 +202,27 @@
     padding-bottom: 0;
   }
 }
+
+/* Secretariat names: two intentional phrase lines, with safe extra wrapping on mobile. */
+.sig-page-footer[data-sig-footer-design="premium-v3"] [data-sig-footer-secretariat-title="true"] {
+  min-width: 0;
+  text-align: left;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.sig-page-footer[data-sig-footer-design="premium-v3"] [data-sig-footer-title-line="true"] {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  color: inherit !important;
+  -webkit-text-fill-color: inherit !important;
+  font: inherit !important;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+@container sigapro-footer (max-width: 430px) {
+  .sig-page-footer[data-sig-footer-design="premium-v3"] [data-sig-footer-title-line="true"] {
+    display: inline;
+  }
+}
