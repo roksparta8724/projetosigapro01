@@ -1,7 +1,7 @@
 // The URL carries only navigation identifiers. Every document is re-read through
 // the authenticated municipal RPC; no credentials, body, attachments or access
 // decisions are persisted in browser storage.
-export const communicationBoxes=["all","in","out","draft","sign"] as const;
+export const communicationBoxes=["all","in","out","draft","sign","archive"] as const;
 export type CommunicationBox=typeof communicationBoxes[number];
 export type CommunicationKind="memorando"|"oficio"|"despacho";
 export function communicationId(value:string|null|undefined):string|null{return value&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)?value.toLowerCase():null;}
