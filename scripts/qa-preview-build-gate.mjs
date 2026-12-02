@@ -97,6 +97,10 @@ function run(label,args,extraEnv={}){
 // The general process-control preview must validate real source, not only a
 // successful Vite asset build. These local checks are read-only and run solely
 // for this branch; bank settlement, invoices and R2 objects are not touched.
+if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "feat/landing-comercial-premium-20261202") {
+  run("commercial-typecheck", ["node_modules/typescript/bin/tsc", "-p", "tsconfig.app.json", "--noEmit"]);
+  run("commercial-regression", ["node_modules/vitest/vitest.mjs", "run", "--maxWorkers=2", "src/test/landingDemoPremiumContrast20261118.test.tsx", "src/test/publicLoginVersionAuthQa20261117.test.ts"]);
+}
 const PREMIUM_PROCESS_BRANCH = "fix/homologacao-geral-sei-dashboard-bank-20261113";
 if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === PREMIUM_PROCESS_BRANCH) {
   run("process-ui-typecheck", ["node_modules/typescript/bin/tsc", "-p", "tsconfig.app.json", "--noEmit"]);
@@ -142,6 +146,15 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
     "src/test/municipalCommunicationProjectThread20261130.test.ts",
     "src/test/municipalCommunicationPdf20261130.test.ts",
     "src/test/municipalCommunicationPaper20261130.test.ts",
+    "src/test/municipalCommunicationSignatureV23.test.ts",
+    "src/test/communicationRouteContinuityV26.test.ts",
+    "src/test/communicationIdentityOrganogramV27.test.tsx",
+    "src/test/communicationAttachmentReconciliationV28.test.tsx",
+    "src/test/communicationConversationV29.test.tsx",
+    "src/test/communicationExternalReadOnlyV37.test.ts",
+    "src/test/communicationInboxReceiptV38.test.ts",
+    "src/test/communicationOperationsV39.test.ts",
+    "src/test/municipalSignatureInboxV40.test.tsx",
     "src/test/municipalTiWorkspace20261128.test.ts",
     "src/test/municipalMultiDepartmentStaff20261118.test.ts",
     "src/test/municipalStaffLegacyAssignment20261119.test.tsx",

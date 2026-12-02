@@ -968,6 +968,7 @@ export function MasterAdminPage() {
           icon={ShieldPlus}
           actions={
             <div className="flex flex-col gap-2 sm:flex-row">
+              <Button type="button" variant="outline" className="sig-dark-action-btn rounded-full text-slate-50" onClick={() => navigate("/master/comercial")}>Central comercial</Button>
               <Button type="button" variant="outline" className="sig-dark-action-btn rounded-full text-slate-50" onClick={() => navigate("/master/planos")}>
                 <CreditCard className="mr-2 h-4 w-4 text-sky-200" />
                 Planos e níveis
