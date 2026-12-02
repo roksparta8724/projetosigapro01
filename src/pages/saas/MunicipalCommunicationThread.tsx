@@ -2,9 +2,10 @@ import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {Link} from "react-router-dom";
 import {MessageSquare,Send,RefreshCw,ExternalLink,ArrowRight,History,FileText,ChevronDown,ChevronUp,Reply,FilePlus2,X} from "lucide-react";
 import {Button} from "@/components/ui/button";
-import {municipalCommunicationThread} from "@/integrations/backend/platform";
+import {municipalCommunicationThread,municipalCommunicationAttachments,transferMunicipalCommunicationPdf} from "@/integrations/backend/platform";
 import {buildProcessPath} from "@/lib/platform";
-import {MunicipalCommunicationAttachments} from "./MunicipalCommunicationAttachments";
+import {MunicipalCommunicationAttachments,type PdfAttachment} from "./MunicipalCommunicationAttachments";
+import type {HistorySection} from "@/lib/communicationHistoryPdf";
 import {MunicipalCommunicationPaper} from "./MunicipalCommunicationPaper";
 import {CommunicationPersonIdentity} from "@/components/platform/CommunicationPersonIdentity";
 import {communicationTimeline,type CommunicationEvent} from "@/lib/communicationTimeline";
@@ -25,8 +26,6 @@ function ThreadScope({municipalityId,documentId,actor,external=false,subject,kin
  useEffect(()=>{if(replyOpen&&data?.canReply)replyInput.current?.focus({preventScroll:true});},[replyOpen,data?.canReply]);
  async function exportHistory(){
   if(exporting||!loadOfficialDetail)return;
-  const popup=window.open("","_blank");if(!popup){setExportError("Permita a abertura de uma nova aba para gerar o PDF.");return;}
-  popup.opener=null;popup.document.title="Histórico oficial — SIGAPRO";popup.document.body.textContent="Consultando os documentos e as respostas autorizadas…";
   setExporting(true);setExportError("");
   try{
    const first=await loadOfficialDetail(documentId);
@@ -50,29 +49,31 @@ function ThreadScope({municipalityId,documentId,actor,external=false,subject,kin
     documents.push({thread,detail,pages});
    }
    documents.sort((a,b)=>Date.parse(a.thread.document.created_at)-Date.parse(b.thread.document.created_at)||a.thread.document.id.localeCompare(b.thread.document.id));
-   if(popup.closed)return;
-   const target=popup.document;target.body.replaceChildren();
-   const css=target.createElement("style");css.textContent="@page{size:A4;margin:17mm}body{font:14px/1.55 Arial,sans-serif;color:#172b40;background:white;max-width:800px;margin:24px auto;padding:0 18px}h1{font-size:23px}h2{font-size:19px;border-bottom:1px solid #bac8d4;padding-bottom:8px}h3{font-size:15px}p{white-space:pre-wrap;overflow-wrap:anywhere}article+article{break-before:page}section{border-top:1px solid #dbe3e9;padding-top:8px;margin-top:12px}small{display:block;color:#40566a;overflow-wrap:anywhere}button{padding:10px 16px;cursor:pointer}@media print{button{display:none}body{margin:0;padding:0;max-width:none}h2,h3{break-after:avoid}}";target.head.append(css);
-   const add=(parent:HTMLElement,tag:string,value:string)=>{const node=target.createElement(tag);node.textContent=value;parent.append(node);return node;};
+
    const identity=(person?:CommunicationPerson)=>[person?.code,person?.name,person?.title,person?.organogram].filter(Boolean).join(" · ");
    const date=(value:string)=>new Date(value).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"});
-   const button=target.createElement("button");button.textContent="Imprimir / Salvar PDF";button.onclick=()=>popup.print();target.body.append(button);
-   add(target.body,"h1","SIGAPRO Municipal — Histórico oficial");
-   add(target.body,"small","Cópia consolidada para consulta. Os documentos assinados originais permanecem no SIGAPRO. Os arquivos anexos não são incorporados nesta cópia.");
+   const sections:HistorySection[]=[];let totalBytes=0;
    for(const {thread,detail,pages} of documents){
-    const doc=thread.document;const article=target.createElement("article");target.body.append(article);
-    add(article,"h2",((({memorando:"Memorando",oficio:"Ofício",despacho:"Despacho"}) as Record<string,string>)[doc.kind]||"Expediente")+" nº "+String(doc.number).padStart(6,"0")+(doc.id===documents[0].thread.document.id?" — "+doc.subject:""));
-    add(article,"p","De: "+(identity(doc.author_context)||doc.author_name)+"\nPara: "+(identity(doc.recipient_context)||doc.external_recipient||"Não registrado")+"\nData: "+date(doc.created_at)+(thread.process?"\nProcesso: "+thread.process.protocol+" — "+thread.process.title:""));
-    add(article,"p",doc.body);
-    if(doc.signed_at){add(article,"small","Assinatura institucional: "+(identity(doc.signed_snapshot?.signerContext)||doc.author_name)+" · "+date(doc.signed_at));if(doc.signature_sha256)add(article,"small","SHA-256: "+doc.signature_sha256);}
-    if(detail.document.delivery_reference)add(article,"small","Expedição: "+detail.document.delivery_reference);
-    for(const entry of communicationTimeline(pages,detail.events.filter(event=>event.action!=="rascunho"))){
-     const section=target.createElement("section");article.append(section);
-     if(entry.type==="event"){add(section,"small",entry.label+" · "+entry.actor+" · "+date(entry.createdAt));}
-     else{add(section,"h3",identity(entry.message.author_context)||"Resposta");add(section,"small",date(entry.createdAt));add(section,"p",entry.message.body);}
+    const doc=thread.document;
+    const listing=await municipalCommunicationAttachments<{rows:PdfAttachment[]}>(municipalityId,"list",{documentId:doc.id});
+    if(!Array.isArray(listing.rows))throw Error("Lista de anexos não confirmada.");
+    const attachments:HistorySection["attachments"]=[];
+    for(const file of listing.rows){
+     if(!Number.isFinite(file.size_bytes)||file.size_bytes<=0||totalBytes+file.size_bytes>60*1024*1024)throw Error("Limite de anexos para o PDF integral excedido.");
+     const blob=await transferMunicipalCommunicationPdf(municipalityId,doc.id,"read",file.id);
+     if(!(blob instanceof Blob)||blob.size!==file.size_bytes)throw Error("Tamanho do anexo não confirmado: "+file.filename);
+     const bytes=new Uint8Array(await blob.arrayBuffer());totalBytes+=bytes.length;attachments.push({filename:file.filename,sha256:file.sha256,bytes});
     }
+    const title=((({memorando:"Memorando",oficio:"Ofício",despacho:"Despacho"}) as Record<string,string>)[doc.kind]||"Expediente")+" nº "+String(doc.number).padStart(6,"0")+(doc.id===documents[0].thread.document.id?" — "+doc.subject:"");
+    const metadata="De: "+(identity(doc.author_context)||doc.author_name)+"\nPara: "+(identity(doc.recipient_context)||doc.external_recipient||"Não registrado")+"\nData: "+date(doc.created_at)+(thread.process?"\nProcesso: "+thread.process.protocol+" — "+thread.process.title:"")+(doc.signed_at?"\nAssinatura institucional: "+(identity(doc.signed_snapshot?.signerContext)||doc.author_name)+" · "+date(doc.signed_at):"")+(doc.signature_sha256?"\nSHA-256: "+doc.signature_sha256:"")+(detail.document.delivery_reference?"\nExpedição: "+detail.document.delivery_reference:"");
+    const history=communicationTimeline(pages,detail.events.filter(event=>event.action!=="rascunho")).map(entry=>entry.type==="event"?entry.label+" · "+entry.actor+" · "+date(entry.createdAt):(identity(entry.message.author_context)||"Resposta")+" · "+date(entry.createdAt)+"\n"+entry.message.body);
+    sections.push({title,metadata,body:doc.body,history,attachments});
    }
-  }catch(e){if(!popup.closed)popup.document.body.textContent="Não foi possível gerar o histórico completo. "+(e instanceof Error?e.message:"Consulta indisponível.");setExportError(e instanceof Error?e.message:"Não foi possível gerar o histórico completo.");}
+   const {createCommunicationHistoryPdf}=await import("@/lib/communicationHistoryPdf");
+   const bytes=await createCommunicationHistoryPdf(sections);
+   const url=URL.createObjectURL(new Blob([new Uint8Array(bytes).buffer],{type:"application/pdf"}));
+   const link=document.createElement("a");link.href=url;link.download="SIGAPRO-historico-"+String(first.document.id)+".pdf";document.body.append(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }catch(e){setExportError(e instanceof Error?e.message:"Não foi possível gerar o histórico completo.");}
   finally{setExporting(false);}
  }
  const origin=author||data?.document.author_context||(data?{name:data.document.author_name}:undefined);
@@ -93,7 +94,7 @@ function ThreadScope({municipalityId,documentId,actor,external=false,subject,kin
  const otherPerson=origin?.id===actor?destination:origin;
  const canReply=!external&&Boolean(data?.canReply);
  return <section className="mc-thread mc-conversation municipal-thread-stable" data-communication-conversation={documentId} aria-label="Conversa do expediente">
- <header className="mc-conversation-header ti-no-print"><div className="mc-heading"><div className="mc-conversation-title"><p className="mc-kicker"><MessageSquare size={14}/> Conversa institucional</p><h2>{title}{docNumber!=null?" nº "+String(docNumber).padStart(6,"0"):""}</h2>{docSubject&&<p>{docSubject}</p>}</div><div className="mc-actions">{statusLabel&&<span className="mc-status">{statusLabel}</span>}{loadOfficialDetail&&statusLabel!=="Rascunho"&&statusLabel!=="Aguardando assinatura"&&<Button type="button" variant="outline" size="sm" disabled={exporting||actionsDisabled||loading} onClick={()=>void exportHistory()}><FileText size={14}/> {exporting?"Consultando histórico…":"PDF do histórico"}</Button>}<Button type="button" variant="outline" size="sm" disabled={loading||busy} onClick={()=>void load()}><RefreshCw size={14}/> Atualizar</Button></div></div>
+ <header className="mc-conversation-header ti-no-print"><div className="mc-heading"><div className="mc-conversation-title"><p className="mc-kicker"><MessageSquare size={14}/> Conversa institucional</p><h2>{title}{docNumber!=null?" nº "+String(docNumber).padStart(6,"0"):""}</h2>{docSubject&&<p>{docSubject}</p>}</div><div className="mc-actions">{statusLabel&&<span className="mc-status">{statusLabel}</span>}{loadOfficialDetail&&statusLabel!=="Rascunho"&&statusLabel!=="Aguardando assinatura"&&<Button type="button" variant="outline" size="sm" disabled={exporting||actionsDisabled||loading} onClick={()=>void exportHistory()}><FileText size={14}/> {exporting?"Gerando PDF integral…":"PDF integral do histórico"}</Button>}<Button type="button" variant="outline" size="sm" disabled={loading||busy} onClick={()=>void load()}><RefreshCw size={14}/> Atualizar</Button></div></div>
  {(origin||destination)&&<div className="mc-conversation-participants"><div><p className="mc-kicker">Origem</p><CommunicationPersonIdentity person={origin} fallback="Remetente"/></div><ArrowRight size={18} aria-hidden="true"/><div><p className="mc-kicker">Destino</p><CommunicationPersonIdentity person={destination} fallback="Destinatário"/></div></div>}
  {data?.process&&<Link className="mc-process-link" to={buildProcessPath(data.process)}><ExternalLink size={16}/><span><strong>{data.process.protocol}</strong><small>{data.process.title}</small></span></Link>}</header>
  {precedents.length>0&&<section className="mc-related-manifestations ti-no-print" aria-label="Manifestações anteriores"><h3>Abertura e manifestações anteriores</h3>{precedents.map((item,index)=><RelatedManifestation key={"previous:"+item.id} municipalityId={municipalityId} item={item} disabled={actionsDisabled||busy} showSubject={index===0} onOpen={()=>onOpenRelated?.(item.id)}/>)}</section>}
