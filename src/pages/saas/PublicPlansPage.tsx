@@ -168,8 +168,8 @@ export function PublicPlansPage() {
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button asChild className="h-12 rounded-full bg-slate-950 px-7 hover:bg-slate-900">
-                <Link to="/portais">
-                  Acessar prefeitura
+                <Link to="/fale-com-vendas">
+                  Fale com vendas
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
               </Button>
