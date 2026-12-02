@@ -49,3 +49,25 @@ export function formatInstitutionAddress(address: string, city: string, state?: 
     : registeredLocality;
   return {street, locality};
 }
+
+/** Keep official names intact; break long labels at a balanced phrase boundary.
+ * The browser may wrap further on narrow devices instead of clipping text. */
+export function splitInstitutionTitle(raw: string): string[] {
+  const value = raw.trim().replace(/\s+/g, " ");
+  if (!value) return [];
+  const words = value.split(" ");
+  if (value.length <= 44 || words.length < 4) return [value];
+  const connectors = /^(?:de|da|do|das|dos|e|em|com|para|a|o|as|os)$/i;
+  let best = 0;
+  let bestScore = Infinity;
+  for (let i = 2; i <= words.length - 2; i++) {
+    const left = words.slice(0, i).join(" ");
+    const right = words.slice(i).join(" ");
+    if (connectors.test(words[i - 1]) || connectors.test(words[i])) continue;
+    const imbalance = Math.abs(left.length - right.length);
+    const punctuationBonus = /[,;:]$/.test(left) ? 8 : 0;
+    const score = imbalance - punctuationBonus;
+    if (score < bestScore) { best = i; bestScore = score; }
+  }
+  return best ? [words.slice(0, best).join(" "), words.slice(best).join(" ")] : [value];
+}
