@@ -3,9 +3,8 @@ import { ArrowRight, Building2, CheckCircle2, CreditCard, Layers3, ShieldCheck, 
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { usePlatformData } from "@/hooks/usePlatformData";
 import { loadPublicPlansCatalog } from "@/integrations/backend/platform";
-import { planCatalog, type PlanItem } from "@/lib/platform";
+import type { PlanItem } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 
 const toList = (value: unknown): string[] =>
@@ -101,8 +100,8 @@ function PublicPlanCard({ rawPlan }: { rawPlan: PlanItem }) {
 
       <div className="mt-auto pt-6">
         <Button asChild className="h-12 w-full rounded-full bg-slate-950 text-white hover:bg-slate-900">
-          <Link to="/acesso">
-            Solicitar acesso
+          <Link to={"/orcamento?plano="+encodeURIComponent(plan.name)}>
+            Solicitar orçamento
             <ArrowRight className="ml-2 h-4 w-4" />
           </Link>
         </Button>
@@ -112,17 +111,17 @@ function PublicPlanCard({ rawPlan }: { rawPlan: PlanItem }) {
 }
 
 export function PublicPlansPage() {
-  const { plans: internalPlans } = usePlatformData();
+  const [catalogState,setCatalogState]=useState<"loading"|"ready"|"error">("loading");
   const [remotePlans, setRemotePlans] = useState<PlanItem[]>([]);
 
   useEffect(() => {
     let active = true;
     void loadPublicPlansCatalog()
       .then((items) => {
-        if (active) setRemotePlans(Array.isArray(items) ? items : []);
+        if (active) {setRemotePlans(Array.isArray(items) ? items : []);setCatalogState("ready");}
       })
       .catch(() => {
-        if (active) setRemotePlans([]);
+        if (active) {setRemotePlans([]);setCatalogState("error");}
       });
     return () => {
       active = false;
@@ -130,19 +129,19 @@ export function PublicPlansPage() {
   }, []);
 
   const plans = useMemo(() => {
-    const source = remotePlans.length > 0 ? remotePlans : internalPlans.length > 0 ? internalPlans : planCatalog;
+    const source = remotePlans;
     return source
       .map((plan, index) => normalizePlan(plan, index))
       .filter((plan) => plan.isActive && plan.isPublic && !plan.isInternalOnly)
       .sort((left, right) => left.displayOrder - right.displayOrder || left.name.localeCompare(right.name, "pt-BR"));
-  }, [internalPlans, remotePlans]);
+  }, [remotePlans]);
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#eef4fb] text-slate-950">
       <section className="relative isolate px-5 py-6 sm:px-8 lg:px-10">
         <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_18%_18%,rgba(37,99,235,0.16),transparent_32%),radial-gradient(circle_at_82%_8%,rgba(20,184,166,0.14),transparent_30%),linear-gradient(180deg,#f8fbff_0%,#e9f1fa_100%)]" />
         <div className="mx-auto flex w-full max-w-[1480px] items-center justify-between gap-4 rounded-full border border-white/70 bg-white/78 px-5 py-3 shadow-[0_18px_54px_rgba(15,23,42,0.10)] backdrop-blur-xl">
-          <Link to="/" className="flex min-w-0 items-center gap-3">
+          <Link to="/apresentacao" className="flex min-w-0 items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-950 text-white">
               <Building2 className="h-5 w-5" />
             </span>
@@ -152,7 +151,7 @@ export function PublicPlansPage() {
             </span>
           </Link>
           <Button asChild className="rounded-full bg-slate-950 hover:bg-slate-900">
-            <Link to="/acesso">Acessar sistema</Link>
+            <Link to="/portais">Acessar prefeitura</Link>
           </Button>
         </div>
 
@@ -169,13 +168,13 @@ export function PublicPlansPage() {
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button asChild className="h-12 rounded-full bg-slate-950 px-7 hover:bg-slate-900">
-                <Link to="/acesso">
-                  Acessar sistema
+                <Link to="/portais">
+                  Acessar prefeitura
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
               </Button>
               <Button asChild variant="outline" className="h-12 rounded-full border-slate-300 bg-white px-7">
-                <a href="mailto:comercial@sigapro.com.br">Falar com atendimento</a>
+                <Link to="/fale-com-vendas">Fale com vendas</Link>
               </Button>
             </div>
           </div>
@@ -217,7 +216,7 @@ export function PublicPlansPage() {
         <div className="mx-auto grid w-full max-w-[1480px] gap-5 lg:grid-cols-3">
           {plans.length === 0 ? (
             <div className="rounded-[30px] border border-dashed border-slate-300 bg-white p-8 text-center text-sm leading-7 text-slate-600 lg:col-span-3">
-              Nenhum plano público ativo no momento.
+              {catalogState==="loading"?"Consultando planos publicados…":catalogState==="error"?"Não foi possível consultar os planos neste momento.":"Nenhum plano público ativo no momento."}<div className="mt-3"><Link to="/orcamento" className="font-semibold text-sky-800 underline">Solicitar proposta personalizada</Link></div>
             </div>
           ) : plans.map((plan) => (
             <PublicPlanCard key={plan.id} rawPlan={plan} />
