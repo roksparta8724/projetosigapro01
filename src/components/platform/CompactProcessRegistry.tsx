@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import {
   Archive, ArchiveRestore, CalendarClock, ChevronLeft,
@@ -130,6 +130,10 @@ function situationMarker(process: ProcessRecord, allowInternalStage: boolean): V
   if (process.status === "despacho_intersetorial") return result("triagem", "Despacho intersetorial");
   if (process.status === "distribuicao") return result("aguardando", "Distribuição");
   return result("aguardando", statusLabel(process.status));
+}
+
+function markerPaint(color: string): CSSProperties {
+  return { color, "--sig-marker-color": color } as CSSProperties;
 }
 
 function visibleProcessMarkers(
@@ -329,7 +333,7 @@ export function CompactProcessRegistry({
                           title={item.origin === "automatic" ? "Indicador automático: " + item.label : item.label}
                           data-marker-origin={item.origin} data-marker-kind={item.kind}
                           className="sig-reference-marker inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg"
-                          style={{ color: item.color }}>
+                          data-marker-color={item.color} style={markerPaint(item.color)}>
                           {item.emoji ? (
                             <span className="sig-reference-custom-emoji" aria-hidden="true">{item.emoji}</span>
                           ) : (
@@ -346,7 +350,7 @@ export function CompactProcessRegistry({
                         <span className="sig-reference-marker sig-reference-marker-third inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg"
                           title={thirdMarker.origin === "automatic" ? "Indicador automático: " + thirdMarker.label : thirdMarker.label}
                           data-marker-origin={thirdMarker.origin} data-marker-kind={thirdMarker.kind}
-                          style={{ color: thirdMarker.color }}>
+                          data-marker-color={thirdMarker.color} style={markerPaint(thirdMarker.color)}>
                           {thirdMarker.emoji ? (
                             <span className="sig-reference-custom-emoji" aria-hidden="true">{thirdMarker.emoji}</span>
                           ) : (
@@ -360,7 +364,7 @@ export function CompactProcessRegistry({
                           <span className="sig-reference-marker sig-reference-marker-fourth inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg"
                             title={fourthMarker.origin === "automatic" ? "Indicador automático: " + fourthMarker.label : fourthMarker.label}
                             data-marker-origin={fourthMarker.origin} data-marker-kind={fourthMarker.kind}
-                            style={{ color: fourthMarker.color }}>
+                            data-marker-color={fourthMarker.color} style={markerPaint(fourthMarker.color)}>
                             {fourthMarker.emoji ? (
                               <span className="sig-reference-custom-emoji" aria-hidden="true">{fourthMarker.emoji}</span>
                             ) : (
@@ -381,7 +385,7 @@ export function CompactProcessRegistry({
                             {markers.slice(2).map((extra, n) => (
                               <DropdownMenuItem key={n} disabled className="opacity-100 text-slate-900 dark:text-white">
                                 <span className="mr-2 inline-flex h-5 w-5 shrink-0 items-center justify-center"
-                                  style={{ color: extra.color }}>
+                                  data-marker-origin="saved" data-marker-color={extra.color} style={markerPaint(extra.color)}>
                                   {extra.emoji || <ProfessionalMarkerIcon className="h-4 w-4 sig-professional-marker-icon sig-flag-filled" style={{ color: extra.color, fill: extra.color }} aria-hidden="true" />}
                                 </span>
                                 <span className="truncate">{extra.label}</span>
@@ -400,7 +404,7 @@ export function CompactProcessRegistry({
                               {markers.slice(4).map((extra, n) => (
                                 <DropdownMenuItem key={n} disabled className="opacity-100 text-slate-900 dark:text-white">
                                   <span className="mr-2 inline-flex h-5 w-5 shrink-0 items-center justify-center"
-                                    style={{ color: extra.color }}>
+                                    data-marker-origin="saved" data-marker-color={extra.color} style={markerPaint(extra.color)}>
                                     {extra.emoji || <ProfessionalMarkerIcon className="h-4 w-4 sig-professional-marker-icon sig-flag-filled" style={{ color: extra.color, fill: extra.color }} aria-hidden="true" />}
                                   </span>
                                   <span className="truncate">{extra.label}</span>
