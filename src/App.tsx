@@ -66,6 +66,7 @@ const LandingPage = lazy(() => import("@/pages/saas/LandingPage").then((module) 
 const RecuperarSenhaPage = lazy(() => import("@/pages/saas/RecuperarSenhaPage").then((module) => ({ default: module.RecuperarSenhaPage })));
 const CriarContaPage = lazy(() => import("@/pages/saas/CriarContaPage").then((module) => ({ default: module.CriarContaPage })));
 const PublicPlansPage = lazy(() => import("@/pages/saas/PublicPlansPage").then((module) => ({ default: module.PublicPlansPage })));
+const CommercialPage = lazy(() => import("@/pages/saas/CommercialPage").then((module) => ({ default: module.CommercialPage })));
 const PublicSignatureVerificationPage = lazy(() => import("@/pages/saas/PublicSignatureVerificationPage").then((module) => ({ default: module.PublicSignatureVerificationPage })));
 
 function preloadCurrentPublicRoute(pathname: string): Promise<unknown> | null {
@@ -74,6 +75,7 @@ function preloadCurrentPublicRoute(pathname: string): Promise<unknown> | null {
   if (pathname === "/criar-conta") return import("@/pages/saas/CriarContaPage");
   if (pathname === "/recuperar-senha") return import("@/pages/saas/RecuperarSenhaPage");
   if (pathname === "/planos-publicos") return import("@/pages/saas/PublicPlansPage");
+  if (["/fale-com-vendas","/orcamento","/portais"].includes(pathname)) return import("@/pages/saas/CommercialPage");
   if (pathname === "/verificar-assinatura" || pathname.startsWith("/v/")) return import("@/pages/saas/PublicSignatureVerificationPage");
   return null;
 }
@@ -238,6 +240,8 @@ const AppRoutes = () => {
   const location = useLocation();
   const canShowPublicLanding = shouldShowPublicLanding(bootstrap.resolution);
   const pathname = location.pathname;
+  const explicitCommercialPreview = bootstrap.resolution.mode === "root" && /^projetosigapro01(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(bootstrap.resolution.hostname) && ["/apresentacao","/fale-com-vendas","/orcamento","/portais","/planos-publicos"].includes(pathname);
+  const canShowCommercial = canShowPublicLanding || explicitCommercialPreview;
 
   useLayoutEffect(() => {
     document.documentElement.style.zoom = "1";
@@ -290,7 +294,7 @@ const AppRoutes = () => {
     !bootstrap.profile?.userId;
 
   // Blindagem: o AppShell interno nunca pode ser substituido por tela full-screen de bootstrap.
-  if (isPublicEntryPath && canPromoteBootstrapScreen && bootstrap.stage === "tenant_not_found") {
+  if (isPublicEntryPath && !explicitCommercialPreview && canPromoteBootstrapScreen && bootstrap.stage === "tenant_not_found") {
     return <TenantNotFoundPage />;
   }
 
@@ -303,7 +307,10 @@ const AppRoutes = () => {
           element={canShowPublicLanding ? <LandingPage /> : <Navigate to="/acesso" replace />}
         />
         <Route path="/cliente/:tenantSlug" element={<ClientePortalPage />} />
-        <Route path="/planos-publicos" element={<PublicPlansPage />} />
+        <Route path="/planos-publicos" element={canShowCommercial ? <PublicPlansPage /> : <Navigate to="/acesso" replace />} />
+        <Route path="/fale-com-vendas" element={canShowCommercial ? <CommercialPage key="sales" mode="sales" /> : <Navigate to="/acesso" replace />} />
+        <Route path="/orcamento" element={canShowCommercial ? <CommercialPage key="quote" mode="quote" /> : <Navigate to="/acesso" replace />} />
+        <Route path="/portais" element={canShowCommercial ? <CommercialPage key="portals" mode="portals" /> : <Navigate to="/acesso" replace />} />
         <Route path="/verificar-assinatura" element={<PublicSignatureVerificationPage />} />
         <Route path="/v/:codigo" element={<PublicSignatureVerificationPage />} />
         <Route path="/acesso" element={<AcessoPage />} />
@@ -311,7 +318,7 @@ const AppRoutes = () => {
         <Route path="/recuperar-senha" element={<RecuperarSenhaPage />} />
         <Route
           path="/apresentacao"
-          element={canShowPublicLanding ? <LandingPage /> : <Navigate to="/acesso" replace />}
+          element={canShowCommercial ? <LandingPage /> : <Navigate to="/acesso" replace />}
         />
         <Route path="/inicio" element={<Navigate to="/" replace />} />
 
