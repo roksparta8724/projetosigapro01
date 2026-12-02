@@ -317,7 +317,7 @@ const AppRoutes = () => {
         <Route path="/planos-publicos" element={canShowCommercial ? <PublicPlansPage /> : <Navigate to="/acesso" replace />} />
         <Route path="/fale-com-vendas" element={canShowCommercial ? <CommercialPage key="sales" mode="sales" /> : <Navigate to="/acesso" replace />} />
         <Route path="/orcamento" element={canShowCommercial ? <CommercialPage key="quote" mode="quote" /> : <Navigate to="/acesso" replace />} />
-        <Route path="/portais" element={canShowCommercial ? <CommercialPage key="portals" mode="portals" /> : <Navigate to="/acesso" replace />} />
+        <Route path="/portais" element={<Navigate to={canShowCommercial ? "/apresentacao" : "/acesso"} replace />} />
         <Route path="/verificar-assinatura" element={<PublicSignatureVerificationPage />} />
         <Route path="/v/:codigo" element={<PublicSignatureVerificationPage />} />
         <Route path="/acesso" element={<AcessoPage />} />
