@@ -16,6 +16,10 @@ const features=[
  {title:"Governança e organograma",desc:"Gestão de servidores, perfis, unidades administrativas e identidade de cada prefeitura.",icon:Network},
  {title:"Serviços e fiscalização",desc:"Fluxos próprios de atendimento municipal, numeração predial e encaminhamento à fiscalização.",icon:Building2},
  {title:"Gestão documental",desc:"Documentos vinculados ao expediente ou processo, com controle de acesso e rastreabilidade.",icon:FileStack},
+ {title:"Legislação e zoneamento",desc:"Organização das normas e parâmetros urbanísticos definidos pelo município, com conferência técnica.",icon:Landmark},
+ {title:"Indicadores de gestão",desc:"Visão dos processos e das etapas operacionais para apoiar o acompanhamento dos gestores.",icon:Building2},
+ {title:"Identidade institucional",desc:"Portal municipal com endereço próprio e configurações de identidade da prefeitura.",icon:ShieldCheck},
+ {title:"Assinaturas e integrações",desc:"Recursos de assinatura e conectores sujeitos à modalidade, configuração e homologação contratada.",icon:FileCheck2},
 ] as const;
 const steps=[["Protocolar","Cadastro e documentos"],["Conferir","Taxas e triagem"],["Analisar","Checklist e exigências"],["Concluir","Decisão e emissão"]];
 const faqItems=[
