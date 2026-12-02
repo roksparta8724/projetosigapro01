@@ -7,7 +7,7 @@ create table if not exists public.sigapro_commercial_email_settings (
   check (length(sales_email)<=254 and length(quote_email)<=254)
 );
 alter table public.sigapro_commercial_email_settings enable row level security;
-revoke all on public.sigapro_commercial_email_settings from public, anon, authenticated;
+revoke all on public.sigapro_commercial_email_settings from public, authenticated;
 create or replace function public.get_sigapro_commercial_email_settings()
 returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
 declare result jsonb;
@@ -26,7 +26,7 @@ begin
  on conflict(singleton) do update set sales_email=excluded.sales_email,quote_email=excluded.quote_email,updated_at=excluded.updated_at;
  return public.get_sigapro_commercial_email_settings();
 end; $$;
-revoke all on function public.get_sigapro_commercial_email_settings() from public,anon;
-revoke all on function public.save_sigapro_commercial_email_settings(text,text) from public,anon;
+revoke all on function public.get_sigapro_commercial_email_settings() from public;
+revoke all on function public.save_sigapro_commercial_email_settings(text,text) from public;
 grant execute on function public.get_sigapro_commercial_email_settings() to authenticated;
 grant execute on function public.save_sigapro_commercial_email_settings(text,text) to authenticated;
