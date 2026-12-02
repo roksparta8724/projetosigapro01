@@ -214,6 +214,7 @@ IF a='list' THEN
  ELSE RAISE EXCEPTION 'Destinatário inválido ou não vinculado ao processo.' USING ERRCODE='42501'; END IF;
  END IF;
  IF parent IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.municipal_ti_documents WHERE id=parent AND municipality_id=m AND status<>'draft' AND (author_id=p.id OR recipient_id=p.id OR (status<>'draft' AND (process_id IS NULL OR public.has_process_access(process_id)) AND private.communication_forward_operational_v39(m,municipal_ti_documents.id,p.id)))) THEN RAISE EXCEPTION 'Documento de referência fora do escopo.'; END IF;
+ IF parent IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.municipal_ti_documents t WHERE t.id=parent AND t.municipality_id=m AND t.subject=btrim(payload->>'subject') AND t.process_id IS NOT DISTINCT FROM linked_process) THEN RAISE EXCEPTION 'A manifestação deve preservar o assunto e processo do expediente original.'; END IF;
  client_key:=nullif(payload->>'clientRequestKey','')::uuid;
  IF client_key IS NOT NULL THEN
  PERFORM pg_advisory_xact_lock(hashtextextended('communication-create:'||m::text||':'||p.id::text||':'||client_key::text,0));
