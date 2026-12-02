@@ -16,7 +16,8 @@ const read=(path:string)=>readFileSync(path,"utf8");
 describe("SIGAPRO — central comercial e portais",()=>{
  it("exibe vendas, orçamento e soluções sem acesso operacional público",()=>{
  const click=vi.fn();render(<MemoryRouter><LandingHeader navItems={[]} onOpenDemo={click}/></MemoryRouter>);
- fireEvent.click(screen.getByRole("button",{name:"Fale com vendas"}));expect(click).toHaveBeenCalledTimes(1);
+ expect(screen.getByRole("link",{name:"SIGAPRO Municipal"})).toBeTruthy();expect(screen.getByText("Sistema Integrado de Gestão e Aprovação de Projetos")).toBeTruthy();
+ fireEvent.click(screen.getByRole("button",{name:"Fale com Vendas"}));expect(click).toHaveBeenCalledTimes(1);
  expect(screen.getByRole("link",{name:/Orçamento/})).toHaveAttribute("href","/orcamento");
  expect(screen.getByRole("link",{name:"Soluções"})).toHaveAttribute("href","/solucoes");expect(screen.queryByRole("link",{name:/Portal da sua prefeitura|Acessar prefeitura/})).toBeNull();
  fireEvent.click(screen.getByRole("button",{name:"Abrir menu"}));expect(screen.getByRole("navigation",{name:"Menu móvel"})).toBeTruthy();
