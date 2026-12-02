@@ -55,6 +55,8 @@ describe("SIGAPRO — rodapé institucional premium", () => {
     expect(css).toContain("text-wrap: balance");
     expect(css).toContain('data-sig-footer-title-line="true"');
     expect(css).toContain("overflow-wrap: anywhere");
+    expect(css).toContain("line-height: 1.28 !important");
+    expect(css).toContain("margin: 0 !important");
   });
 
   it("não exibe linha fictícia de contato quando o e-mail não está cadastrado", () => {
@@ -100,6 +102,10 @@ describe("SIGAPRO — rodapé institucional premium", () => {
     expect(css).toContain("@container sigapro-footer (max-width: 1050px)");
     expect(css).toContain("@container sigapro-footer (max-width: 710px)");
     expect(css).toContain("@container sigapro-footer (max-width: 430px)");
+    expect(css).toContain("@container sigapro-footer (max-width: 880px)");
+    expect(css).toContain("max-inline-size: min(100%, 1520px)");
+    expect(css).toContain("width: min(96px, 100%) !important");
+    expect(css).not.toContain("overflow-wrap: normal;");
     expect(css).toContain('data-sig-footer-primary="true"');
     expect(entry).toContain('import "./styles/sigapro-premium-footer.css"');
   });
