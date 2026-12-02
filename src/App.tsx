@@ -66,6 +66,8 @@ const LandingPage = lazy(() => import("@/pages/saas/LandingPage").then((module) 
 const RecuperarSenhaPage = lazy(() => import("@/pages/saas/RecuperarSenhaPage").then((module) => ({ default: module.RecuperarSenhaPage })));
 const CriarContaPage = lazy(() => import("@/pages/saas/CriarContaPage").then((module) => ({ default: module.CriarContaPage })));
 const PublicPlansPage = lazy(() => import("@/pages/saas/PublicPlansPage").then((module) => ({ default: module.PublicPlansPage })));
+const InstitutionalPage = lazy(() => import("@/pages/saas/InstitutionalPage").then(module => ({ default: module.InstitutionalPage })));
+const CommercialPage = lazy(() => import("@/pages/saas/CommercialPage").then((module) => ({ default: module.CommercialPage })));
 const PublicSignatureVerificationPage = lazy(() => import("@/pages/saas/PublicSignatureVerificationPage").then((module) => ({ default: module.PublicSignatureVerificationPage })));
 
 function preloadCurrentPublicRoute(pathname: string): Promise<unknown> | null {
@@ -74,6 +76,8 @@ function preloadCurrentPublicRoute(pathname: string): Promise<unknown> | null {
   if (pathname === "/criar-conta") return import("@/pages/saas/CriarContaPage");
   if (pathname === "/recuperar-senha") return import("@/pages/saas/RecuperarSenhaPage");
   if (pathname === "/planos-publicos") return import("@/pages/saas/PublicPlansPage");
+  if (["/institucional","/solucoes","/implantacao","/seguranca"].includes(pathname) || pathname.startsWith("/solucoes/")) return import("@/pages/saas/InstitutionalPage");
+  if (["/fale-com-vendas","/orcamento","/portais"].includes(pathname)) return import("@/pages/saas/CommercialPage");
   if (pathname === "/verificar-assinatura" || pathname.startsWith("/v/")) return import("@/pages/saas/PublicSignatureVerificationPage");
   return null;
 }
@@ -124,6 +128,7 @@ const LegislationPage = lazy(() => import("@/pages/saas/LegislationPage").then((
 const ZoningPage = lazy(() => import("@/pages/saas/ZoningPage").then((module) => ({ default: module.ZoningPage })));
 const GlobalSearchPage = lazy(() => import("@/pages/saas/GlobalSearchPage").then((module) => ({ default: module.GlobalSearchPage })));
 const ClientePortalPage = lazy(() => import("@/pages/saas/ClientePortalPage").then((module) => ({ default: module.ClientePortalPage })));
+const MasterCommercialEmailPage = lazy(() => import("@/pages/saas/MasterCommercialEmailPage").then((module) => ({ default: module.MasterCommercialEmailPage })));
 const MasterPlansPage = lazy(() => import("@/pages/saas/MasterPlansPage").then((module) => ({ default: module.MasterPlansPage })));
 const AiAssistantPage = lazy(() => import("@/pages/saas/AiAssistantPage").then((module) => ({ default: module.AiAssistantPage })));
 
@@ -133,6 +138,7 @@ const AiAssistantPage = lazy(() => import("@/pages/saas/AiAssistantPage").then((
 function preloadCurrentInternalRoute(pathname: string): Promise<unknown> | null {
   if (["/prefeitura/servicos","/prefeitura/fiscalizacao","/prefeitura/cadastro-imobiliario","/externo/servicos"].includes(pathname)) return import("@/pages/saas/MunicipalServicesPage");
   if (pathname.startsWith("/dashboard")) return import("@/pages/saas/DashboardHomePage");
+  if (pathname === "/master/comercial") return import("@/pages/saas/MasterCommercialEmailPage");
   if (pathname.startsWith("/master/planos")) return import("@/pages/saas/MasterPlansPage");
   if (pathname.startsWith("/master/equipe/novo")) return import("@/pages/saas/PlatformStaffCreationPage");
   if (pathname.startsWith("/master")) return import("@/pages/saas/MasterAdminPage");
@@ -238,6 +244,8 @@ const AppRoutes = () => {
   const location = useLocation();
   const canShowPublicLanding = shouldShowPublicLanding(bootstrap.resolution);
   const pathname = location.pathname;
+  const explicitCommercialPreview = bootstrap.resolution.mode === "root" && /^projetosigapro01(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(bootstrap.resolution.hostname) && (["/apresentacao","/fale-com-vendas","/orcamento","/portais","/planos-publicos","/institucional","/solucoes","/implantacao","/seguranca"].includes(pathname)||pathname.startsWith("/solucoes/"));
+  const canShowCommercial = canShowPublicLanding || explicitCommercialPreview;
 
   useLayoutEffect(() => {
     document.documentElement.style.zoom = "1";
@@ -290,7 +298,7 @@ const AppRoutes = () => {
     !bootstrap.profile?.userId;
 
   // Blindagem: o AppShell interno nunca pode ser substituido por tela full-screen de bootstrap.
-  if (isPublicEntryPath && canPromoteBootstrapScreen && bootstrap.stage === "tenant_not_found") {
+  if (isPublicEntryPath && !explicitCommercialPreview && canPromoteBootstrapScreen && bootstrap.stage === "tenant_not_found") {
     return <TenantNotFoundPage />;
   }
 
@@ -303,7 +311,15 @@ const AppRoutes = () => {
           element={canShowPublicLanding ? <LandingPage /> : <Navigate to="/acesso" replace />}
         />
         <Route path="/cliente/:tenantSlug" element={<ClientePortalPage />} />
-        <Route path="/planos-publicos" element={<PublicPlansPage />} />
+        <Route path="/institucional" element={canShowCommercial ? <InstitutionalPage /> : <Navigate to="/acesso" replace />} />
+        <Route path="/solucoes" element={canShowCommercial ? <InstitutionalPage /> : <Navigate to="/acesso" replace />} />
+        <Route path="/solucoes/:module" element={canShowCommercial ? <InstitutionalPage /> : <Navigate to="/acesso" replace />} />
+        <Route path="/implantacao" element={canShowCommercial ? <InstitutionalPage /> : <Navigate to="/acesso" replace />} />
+        <Route path="/seguranca" element={canShowCommercial ? <InstitutionalPage /> : <Navigate to="/acesso" replace />} />
+        <Route path="/planos-publicos" element={canShowCommercial ? <PublicPlansPage /> : <Navigate to="/acesso" replace />} />
+        <Route path="/fale-com-vendas" element={canShowCommercial ? <CommercialPage key="sales" mode="sales" /> : <Navigate to="/acesso" replace />} />
+        <Route path="/orcamento" element={canShowCommercial ? <CommercialPage key="quote" mode="quote" /> : <Navigate to="/acesso" replace />} />
+        <Route path="/portais" element={<Navigate to={canShowCommercial ? "/apresentacao" : "/acesso"} replace />} />
         <Route path="/verificar-assinatura" element={<PublicSignatureVerificationPage />} />
         <Route path="/v/:codigo" element={<PublicSignatureVerificationPage />} />
         <Route path="/acesso" element={<AcessoPage />} />
@@ -311,7 +327,7 @@ const AppRoutes = () => {
         <Route path="/recuperar-senha" element={<RecuperarSenhaPage />} />
         <Route
           path="/apresentacao"
-          element={canShowPublicLanding ? <LandingPage /> : <Navigate to="/acesso" replace />}
+          element={canShowCommercial ? <LandingPage /> : <Navigate to="/acesso" replace />}
         />
         <Route path="/inicio" element={<Navigate to="/" replace />} />
 
@@ -345,6 +361,7 @@ const AppRoutes = () => {
             </PermissionRoute>
           }
         />
+        <Route path="/master/comercial" element={<PermissionRoute permission="view_master_dashboard"><MasterCommercialEmailPage /></PermissionRoute>} />
         <Route
           path="/master/planos"
           element={

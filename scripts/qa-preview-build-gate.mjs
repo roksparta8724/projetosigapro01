@@ -97,6 +97,10 @@ function run(label,args,extraEnv={}){
 // The general process-control preview must validate real source, not only a
 // successful Vite asset build. These local checks are read-only and run solely
 // for this branch; bank settlement, invoices and R2 objects are not touched.
+if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "feat/landing-comercial-premium-20261202") {
+  run("commercial-typecheck", ["node_modules/typescript/bin/tsc", "-p", "tsconfig.app.json", "--noEmit"]);
+  run("commercial-regression", ["node_modules/vitest/vitest.mjs", "run", "--maxWorkers=2", "src/test/landingDemoPremiumContrast20261118.test.tsx", "src/test/publicLoginVersionAuthQa20261117.test.ts"]);
+}
 const PREMIUM_PROCESS_BRANCH = "fix/homologacao-geral-sei-dashboard-bank-20261113";
 if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === PREMIUM_PROCESS_BRANCH) {
   run("process-ui-typecheck", ["node_modules/typescript/bin/tsc", "-p", "tsconfig.app.json", "--noEmit"]);
