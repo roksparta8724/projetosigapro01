@@ -17,17 +17,17 @@ function csvRecords(text:string):Record<string,unknown>[]{
 function jsonRecords(text:string):unknown[]{let raw:unknown;try{raw=JSON.parse(text.replace(/^\uFEFF/,""));}catch{throw Error("JSON inválido.");}if(Array.isArray(raw))return raw;if(raw&&typeof raw==="object"){const x=raw as Record<string,unknown>;if(x.type==="FeatureCollection"&&Array.isArray(x.features))return x.features.map(f=>f&&typeof f==="object"&&f.type==="Feature"&&f.properties&&typeof f.properties==="object"?{...f.properties,...(f.geometry?{geometry:f.geometry}:{})}:null);for(const key of ["data","records","results","items"])if(Array.isArray(x[key]))return x[key] as unknown[];}throw Error("Use uma lista JSON, coleção GeoJSON ou envelope data/records/results/items.");}
 export function adaptRegistryFile(text:string,format:"csv"|"json"):{rows:ExternalRegistryRow[];issues:RegistryDiagnostic[];unmapped:string[];total:number}{
  const records=format==="csv"?csvRecords(text):jsonRecords(text);if(!records.length||records.length>50000)throw Error("Use arquivos de 1 a 50.000 registros.");
- const rows:ExternalRegistryRow[]=[],issues:RegistryDiagnostic[]=[],unmapped=new Set<string>(),seen=new Set<string>();
+ const rows:ExternalRegistryRow[]=[],issues:RegistryDiagnostic[]=[],unmapped=new Set<string>(),seen=new Map<string,number>(),duplicates=new Set<string>();
  records.forEach((raw,i)=>{try{
  if(!raw||typeof raw!=="object"||Array.isArray(raw)||"__invalid_row" in raw)throw Error("Estrutura de registro inválida.");
  const fields=Object.entries(raw);for(const [key] of fields)if(!known.has(normalize(key)))unmapped.add(key);
  const get=(name:keyof typeof aliases,limit=100,numberAllowed=false)=>{const keys=new Set(aliases[name].map(normalize));const matched=fields.filter(([k,v])=>keys.has(normalize(k))&&v!==null&&v!==undefined&&v!=="");const values=matched.map(([,v])=>{if(typeof v==="string")return v.trim();if(numberAllowed&&typeof v==="number"&&Number.isFinite(v))return String(v);throw Error("Campo "+name+" deve ser texto para preservar o dado original.");});if(new Set(values).size>1)throw Error("Campos de origem conflitantes: "+name+".");const value=values[0]??"";if(value.length>limit)throw Error("Campo "+name+" excede o limite.");return value;};
- const inscription=get("inscription");const street=get("street",300);const number=get("number",30,true);const address=get("address",500)||[street&&[street,number].filter(Boolean).join(", "),get("district"),[get("city"),get("state")].filter(Boolean).join("/"),get("cep")].filter(Boolean).join(" - ");
+ const inscription=get("inscription");const street=get("street",300);const number=get("number",30,true);const directAddress=get("address",500);const address=directAddress||(street?[ [street,number].filter(Boolean).join(", "),get("district"),[get("city"),get("state")].filter(Boolean).join("/"),get("cep")].filter(Boolean).join(" - "):"");
  if(inscription.length<2||address.length<5||address.length>500)throw Error("Inscrição ou endereço ausente/inválido.");
- const key=inscription.toLowerCase();if(seen.has(key))throw Error("Inscrição repetida no arquivo; conferir antes de importar.");
+ const key=inscription.toLowerCase();if(seen.has(key)){if(!duplicates.has(key))issues.push({row:seen.get(key)!,message:"Inscrição repetida no arquivo; todos os registros desta inscrição foram separados."});duplicates.add(key);throw Error("Inscrição repetida no arquivo; conferir antes de importar.");}
  const area=get("areaM2",40,true).replace(",",".");if(area&&(!/^\d+(\.\d+)?$/.test(area)||!Number.isFinite(Number(area))||Number(area)>1000000000000))throw Error("Área em m² inválida.");
  const row={inscription,address,registryCode:get("registryCode"),lot:get("lot"),block:get("block"),zoneCode:get("zoneCode"),usageType:get("usageType"),areaM2:area,constructionStandard:get("constructionStandard"),workType:get("workType"),buildingType:get("buildingType")};
- seen.add(key);rows.push(row);
+ seen.set(key,i+1);rows.push(row);
  }catch(e){issues.push({row:i+1,message:e instanceof Error?e.message:"Registro inválido."});}});
- return {rows,issues,unmapped:[...unmapped].sort(),total:records.length};
+ return {rows:rows.filter(row=>!duplicates.has(row.inscription.toLowerCase())),issues:issues.sort((a,b)=>a.row-b.row),unmapped:[...unmapped].sort(),total:records.length};
 }
