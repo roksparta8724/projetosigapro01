@@ -169,12 +169,12 @@ IF a='list' THEN
  IF a='doc_list' THEN
  IF coalesce(payload->>'box','legacy') NOT IN ('legacy','all','in','out','draft','sign') THEN RAISE EXCEPTION 'Caixa inválida.'; END IF;
  WITH eligible AS (
- SELECT d.id,d.number,d.kind,d.subject,d.status,d.author_name,d.author_id,d.recipient_id,d.external_recipient,d.created_at,d.author_context,d.recipient_context,d.process_id,d.requested_signer_id,d.requested_signer_context,d.signature_requested_at,d.parent_id,
- (d.status<>'draft' AND private.communication_forwarded_to_v36(m,d.id,p.id)) AS forwarded_to_me,
- (d.status<>'draft' AND EXISTS(SELECT 1 FROM private.municipal_communication_forwards_v36 x WHERE x.municipality_id=m AND x.document_id=d.id AND x.sender_id=p.id)) AS forwarded_by_me,
- (SELECT x.received_at FROM private.municipal_communication_forwards_v36 x WHERE x.municipality_id=m AND x.document_id=d.id AND x.recipient_id=p.id) AS forward_received_at
- FROM public.municipal_ti_documents d WHERE d.municipality_id=m AND (d.process_id IS NULL OR public.has_process_access(d.process_id))
- AND (d.author_id=p.id OR (d.recipient_id=p.id AND d.status<>'draft') OR d.requested_signer_id=p.id OR (d.status<>'draft' AND (private.communication_forwarded_to_v36(m,d.id,p.id) OR EXISTS(SELECT 1 FROM private.municipal_communication_forwards_v36 x WHERE x.municipality_id=m AND x.document_id=d.id AND x.sender_id=p.id))))
+ SELECT t.id,t.number,t.kind,t.subject,t.status,t.author_name,t.author_id,t.recipient_id,t.external_recipient,t.created_at,t.author_context,t.recipient_context,t.process_id,t.requested_signer_id,t.requested_signer_context,t.signature_requested_at,t.parent_id,
+ (t.status<>'draft' AND private.communication_forwarded_to_v36(m,t.id,p.id)) AS forwarded_to_me,
+ (t.status<>'draft' AND EXISTS(SELECT 1 FROM private.municipal_communication_forwards_v36 x WHERE x.municipality_id=m AND x.document_id=t.id AND x.sender_id=p.id)) AS forwarded_by_me,
+ (SELECT x.received_at FROM private.municipal_communication_forwards_v36 x WHERE x.municipality_id=m AND x.document_id=t.id AND x.recipient_id=p.id) AS forward_received_at
+ FROM public.municipal_ti_documents t WHERE t.municipality_id=m AND (t.process_id IS NULL OR public.has_process_access(t.process_id))
+ AND (t.author_id=p.id OR (t.recipient_id=p.id AND t.status<>'draft') OR t.requested_signer_id=p.id OR (t.status<>'draft' AND (private.communication_forwarded_to_v36(m,t.id,p.id) OR EXISTS(SELECT 1 FROM private.municipal_communication_forwards_v36 x WHERE x.municipality_id=m AND x.document_id=t.id AND x.sender_id=p.id))))
  ), filtered AS (
  SELECT * FROM eligible e WHERE (CASE coalesce(payload->>'box','legacy')
  WHEN 'legacy' THEN true WHEN 'all' THEN e.status<>'draft'
