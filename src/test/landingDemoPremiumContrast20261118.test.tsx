@@ -5,6 +5,7 @@ import {MemoryRouter} from "react-router-dom";
 import {afterEach,describe,expect,it,vi} from "vitest";
 import {LandingHeader} from "@/components/landing/LandingHeader";
 import {CommercialPage} from "@/pages/saas/CommercialPage";
+import {CommercialProductTour,LandingCommercialShowcase} from "@/components/landing/LandingCommercialShowcase";
 import {municipalPortalUrl} from "@/lib/municipalPortalUrl";
 const {save}=vi.hoisted(()=>({save:vi.fn()}));
 vi.mock("@/integrations/backend/platform",()=>({saveDemoContactRequest:save}));
@@ -35,10 +36,17 @@ describe("SIGAPRO — central comercial e portais",()=>{
  expect(save).toHaveBeenCalledTimes(1);expect(save.mock.calls[0][0]).toMatchObject({interest:"orcamento_sigapro",origin:"solicitacao_demonstracao",email:"qa@example.invalid"});
  expect(save.mock.calls[0][0].message).toContain("Usuários estimados: 50");expect(save.mock.calls[0][0].message).toContain("Plano de interesse: Institucional");
  });
+ it("permite explorar módulos e setores e encaminha interesse ao orçamento",()=>{
+ render(<MemoryRouter><CommercialProductTour/><LandingCommercialShowcase/></MemoryRouter>);
+ fireEvent.click(screen.getByRole("button",{name:"Comunicações"}));expect(screen.getByRole("heading",{name:"Comunicações oficiais"})).toBeTruthy();expect(screen.getByText("Memorando — vistoria")).toBeTruthy();
+ fireEvent.click(screen.getByRole("button",{name:"Gestão e Administração"}));expect(screen.getByRole("link",{name:"Solicitar proposta para esta área"})).toHaveAttribute("href","/orcamento?interesse="+encodeURIComponent("Comunicações oficiais"));
+ expect(screen.getByRole("heading",{name:"Da primeira conversa à operação municipal."})).toBeTruthy();
+ });
+ it("pré-seleciona área de interesse no orçamento",()=>{vi.spyOn(window,"scrollTo").mockImplementation(()=>{});render(<MemoryRouter initialEntries={["/orcamento?interesse="+encodeURIComponent("Comunicações oficiais")]}><CommercialPage mode="quote"/></MemoryRouter>);expect(screen.getByRole("checkbox",{name:"Comunicações oficiais"})).toBeChecked();});
  it("usa RPC existente sem permitir leitura pública de contatos e remove dados simulados da home",()=>{
  const backend=read("src/integrations/backend/platformImpl.ts");const action=backend.split("export async function saveDemoContactRequest")[1].split("export async function loadPublicPlansCatalog")[0];
  expect(action).toContain('db.rpc("submit_demo_contact_request"');expect(action).not.toContain('.from("demo_contact_requests")');
- const home=read("src/pages/saas/LandingPage.tsx");expect(home).toContain("Prévia ilustrativa dos recursos · sem dados reais");expect(home).not.toContain("92%");expect(home).not.toContain("94%");expect(home).toContain("Comunicações oficiais");
+ const home=read("src/pages/saas/LandingPage.tsx");expect(read("src/components/landing/LandingCommercialShowcase.tsx")).toContain("Prévia ilustrativa dos recursos · sem dados reais");expect(home).not.toContain("92%");expect(home).not.toContain("94%");expect(home).toContain("Comunicações oficiais");
  expect(read("src/pages/saas/PublicPlansPage.tsx")).not.toContain("planCatalog");
  });
 });
