@@ -4,17 +4,18 @@ import {backendClient} from "@/integrations/backend/databaseClient";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 type Status={municipality_id:string;name:string;subdomain:string;contract_closed:boolean;state:"not_started"|"requested"|"exported"|"received"|"authorized";export_id?:string;sha256?:string;purge_enabled:boolean};
-type Export={municipality_id:string;export_id:string;sha256:string;payload:string;external_files_included:boolean};
+type ExportResult={municipality_id:string;export_id:string;sha256:string;payload:string;external_files_included:boolean};
 const labels:Record<Status["state"],string>={not_started:"Não iniciado",requested:"Portabilidade solicitada",exported:"Cópia lógica gerada",received:"Recebimento declarado",authorized:"Autorização registrada"};
 export function MunicipalExitPanel({municipalityId,master=false}:{municipalityId:string;master?:boolean}){
  const [open,setOpen]=useState(false),[status,setStatus]=useState<Status|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[reference,setReference]=useState(""),[confirmation,setConfirmation]=useState(""),[received,setReceived]=useState(false);
  const lock=useRef(false);
  async function run(a:string,p:Record<string,unknown>={}){
-  if(lock.current)return;lock.current=true;setBusy(true);setError("");setMessage("");
+  if(lock.current)return;
+  lock.current=true;setBusy(true);setError("");setMessage("");
   try{
    const result=await backendClient.rpc("municipal_exit_v41",{m:municipalityId,a,p});if(result.error||!result.data)throw Error(result.error?.message||"Operação não confirmada.");
    if(a==="export"){
-    const row=result.data as unknown as Export;if(row.municipality_id!==municipalityId||typeof row.payload!=="string"||!row.export_id||!row.sha256)throw Error("Cópia inválida.");
+    const row=result.data as unknown as ExportResult;if(row.municipality_id!==municipalityId||typeof row.payload!=="string"||!row.export_id||!row.sha256)throw Error("Cópia inválida.");
     const bytes=new TextEncoder().encode(row.payload);const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))).map(v=>v.toString(16).padStart(2,"0")).join("");
     if(hash!==row.sha256)throw Error("A integridade da cópia não foi confirmada.");
     const blob=new Blob([row.payload],{type:"application/json;charset=utf-8"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="SIGAPRO-"+municipalityId+"-"+row.export_id+".json";document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),60000);
