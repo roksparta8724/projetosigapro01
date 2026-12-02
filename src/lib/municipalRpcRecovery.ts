@@ -3,6 +3,7 @@
 export type MunicipalRpcError={code?:string;message?:string};
 type Result={data:unknown;error:MunicipalRpcError|null};
 const reads:Record<string,readonly string[]>={
+ municipal_exit_v41:["status"],
  municipal_service_v1:["context","list","detail","registry","read"],
  municipal_ti_workspace_v1:["access","grant_list","list","doc_context","doc_processes","doc_professionals","doc_list","recipients","doc_detail"],
  municipal_it_command_v1:["list","detail"],
