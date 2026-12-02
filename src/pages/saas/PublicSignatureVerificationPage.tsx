@@ -229,7 +229,7 @@ export function PublicSignatureVerificationPage() {
                         {result?.artifact_type==="municipal_communication"?"Registro eletrônico localizado e íntegro":"Assinatura eletrônica válida"}
                       </p>
                       <p className="mt-1 text-sm leading-6 text-emerald-800">
-                        {result?.artifact_type==="municipal_communication"?("A evidência interna armazenada corresponde ao registro do expediente. "+(result.authentication==="password_reauth"?"Confirmação de identidade por senha registrada.":"Registro histórico, sem comprovação de reautenticação neste registro.")+" Não é certificado ICP-Brasil nem valida o arquivo PDF apresentado fora do sistema."): "A evidência apresentada corresponde a um documento assinado e registrado no SIGAPRO Municipal."}
+                        {result?.artifact_type==="municipal_communication"?("A evidência interna armazenada corresponde ao registro do expediente. "+(result.authentication==="password_reauth"?"Confirmação de identidade por senha registrada.":"Registro histórico, sem comprovação de reautenticação neste registro.")+" Modalidade: assinatura eletrônica interna do SIGAPRO (sem certificação ICP-Brasil). Esta consulta verifica o registro armazenado, não o arquivo PDF apresentado fora do sistema."): "A evidência apresentada corresponde a um documento assinado e registrado no SIGAPRO Municipal."}
                       </p>
                     </div>
                   </div>
