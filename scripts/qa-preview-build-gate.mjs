@@ -104,6 +104,8 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
 const PREMIUM_PROCESS_BRANCH = "fix/homologacao-geral-sei-dashboard-bank-20261113";
 if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === PREMIUM_PROCESS_BRANCH) {
   run("process-ui-typecheck", ["node_modules/typescript/bin/tsc", "-p", "tsconfig.app.json", "--noEmit"]);
+  run("municipal-exit-lint", ["node_modules/eslint/bin/eslint.js", "src/components/platform/MunicipalExitPanel.tsx", "src/test/municipalExitV41.test.ts",
+    "src/test/municipalStorageFormatV41.test.ts", "src/pages/saas/MunicipalInfrastructureWorkspace.tsx"]);
   run("process-ui-eslint", ["node_modules/eslint/bin/eslint.js", "."]);
   run("process-ui-regression-tests", ["node_modules/vitest/vitest.mjs", "run", "--maxWorkers=2",
     "src/test/premiumUnifiedProcessControl20261116.test.tsx",
@@ -136,6 +138,8 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
     "src/test/municipalLoginIdentity20261128.test.ts",
     "src/test/loginTransport20261130.test.ts",
     "src/test/municipalPredialService20261130.test.ts",
+    "src/test/municipalRegistrySourcesV42.test.ts",
+    "src/test/municipalRegistryAdapterV43.test.ts",
     "src/test/municipalPredialDraftUpload20261130.test.tsx",
     "src/test/municipalPremiumAccessibility20261130.test.ts",
     "src/test/municipalRpcRecovery20261130.test.ts",
@@ -155,6 +159,7 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
     "src/test/communicationInboxReceiptV38.test.ts",
     "src/test/communicationOperationsV39.test.ts",
     "src/test/municipalSignatureInboxV40.test.tsx",
+    "src/test/municipalExitV41.test.ts",
     "src/test/municipalTiWorkspace20261128.test.ts",
     "src/test/municipalMultiDepartmentStaff20261118.test.ts",
     "src/test/municipalStaffLegacyAssignment20261119.test.tsx",

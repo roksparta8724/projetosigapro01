@@ -1,3 +1,4 @@
+import {MunicipalExitPanel} from "@/components/platform/MunicipalExitPanel";
 import "@/styles/municipal-admin-dark-cards.css";
 import "@/styles/sigapro-service-navigation.css";
 import { municipalAdminSection, MUNICIPAL_ADMIN_SECTIONS } from "@/lib/municipalAdminNavigation";
@@ -1184,6 +1185,7 @@ export function TenantAdminPage() {
           />
         </section>
 
+        {workspaceView === "visao-geral" && session.role === "prefeitura_admin" && effectiveScopeId && <MunicipalExitPanel key={session.id+":"+effectiveScopeId} municipalityId={effectiveScopeId}/>}
         {workspaceView === "visao-geral" ? (
           <MunicipalOverviewSubnav active={overviewSubpage} counts={{
             processos: tenantProcesses.length,

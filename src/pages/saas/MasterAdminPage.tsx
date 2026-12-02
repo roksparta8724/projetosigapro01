@@ -1,4 +1,5 @@
-﻿import { FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {MunicipalExitPanel} from "@/components/platform/MunicipalExitPanel";
+import { FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Building2, Copy, CreditCard, Landmark, Network, PencilLine, Plus, Settings2, ShieldAlert, ShieldPlus, Trash2, Undo2, UserX, Users2, Workflow, Zap } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { resolveMasterWorkspaceScope, masterWorkspaceSearch, resolveMasterFormMode } from "@/lib/masterWorkspaceScope";
@@ -949,6 +950,7 @@ export function MasterAdminPage() {
             </Badge>
           )}
         </div>
+        <MunicipalExitPanel key={"exit:"+tenant.id} municipalityId={tenant.id} master/>
         <MunicipalMaintenancePanel key={tenant.id} institution={tenant} onChanged={async () => { await refreshRemoteStore(); window.dispatchEvent(new Event("sigapro:data-changed")); }} />
       </div>
     );

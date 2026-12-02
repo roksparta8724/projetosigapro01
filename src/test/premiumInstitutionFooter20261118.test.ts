@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   formatInstitutionPhone,
+  formatInstitutionAddress,
   hasInstitutionEmail,
   shouldRepeatInstitutionLocality,
 } from "@/lib/institutionFooterPresentation";
@@ -33,6 +34,14 @@ describe("SIGAPRO — rodapé institucional premium", () => {
     expect(shouldRepeatInstitutionLocality("Centro", "")).toBe(false);
   });
 
+  it("separa o logradouro da localidade, sem duplicar município", () => {
+    expect(formatInstitutionAddress("Avenida Adherbal da Costa Moreira, 255 - Jardim América - Campo Limpo Paulista/SP", "Campo Limpo Paulista", "SP")).toEqual({street:"Avenida Adherbal da Costa Moreira, 255", locality:"Jardim América - Campo Limpo Paulista/SP"});
+    expect(formatInstitutionAddress("Rua Central, 10 - Centro", "Jundiaí", "SP")).toEqual({street:"Rua Central, 10",locality:"Centro - Jundiaí/SP"});
+    expect(formatInstitutionAddress("Rua Central, 10", "Jundiaí", "SP")).toEqual({street:"Rua Central, 10",locality:"Jundiaí/SP"});
+    expect(formatInstitutionAddress("Rua Central, 10", "", "")).toEqual({street:"Rua Central, 10",locality:""});
+    expect(formatInstitutionAddress("", "", "")).toEqual({street:"",locality:""});
+  });
+
   it("não exibe linha fictícia de contato quando o e-mail não está cadastrado", () => {
     expect(hasInstitutionEmail("E-mail não informado")).toBe(false);
     expect(hasInstitutionEmail("")).toBe(false);
@@ -50,7 +59,8 @@ describe("SIGAPRO — rodapé institucional premium", () => {
     expect(portal).toContain('data-sig-footer-logo-cell="true"');
     expect(portal).toContain("branding={stableFooterBranding}");
     expect(portal).toContain("{institutionFooterTitle}");
-    expect(portal).toContain("{footerAddress || \"Endereço não informado\"}");
+    expect(portal).toContain("{footerAddressLines.street || \"Endereço não informado\"}");
+    expect(portal).toContain("{footerAddressLines.locality}");
     expect(portal).toContain("{footerPhoneDisplay}");
     expect(portal).toContain("{institutionFooterSignature}");
   });
