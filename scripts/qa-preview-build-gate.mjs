@@ -104,6 +104,7 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
 const PREMIUM_PROCESS_BRANCH = "fix/homologacao-geral-sei-dashboard-bank-20261113";
 if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === PREMIUM_PROCESS_BRANCH) {
   run("process-ui-typecheck", ["node_modules/typescript/bin/tsc", "-p", "tsconfig.app.json", "--noEmit"]);
+  run("municipal-exit-lint", ["node_modules/eslint/bin/eslint.js", "src/components/platform/MunicipalExitPanel.tsx", "src/test/municipalExitV41.test.ts", "src/pages/saas/MunicipalInfrastructureWorkspace.tsx"]);
   run("process-ui-eslint", ["node_modules/eslint/bin/eslint.js", "."]);
   run("process-ui-regression-tests", ["node_modules/vitest/vitest.mjs", "run", "--maxWorkers=2",
     "src/test/premiumUnifiedProcessControl20261116.test.tsx",
