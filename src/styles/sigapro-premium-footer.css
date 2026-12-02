@@ -207,6 +207,7 @@
 .sig-page-footer[data-sig-footer-design="premium-v3"] [data-sig-footer-secretariat-title="true"] {
   min-width: 0;
   text-align: left;
+  line-height: 1.28 !important;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
@@ -217,6 +218,9 @@
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
   font: inherit !important;
+  line-height: inherit !important;
+  margin: 0 !important;
+  padding: 0 !important;
   white-space: normal;
   text-wrap: balance;
   overflow-wrap: anywhere;
