@@ -17,7 +17,7 @@ BEGIN
   FOR k IN SELECT jsonb_object_keys(item) LOOP
    IF k NOT IN ('inscription','address','registryCode','lot','block','zoneCode','usageType','areaM2','constructionStandard','workType','buildingType') OR jsonb_typeof(item->k) NOT IN ('string','null') THEN RAISE EXCEPTION 'Campo não homologado ou tipo inválido.'; END IF;
    val:=coalesce(item->>k,'');
-   IF length(val)>CASE WHEN k='address' THEN 500 WHEN k='areaM2' THEN 40 ELSE 100 END THEN RAISE EXCEPTION 'Campo excede limite.'; END IF;
+   IF length(val)>(CASE WHEN k='address' THEN 500 WHEN k='areaM2' THEN 40 ELSE 100 END) THEN RAISE EXCEPTION 'Campo excede limite.'; END IF;
   END LOOP;
   IF length(btrim(coalesce(item->>'inscription','')))<2 OR length(btrim(coalesce(item->>'address','')))<5 THEN RAISE EXCEPTION 'Inscrição ou endereço inválido.'; END IF;
   val:=coalesce(item->>'areaM2','');IF val<>'' THEN IF val !~ '^[0-9]+(\.[0-9]+)?$' THEN RAISE EXCEPTION 'Área inválida.'; END IF; IF val::numeric>1000000000000 THEN RAISE EXCEPTION 'Área inválida.'; END IF; END IF;
