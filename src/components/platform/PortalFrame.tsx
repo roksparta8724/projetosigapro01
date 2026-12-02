@@ -80,7 +80,7 @@ import { usePlanEntitlements } from "@/hooks/usePlanEntitlements";
 import { useLivePlatformRefresh } from "@/hooks/useLivePlatformRefresh";
 import { getPublicAssetUrl } from "@/lib/assetUrl";
 import { formatDisplayText, humanizeRoleLabel } from "@/lib/displayText";
-import { formatInstitutionPhone, hasInstitutionEmail, formatInstitutionAddress } from "@/lib/institutionFooterPresentation";
+import { formatInstitutionPhone, hasInstitutionEmail, formatInstitutionAddress, splitInstitutionTitle } from "@/lib/institutionFooterPresentation";
 import { resolveTopbarProcessDestination } from "@/lib/topbarProcessDestination";
 import { buildProcessPath, can, canAccessMunicipalArea,
   getSessionLandingPath, isMunicipalTiDepartmentLabel, municipalAdministrativeServiceDepartment, desktopThemePresets, getVisibleProcessesByScope, isExternalProfessionalRole, isInternalRole, mobileThemePresets, parseMarker, roleLabels, type Permission } from "@/lib/platform";
@@ -1044,6 +1044,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     tenantSettings?.secretariaResponsavel ||
     officialHeaderText ||
     "Secretaria não informada";
+  const institutionFooterTitleLines = splitInstitutionTitle(institutionFooterTitle);
   const institutionFooterCity =
     ("city" in (activeInstitution ?? {}) && activeInstitution?.city
       ? activeInstitution.city
@@ -2769,8 +2770,8 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
                 </span>
                 <div className="min-w-0 flex-1">
                   <p data-sig-footer-label="true">Secretaria</p>
-                  <p data-sig-footer-primary="true" title={institutionFooterTitle}>
-                    {institutionFooterTitle}
+                  <p data-sig-footer-primary="true" data-sig-footer-secretariat-title="true" title={institutionFooterTitle}>
+                    {institutionFooterTitleLines.map((line, index) => <span key={index} data-sig-footer-title-line="true">{index > 0 ? " " : ""}{line}</span>)}
                   </p>
                   {tenantSettings?.diretoriaResponsavel?.trim() ? (
                     <p data-sig-footer-secondary="true">{tenantSettings.diretoriaResponsavel}</p>
