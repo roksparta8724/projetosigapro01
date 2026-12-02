@@ -128,6 +128,7 @@ const LegislationPage = lazy(() => import("@/pages/saas/LegislationPage").then((
 const ZoningPage = lazy(() => import("@/pages/saas/ZoningPage").then((module) => ({ default: module.ZoningPage })));
 const GlobalSearchPage = lazy(() => import("@/pages/saas/GlobalSearchPage").then((module) => ({ default: module.GlobalSearchPage })));
 const ClientePortalPage = lazy(() => import("@/pages/saas/ClientePortalPage").then((module) => ({ default: module.ClientePortalPage })));
+const MasterCommercialEmailPage = lazy(() => import("@/pages/saas/MasterCommercialEmailPage").then((module) => ({ default: module.MasterCommercialEmailPage })));
 const MasterPlansPage = lazy(() => import("@/pages/saas/MasterPlansPage").then((module) => ({ default: module.MasterPlansPage })));
 const AiAssistantPage = lazy(() => import("@/pages/saas/AiAssistantPage").then((module) => ({ default: module.AiAssistantPage })));
 
@@ -137,6 +138,7 @@ const AiAssistantPage = lazy(() => import("@/pages/saas/AiAssistantPage").then((
 function preloadCurrentInternalRoute(pathname: string): Promise<unknown> | null {
   if (["/prefeitura/servicos","/prefeitura/fiscalizacao","/prefeitura/cadastro-imobiliario","/externo/servicos"].includes(pathname)) return import("@/pages/saas/MunicipalServicesPage");
   if (pathname.startsWith("/dashboard")) return import("@/pages/saas/DashboardHomePage");
+  if (pathname === "/master/comercial") return import("@/pages/saas/MasterCommercialEmailPage");
   if (pathname.startsWith("/master/planos")) return import("@/pages/saas/MasterPlansPage");
   if (pathname.startsWith("/master/equipe/novo")) return import("@/pages/saas/PlatformStaffCreationPage");
   if (pathname.startsWith("/master")) return import("@/pages/saas/MasterAdminPage");
@@ -359,6 +361,7 @@ const AppRoutes = () => {
             </PermissionRoute>
           }
         />
+        <Route path="/master/comercial" element={<PermissionRoute permission="view_master_dashboard"><MasterCommercialEmailPage /></PermissionRoute>} />
         <Route
           path="/master/planos"
           element={
