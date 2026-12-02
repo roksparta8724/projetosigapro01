@@ -5071,40 +5071,21 @@ export type DemoContactRequestPayload = {
 };
 
 export async function saveDemoContactRequest(input: DemoContactRequestPayload) {
-  if (!db) {
-    throw new Error("banco oficial indisponivel para registrar a solicitacao.");
+  if (!db) throw new Error("Serviço comercial indisponível. Tente novamente mais tarde.");
+  const { data, error } = await db.rpc("submit_demo_contact_request", {
+    _full_name: (input.fullName ?? "").trim(),
+    _email: input.email.trim().toLowerCase(),
+    _phone: input.phone.trim(),
+    _organization: input.organization.trim(),
+    _role_title: input.roleTitle.trim(),
+    _message: input.message?.trim() || null,
+    _origin: input.origin === "solicitacao_demonstracao" ? input.origin : "demo_modal_contact",
+    _interest: input.interest?.trim() || "apresentacao_sigapro",
+  });
+  if (error || typeof data !== "string" || !/^[0-9a-f-]{36}$/i.test(data)) {
+    throw new Error("Não foi possível confirmar o registro da solicitação. Tente novamente.");
   }
-
-  const payload = {
-    full_name: input.fullName.trim(),
-    email: input.email.trim().toLowerCase(),
-    phone: input.phone.trim(),
-    organization: input.organization.trim(),
-    role_title: input.roleTitle.trim(),
-    message: input.message?.trim() || null,
-    origin: input.origin || "demo_modal_contact",
-    interest: input.interest || "apresentacao_sigapro",
-    status: "new",
-    metadata: {
-      source: "landing_demo_modal",
-      submitted_at: new Date().toISOString(),
-    },
-  };
-
-  const { data, error } = await db
-    .from("demo_contact_requests")
-    .insert(payload)
-    .select("id")
-    .single();
-
-  if (error) {
-    if (isMissingRelationError(error, "public.demo_contact_requests")) {
-      throw new Error("A tabela de solicitacoes comerciais ainda nao foi aplicada no banco remoto.");
-    }
-    throw new Error(error.message || "Falha ao registrar a solicitacao comercial.");
-  }
-
-  return String(data?.id ?? "");
+  return data;
 }
 
 export async function loadPublicPlansCatalog() {
