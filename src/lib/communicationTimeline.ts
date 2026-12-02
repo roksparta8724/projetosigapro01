@@ -1,6 +1,6 @@
 export type CommunicationEvent={actor_name:string;action:string;created_at:string};
 type Message={id:string;author_id:string;author_context:{name?:string;title?:string;organogram?:string;code?:string};body:string;created_at:string};
-const labels:Record<string,string>={rascunho:"Rascunho criado",doc_sign:"Assinatura e emissão",doc_request_signature:"Assinatura solicitada",doc_cancel_signature:"Solicitação de assinatura cancelada",doc_forward:"Encaminhamento do documento",doc_receive:"Recebimento confirmado",doc_deliver:"Expedição registrada"};
+const labels:Record<string,string>={rascunho:"Rascunho criado",doc_sign:"Assinatura e emissão",doc_request_signature:"Assinatura solicitada",doc_cancel_signature:"Solicitação de assinatura cancelada",doc_forward:"Encaminhamento do documento",doc_ack_forward:"Ciência do encaminhamento",doc_receive:"Recebimento confirmado",doc_deliver:"Expedição registrada"};
 type Entry={type:"event";key:string;createdAt:string;label:string;actor:string}|{type:"message";key:string;createdAt:string;message:Message};
 export function communicationTimeline(messages:Message[],events:CommunicationEvent[],offset=0):Entry[]{
  const items:Entry[]=[];const seen=new Set<string>();
