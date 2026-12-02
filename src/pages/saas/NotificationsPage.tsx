@@ -1,3 +1,4 @@
+import {MunicipalSignatureInbox} from "./MunicipalSignatureInbox";
 import { AlertCircle, BellRing, CheckCheck, MessageSquareMore, Send, Signature, Trash2, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -28,7 +29,7 @@ import { usePlatformSession } from "@/hooks/usePlatformSession";
 import { useNotifications } from "@/hooks/useNotifications";
 import { sendMasterSupportNotification } from "@/integrations/notifications/notificationClient";
 
-type NotificationView = "visao-geral" | "notificacoes" | "mensagens" | "tramites" | "pendencias";
+type NotificationView = "visao-geral" | "notificacoes" | "mensagens" | "tramites" | "pendencias" | "assinaturas";
 
 export function NotificationsPage() {
   const { session } = usePlatformSession();
@@ -52,6 +53,7 @@ export function NotificationsPage() {
   const [masterSupportBusy, setMasterSupportBusy] = useState(false);
   const [masterSupportStatus, setMasterSupportStatus] = useState("");
   const effectiveScopeId = municipality?.id ?? scopeId ?? session.tenantId ?? null;
+  const signatureInboxAllowed=Boolean(effectiveScopeId)&&["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"].includes(session.role);
 
   const handleMasterSupport = async () => {
     const title = masterSupportTitle.trim();
@@ -342,6 +344,7 @@ export function NotificationsPage() {
     { value: "mensagens", label: "Mensagens", helper: "Comunicação ativa" },
     { value: "tramites", label: "Trâmites", helper: "Despachos e circulação" },
     { value: "pendencias", label: "Pendências", helper: "Exigências e atenção" },
+    ...(signatureInboxAllowed?[{value:"assinaturas",label:"Assinaturas",helper:"Minha fila e solicitações"}]:[]),
   ] as const;
 
   const mainFeed = notificationItems.slice(0, 10);
@@ -412,6 +415,7 @@ export function NotificationsPage() {
           onChange={(value) => setView(value as NotificationView)}
         />
 
+        {view==="assinaturas"&&signatureInboxAllowed&&effectiveScopeId&&<MunicipalSignatureInbox key={session.id+":"+effectiveScopeId+":"+session.role+":"+session.department} municipalityId={effectiveScopeId}/>}
         {view === "visao-geral" ? (
           <PageMainGrid>
             <PageMainContent>
