@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import {readFileSync} from "node:fs";
 import {fireEvent,render,screen,cleanup} from "@testing-library/react";
-import {MemoryRouter} from "react-router-dom";
+import {MemoryRouter,Routes,Route} from "react-router-dom";
+import {InstitutionalPage} from "@/pages/saas/InstitutionalPage";
+import {commercialSolutions} from "@/lib/commercialSolutions";
 import {afterEach,describe,expect,it,vi} from "vitest";
 import {LandingHeader} from "@/components/landing/LandingHeader";
 import {CommercialPage} from "@/pages/saas/CommercialPage";
@@ -12,11 +14,11 @@ vi.mock("@/integrations/backend/platform",()=>({saveDemoContactRequest:save}));
 afterEach(()=>{cleanup();save.mockReset();});
 const read=(path:string)=>readFileSync(path,"utf8");
 describe("SIGAPRO — central comercial e portais",()=>{
- it("exibe vendas, orçamento e acesso municipal como destinos distintos",()=>{
+ it("exibe vendas, orçamento e soluções sem acesso operacional público",()=>{
  const click=vi.fn();render(<MemoryRouter><LandingHeader navItems={[]} onOpenDemo={click}/></MemoryRouter>);
  fireEvent.click(screen.getByRole("button",{name:"Fale com vendas"}));expect(click).toHaveBeenCalledTimes(1);
  expect(screen.getByRole("link",{name:/Orçamento/})).toHaveAttribute("href","/orcamento");
- expect(screen.getByRole("link",{name:/Portal da sua prefeitura/})).toHaveAttribute("href","/portais");
+ expect(screen.getByRole("link",{name:"Soluções"})).toHaveAttribute("href","/solucoes");expect(screen.queryByRole("link",{name:/Portal da sua prefeitura|Acessar prefeitura/})).toBeNull();
  fireEvent.click(screen.getByRole("button",{name:"Abrir menu"}));expect(screen.getByRole("navigation",{name:"Menu móvel"})).toBeTruthy();
  });
  it("restringe redirecionamento ao domínio municipal e preserva o acesso administrativo",()=>{
@@ -43,6 +45,7 @@ describe("SIGAPRO — central comercial e portais",()=>{
  expect(screen.getByRole("heading",{name:"Da primeira conversa à operação municipal."})).toBeTruthy();
  });
  it("pré-seleciona área de interesse no orçamento",()=>{vi.spyOn(window,"scrollTo").mockImplementation(()=>{});render(<MemoryRouter initialEntries={["/orcamento?interesse="+encodeURIComponent("Comunicações oficiais")]}><CommercialPage mode="quote"/></MemoryRouter>);expect(screen.getByRole("checkbox",{name:"Comunicações oficiais"})).toBeChecked();});
+ it("renderiza catálogo e oito páginas específicas sem expor login",()=>{vi.spyOn(window,"scrollTo").mockImplementation(()=>{});expect(new Set(commercialSolutions.map(item=>item.slug)).size).toBe(8);for(const item of commercialSolutions){const view=render(<MemoryRouter initialEntries={["/solucoes/"+item.slug]}><Routes><Route path="/solucoes/:module" element={<InstitutionalPage/>}/></Routes></MemoryRouter>);expect(screen.getByRole("heading",{level:1,name:item.headline})).toBeTruthy();expect(screen.getByRole("link",{name:"Solicitar proposta"})).toHaveAttribute("href","/orcamento?interesse="+encodeURIComponent(item.interest));expect(view.container.querySelector('a[href="/acesso"]')).toBeNull();expect(view.container.querySelector('a[href="/portais"]')).toBeNull();view.unmount();}});
  it("usa RPC existente sem permitir leitura pública de contatos e remove dados simulados da home",()=>{
  const backend=read("src/integrations/backend/platformImpl.ts");const action=backend.split("export async function saveDemoContactRequest")[1].split("export async function loadPublicPlansCatalog")[0];
  expect(action).toContain('db.rpc("submit_demo_contact_request"');expect(action).not.toContain('.from("demo_contact_requests")');
