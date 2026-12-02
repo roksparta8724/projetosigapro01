@@ -65,7 +65,7 @@ export function splitInstitutionTitle(raw: string): string[] {
     const right = words.slice(i).join(" ");
     if (connectors.test(words[i - 1]) || connectors.test(words[i])) continue;
     const imbalance = Math.abs(left.length - right.length);
-    const punctuationBonus = /[,;:]$/.test(left) ? 8 : 0;
+    const punctuationBonus = /[,;:]$/.test(left) ? 12 : 0;
     const score = imbalance - punctuationBonus;
     if (score < bestScore) { best = i; bestScore = score; }
   }
