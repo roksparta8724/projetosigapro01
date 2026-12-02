@@ -147,6 +147,8 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
     "src/test/communicationIdentityOrganogramV27.test.tsx",
     "src/test/communicationAttachmentReconciliationV28.test.tsx",
     "src/test/communicationConversationV29.test.tsx",
+    "src/test/communicationExternalReadOnlyV37.test.ts",
+    "src/test/communicationInboxReceiptV38.test.ts",
     "src/test/municipalTiWorkspace20261128.test.ts",
     "src/test/municipalMultiDepartmentStaff20261118.test.ts",
     "src/test/municipalStaffLegacyAssignment20261119.test.tsx",
