@@ -31,3 +31,21 @@ export function shouldRepeatInstitutionLocality(address: string, city: string): 
 export function hasInstitutionEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
+
+/** Split only explicit address separators; preserve the registered address and avoid inventing a neighborhood. */
+export function formatInstitutionAddress(address: string, city: string, state?: string): { street: string; locality: string } {
+  const value = address.trim();
+  const parts = value.split(/\s+[-–—]\s+|\r?\n/).map(part => part.trim()).filter(Boolean);
+  const place = city.trim();
+  const knownPlace = place && !/não informado|nao informado/i.test(place) ? place : "";
+  const cityState = knownPlace ? knownPlace + (state?.trim() ? "/" + state.trim() : "") : "";
+  if (parts.length < 2) {
+    return {street: value, locality: shouldRepeatInstitutionLocality(value, knownPlace) ? cityState : ""};
+  }
+  const [street, ...remainder] = parts;
+  const registeredLocality = remainder.join(" - ");
+  const locality = shouldRepeatInstitutionLocality(registeredLocality, knownPlace) && cityState
+    ? registeredLocality + " - " + cityState
+    : registeredLocality;
+  return {street, locality};
+}
