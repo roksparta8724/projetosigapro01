@@ -9,3 +9,10 @@ export function parseMunicipalRegistryCsv(text:string):RegistryImportRow[]{
  if(!rows.length||rows.length>50000)throw Error("Importe de 1 a 50.000 inscrições por arquivo.");
  const seen=new Set<string>();return rows.map((r,i)=>{const [inscription,address,registryCode,lot,block]=r.map(x=>x.trim());if(r.length!==5||!inscription||inscription.length<2||inscription.length>100||!address||address.length<5||address.length>500||[registryCode,lot,block].some(x=>x.length>100))throw Error("Confira os dados da linha "+(i+2)+".");const key=inscription.toLowerCase();if(seen.has(key))throw Error("Inscrição duplicada no arquivo, linha "+(i+2)+".");seen.add(key);return {inscription,address,registryCode,lot,block};});
 }
+
+/** Canonical JSON export from a municipal provider; numeric identifiers are rejected to preserve leading zeros. */
+export function parseMunicipalRegistryJson(text:string):RegistryImportRow[]{
+ let raw:unknown;try{raw=JSON.parse(text.replace(/^\uFEFF/,""));}catch{throw Error("JSON inválido.");}
+ if(!Array.isArray(raw)||raw.length<1||raw.length>50000)throw Error("Use uma lista JSON de 1 a 50.000 inscrições.");
+ const seen=new Set<string>();return raw.map((item:unknown,i:number)=>{if(!item||typeof item!=="object"||Array.isArray(item))throw Error("Registro inválido na posição "+(i+1)+".");const row=item as Record<string,unknown>;const fields=["inscricao","endereco","matricula","lote","quadra"] as const;const values=fields.map((key,n)=>{const v=row[key];if(n>1&&(v===null||v===undefined))return "";if(typeof v!=="string")throw Error("Use texto no campo "+key+" do registro "+(i+1)+".");return v.trim();});const [inscription,address,registryCode,lot,block]=values;if(inscription.length<2||inscription.length>100||address.length<5||address.length>500||[registryCode,lot,block].some(v=>v.length>100))throw Error("Confira os dados do registro "+(i+1)+".");const key=inscription.toLowerCase();if(seen.has(key))throw Error("Inscrição duplicada no arquivo, registro "+(i+1)+".");seen.add(key);return {inscription,address,registryCode,lot,block};});
+}
