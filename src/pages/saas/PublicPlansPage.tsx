@@ -151,7 +151,7 @@ export function PublicPlansPage() {
             </span>
           </Link>
           <Button asChild className="rounded-full bg-slate-950 hover:bg-slate-900">
-            <Link to="/portais">Acessar prefeitura</Link>
+            <Link to="/fale-com-vendas">Fale com vendas</Link>
           </Button>
         </div>
 
