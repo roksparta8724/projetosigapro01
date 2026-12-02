@@ -1,3 +1,4 @@
+import {dispatchCommercialEmail} from "../server/commercial-email.js";
 import {
   municipalStorageCommand,
   credentialFingerprint,
@@ -79,6 +80,12 @@ export default async function handler(req: Req, res: Res) {
   try {
     const body = await readJsonBody(req);
     const action = typeof body.action === "string" ? body.action : "get";
+    if(action==="commercial-email-dispatch"){
+      const id=typeof body.requestId==="string"?body.requestId:"";
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)){json(res,400,{error:"Identificador inválido."});return;}
+      try{await dispatchCommercialEmail(id);}catch{/* Do not expose recipient, provider or internal credentials. */}
+      json(res,202,{accepted:true});return;
+    }
     const municipalityId = municipalityIdFrom(body);
     if(JSON.stringify(body).length>16384)throw Error("Configuração excede o limite.");
 
