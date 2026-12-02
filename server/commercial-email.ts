@@ -1,7 +1,7 @@
 type Claim={request_id:string;lease_id:string;recipient:string;category:"sales"|"quote"};
 function settings(){
  const env=process.env;
- const qa=env.VERCEL_ENV==="preview"&&env.VERCEL_GIT_COMMIT_REF==="feat/landing-comercial-premium-20261202";
+ const qa=env.VERCEL_ENV==="preview"&&["fix/homologacao-geral-sei-dashboard-bank-20261113","feat/landing-comercial-premium-20261202"].includes(env.VERCEL_GIT_COMMIT_REF||"");
  const prod=env.VERCEL_ENV==="production"&&env.VERCEL_GIT_COMMIT_REF==="main";
  const endpoint=qa?"ep-misty-breeze-b4ri8ig0":prod?"ep-blue-cloud-b4hhgb4t":"";
  const url=String(env.VITE_NEON_DATA_API_URL||env.R2_AUTH_DATA_API_URL||"").replace(/\/+$/,"");
