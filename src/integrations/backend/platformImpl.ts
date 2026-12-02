@@ -5085,6 +5085,14 @@ export async function saveDemoContactRequest(input: DemoContactRequestPayload) {
   if (error || typeof data !== "string" || !/^[0-9a-f-]{36}$/i.test(data)) {
     throw new Error("Não foi possível confirmar o registro da solicitação. Tente novamente.");
   }
+  // The database receipt is authoritative; notification failure must not turn a saved request into a duplicate submission.
+  try {
+    await fetch("/api/storage-connection", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({action:"commercial-email-dispatch",requestId:data}),
+      signal:AbortSignal.timeout(12000),
+    });
+  } catch { /* Outbox persists independently of the notification transport. */ }
   return data;
 }
 
