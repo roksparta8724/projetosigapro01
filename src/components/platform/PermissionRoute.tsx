@@ -1,5 +1,5 @@
 import { LockKeyhole } from "lucide-react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuthGateway } from "@/hooks/useAuthGateway";
@@ -27,6 +27,7 @@ export function PermissionRoute({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const navigationType=useNavigationType();
   const { isAuthenticated, signOut, authenticatedUserId, authenticatedProfileId } = useAuthGateway();
   const bootstrap = useAppBootstrap();
   const { sessionUsers, remoteSyncedForCurrentUser, storeIdentityConfirmed } = usePlatformData();
@@ -224,9 +225,9 @@ export function PermissionRoute({
       (!requiredOperationalArea || canAccessMunicipalArea(session, requiredOperationalArea)));
 
   const isLegacyOperationalPath=Boolean(requiredOperationalArea)||location.pathname.startsWith("/prefeitura/processos")||location.pathname.startsWith("/dashboard")||location.pathname==="/historico";
-  const isContextLanding=location.state?.sigaproContextLanding===true;
+  const isContextLanding=navigationType!=="POP"&&location.state?.sigaproContextLanding===true;
   // During login/switch do not authorize a generic role while its active lotação is still resolving.
-  if(!isActuallyBlocked&&isMunicipalEmployee&&(isContextLanding||isLegacyOperationalPath||location.pathname.startsWith("/prefeitura/ti"))&&(!storeIdentityConfirmed||(permissionDataPending&&!tiSharedAccess.data)))return pendingAccess();
+  if(!isActuallyBlocked&&isMunicipalEmployee&&(isContextLanding||isLegacyOperationalPath||isSharedTiRoute||location.pathname.startsWith("/prefeitura/ti"))&&(!storeIdentityConfirmed||(permissionDataPending&&!tiSharedAccess.data)))return pendingAccess();
   if(!isActuallyBlocked&&activeTiDepartment&&isSharedTiRoute){
     if(!storeIdentityConfirmed||tiSharedAccess.isPending||(permissionDataPending&&!tiSharedAccess.data))return pendingAccess();
     if(tiSharedAccess.error)return <SecureRoutePending failed title="Não foi possível confirmar as permissões do TI" detail="A consulta ao cadastro de autorizações falhou. Recarregue para tentar novamente; nenhum dado foi liberado." />;
@@ -255,7 +256,7 @@ export function PermissionRoute({
   // A login/department landing can be corrected to the verified department;
   // direct navigation to a forbidden URL remains a genuine refusal.
   const landingPath = getSessionLandingPath(session);
-  if (!isActuallyBlocked && location.state?.sigaproContextLanding === true &&
+  if (!isActuallyBlocked && isContextLanding &&
       remoteSyncedForCurrentUser && landingPath !== location.pathname) {
     return <Navigate to={landingPath} replace />;
   }
