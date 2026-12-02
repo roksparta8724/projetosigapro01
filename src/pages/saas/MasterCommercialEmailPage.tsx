@@ -5,6 +5,7 @@ import {databaseClient as db} from "@/integrations/backend/databaseClient";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 
+type Lead={id:string;full_name:string;email:string;phone:string;organization:string;role_title:string;message:string|null;interest:string;status:string;created_at:string};
 type Settings={sales_email:string;quote_email:string;updated_at:string|null};
 const empty:Settings={sales_email:"",quote_email:"",updated_at:null};
 function parse(value:unknown):Settings {
@@ -22,6 +23,16 @@ export function MasterCommercialEmailPage(){
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
  const [reload,setReload]=useState(0);
+ const [leads,setLeads]=useState<Lead[]>([]);
+ const [leadError,setLeadError]=useState("");
+ const [leadLoading,setLeadLoading]=useState(false);
+ const [page,setPage]=useState(0);
+ const [hasMore,setHasMore]=useState(false);
+ const [filter,setFilter]=useState("all");
+ const [leadReload,setLeadReload]=useState(0);
+ useEffect(()=>{if(!ready)return;let active=true;setLeadLoading(true);setLeadError("");setLeads([]);setHasMore(false);
+  void (async()=>{try{if(!db)throw new Error();let query=db.from("demo_contact_requests").select("id,full_name,email,phone,organization,role_title,message,interest,status,created_at");if(filter==="quote")query=query.eq("interest","orcamento_sigapro");if(filter==="sales")query=query.neq("interest","orcamento_sigapro");const {data,error}=await query.order("created_at",{ascending:false}).order("id",{ascending:false}).range(page*25,page*25+25);if(error||!Array.isArray(data))throw new Error();if(active){setHasMore(data.length>25);setLeads(data.slice(0,25) as Lead[]);}}catch{if(active)setLeadError("Não foi possível consultar as solicitações.");}finally{if(active)setLeadLoading(false);}})();return()=>{active=false;};
+ },[ready,page,filter,leadReload]);
  useEffect(()=>{let active=true;setLoading(true);setReady(false);setError("");
   void (async()=>{try{if(!db)throw new Error();const {data,error}=await db.rpc("get_sigapro_commercial_email_settings");if(error)throw error;const next=parse(data);if(active){setValue(next);setSaved(next);setReady(true);}}catch{if(active)setError("Não foi possível carregar a configuração comercial. Verifique a conexão e as permissões.");}finally{if(active)setLoading(false);}})();
   return()=>{active=false;};
@@ -45,5 +56,11 @@ export function MasterCommercialEmailPage(){
  {notice&&<p role="status" className="rounded-lg border border-border bg-muted p-3 text-sm">{notice}</p>}
  <div className="flex flex-col gap-3 sm:flex-row sm:items-center"><Button type="submit" className="min-h-11 w-full sm:w-auto" disabled={!ready||busy||!dirty}><Save className="mr-2 h-4 w-4"/>{busy?"Salvando…":"Salvar destinatários"}</Button>{!loading&&!ready&&<Button type="button" variant="outline" onClick={()=>setReload(n=>n+1)}>Tentar novamente</Button>}{saved.updated_at&&<span className="text-xs text-muted-foreground">Última atualização: {new Date(saved.updated_at).toLocaleString("pt-BR")}</span>}</div>
  </form></section>
+ <section className="rounded-2xl border border-border bg-card p-5 text-card-foreground sm:p-8">
+ <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">Solicitações recebidas</h2><p className="mt-1 text-sm text-muted-foreground">Registros oficiais dos formulários de vendas e orçamento.</p></div><Button type="button" variant="outline" disabled={!ready||leadLoading} onClick={()=>setLeadReload(n=>n+1)}>Atualizar</Button></div>
+ <label className="mt-5 block text-sm font-medium">Canal<select className="mt-2 block min-h-11 w-full rounded-md border border-input bg-background px-3 text-foreground sm:w-64" value={filter} onChange={e=>{setPage(0);setFilter(e.target.value);}}><option value="all">Todos</option><option value="sales">Vendas e demonstrações</option><option value="quote">Orçamentos</option></select></label>
+ <div className="mt-5 space-y-3" aria-live="polite">{leadError?<p role="alert" className="text-sm text-destructive">{leadError}</p>:leadLoading?<p className="text-sm text-muted-foreground">Carregando solicitações…</p>:!ready?<p className="text-sm text-muted-foreground">Aguardando acesso autorizado.</p>:leads.length===0?<p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">Nenhuma solicitação nesta página.</p>:leads.map(lead=><details key={lead.id} className="min-w-0 rounded-xl border border-border p-4"><summary className="cursor-pointer break-words text-sm font-semibold"><span className="mr-2 text-xs font-medium text-muted-foreground">{lead.interest==="orcamento_sigapro"?"Orçamento":"Vendas"}</span>{lead.organization} — {lead.full_name}</summary><div className="mt-3 space-y-2 break-words text-sm"><p>{lead.role_title} · {new Date(lead.created_at).toLocaleString("pt-BR")}</p><p>E-mail: {lead.email}</p><p>Telefone: {lead.phone}</p><p className="whitespace-pre-wrap">{lead.message}</p><p className="text-xs text-muted-foreground">Protocolo: {lead.id}</p></div></details>)}</div>
+ <div className="mt-4 flex items-center justify-between gap-3"><Button variant="outline" type="button" disabled={!ready||leadLoading||page===0} onClick={()=>setPage(p=>p-1)}>Anterior</Button><span className="text-sm text-muted-foreground">Página {page+1}</span><Button variant="outline" type="button" disabled={!ready||leadLoading||!hasMore} onClick={()=>setPage(p=>p+1)}>Próxima</Button></div>
+ </section>
  <section className="flex items-start gap-3 rounded-2xl border border-border bg-muted/40 p-5 text-foreground"><ShieldCheck className="mt-1 h-5 w-5 shrink-0"/><div className="min-w-0"><h2 className="font-semibold">Gravação e entrega são etapas distintas</h2><p className="mt-1 text-sm text-muted-foreground">As solicitações comerciais permanecem registradas no banco. O cadastro de destinatários não comprova a entrega de e-mails: o serviço de envio precisa estar configurado e homologado.</p></div></section></main>;
 }
