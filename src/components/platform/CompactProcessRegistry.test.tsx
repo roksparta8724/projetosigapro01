@@ -64,4 +64,20 @@ describe("SIGAPRO QA — 2.000 processos não criam 2.000 linhas no DOM", () => 
     expect(row?.querySelector(".sig-process-actions")).toBeInTheDocument();
   });
 
+  it("preserva três cores individuais diferentes e a situação automática nos dois temas", () => {
+    const process = {...records[0], tags:["Urgente::#e63946","Conferência::#10b981","Retorno::#f59e0b"]} as ProcessRecord;
+    const {container} = render(<MemoryRouter><div data-layout-mode="inverse-main"><CompactProcessRegistry processes={[process]} /></div></MemoryRouter>);
+    const row = container.querySelector('[data-sei-process-row="true"]')!;
+    const markers = Array.from(row.querySelectorAll<HTMLElement>('.sig-process-marker [data-marker-origin="saved"]'));
+    expect(markers).toHaveLength(3);
+    expect(markers.map(x=>x.dataset.markerColor)).toEqual(["#e63946","#10b981","#f59e0b"]);
+    for(const marker of markers){
+      expect(marker.style.getPropertyValue("--sig-marker-color")).toBe(marker.dataset.markerColor);
+      expect(marker.querySelector('svg[data-sigapro-icon-paint="filled"]')).toBeInTheDocument();
+    }
+    expect(row.querySelectorAll('.sig-process-marker [data-marker-origin="automatic"]')).toHaveLength(1);
+    container.querySelector('[data-layout-mode]')?.setAttribute("data-layout-mode","default");
+    expect(markers.map(x=>x.style.getPropertyValue("--sig-marker-color"))).toEqual(["#e63946","#10b981","#f59e0b"]);
+  });
+
 });

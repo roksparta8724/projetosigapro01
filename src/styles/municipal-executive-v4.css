@@ -154,8 +154,8 @@ html body #root [data-premium-design="institutional-v3"] .sig-main-shell
 html body #root [data-premium-design="institutional-v3"] .sig-main-shell
 [data-sigapro-overview-subpages="true"] {
   padding: 5px !important;
-  background: #dceaf4 !important;
-  border-color: #bad0df !important;
+  background: var(--sig-shared-nav, #dceaf4) !important;
+  border-color: var(--sig-shared-border, #bad0df) !important;
   border-radius: 14px !important;
   box-shadow: none !important;
 }
@@ -297,8 +297,8 @@ html body #root [data-premium-design="institutional-v3"] .sig-main-shell
 }
 html body #root [data-premium-design="institutional-v3"] .sig-main-shell
 [data-sigapro-overview-processes="premium-v5"] [data-processes-toolbar] {
-  background: #f5fafe !important;
-  border-color: #c6d9e7 !important;
+  background: var(--sig-shared-panel, #f5fafe) !important;
+  border-color: var(--sig-shared-border, #c6d9e7) !important;
 }
 html body #root [data-premium-design="institutional-v3"] .sig-main-shell
 [data-sigapro-overview-processes="premium-v5"] [data-processes-header-title] {
