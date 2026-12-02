@@ -229,7 +229,7 @@ function MunicipalStorageSettingsForm({
   };
 
   return (
-    <div className="min-w-0 space-y-5 text-slate-900 dark:text-slate-100">
+    <div data-municipal-storage-settings="true" className="min-w-0 space-y-5 text-slate-900 dark:text-slate-100">
       <div className="grid min-w-0 grid-cols-1 gap-4 2xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
