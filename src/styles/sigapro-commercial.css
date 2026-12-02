@@ -16,3 +16,26 @@
 .sig-commercial-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;border:1px solid var(--sig-blue);border-radius:9px;background:var(--sig-blue);color:#fff;font-weight:700;font-size:14px;padding:10px 20px;text-decoration:none;cursor:pointer}.sig-commercial-button.outline{background:white;color:var(--sig-blue)}.sig-commercial-button:hover{background:#03456b;color:#fff}.sig-commercial-button:disabled{opacity:.65;cursor:wait}.sig-commercial :focus-visible{outline:3px solid #3c9ac8;outline-offset:3px}.sig-commercial-error{font-size:13px;color:#9f2435;background:#fff1f2;border:1px solid #f4b6c0;border-radius:8px;padding:10px}.sig-commercial-success{display:grid;gap:17px;text-align:center;justify-items:center}.sig-commercial-success svg{color:#12754b}.sig-commercial-success h2{font-size:25px;font-weight:800}.sig-commercial-success code{overflow-wrap:anywhere;font-size:12px}.sig-commercial-admin-link{font-size:12px;color:var(--sig-blue);text-decoration:underline}.sig-commercial-plan{background:#edf5fb;padding:10px 13px;border-radius:9px;font-size:13px;font-weight:600}
 .sig-commercial-footer{padding-block:25px;border-top:1px solid var(--sig-line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;color:var(--sig-muted);font-size:12px}.sig-commercial-footer a{color:var(--sig-blue)}
 @media(max-width:800px){.sig-commercial-main{grid-template-columns:1fr;gap:25px;padding-block:30px 50px}.sig-commercial-intro{padding-top:0}.sig-commercial-nav{gap:12px}.sig-commercial-nav nav{gap:10px 15px}.sig-commercial-nav nav>a:not(.sig-commercial-button){font-size:12px}.sig-commercial-intro h1{font-size:38px}.sig-commercial-help{margin-top:20px}.sig-commercial-card{padding:23px}}
+
+
+/* Small-screen form readability, touch targets and resilient long content. */
+.sig-commercial-nav nav,.sig-commercial-card form,.sig-commercial-fields,.sig-commercial-city,.sig-commercial-card-title>div,.sig-commercial-help>div{min-width:0}
+.sig-commercial-card label,.sig-commercial-help,.sig-commercial-plan,.sig-commercial-footer{overflow-wrap:anywhere}
+.sig-commercial-card input[type=checkbox]{margin:0;align-self:center}
+.sig-commercial-module-options label,.sig-commercial label.sig-commercial-consent{min-height:44px;padding:8px 0;align-items:center}
+@media(max-width:600px){
+.sig-commercial-wrap{padding-inline:16px}
+.sig-commercial-nav{min-height:auto;padding-block:12px;align-items:flex-start}
+.sig-commercial-brand img{width:44px;height:44px}
+.sig-commercial-nav nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px}
+.sig-commercial-nav nav>a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:8px;border-radius:7px}
+.sig-commercial-nav nav>a:not(.sig-commercial-button){background:#f3f7fa}
+.sig-commercial-intro h1{font-size:clamp(30px,8.5vw,38px)}
+.sig-commercial-intro>p{font-size:15px}
+.sig-commercial-card{padding:18px;border-radius:15px}
+.sig-commercial-card input:not([type=checkbox]),.sig-commercial-card select,.sig-commercial-card textarea{font-size:16px}
+.sig-commercial-card .sig-commercial-button{width:100%;white-space:normal}
+.sig-commercial-city{grid-template-columns:minmax(0,1fr) 80px;gap:8px}
+.sig-commercial-benefits{margin:22px 0}
+}
+@media(max-width:350px){.sig-commercial-city{grid-template-columns:1fr}.sig-commercial-card{padding:14px}.sig-commercial-wrap{padding-inline:12px}}
