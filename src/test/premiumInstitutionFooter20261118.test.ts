@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatInstitutionPhone,
   formatInstitutionAddress,
+  splitInstitutionTitle,
   hasInstitutionEmail,
   shouldRepeatInstitutionLocality,
 } from "@/lib/institutionFooterPresentation";
@@ -42,6 +43,20 @@ describe("SIGAPRO — rodapé institucional premium", () => {
     expect(formatInstitutionAddress("", "", "")).toEqual({street:"",locality:""});
   });
 
+  it("equilibra nomes de secretarias sem perder palavras ou separar conectivos", () => {
+    const title = "Secretaria de Desenvolvimento Urbano, Habitação e Meio Ambiente";
+    expect(splitInstitutionTitle(title)).toEqual(["Secretaria de Desenvolvimento Urbano,", "Habitação e Meio Ambiente"]);
+    expect(splitInstitutionTitle("Secretaria de Obras")).toEqual(["Secretaria de Obras"]);
+    const long = "Secretaria Municipal de Planejamento Estratégico e Desenvolvimento Econômico";
+    const parts = splitInstitutionTitle(long);
+    expect(parts).toHaveLength(2);
+    expect(parts.join(" ")).toBe(long);
+    expect(splitInstitutionTitle("")).toEqual([]);
+    expect(css).toContain("text-wrap: balance");
+    expect(css).toContain('data-sig-footer-title-line="true"');
+    expect(css).toContain("overflow-wrap: anywhere");
+  });
+
   it("não exibe linha fictícia de contato quando o e-mail não está cadastrado", () => {
     expect(hasInstitutionEmail("E-mail não informado")).toBe(false);
     expect(hasInstitutionEmail("")).toBe(false);
@@ -58,7 +73,8 @@ describe("SIGAPRO — rodapé institucional premium", () => {
     }
     expect(portal).toContain('data-sig-footer-logo-cell="true"');
     expect(portal).toContain("branding={stableFooterBranding}");
-    expect(portal).toContain("{institutionFooterTitle}");
+    expect(portal).toContain("title={institutionFooterTitle}");
+    expect(portal).toContain("institutionFooterTitleLines.map");
     expect(portal).toContain("{footerAddressLines.street || \"Endereço não informado\"}");
     expect(portal).toContain("{footerAddressLines.locality}");
     expect(portal).toContain("{footerPhoneDisplay}");
