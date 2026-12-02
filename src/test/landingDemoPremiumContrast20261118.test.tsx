@@ -1,91 +1,44 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
-import { LandingHeader } from "@/components/landing/LandingHeader";
-
-const page = readFileSync("src/pages/saas/LandingPage.tsx", "utf8");
-const header = readFileSync("src/components/landing/LandingHeader.tsx", "utf8");
-const modal = readFileSync("src/components/landing/LandingDemoModal.tsx", "utf8");
-const css = readFileSync("src/styles/sigapro-landing-demo-premium.css", "utf8");
-
-function luminance(hex: string): number {
-  const channels = hex.slice(1).match(/../g)!.map(s => parseInt(s, 16) / 255);
-  const rgb = channels.map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-  return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
-}
-function contrastRatio(a: string, b: string): number {
-  const l1 = luminance(a);
-  const l2 = luminance(b);
-  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-}
-
-describe("SIGAPRO — Solicitar demonstração premium, legível e funcional", () => {
-  it("reproduz o clique real da chamada no cabeçalho em vez de um botão ornamental", () => {
-    const onOpenDemo = vi.fn();
-    render(<MemoryRouter>
-      <LandingHeader navItems={[]} onOpenDemo={onOpenDemo} />
-    </MemoryRouter>);
-    const button = screen.getByRole("button", { name: "Solicitar demonstração" });
-    expect(button).toHaveAttribute("data-landing-demo-trigger", "desktop");
-    expect(button).toHaveAttribute("aria-haspopup", "dialog");
-    fireEvent.click(button);
-    expect(onOpenDemo).toHaveBeenCalledTimes(1);
-  });
-
-  it("diferencia a chamada de demonstração do acesso, incluindo celular e hero", () => {
-    for (const marker of ['data-landing-demo-trigger="desktop"', 'data-landing-demo-trigger="mobile"']) {
-      expect(header).toContain(marker);
-    }
-    expect(page).toContain('data-landing-demo-trigger="hero"');
-    expect(page).toContain('data-landing-demo-trigger="card"');
-    expect(page).toContain('data-landing-demo-access="true"');
-    expect(header).toContain("onOpenDemo()");
-    expect(page).toContain("setDemoModalOpen(true)");
-    expect(page).toContain("onClick={() => setDemoModalOpen(true)}");
-    expect(page).toContain('import "@/styles/sigapro-landing-demo-premium.css"');
-  });
-
-  it("remove card escuro translúcido e dá hierarquia clara a título, conteúdo e ações", () => {
-    expect(page).toContain('data-landing-demo-card="premium"');
-    expect(page).toContain('data-landing-demo-card-title="true"');
-    expect(page).toContain('data-landing-demo-card-description="true"');
-    expect(page).toContain('data-landing-demo-card-note="true"');
-    expect(page).toContain('aria-labelledby="landing-demo-card-title"');
-    expect(page).not.toContain('rounded-[34px] border border-white/12 bg-white/[0.07]');
-    expect(css).toContain('background: linear-gradient(135deg, #ffffff 0%, #f1f8fc 100%) !important');
-    expect(css).toContain('[data-landing-demo-trigger="desktop"]');
-    expect(css).toContain('[data-landing-demo-trigger="card"]');
-  });
-
-  it("cumpre contraste mínimo de 4,5:1 nos elementos de texto principais", () => {
-    for (const [foreground, background] of [
-      ["#103e5c", "#d9f4ff"], // CTA superior sobre azul claro
-      ["#ffffff", "#104665"], // botão principal escuro
-      ["#14354d", "#f1f8fc"], // título do card
-      ["#49677d", "#f1f8fc"], // descrição do card
-      ["#557187", "#f1f8fc"], // rodapé do card
-      ["#226185", "#ffffff"], // etiqueta
-      ["#214a65", "#ffffff"], // botão secundário
-      ["#596f82", "#ffffff"], // placeholder do formulário
-    ]) {
-      expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5);
-    }
-    expect(css).toContain("-webkit-text-fill-color: #103e5c !important");
-    expect(css).toContain("-webkit-text-fill-color: #ffffff !important");
-    expect(css).toContain(":focus-visible");
-  });
-
-  it("preserva formulário, validações, envio e estados de sucesso/erro da demonstração", () => {
-    expect(modal).toContain('data-landing-demo-modal="showcase"');
-    expect(modal).toContain('data-landing-demo-modal="contact"');
-    expect(modal).toContain('data-landing-demo-contact-form="true"');
-    expect(modal).toContain('data-landing-demo-submit="true"');
-    expect(modal).toContain("saveDemoContactRequest(payload)");
-    expect(modal).toContain('setContactStatus("success")');
-    expect(modal).toContain('setContactStatus("error")');
-    expect(css).toContain('[data-landing-demo-modal="contact"]');
-    expect(css).toContain('[data-landing-demo-contact-form="true"]');
-  });
+import {readFileSync} from "node:fs";
+import {fireEvent,render,screen,cleanup} from "@testing-library/react";
+import {MemoryRouter} from "react-router-dom";
+import {afterEach,describe,expect,it,vi} from "vitest";
+import {LandingHeader} from "@/components/landing/LandingHeader";
+import {CommercialPage} from "@/pages/saas/CommercialPage";
+import {municipalPortalUrl} from "@/lib/municipalPortalUrl";
+const {save}=vi.hoisted(()=>({save:vi.fn()}));
+vi.mock("@/integrations/backend/platform",()=>({saveDemoContactRequest:save}));
+afterEach(()=>{cleanup();save.mockReset();});
+const read=(path:string)=>readFileSync(path,"utf8");
+describe("SIGAPRO — central comercial e portais",()=>{
+ it("exibe vendas, orçamento e acesso municipal como destinos distintos",()=>{
+ const click=vi.fn();render(<MemoryRouter><LandingHeader navItems={[]} onOpenDemo={click}/></MemoryRouter>);
+ fireEvent.click(screen.getByRole("button",{name:"Fale com vendas"}));expect(click).toHaveBeenCalledTimes(1);
+ expect(screen.getByRole("link",{name:/Orçamento/})).toHaveAttribute("href","/orcamento");
+ expect(screen.getByRole("link",{name:/Portal da sua prefeitura/})).toHaveAttribute("href","/portais");
+ fireEvent.click(screen.getByRole("button",{name:"Abrir menu"}));expect(screen.getByRole("navigation",{name:"Menu móvel"})).toBeTruthy();
+ });
+ it("restringe redirecionamento ao domínio municipal e preserva o acesso administrativo",()=>{
+ expect(municipalPortalUrl("campo-limpo")).toBe("https://campo-limpo.sigapromunicipal.com.br/acesso");
+ expect(municipalPortalUrl("https://campo-limpo.sigapromunicipal.com.br/acesso")).toBe("https://campo-limpo.sigapromunicipal.com.br/acesso");
+ for(const value of ["www","admin","https://evil.example","javascript:alert(1)","x.sigapromunicipal.com.br.evil.example","x.sigapromunicipal.com.br@evil.example","sigapromunicipal.com.br","https://foo"])expect(municipalPortalUrl(value)).toBeNull();
+ const app=read("src/App.tsx");expect(app).toContain('path="/acesso" element={<AcessoPage />}');expect(app).toContain('explicitCommercialPreview');expect(app).toContain('path="/portais"');
+ });
+ it("registra orçamento com município, quantidade e interesse pelo formulário",async()=>{
+ vi.spyOn(window,"scrollTo").mockImplementation(()=>{});
+ save.mockResolvedValue("11111111-1111-4111-8111-111111111111");
+ render(<MemoryRouter initialEntries={["/orcamento?plano=Institucional"]}><CommercialPage mode="quote"/></MemoryRouter>);
+ const fill=(label:RegExp,value:string)=>fireEvent.change(screen.getByLabelText(label),{target:{value}});
+ fill(/Nome completo/,"Pessoa de Teste");fill(/^E-mail/,"qa@example.invalid");fill(/Telefone/,"11999999999");fill(/Prefeitura \/ instituição/,"Prefeitura de Teste");fill(/Cargo ou função/,"Gestor");fill(/^Município/,"Município de Teste");fill(/^UF/,"SP");fill(/Usuários estimados/,"50");
+ fireEvent.click(screen.getByLabelText(/Autorizo o uso/));fireEvent.click(screen.getByRole("button",{name:"Solicitar orçamento"}));
+ await screen.findByText("Solicitação registrada");
+ expect(save).toHaveBeenCalledTimes(1);expect(save.mock.calls[0][0]).toMatchObject({interest:"orcamento_sigapro",origin:"solicitacao_demonstracao",email:"qa@example.invalid"});
+ expect(save.mock.calls[0][0].message).toContain("Usuários estimados: 50");expect(save.mock.calls[0][0].message).toContain("Plano de interesse: Institucional");
+ });
+ it("usa RPC existente sem permitir leitura pública de contatos e remove dados simulados da home",()=>{
+ const backend=read("src/integrations/backend/platformImpl.ts");const action=backend.split("export async function saveDemoContactRequest")[1].split("export async function loadPublicPlansCatalog")[0];
+ expect(action).toContain('db.rpc("submit_demo_contact_request"');expect(action).not.toContain('.from("demo_contact_requests")');
+ const home=read("src/pages/saas/LandingPage.tsx");expect(home).toContain("Prévia ilustrativa dos recursos · sem dados reais");expect(home).not.toContain("92%");expect(home).not.toContain("94%");expect(home).toContain("Comunicações oficiais");
+ expect(read("src/pages/saas/PublicPlansPage.tsx")).not.toContain("planCatalog");
+ });
 });
