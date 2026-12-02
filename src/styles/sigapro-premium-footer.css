@@ -10,6 +10,8 @@
 }
 .sig-page-footer[data-sig-footer-design="premium-v3"] [data-sig-footer-content="true"] {
   min-width: 0;
+  max-inline-size: min(100%, 1520px);
+  box-sizing: border-box;
   container: sigapro-footer / inline-size;
 }
 .sig-page-footer[data-sig-footer-design="premium-v3"] [data-sig-footer-grid="true"] {
@@ -90,7 +92,7 @@
   line-height: 1.55 !important;
   letter-spacing: 0 !important;
   word-spacing: normal !important;
-  overflow-wrap: normal;
+  overflow-wrap: anywhere;
   word-break: normal;
   hyphens: none;
   opacity: 1 !important;
@@ -104,7 +106,7 @@
   line-height: 1.48 !important;
   letter-spacing: 0 !important;
   word-spacing: normal !important;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   opacity: 1 !important;
 }
 .sig-page-footer[data-sig-footer-design="premium-v3"] [data-sig-footer-secondary="true"] a {
@@ -225,8 +227,32 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-@container sigapro-footer (max-width: 430px) {
+/* At higher browser zoom the effective container shrinks. Let the complete
+ * phrase reflow together before the fixed two-part split becomes too narrow. */
+@container sigapro-footer (max-width: 880px) {
   .sig-page-footer[data-sig-footer-design="premium-v3"] [data-sig-footer-title-line="true"] {
     display: inline;
   }
 }
+@container sigapro-footer (max-width: 430px) {
+  .sig-page-footer[data-sig-footer-design="premium-v3"] [data-sig-footer-column] {
+    gap: 9px;
+  }
+  .sig-page-footer[data-sig-footer-design="premium-v3"] [data-sig-footer-logo-cell="true"] {
+    max-width: 100%;
+    height: auto;
+  }
+  .sig-page-footer[data-sig-footer-design="premium-v3"] [data-sig-footer-logo-cell="true"] .sig-institution-logo-surface[data-logo-variant="footer"] {
+    width: min(96px, 100%) !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    aspect-ratio: 1;
+    flex: 0 1 96px !important;
+  }
+}
+.sig-page-footer[data-sig-footer-design="premium-v3"] [data-sig-footer-bottom="true"] p {
+  overflow-wrap: anywhere;
+}
+
