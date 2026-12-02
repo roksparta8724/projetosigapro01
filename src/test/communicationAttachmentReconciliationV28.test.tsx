@@ -6,7 +6,7 @@ import {MunicipalCommunicationAttachments} from "@/pages/saas/MunicipalCommunica
 const {list}=vi.hoisted(()=>({list:vi.fn()}));
 vi.mock("@/integrations/backend/platform",()=>({municipalCommunicationAttachments:list,transferMunicipalCommunicationPdf:vi.fn()}));
 const source=readFileSync("src/pages/saas/MunicipalTiAdministration.tsx","utf8");
-const detail=source.slice(source.indexOf('{doc&&access&&!creating&&'),source.indexOf('{routeDocument&&!doc&&!creating&&'));
+const detail=source.slice(source.indexOf('{doc&&access&&(!creating||inlineCreating)&&'),source.indexOf('{displayId&&!doc&&'));
 const keyFor=(component:string)=>{const marker='<'+component+' key={"';const start=detail.indexOf(marker);if(start<0)throw Error("Missing distinct key for "+component);const value=detail.slice(start+marker.length).split('"')[0];return value;};
 const paperKey=keyFor("MunicipalCommunicationPaper"),attachmentsKey=keyFor("MunicipalCommunicationAttachments"),threadKey=keyFor("MunicipalCommunicationThread");
 function Fixture({id,draft}:{id:string;draft:boolean}){const [ready,setReady]=useState(false);return <div key={"expediente:m:"+id}><div key={paperKey+id}>Folha oficial</div>{draft&&<div key={"signature:"+id}>Assinar</div>}<MunicipalCommunicationAttachments key={attachmentsKey+id} municipalityId="m" documentId={id} onReady={setReady}/><div key={threadKey+id}>Conversa</div><span>{ready?"Anexos conferidos":"Aguardando anexos"}</span></div>;}

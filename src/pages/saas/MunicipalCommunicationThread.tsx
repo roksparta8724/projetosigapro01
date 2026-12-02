@@ -11,9 +11,10 @@ import {communicationTimeline,type CommunicationEvent} from "@/lib/communication
 export type CommunicationPerson={id?:string;name?:string;code?:string;title?:string;organogram?:string;municipality?:string};
 export type ProjectLink={id:string;protocol:string;title:string};
 type Thread={document:{id:string;number:number;subject:string;body:string;author_name:string;author_context?:CommunicationPerson;recipient_context?:CommunicationPerson;external_recipient?:string;signed_snapshot?:{signerContext?:CommunicationPerson};kind:string;signed_at?:string;signature_sha256?:string;created_at:string};process:ProjectLink|null;messages:{id:string;author_id:string;author_context:CommunicationPerson;body:string;created_at:string}[];canReply:boolean};
-type ThreadProps={municipalityId:string;documentId:string;actor:string;external?:boolean;subject?:string;kind?:string;number?:number;statusLabel?:string;author?:CommunicationPerson;recipient?:CommunicationPerson;events?:CommunicationEvent[];replyAuthor?:CommunicationPerson|null;onNewDispatch?:()=>void;actionsDisabled?:boolean;children?:ReactNode};
+type Related={id:string;number:number;kind:string;subject:string;status:string;author_name:string;created_at:string};
+type ThreadProps={municipalityId:string;documentId:string;actor:string;external?:boolean;subject?:string;kind?:string;number?:number;statusLabel?:string;author?:CommunicationPerson;recipient?:CommunicationPerson;events?:CommunicationEvent[];replyAuthor?:CommunicationPerson|null;onNewDispatch?:()=>void;actionsDisabled?:boolean;related?:Related[];onOpenRelated?:(id:string)=>void;continuation?:ReactNode;children?:ReactNode};
 export function MunicipalCommunicationThread(props:ThreadProps){return <ThreadScope key={props.municipalityId+":"+props.documentId+":"+props.actor+":"+Boolean(props.external)} {...props}/>;}
-function ThreadScope({municipalityId,documentId,actor,external=false,subject,kind,number,statusLabel,author,recipient,events,replyAuthor,onNewDispatch,actionsDisabled=false,children}:ThreadProps){
+function ThreadScope({municipalityId,documentId,actor,external=false,subject,kind,number,statusLabel,author,recipient,events,replyAuthor,onNewDispatch,actionsDisabled=false,related,onOpenRelated,continuation,children}:ThreadProps){
  const [data,setData]=useState<Thread|null>(null),[draft,setDraft]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false),[offset,setOffset]=useState(0);
  const [expanded,setExpanded]=useState(false),[replyOpen,setReplyOpen]=useState(false);const replyInput=useRef<HTMLTextAreaElement>(null),replyLock=useRef(false);const version=useRef(0),pending=useRef(false);const [loading,setLoading]=useState(true);
  const load=useCallback(async()=>{const request=++version.current;pending.current=true;try{const d=await municipalCommunicationThread<Thread>(municipalityId,"detail",{id:documentId,offset});if(request===version.current){setData(d);setError("");}}catch(e){if(request===version.current){setData(null);setError(e instanceof Error?e.message:"Conversa indisponível.");}}finally{if(request===version.current){pending.current=false;setLoading(false);}}},[municipalityId,documentId,offset,statusLabel]);
@@ -50,16 +51,19 @@ function ThreadScope({municipalityId,documentId,actor,external=false,subject,kin
  {!timeline.length&&<p className="mc-subtle">Nenhuma movimentação ou resposta registrada.</p>}</div>
  {(offset>0||data.messages.length===50)&&<div className="mc-actions">{offset>0&&<Button type="button" variant="outline" size="sm" onClick={()=>setOffset(v=>Math.max(0,v-50))}>Mais recentes</Button>}{data.messages.length===50&&<Button type="button" variant="outline" size="sm" onClick={()=>{setExpanded(true);setOffset(v=>v+50);}}>Anteriores</Button>}</div>}
  <div className="mc-conversation-actionbar" aria-label="Ações da conversa">
- {canReply&&<Button type="button" size="sm" aria-expanded={replyOpen} disabled={busy||actionsDisabled} onClick={()=>setReplyOpen(v=>!v)}><Reply size={17}/> Responder</Button>}
- {onNewDispatch&&<Button type="button" variant="outline" size="sm" disabled={busy||actionsDisabled||Boolean(draft.trim())} onClick={onNewDispatch}><FilePlus2 size={17}/> Novo despacho</Button>}
+ {canReply&&(!onNewDispatch||external)&&<Button type="button" size="sm" aria-expanded={replyOpen} disabled={busy||actionsDisabled} onClick={()=>setReplyOpen(v=>!v)}><Reply size={17}/> Responder</Button>}
+ {onNewDispatch&&!continuation&&<Button type="button" size="sm" disabled={busy||actionsDisabled||Boolean(draft.trim())} onClick={onNewDispatch}><FilePlus2 size={17}/> Nova manifestação</Button>}
  {!canReply&&!onNewDispatch&&<span className="mc-subtle">Conversa somente para consulta.</span>}
  {onNewDispatch&&draft.trim()&&<span className="mc-subtle">Conclua ou descarte a resposta antes de criar um despacho.</span>}
  </div>
- {canReply&&replyOpen&&<form className="mc-conversation-reply mc-reply-entry" onSubmit={e=>{e.preventDefault();void send();}}>
+ {canReply&&replyOpen&&(!onNewDispatch||external)&&<form className="mc-conversation-reply mc-reply-entry" onSubmit={e=>{e.preventDefault();void send();}}>
  <div className="mc-heading"><div><p className="mc-kicker">Nova resposta</p><CommunicationPersonIdentity person={currentPerson} fallback="Você"/></div><Button type="button" variant="ghost" size="sm" disabled={busy} onClick={()=>setReplyOpen(false)} aria-label="Recolher resposta"><X size={16}/></Button></div>
  {otherPerson&&<div className="mc-reply-destination"><ArrowRight size={15}/> <span>Para:</span> <CommunicationPersonIdentity person={otherPerson} fallback="Participante do expediente"/></div>}
  <label className="mc-label">Mensagem<textarea ref={replyInput} className="ti-input" rows={4} maxLength={5000} value={draft} disabled={busy||actionsDisabled} onChange={e=>setDraft(e.target.value)} placeholder="Redija sua resposta neste expediente…"/></label>
  <div className="mc-reply-footer"><span className="mc-subtle">{draft.length}/5000 caracteres</span><div className="mc-actions"><Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>{setDraft("");setReplyOpen(false);}}>Descartar</Button><Button disabled={busy||actionsDisabled||!draft.trim()} type="submit" size="sm"><Send size={15}/> {busy?"Enviando…":"Enviar mensagem"}</Button></div></div>
  </form>}</>}
- </div></section>;
+ </div>
+ {related&&related.length>0&&<section className="mc-related-manifestations ti-no-print" aria-label="Manifestações vinculadas"><h3>Manifestações desta conversa</h3>{related.map(item=><div className="mc-related-entry" key={"related:"+item.id}><FileText size={18}/><div><strong>{({memorando:"Memorando",oficio:"Ofício",despacho:"Despacho"} as Record<string,string>)[item.kind]||"Documento"} nº {String(item.number).padStart(6,"0")} · {item.subject}</strong><small>{item.author_name} · {new Date(item.created_at).toLocaleString("pt-BR")} · {({draft:"Rascunho",sent:"Encaminhado",received:"Recebido",issued:"Emitido",delivered:"Expedido"} as Record<string,string>)[item.status]||item.status}</small></div><Button type="button" size="sm" variant="outline" disabled={actionsDisabled||busy} onClick={()=>onOpenRelated?.(item.id)}>Abrir manifestação</Button></div>)}</section>}
+ {continuation&&<section className="mc-continuation ti-no-print" aria-label="Nova manifestação no expediente">{continuation}</section>}
+ </section>;
 }

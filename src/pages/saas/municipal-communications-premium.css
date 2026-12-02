@@ -119,3 +119,13 @@ html body #root .mc-conversation-actionbar button[data-button-variant="outline"]
 html body #root .mc-reply-entry textarea{background:var(--conversation-bg)!important;color:var(--conversation-ink)!important;-webkit-text-fill-color:var(--conversation-ink)!important;border-color:var(--conversation-border)!important}
 html body #root .mc-conversation :is(.mc-conversation-actionbar,.mc-reply-footer) button[data-button-variant="outline"] svg{color:var(--conversation-ink)!important;stroke:currentColor!important}
 @media(max-width:600px){.mc-activity-event small{flex-basis:100%;padding-left:14px}.mc-reply-footer{align-items:stretch}.mc-reply-entry{padding:10px}.mc-conversation-actionbar button{max-width:100%}}
+
+/* V31: continuation in the same institutional workspace. */
+.mc-continuation,.mc-related-manifestations{display:grid;gap:12px;padding:clamp(12px,2vw,22px);border-top:1px solid var(--conversation-border);min-width:0;color:var(--conversation-ink)}
+.mc-inline-manifestation-title{display:flex;align-items:flex-start;gap:10px;padding:14px;border-radius:9px;background:var(--conversation-raised);border:1px solid var(--conversation-border);color:var(--conversation-ink)}
+.mc-inline-manifestation-title svg,.mc-related-entry>svg{flex-shrink:0}.mc-inline-manifestation-title h3,.mc-related-manifestations h3{font-size:14px;font-weight:700}
+.mc-inline-manifestation{min-width:0;gap:12px}.mc-inline-manifestation .mc-card{box-shadow:none}.mc-related-entry{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--conversation-border)}
+.mc-related-entry strong,.mc-related-entry small{display:block;overflow-wrap:anywhere}.mc-related-entry small{font-size:11px;color:var(--conversation-muted)}.mc-related-entry button{white-space:normal;height:auto;min-height:34px}
+html body #root .mc-related-entry button[data-button-variant="outline"]{background:var(--conversation-raised)!important;color:var(--conversation-ink)!important;-webkit-text-fill-color:var(--conversation-ink)!important;border-color:var(--conversation-border)!important}
+.mc-conversation-document>.mc-actions[hidden]{display:none!important}
+@media(max-width:600px){.mc-related-entry{grid-template-columns:auto minmax(0,1fr)}.mc-related-entry button{grid-column:2;justify-self:start}}
