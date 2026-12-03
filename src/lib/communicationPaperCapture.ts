@@ -16,12 +16,19 @@ export function paperPageBreaks(height:number,pageHeight:number,protectedRanges:
 }
 const frame=()=>new Promise<void>(resolve=>{let finished=false;const complete=()=>{if(finished)return;finished=true;clearTimeout(timer);resolve();};const timer=setTimeout(complete,100);requestAnimationFrame(complete);});
 function bounded<T>(work:Promise<T>,message:string,ms=20000):Promise<T>{return new Promise<T>((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(message)),ms);work.then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});});}
+// Prefer the already decoded institutional image; avoid an unnecessary network request.
 async function imageData(img:HTMLImageElement){
  if(!img.complete)await bounded(img.decode(),"Tempo limite para carregar o brasão institucional.");
  if(!img.naturalWidth)throw Error("Brasão institucional indisponível para exportação.");
- const response=await fetch(img.currentSrc||img.src,{credentials:"same-origin",signal:AbortSignal.timeout(20000)});
+ const canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+ try{const ctx=canvas.getContext("2d");if(ctx){ctx.drawImage(img,0,0);return canvas.toDataURL("image/png");}}catch{/* A cross-origin image requires an authorized CORS read. */}finally{canvas.width=0;canvas.height=0;}
+ const source=new URL(img.currentSrc||img.src,window.location.href);
+ if(source.pathname==="/api/municipality-logo-open")source.host=window.location.host,source.protocol=window.location.protocol;
+ let response:Response;
+ try{response=await fetch(source.href,{credentials:"same-origin",signal:AbortSignal.timeout(20000)});}catch{throw Error("Não foi possível incorporar o brasão institucional. A imagem não está disponível para exportação nesta conexão.");}
  if(!response.ok)throw Error("Não foi possível carregar o brasão institucional para o PDF.");
  const blob=await response.blob();
+ if(!blob.size||!blob.type.startsWith("image/"))throw Error("O brasão retornou um arquivo inválido.");
  return new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(Error("Não foi possível incorporar o brasão institucional."));reader.readAsDataURL(blob);});
 }
 export async function captureCommunicationPaper(documentId:string){
