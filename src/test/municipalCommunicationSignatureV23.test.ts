@@ -24,3 +24,5 @@ describe("Confirmação real da assinatura em todos os expedientes",()=>{
 });
 
 it("consulta diretorio municipal completo com paginacao sem liberar signatarios indevidos",()=>{const sql=readFileSync("neon/migrations/20261203_zzzz_municipal_signer_directory_v47.sql","utf8");const ui=readFileSync("src/pages/saas/MunicipalSignatureRequest.tsx","utf8");expect(sql).toContain("u.municipality_id=m");expect(sql).toContain("LIMIT 31 OFFSET off");expect(sql).toContain("g.can_edit");expect(ui).toContain("municipalSignerDirectory");expect(ui).toContain("person.canRequestSignature!==true");expect(ui).toContain("Nenhum servidor encontrado");expect(ui).toContain("rows.slice(0,30)");});
+
+it("reutiliza transporte municipal estável para pesquisar signatários",()=>{const api=readFileSync("src/integrations/backend/platformImpl.ts","utf8");const sql=readFileSync("neon/migrations/20261203_zzzzz_signature_directory_transport_v48.sql","utf8");expect(api).toContain('municipalTiWorkspace<T>(municipalityId,"recipients",{folder:"comunicacoes",directory:"signature",search,offset})');expect(sql).toContain("municipal_signer_directory_v47(m,payload");});
