@@ -5193,7 +5193,7 @@ export async function setRemoteMunicipalStaffIdentityPrimary(municipalityId:stri
  return parseMunicipalIdentityBadges(data,municipalityId,[profileId]);
 }
 
-export async function municipalTiWorkspace<T=unknown>(municipalityId:string,action:string,payload:Record<string,unknown>={}):Promise<T>{if(!db||!isNeonBackend)throw Error("Gestão TI exige o Neon.");const {data,error}=await callMunicipalRpc("municipal_ti_workspace_v1",action,()=>db.rpc("municipal_ti_workspace_v1",{m:municipalityId,a:action,payload}));if(error)throw Error(municipalRpcMessage(error,"Operação não autorizada."));if(!data||typeof data!=="object")throw Error("Operação não confirmada.");return data as T;}
+export async function municipalTiWorkspace<T=unknown>(municipalityId:string,action:string,payload:Record<string,unknown>={}):Promise<T>{if(!db||!isNeonBackend)throw Error("Gestão TI exige o Neon.");const {data,error}=await callMunicipalRpc("municipal_ti_workspace_v1",action,()=>db.rpc("municipal_ti_workspace_v1",{m:municipalityId,a:action,payload}));if(error)throw Object.assign(Error(municipalRpcMessage(error,"Operação não autorizada.")),{code:error.code});if(!data||typeof data!=="object")throw Error("Operação não confirmada.");return data as T;}
 
 export async function signMunicipalCommunication(municipalityId:string,documentId:string,password:string){
  const sessionResult=await db?.auth?.getSession?.();const session=sessionResult?.data?.session;
