@@ -649,10 +649,10 @@ export function CriarContaPage() {
                       id="signup-cpf"
                       required
                       value={form.cpfCnpj}
-                      inputMode="numeric"
+                      inputMode={isCompanySignup?"text":"numeric"}
                       autoComplete="off"
-                      maxLength={14}
-                      placeholder="000.000.000-00"
+                      maxLength={isCompanySignup?18:14}
+                      placeholder={isCompanySignup?"00.000.000/0000-00":"000.000.000-00"}
                       onChange={(event) => setField("cpfCnpj", isCompanySignup?formatCnpj(event.target.value):formatCpf(event.target.value))}
                     />
                     <p className="text-xs leading-5 text-slate-500">Um CPF ou CNPJ por município. O cadastro em outra Prefeitura é independente.</p>
