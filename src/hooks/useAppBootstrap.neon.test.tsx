@@ -199,6 +199,19 @@ describe("AppBootstrapProvider Neon-first login", () => {
     expect(screen.getByTestId("profile-id")).toHaveTextContent(neonMock.profileId);
     expect(neonMock.client.rpc).toHaveBeenCalledWith("get_current_profile_context");
   });
+  it("rejects the previous authenticated subject rather than granting its municipal permissions", async () => {
+    neonMock.client.rpc.mockImplementation(async (name:string)=>{
+      if(name==="get_current_profile_context")return {data:{profile_id:neonMock.profileId,auth_subject:"another-subject",role:"prefeitura_admin",municipality_id:neonMock.municipalityId,account_status:"active"},error:null};
+      if(name==="mark_current_profile_access")return {data:true,error:null};
+      throw new Error(`Unexpected RPC: ${name}`);
+    });
+    render(<AppBootstrapProvider><Probe /></AppBootstrapProvider>);
+    fireEvent.click(screen.getByRole("button",{name:"Sign in Neon"}));
+    expect(await screen.findByText("failed",{},{timeout:3000})).toBeInTheDocument();
+    expect(screen.getByTestId("profile-id")).toHaveTextContent("none");
+    expect(screen.getByTestId("role")).toHaveTextContent("none");
+    expect(neonMock.client.rpc).not.toHaveBeenCalledWith("mark_current_profile_access");
+  });
   it("retries get_current_profile_context when Neon auth propagation is transient", async () => {
     let profileRpcAttempt = 0;
     neonMock.client.rpc.mockImplementation(async (name: string) => {
