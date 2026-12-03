@@ -28,3 +28,9 @@ describe("Confirmações de operações institucionais",()=>{
   expect(css).toContain('@media print{.ti-operation-feedback{display:none!important}}');
  });
 });
+
+import {isValidCpf,isValidCnpj,formatCnpj} from "@/lib/cpf";
+describe("Canal direto da Fiscalização V46",()=>{
+ it("valida CPF e CNPJ",()=>{expect(isValidCpf("529.982.247-25")).toBe(true);expect(isValidCpf("00000000000")).toBe(false);expect(isValidCnpj("11.222.333/0001-81")).toBe(true);expect(isValidCnpj("11.222.333/0001-82")).toBe(false);expect(formatCnpj("11222333000181")).toBe("11.222.333/0001-81");});
+ it("protege o destino fixo, a identidade e o isolamento municipal",()=>{const sql=readFileSync("neon/migrations/20261203_zz_citizen_fiscal_channel_v46.sql","utf8");expect(sql).toContain("upper(code)='FISC'");expect(sql).toContain("c.author_id=p.id");expect(sql).toContain("c.unit_id=p.department_id");expect(sql).toContain("p.municipality_id IS DISTINCT FROM m");expect(sql).toContain("UNIQUE(municipality_id,author_id,request_key)");expect(sql).toContain("ENABLE ROW LEVEL SECURITY");const guard=readFileSync("neon/migrations/20261203_zzz_municipal_identity_v46.sql","utf8");expect(guard).toContain("p.municipality_id=NEW.municipality_id");expect(guard).toContain("pg_advisory_xact_lock");});
+});
