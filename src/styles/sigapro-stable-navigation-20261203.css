@@ -1,0 +1,21 @@
+/* Shared navigation contract: steady geometry, static placeholders, no route fade.
+   Keep the browser document scrollable and preserve genuine focus/document pages. */
+html:has(#root .sig-app-frame){scrollbar-gutter:stable;scroll-behavior:auto!important}
+#root .sig-app-frame :is(.sig-content-frame,.sig-main-shell,.sig-page-shell,.sig-page-header,.sig-sidebar-shell,.sig-sidebar-panel,.sig-sidebar-scroll,.sig-sidebar-nav,.sig-sidebar-group,.sig-sidebar-item-shell,.sig-sidebar-submenu,.sig-section-nav,.sig-stats-row,.sigapro-workspace-pending,[data-content-flow="page"],[data-sigapro-route-reserve]){
+ animation:none!important;transition:none!important;scroll-behavior:auto!important;
+}
+#root .sig-app-frame[data-focus-mode="false"] .sig-main-shell{
+ min-block-size:calc(100dvh - var(--sig-topbar-height,60px) - 32px);
+ overflow-anchor:none;
+}
+#root .sig-app-frame [data-sigapro-route-reserve]{min-block-size:260px;min-width:0;}
+#root .sig-app-frame .sig-sidebar-scroll{overflow-anchor:none;scrollbar-gutter:stable;}
+#root .sig-app-frame :is(.sig-sidebar-item,.sig-sidebar-subitem,.sig-sidebar-icon,.sig-sidebar-label,.sig-nav-item-label,.sig-section-nav button,.sig-section-nav a){
+ animation:none!important;transition-property:color,background-color,border-color!important;transition-duration:0ms!important;
+}
+html body #root .sig-app-frame .sig-sidebar-panel .sig-sidebar-subitem>span:not([aria-hidden]){font-weight:600!important;}
+#root .sig-app-frame :is(.sig-static-skeleton,.animate-pulse,.sigapro-pending-line>span,[data-content-flow="page"] [class*="animate-in"],[data-content-flow="page"] [class*="fade-in"]){animation:none!important;}
+#root .sig-app-frame :is(.ms-card,.ms-hero,.mc-card,.ti-panel,.ti-hero,.municipal-stable-workspace,.municipal-list-body){animation:none!important;transition:none!important;}
+#root .sig-app-frame .sigapro-pending-line>span{width:36%;transform:none;}
+/* Never mask permission errors, real progress spinners, dialog semantics or focus rings. */
+@media(max-width:1023px){#root .sig-app-frame[data-focus-mode="false"] .sig-main-shell{min-block-size:calc(100dvh - var(--sig-topbar-height-mobile,60px) - 24px);}}
