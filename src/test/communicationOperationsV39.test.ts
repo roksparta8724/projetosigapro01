@@ -1,8 +1,8 @@
 // @vitest-environment node
-import {describe,it,expect} from "vitest";
+import {describe,it,expect,vi} from "vitest";
 import {readFileSync} from "node:fs";
 import {createHash,webcrypto} from "node:crypto";
-import {PDFDocument} from "pdf-lib";
+import {PDFDocument,PDFPage} from "pdf-lib";
 import {createCommunicationHistoryPdf,type HistorySection} from "@/lib/communicationHistoryPdf";
 import {communicationRoute,readCommunicationRoute} from "@/lib/communicationRouteContinuity";
 const sql=readFileSync("neon/migrations/20261202_zzzzzz_communication_operations_v39.sql","utf8");
@@ -59,4 +59,29 @@ it("resolve somente o brasão persistido da própria prefeitura pela origem loca
  expect(thread).toContain("await loadCommunicationPaperLogo(municipalityId)");
  expect(thread).toContain("exportLogoData,kind:doc.kind");
  expect(paper).toContain("exportLogoData||headerBranding.logoUrl");
+});
+
+it("identifica lateralmente somente folhas sem assinatura principal e referencia o historico sem assina-lo",async()=>{
+ const png=new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK9sAAAAASUVORK5CYII=","base64"));
+ const signature={name:"Ana da Silva",signedAt:"2026-12-03T17:00:00Z",hash:"a".repeat(64)};
+ const section:HistorySection={title:"Memorando",metadata:"Origem",body:"Texto",history:["Recebimento"],attachments:[],paperPages:[png,png],signaturePageIndexes:[1],signature};
+ const draw=vi.spyOn(PDFPage.prototype,"drawText");
+ try{
+  const output=await PDFDocument.load(await createCommunicationHistoryPdf([section],{requireInstitutionalPaper:true}));
+  expect(output.getPageCount()).toBe(3);
+  const marked=draw.mock.calls.filter(([value])=>value.startsWith("Assinado eletronicamente no SIGAPRO"));
+  expect(marked).toHaveLength(1);
+  expect(marked[0][0]).toContain("Ana da Silva");
+  expect(marked[0][1]?.rotate).toMatchObject({angle:90});
+  expect(draw.mock.calls.filter(([value])=>value.startsWith("Referência à assinatura da peça"))).toHaveLength(1);
+  expect(draw.mock.calls.filter(([value])=>value==="SHA-256: "+signature.hash)).toHaveLength(2);
+ }finally{draw.mockRestore();}
+});
+it("não atribui assinatura lateral a documento sem evidência válida",async()=>{
+ const png=new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK9sAAAAASUVORK5CYII=","base64"));
+ const draw=vi.spyOn(PDFPage.prototype,"drawText");
+ try{
+  await createCommunicationHistoryPdf([{title:"Documento",metadata:"Origem",body:"Texto",history:[],attachments:[],paperPages:[png],signature:{name:"Ana",signedAt:"2026-12-03T17:00:00Z",hash:"invalido"}}],{requireInstitutionalPaper:true});
+  expect(draw.mock.calls.some(([value])=>value.includes("Assinado eletronicamente"))).toBe(false);
+ }finally{draw.mockRestore();}
 });
