@@ -215,6 +215,7 @@ const navItems = [
         { to: "/externo/historico", label: "Histórico", icon: History },
         { to: "/externo/mensagens", label: "Mensagens", icon: Mail },
         { to: "/externo/comunicacoes", label: "Comunicações da Prefeitura", icon: FileText },
+        { to: "/externo/fiscalizacao", label: "Fale com a Fiscalização", icon: Mail },
         { to: "/externo", label: "Resumo da conta", icon: LayoutDashboard },
       ],
     },
