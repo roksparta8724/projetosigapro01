@@ -769,7 +769,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
   const visibleNavItemsResolved = visibleNavItems.flatMap<AppSidebarItem>((item) => {
     if(activeTiDepartment&&item.to==="/dashboard")return [];
-    if(item.to==="/prefeitura/servicos"&&serviceDepartment)return [{...item,to:serviceDepartment==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario",label:serviceDepartment==="fiscal"?"Fiscalização":"Cadastro Imobiliário / IPTU"}];
+    if(item.to==="/prefeitura/servicos"&&serviceDepartment)return serviceDepartment==="fiscal"?[{...item,to:"/prefeitura/fiscalizacao",label:"Fiscalização",children:[{to:"/prefeitura/fiscalizacao/atendimentos",label:"Manifestações do cidadão",icon:Mail},{to:"/prefeitura/fiscalizacao",label:"Vistorias e solicitações",icon:ListChecks}]}]:[{...item,to:"/prefeitura/cadastro-imobiliario",label:"Cadastro Imobiliário / IPTU"}];
     if(item.to==="/prefeitura/servicos"&&session.role==="prefeitura_admin")return [item,{...item,to:"/prefeitura/fiscalizacao",label:"Fiscalização"},{...item,to:"/prefeitura/cadastro-imobiliario",label:"Cadastro Imobiliário / IPTU"}];
     if(session.role==="prefeitura_admin"&&item.to==="/prefeitura/organograma")return [];
     if(activeTiDepartment&&item.to==="/configuracoes"&&tiSettings.length)return [{...item,label:"Cadastro e Gestão",children:tiSettings.map(s=>({to:"/configuracoes?secao="+s.section,label:s.label,icon:s.section==="ti-armazenamento"?Layers:s.section==="ti-diagnostico"?Network:s.section==="ti-contatos"?Mail:s.section==="ti-incidentes"?ListChecks:s.section==="ti-operacao"?History:MonitorCog}))}];
