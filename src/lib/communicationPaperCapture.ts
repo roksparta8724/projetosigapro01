@@ -14,11 +14,12 @@ export function paperPageBreaks(height:number,pageHeight:number,protectedRanges:
  }
  return result;
 }
-const frame=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+const frame=()=>new Promise<void>(resolve=>{let finished=false;const complete=()=>{if(finished)return;finished=true;clearTimeout(timer);resolve();};const timer=setTimeout(complete,100);requestAnimationFrame(complete);});
+function bounded<T>(work:Promise<T>,message:string,ms=20000):Promise<T>{return new Promise<T>((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(message)),ms);work.then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});});}
 async function imageData(img:HTMLImageElement){
- if(!img.complete)await img.decode();
+ if(!img.complete)await bounded(img.decode(),"Tempo limite para carregar o brasão institucional.");
  if(!img.naturalWidth)throw Error("Brasão institucional indisponível para exportação.");
- const response=await fetch(img.currentSrc||img.src,{credentials:"same-origin"});
+ const response=await fetch(img.currentSrc||img.src,{credentials:"same-origin",signal:AbortSignal.timeout(20000)});
  if(!response.ok)throw Error("Não foi possível carregar o brasão institucional para o PDF.");
  const blob=await response.blob();
  return new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(Error("Não foi possível incorporar o brasão institucional."));reader.readAsDataURL(blob);});
@@ -28,7 +29,7 @@ export async function captureCommunicationPaper(documentId:string){
  for(let i=0;i<120;i++){stage=document.querySelector<HTMLElement>('[data-pdf-sheet="'+CSS.escape(documentId)+'"]');if(stage?.querySelector(".mc-paper"))break;await frame();}
  const paper=stage?.querySelector<HTMLElement>(".mc-paper");
  if(!paper)throw Error("Folha institucional não disponível para exportação.");
- await document.fonts?.ready;await frame();await frame();
+ if(document.fonts)await bounded(document.fonts.ready,"As fontes do documento não ficaram disponíveis.");await frame();await frame();
  const images=Array.from(paper.querySelectorAll("img"));const sources=await Promise.all(images.map(imageData));
  const bounds=paper.getBoundingClientRect(),height=Math.ceil(bounds.height),width=Math.ceil(bounds.width);
  if(!width||!height||height>15000)throw Error("A folha ultrapassa o limite de renderização segura.");
