@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS private.citizen_fiscal_events_v46(
 CREATE INDEX IF NOT EXISTS citizen_fiscal_events_case_v46 ON private.citizen_fiscal_events_v46(case_id,created_at,id);
 ALTER TABLE private.citizen_fiscal_cases_v46 ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.citizen_fiscal_events_v46 ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON private.citizen_fiscal_cases_v46,private.citizen_fiscal_events_v46 FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON private.citizen_fiscal_cases_v46,private.citizen_fiscal_events_v46 FROM PUBLIC,authenticated;
 
 CREATE OR REPLACE FUNCTION public.citizen_fiscal_channel_v46(m uuid,a text,payload jsonb DEFAULT '{}'::jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,private SET row_security=off AS $fn$
@@ -63,7 +63,7 @@ BEGIN
  IF d.id IS NULL THEN RAISE EXCEPTION 'Atendimento fora do escopo.' USING ERRCODE='42501';END IF;
  IF a='detail' THEN
  SELECT coalesce(jsonb_agg(jsonb_build_object('id',e.id,'action',e.action,'body',e.body,'created_at',e.created_at,'actor',CASE WHEN e.actor_id=d.author_id THEN 'Solicitante' ELSE 'Fiscalização' END) ORDER BY e.created_at,e.id),'[]'::jsonb) INTO rows FROM private.citizen_fiscal_events_v46 e WHERE e.case_id=d.id;
- RETURN jsonb_build_object('case',jsonb_build_object('id',d.id,'number',d.number,'subject',d.subject,'address',d.address,'body',d.body,'status',d.status,'created_at',d.created_at,'unit','Fiscalização'),'events',rows);END IF;
+ RETURN jsonb_build_object('case',jsonb_build_object('id',d.id,'number',d.number,'subject',d.subject,'address',d.address,'body',d.body,'status',d.status,'created_at',d.created_at,'unit','Fiscalização','author_name',(SELECT full_name FROM public.profiles WHERE id=d.author_id AND municipality_id=m)),'events',rows);END IF;
  IF d.status='concluida' THEN RAISE EXCEPTION 'Atendimento concluído.';END IF;
  msg:=btrim(coalesce(payload->>'body',''));
  IF a='complement' AND external AND length(msg) BETWEEN 3 AND 10000 THEN next_status:='complemento';
@@ -75,7 +75,7 @@ BEGIN
  UPDATE private.citizen_fiscal_cases_v46 SET status=CASE WHEN next_status='complemento' THEN status ELSE next_status END,updated_at=clock_timestamp() WHERE id=d.id;
  RETURN jsonb_build_object('ok',true);
 END $fn$;
-REVOKE ALL ON FUNCTION public.citizen_fiscal_channel_v46(uuid,text,jsonb) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.citizen_fiscal_channel_v46(uuid,text,jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.citizen_fiscal_channel_v46(uuid,text,jsonb) TO authenticated;
 
 -- Per-municipality document guard. Existing historical duplicates are not rewritten.
@@ -93,7 +93,7 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.profiles p WHERE p.municipality_id=NEW.municipality_id AND p.id IS DISTINCT FROM NEW.id AND p.deleted_at IS NULL AND regexp_replace(coalesce(nullif(p.cpf_cnpj,''),p.cpf,''),'[^0-9]','','g')=doc) THEN RAISE EXCEPTION 'CPF ou CNPJ já cadastrado nesta Prefeitura. Utilize a conta existente.' USING ERRCODE='23505';END IF;
  RETURN NEW;
 END $fn$;
-REVOKE ALL ON FUNCTION private.guard_municipal_document_v46() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION private.guard_municipal_document_v46() FROM PUBLIC,authenticated;
 DO $trigger$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.profiles'::regclass AND tgname='guard_municipal_document_v46') THEN CREATE TRIGGER guard_municipal_document_v46 BEFORE INSERT OR UPDATE OF municipality_id,cpf_cnpj,cpf,deleted_at ON public.profiles FOR EACH ROW EXECUTE FUNCTION private.guard_municipal_document_v46(); END IF; END $trigger$;
 CREATE UNIQUE INDEX IF NOT EXISTS profiles_external_document_municipality_v46 ON public.profiles(municipality_id,(regexp_replace(coalesce(nullif(cpf_cnpj,''),cpf,''),'[^0-9]','','g'))) WHERE municipality_id IS NOT NULL AND deleted_at IS NULL AND role IN ('profissional_externo','property_owner','proprietario_consulta') AND length(regexp_replace(coalesce(nullif(cpf_cnpj,''),cpf,''),'[^0-9]','','g')) IN (11,14);
 COMMIT;
