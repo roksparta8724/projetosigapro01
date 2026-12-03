@@ -221,3 +221,20 @@ html body .mc-pdf-stage .mc-paper-footer{margin-top:24px!important}
 @media print{.mc-pdf-stage{display:none!important}}
 
 .mc-download-status{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0;font-size:12px;line-height:1.5;min-width:0;color:var(--conversation-muted);overflow-wrap:anywhere}.mc-download-status a{color:inherit;text-decoration:underline;text-underline-offset:3px;font-weight:650}.mc-download-spinner{width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:mc-download-spin .8s linear infinite;flex-shrink:0}@keyframes mc-download-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.mc-download-spinner{animation:none}}
+
+/* Expediente único: caixa compacta, manifestações sob demanda. */
+.mc-expedient-group{min-width:0;border:1px solid var(--conversation-border);border-radius:12px;background:var(--conversation-raised);overflow:hidden}
+.mc-expedient-group[data-unread=true]{border-inline-start:3px solid #2988af}
+.mc-expedient-group[data-selected=true]{outline:2px solid #2988af;outline-offset:-2px}
+html body #root .sig-main-shell .mc-expedient-group .mc-expedient-summary{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;min-width:0}
+.mc-expedient-summary .mc-list-selection{min-width:0;flex:1}
+.mc-expedient-summary strong,.mc-expedient-summary small,.mc-expedient-child strong,.mc-expedient-child small{overflow-wrap:anywhere;min-width:0}
+.mc-piece-count,.mc-unread-indicator{display:inline-flex;align-items:center;gap:5px;max-width:100%;font-size:11px;line-height:1.4;white-space:normal}
+html body #root .sig-main-shell .mc-piece-count{color:var(--conversation-muted)!important}
+html body #root .sig-main-shell .mc-unread-indicator{font-weight:700;color:var(--conversation-ink)!important}
+.mc-unread-indicator i{width:8px;height:8px;background:#2988af;border-radius:50%;flex-shrink:0}
+.mc-expedient-row-actions{flex-shrink:0;justify-content:flex-end}
+.mc-expedient-pieces{display:grid;gap:0;margin:0 12px 12px;border-top:1px solid var(--conversation-border)}
+.mc-expedient-child{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 8px;border-bottom:1px solid var(--conversation-border);min-width:0}
+.mc-expedient-child:last-child{border-bottom:0}.mc-expedient-child small{display:block;font-size:11px;line-height:1.5;color:var(--conversation-muted)}
+@media(max-width:700px){.mc-expedient-summary,.mc-expedient-child{flex-wrap:wrap}.mc-expedient-row-actions{width:100%;justify-content:flex-end}.mc-expedient-child>.mc-list-selection{flex:1 1 200px}.mc-expedient-row-actions button{white-space:normal;height:auto;min-height:34px}}
