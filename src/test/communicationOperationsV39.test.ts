@@ -61,20 +61,21 @@ it("resolve somente o brasão persistido da própria prefeitura pela origem loca
  expect(paper).toContain("exportLogoData||headerBranding.logoUrl");
 });
 
-it("identifica lateralmente somente folhas sem assinatura principal e referencia o historico sem assina-lo",async()=>{
+it("identifica lateralmente somente folhas sem assinatura principal e aproveita espaco para historico",async()=>{
  const png=new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK9sAAAAASUVORK5CYII=","base64"));
  const signature={name:"Ana da Silva",signedAt:"2026-12-03T17:00:00Z",hash:"a".repeat(64)};
  const section:HistorySection={title:"Memorando",metadata:"Origem",body:"Texto",history:["Recebimento"],attachments:[],paperPages:[png,png],signaturePageIndexes:[1],signature};
  const draw=vi.spyOn(PDFPage.prototype,"drawText");
  try{
   const output=await PDFDocument.load(await createCommunicationHistoryPdf([section],{requireInstitutionalPaper:true}));
-  expect(output.getPageCount()).toBe(3);
+  expect(output.getPageCount()).toBe(2);
   const marked=draw.mock.calls.filter(([value])=>value.startsWith("Assinado eletronicamente no SIGAPRO"));
   expect(marked).toHaveLength(1);
   expect(marked[0][0]).toContain("Ana da Silva");
   expect(marked[0][1]?.rotate).toMatchObject({angle:90});
-  expect(draw.mock.calls.filter(([value])=>value.startsWith("Referência à assinatura da peça"))).toHaveLength(1);
-  expect(draw.mock.calls.filter(([value])=>value==="SHA-256: "+signature.hash)).toHaveLength(2);
+  expect(draw.mock.calls.filter(([value])=>value.startsWith("Referência à assinatura da peça"))).toHaveLength(0);
+  expect(draw.mock.calls.filter(([value])=>value==="SHA-256: "+signature.hash)).toHaveLength(1);
+  expect(draw.mock.calls.some(([value])=>value==="Recebimento")).toBe(true);
  }finally{draw.mockRestore();}
 });
 it("não atribui assinatura lateral a documento sem evidência válida",async()=>{
@@ -84,4 +85,32 @@ it("não atribui assinatura lateral a documento sem evidência válida",async()=
   await createCommunicationHistoryPdf([{title:"Documento",metadata:"Origem",body:"Texto",history:[],attachments:[],paperPages:[png],signature:{name:"Ana",signedAt:"2026-12-03T17:00:00Z",hash:"invalido"}}],{requireInstitutionalPaper:true});
   expect(draw.mock.calls.some(([value])=>value.includes("Assinado eletronicamente"))).toBe(false);
  }finally{draw.mockRestore();}
+});
+
+it("mantém uma folha por peça curta, com movimentação e numeração, sem gerar páginas vazias",async()=>{
+ const png=new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK9sAAAAASUVORK5CYII=","base64"));
+ const piece:HistorySection={title:"Memorando",metadata:"Origem",body:"Texto",history:["Assinatura e emissão"],attachments:[],paperPages:[png],signaturePageIndexes:[0]};
+ const draw=vi.spyOn(PDFPage.prototype,"drawText");
+ try{
+  const pdf=await PDFDocument.load(await createCommunicationHistoryPdf([piece,{...piece,title:"Despacho"}],{requireInstitutionalPaper:true}));
+  expect(pdf.getPageCount()).toBe(2);
+  expect(draw.mock.calls.filter(([s])=>s==="Assinatura e emissão")).toHaveLength(2);
+  expect(draw.mock.calls.some(([s])=>s==="Cópia consolidada • Página 1 de 2")).toBe(true);
+ }finally{draw.mockRestore();}
+});
+it("pagina histórico longo sem omitir a última manifestação",async()=>{
+ const png=new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK9sAAAAASUVORK5CYII=","base64"));
+ const history=Array.from({length:100},(_,i)=>"Manifestação "+i);
+ const draw=vi.spyOn(PDFPage.prototype,"drawText");
+ try{
+  const pdf=await PDFDocument.load(await createCommunicationHistoryPdf([{title:"Memorando",metadata:"Origem",body:"Texto",history,attachments:[],paperPages:[png],signaturePageIndexes:[0]}],{requireInstitutionalPaper:true}));
+  expect(pdf.getPageCount()).toBeGreaterThan(1);
+  expect(draw.mock.calls.filter(([s])=>s.startsWith("Manifestação "))).toHaveLength(100);
+  expect(draw.mock.calls.some(([s])=>s==="Manifestação 99")).toBe(true);
+ }finally{draw.mockRestore();}
+});
+it("não reserva área de edição na exportação",()=>{
+ const css=readFileSync("src/pages/saas/municipal-communications-premium.css","utf8");
+ expect(css).toContain(".mc-pdf-stage .mc-paper-prose{min-height:0!important;height:auto!important}");
+ expect(css).toContain(".mc-pdf-stage .mc-paper-crest{width:156px!important;height:86px!important");
 });
