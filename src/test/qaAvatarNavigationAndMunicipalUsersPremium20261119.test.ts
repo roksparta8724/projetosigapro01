@@ -84,7 +84,7 @@ describe("SIGAPRO — fotos rápidas e cadastro premium em homologação", () =>
     expect(users).not.toContain('<TableCard title="Gestão de usuários"');
     expect(users).not.toContain("<PageStatsRow");
     expect(users.indexOf("data-municipal-users-toolbar")).toBeLessThan(users.indexOf("<CompactUserRegistry"));
-    expect(admin).toContain('hideSectionHeader={workspaceView === "usuarios"}');
+    expect(admin).toContain('hideSectionHeader={true}');
   });
 
   it("mantém o tema invertido premium limitado à aba e não afeta os demais cards", () => {
