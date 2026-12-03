@@ -24,7 +24,7 @@ export default async function handler(req:ApiReq,res:Res){
  try{
  const b=await body(req),m=String(b.municipalityId||"").toLowerCase(),caseId=String(b.caseId||"").toLowerCase();
  if(!UUID.test(m)||!UUID.test(caseId)){json(res,400,{error:"Protocolo inválido."});return;}
- const rpc=<T,>(a:string,payload:Record<string,unknown>)=>callDataApiRpc<T>(req,"citizen_fiscal_attachment_v53",{m,a,payload:{caseId,...payload}});
+ const rpc=<T,>(a:string,payload:Record<string,unknown>)=>callDataApiRpc<T>(req,"citizen_fiscal_channel_v46",{m,a:"attachment_"+a,payload:{caseId,...payload}});
  const keyFor=(id:string,mime:string)=>"municipalities/"+m+"/citizen-fiscal/"+caseId+"/"+id+"."+extensions[mime];
  if(b.operation==="upload"){
  const filename=String(b.filename||"").trim(),encoded=String(b.base64||"");
@@ -34,7 +34,7 @@ export default async function handler(req:ApiReq,res:Res){
  const secret=readEnv("E_SIGNATURE_SERVER_SECRET");if(secret.length<32||createHash("sha256").update(secret).digest("hex")!=="b90c8fd07d7b6232b4043961d8b9cb65e289628ce7b6b759fc7997d93c0533cd"){json(res,503,{error:"Serviço de anexos indisponível."});return;}
  const sha256=createHash("sha256").update(bytes).digest("hex"),meta={filename,sizeBytes:bytes.length,contentType,sha256};
  const permission=await rpc<{ok:boolean;id?:string}>("authorize_upload",meta);
- if(!permission.ok||permission.payload?.ok!==true){json(res,403,{error:permission.error||"Envio não autorizado."});return;}
+ if(!permission.ok||permission.payload?.ok!==true){json(res,403,{error:"Não foi possível autorizar o envio. Confira a situação do protocolo e tente novamente."});return;}
  const id=permission.payload.id||servicePdfObjectId(m,caseId,"citizen-fiscal",sha256);
  if(!UUID.test(id))throw Error("Identificador inválido");
  const objectKey=keyFor(id,contentType),s=await target(req,m,objectKey);
@@ -42,7 +42,7 @@ export default async function handler(req:ApiReq,res:Res){
  await assertStoredDocumentBytes(s.client,{bucket:s.bucket,objectKey:s.objectKey,expectedSha256:sha256,expectedBytes:bytes.length,contentType,maxBytes:MAX,requirePdf:contentType==="application/pdf"});
  if(!permission.payload.id){
  const saved=await rpc<{ok:boolean;id:string}>("register",{...meta,attachmentId:id,objectKey,serverSecret:secret});
- if(!saved.ok||saved.payload?.ok!==true){const confirmed=await rpc<Stored>("read",{attachmentId:id});if(!confirmed.ok||confirmed.payload?.sha256!==sha256){json(res,409,{error:saved.error||"Vínculo ainda não confirmado. Reenvie o mesmo arquivo."});return;}}
+ if(!saved.ok||saved.payload?.ok!==true){const confirmed=await rpc<Stored>("read",{attachmentId:id});if(!confirmed.ok||confirmed.payload?.sha256!==sha256){json(res,409,{error:"Vínculo ainda não confirmado. Reenvie o mesmo arquivo."});return;}}
  }
  json(res,200,{ok:true,id});return;
  }
