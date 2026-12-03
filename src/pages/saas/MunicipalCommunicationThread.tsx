@@ -1,6 +1,7 @@
 import {expedientReference,expedientPieceLabel,type ExpedientNumber} from "@/lib/expedientNumbering";
-import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
+import {useCallback,useEffect,useRef,useState,type ReactNode,type ComponentProps} from "react";
 import {Link} from "react-router-dom";
+import {createPortal} from "react-dom";
 import {MessageSquare,Send,RefreshCw,ExternalLink,ArrowRight,History,FileText,ChevronDown,ChevronUp,Reply,FilePlus2,X} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {municipalCommunicationThread,municipalCommunicationAttachments,transferMunicipalCommunicationPdf} from "@/integrations/backend/platform";
@@ -20,6 +21,7 @@ type ThreadProps={expedient?:ExpedientNumber;unitSnapshots?:CommunicationUnitSna
 export function MunicipalCommunicationThread(props:ThreadProps){return <ThreadScope key={props.municipalityId+":"+props.documentId+":"+props.actor+":"+Boolean(props.external)} {...props}/>;}
 function ThreadScope({municipalityId,documentId,actor,external=false,subject,kind,number,statusLabel,author,recipient,events,replyAuthor,onNewDispatch,actionsDisabled=false,related,onOpenRelated,continuation,children,loadOfficialDetail,selectedIsContinuation=false,selectedCreatedAt,unitSnapshots,expedient}:ThreadProps){
  const [data,setData]=useState<Thread|null>(null),[draft,setDraft]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false),[offset,setOffset]=useState(0);
+ const [exportSheet,setExportSheet]=useState<{id:string;props:ComponentProps<typeof MunicipalCommunicationPaper>}|null>(null);
  const [exporting,setExporting]=useState(false);const [exportError,setExportError]=useState("");
  const [expanded,setExpanded]=useState(false),[replyOpen,setReplyOpen]=useState(false);const replyInput=useRef<HTMLTextAreaElement>(null),replyLock=useRef(false);const version=useRef(0),pending=useRef(false);const [loading,setLoading]=useState(true);
  const load=useCallback(async()=>{const request=++version.current;pending.current=true;try{const d=await municipalCommunicationThread<Thread>(municipalityId,"detail",{id:documentId,offset});if(request===version.current){setData(d);setError("");}}catch(e){if(request===version.current){setData(null);setError(e instanceof Error?e.message:"Conversa indisponível.");}}finally{if(request===version.current){pending.current=false;setLoading(false);}}},[municipalityId,documentId,offset,statusLabel]);
@@ -50,10 +52,11 @@ function ThreadScope({municipalityId,documentId,actor,external=false,subject,kin
     if(!thread)throw Error("Expediente indisponível.");
     documents.push({thread,detail,pages});
    }
-   documents.sort((a,b)=>Date.parse(a.thread.document.created_at)-Date.parse(b.thread.document.created_at)||a.thread.document.id.localeCompare(b.thread.document.id));
+   documents.sort((a,b)=>a.detail.document.expediente_sequence!=null&&b.detail.document.expediente_sequence!=null?a.detail.document.expediente_sequence-b.detail.document.expediente_sequence:Date.parse(a.thread.document.created_at)-Date.parse(b.thread.document.created_at)||a.thread.document.id.localeCompare(b.thread.document.id));
 
    const identity=(person?:CommunicationPerson)=>[person?.code,person?.name,person?.title,person?.organogram].filter(Boolean).join(" · ");
    const date=(value:string)=>new Date(value).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"});
+   const {captureCommunicationPaper}=await import("@/lib/communicationPaperCapture");
    const sections:HistorySection[]=[];let totalBytes=0;
    for(const {thread,detail,pages} of documents){
     const doc=thread.document;
@@ -70,14 +73,16 @@ function ThreadScope({municipalityId,documentId,actor,external=false,subject,kin
     const unitSummary=communicationUnits(detail.unitSnapshots??recordedCommunicationUnits(doc.author_context,doc.recipient_context)).map(unit=>unit.label+" ("+unit.roles.map(role=>communicationUnitRoles[role]).join(", ")+")").join("; ");
     const metadata=(expedientReference({...doc,...detail.document})?"Expediente: "+expedientReference({...doc,...detail.document})+"\nRegistro original: "+String(doc.number).padStart(6,"0")+"\n":"")+"De: "+(identity(doc.author_context)||doc.author_name)+"\nPara: "+(identity(doc.recipient_context)||doc.external_recipient||"Não registrado")+"\nData: "+date(doc.created_at)+(thread.process?"\nProcesso: "+thread.process.protocol+" — "+thread.process.title:"")+(doc.signed_at?"\nAssinatura institucional: "+(identity(doc.signed_snapshot?.signerContext)||doc.author_name)+" · "+date(doc.signed_at):"")+(doc.signature_sha256?"\nSHA-256: "+doc.signature_sha256:"")+(detail.document.delivery_reference?"\nExpedição: "+detail.document.delivery_reference:"")+(unitSummary?"\nUnidades registradas: "+unitSummary:"");
     const history=communicationTimeline(pages,detail.events.filter(event=>event.action!=="rascunho")).map(entry=>entry.type==="event"?entry.label+" · "+entry.actor+" · "+date(entry.createdAt):(identity(entry.message.author_context)||"Resposta")+" · "+date(entry.createdAt)+"\n"+entry.message.body);
-    sections.push({title,metadata,body:doc.body,history,attachments});
+    setExportSheet({id:doc.id,props:{municipalityId,kind:doc.kind,number:doc.number,expedient:{...doc,...detail.document},createdAt:doc.created_at,signedAt:doc.signed_at,signatureHash:doc.signature_sha256,authentication:doc.signed_snapshot?.authentication,subject:doc.subject,body:doc.body,author:doc.author_context||{name:doc.author_name},signer:doc.signed_snapshot?.signerContext,recipient:doc.recipient_context,recipientName:doc.external_recipient||"Identificação histórica não registrada",process:thread.process,hideSubject:Boolean(detail.document.expediente_sequence),children:detail.document.delivery_reference?<p>Expedição: {detail.document.delivery_reference}</p>:undefined}});
+    const paperPages=await captureCommunicationPaper(doc.id);
+    sections.push({title,metadata,body:doc.body,history,attachments,paperPages});
    }
    const {createCommunicationHistoryPdf}=await import("@/lib/communicationHistoryPdf");
    const bytes=await createCommunicationHistoryPdf(sections);
    const url=URL.createObjectURL(new Blob([new Uint8Array(bytes).buffer],{type:"application/pdf"}));
-   const link=document.createElement("a");link.href=url;link.download="SIGAPRO-historico-"+String(first.document.id)+".pdf";document.body.append(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+   const link=document.createElement("a");link.href=url;link.download="SIGAPRO-expediente-"+(expedientReference(first.document).replace("/","-")||String(first.document.id))+".pdf";document.body.append(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
   }catch(e){setExportError(e instanceof Error?e.message:"Não foi possível gerar o histórico completo.");}
-  finally{setExporting(false);}
+  finally{setExportSheet(null);setExporting(false);}
  }
  const origin=author||data?.document.author_context||(data?{name:data.document.author_name}:undefined);
  const destination=recipient||data?.document.recipient_context||(data?.document.external_recipient?{name:data.document.external_recipient}:undefined);
@@ -103,6 +108,7 @@ function ThreadScope({municipalityId,documentId,actor,external=false,subject,kin
  const indexEntries=[...officialRelated.filter(item=>item.id!==documentId),{...numberScope,id:documentId,kind:docKind??"",number:docNumber,created_at:selectedCreatedAt||data?.document.created_at||"",status:statusLabel||""}].sort((a,b)=>a.expediente_sequence!=null&&b.expediente_sequence!=null?a.expediente_sequence-b.expediente_sequence:(Date.parse(a.created_at)||0)-(Date.parse(b.created_at)||0)||a.id.localeCompare(b.id));
  const jump=(target:HTMLDivElement|null)=>{target?.scrollIntoView?.({block:"start"});target?.focus({preventScroll:true});};
  return <section className={"mc-thread mc-conversation municipal-thread-stable"+(navigatorEnabled?" mc-indexed-workspace":"")} data-communication-conversation={documentId} aria-label="Conversa do expediente">
+ {exportSheet&&createPortal(<div className="mc-pdf-stage" data-pdf-sheet={exportSheet.id} aria-hidden="true"><MunicipalCommunicationPaper key={exportSheet.id} {...exportSheet.props}/></div>,document.body)}
  {navigatorEnabled&&<aside className="mc-expedient-index ti-no-print" aria-label="Índice do expediente">
  <div className="mc-index-title"><FileText size={18} aria-hidden="true"/><div><h3>Documentos do expediente</h3><small>Consulte as peças vinculadas</small></div></div>
  <nav aria-label="Documentos oficiais vinculados" className="mc-index-tree">{indexEntries.map((item,index)=>{const current=item.id===documentId;const name=expedientPieceLabel(item.kind,item);return <button type="button" key={item.id} aria-current={current?"page":undefined} disabled={!current&&(actionsDisabled||busy)} onClick={()=>current?jump(documentRef.current):onOpenRelated?.(item.id)}><FileText size={16} aria-hidden="true"/><span><strong>{name}</strong><small>{String(item.expediente_sequence??index).padStart(2,"0")} · {current?"Documento selecionado":"Peça vinculada"}{item.created_at&&Number.isFinite(Date.parse(item.created_at))?" · "+new Date(item.created_at).toLocaleDateString("pt-BR"):""}</small></span></button>;})}</nav>
@@ -110,7 +116,7 @@ function ThreadScope({municipalityId,documentId,actor,external=false,subject,kin
  <small className="mc-index-note">Índice das peças disponíveis para seu acesso. As permissões do expediente permanecem vigentes.</small>
  </aside>}
  <div className="mc-expedient-content">
- <header className="mc-conversation-header ti-no-print"><div className="mc-heading"><div className="mc-conversation-title"><p className="mc-kicker"><MessageSquare size={14}/> Conversa institucional</p><h2>{mainReference?"Expediente nº "+mainReference:expedientPieceLabel(docKind??"",{number:docNumber})}</h2>{mainReference&&<p className="mc-expedient-piece-label">{expedientPieceLabel(docKind??"",{...numberScope,number:docNumber})}</p>}{docSubject&&<p>{docSubject}</p>}</div><div className="mc-actions">{statusLabel&&<span className="mc-status">{statusLabel}</span>}{loadOfficialDetail&&statusLabel!=="Rascunho"&&statusLabel!=="Aguardando assinatura"&&<Button type="button" variant="outline" size="sm" disabled={exporting||actionsDisabled||loading} onClick={()=>void exportHistory()}><FileText size={14}/> {exporting?"Gerando PDF integral…":"PDF integral do histórico"}</Button>}<Button type="button" variant="outline" size="sm" disabled={loading||busy} onClick={()=>void load()}><RefreshCw size={14}/> Atualizar</Button></div></div>
+ <header className="mc-conversation-header ti-no-print"><div className="mc-heading"><div className="mc-conversation-title"><p className="mc-kicker"><MessageSquare size={14}/> Conversa institucional</p><h2>{mainReference?"Expediente nº "+mainReference:expedientPieceLabel(docKind??"",{number:docNumber})}</h2>{mainReference&&<p className="mc-expedient-piece-label">{expedientPieceLabel(docKind??"",{...numberScope,number:docNumber})}</p>}{docSubject&&<p>{docSubject}</p>}</div><div className="mc-actions">{statusLabel&&<span className="mc-status">{statusLabel}</span>}{loadOfficialDetail&&statusLabel!=="Rascunho"&&statusLabel!=="Aguardando assinatura"&&<Button type="button" variant="outline" size="sm" disabled={exporting||actionsDisabled||loading} onClick={()=>void exportHistory()}><FileText size={14}/> {exporting?"Gerando PDF integral…":"Baixar expediente (PDF)"}</Button>}<Button type="button" variant="outline" size="sm" disabled={loading||busy} onClick={()=>void load()}><RefreshCw size={14}/> Atualizar</Button></div></div>
  {(origin||destination)&&<div className="mc-conversation-participants"><div><p className="mc-kicker">Origem</p><CommunicationPersonIdentity person={origin} fallback="Remetente"/></div><ArrowRight size={18} aria-hidden="true"/><div><p className="mc-kicker">Destino</p><CommunicationPersonIdentity person={destination} fallback="Destinatário"/></div></div>}
  {!external&&<section className="mc-involved-units" aria-label="Unidades envolvidas"><div className="mc-units-heading"><h3>Unidades envolvidas</h3><span>{units.length} {units.length===1?"unidade identificada":"unidades identificadas"}</span></div>{units.length>0?<div className="mc-units-list">{units.map(unit=><div className="mc-unit-item" key={unit.key}><strong>{unit.code||"Unidade"}</strong><span>{unit.label}</span><small>{unit.roles.map(role=>communicationUnitRoles[role]).join(" · ")}</small></div>)}</div>:<p className="mc-subtle">Nenhuma lotação identificada nos registros disponíveis.</p>}{!unitsComplete&&<small className="mc-subtle">Consulta limitada às informações disponíveis nas peças autorizadas.</small>}</section>}
  {data?.process&&<Link className="mc-process-link" to={buildProcessPath(data.process)}><ExternalLink size={16}/><span><strong>{data.process.protocol}</strong><small>{data.process.title}</small></span></Link>}</header>
