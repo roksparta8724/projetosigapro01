@@ -32,7 +32,7 @@ REVOKE ALL ON private.citizen_fiscal_cases_v46,private.citizen_fiscal_events_v46
 
 CREATE OR REPLACE FUNCTION public.citizen_fiscal_channel_v46(m uuid,a text,payload jsonb DEFAULT '{}'::jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,private SET row_security=off AS $fn$
-DECLARE p public.profiles%rowtype; d private.citizen_fiscal_cases_v46%rowtype; external boolean; fiscal boolean; unit uuid; units int; subj text; addr text; msg text; request_key uuid; off int; rid uuid; rows jsonb; next_status text;
+DECLARE p public.profiles%rowtype; d private.citizen_fiscal_cases_v46%rowtype; external boolean; fiscal boolean; unit uuid; units int; subj text; addr text; msg text; v_request_key uuid; off int; rid uuid; rows jsonb; next_status text;
 BEGIN
  SELECT * INTO p FROM public.profiles WHERE id=public.current_profile_id() AND deleted_at IS NULL AND account_status='active';
  IF p.id IS NULL OR p.municipality_id IS DISTINCT FROM m OR public.has_tenant_access(m) IS DISTINCT FROM true THEN RAISE EXCEPTION 'Acesso municipal não autorizado.' USING ERRCODE='42501'; END IF;
@@ -48,14 +48,14 @@ BEGIN
  RETURN jsonb_build_object('rows',rows); END IF;
  IF a='create' THEN
  IF NOT external OR units<>1 THEN RAISE EXCEPTION 'Fiscalização indisponível para novo atendimento.' USING ERRCODE='42501';END IF;
- subj:=btrim(coalesce(payload->>'subject',''));addr:=btrim(coalesce(payload->>'address',''));msg:=btrim(coalesce(payload->>'body',''));request_key:=(payload->>'requestKey')::uuid;
- IF request_key IS NULL OR length(subj) NOT BETWEEN 3 AND 160 OR length(addr) NOT BETWEEN 5 AND 500 OR length(msg) NOT BETWEEN 10 AND 10000 THEN RAISE EXCEPTION 'Confira assunto, local e descrição.';END IF;
- PERFORM pg_advisory_xact_lock(hashtextextended('citizen-fiscal:'||m::text||':'||p.id::text||':'||request_key::text,0));
- SELECT * INTO d FROM private.citizen_fiscal_cases_v46 c WHERE c.municipality_id=m AND c.author_id=p.id AND c.request_key=request_key;
+ subj:=btrim(coalesce(payload->>'subject',''));addr:=btrim(coalesce(payload->>'address',''));msg:=btrim(coalesce(payload->>'body',''));v_request_key:=(payload->>'requestKey')::uuid;
+ IF v_request_key IS NULL OR length(subj) NOT BETWEEN 3 AND 160 OR length(addr) NOT BETWEEN 5 AND 500 OR length(msg) NOT BETWEEN 10 AND 10000 THEN RAISE EXCEPTION 'Confira assunto, local e descrição.';END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('citizen-fiscal:'||m::text||':'||p.id::text||':'||v_request_key::text,0));
+ SELECT * INTO d FROM private.citizen_fiscal_cases_v46 c WHERE c.municipality_id=m AND c.author_id=p.id AND c.request_key=v_request_key;
  IF d.id IS NOT NULL THEN
  IF d.subject<>subj OR d.address<>addr OR d.body<>msg THEN RAISE EXCEPTION 'A solicitação já foi registrada com outros dados.';END IF;
  RETURN jsonb_build_object('id',d.id,'number',d.number,'status',d.status);END IF;
- INSERT INTO private.citizen_fiscal_cases_v46(municipality_id,author_id,unit_id,request_key,subject,address,body) VALUES(m,p.id,unit,request_key,subj,addr,msg) RETURNING * INTO d;
+ INSERT INTO private.citizen_fiscal_cases_v46(municipality_id,author_id,unit_id,request_key,subject,address,body) VALUES(m,p.id,unit,v_request_key,subj,addr,msg) RETURNING * INTO d;
  INSERT INTO private.citizen_fiscal_events_v46(case_id,actor_id,action) VALUES(d.id,p.id,'recebida');
  RETURN jsonb_build_object('id',d.id,'number',d.number,'status',d.status);END IF;
  rid:=(payload->>'id')::uuid;
@@ -94,7 +94,6 @@ BEGIN
  RETURN NEW;
 END $fn$;
 REVOKE ALL ON FUNCTION private.guard_municipal_document_v46() FROM PUBLIC,anon,authenticated;
-DROP TRIGGER IF EXISTS guard_municipal_document_v46 ON public.profiles;
-CREATE TRIGGER guard_municipal_document_v46 BEFORE INSERT OR UPDATE OF municipality_id,cpf_cnpj,cpf,deleted_at ON public.profiles FOR EACH ROW EXECUTE FUNCTION private.guard_municipal_document_v46();
+DO $trigger$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.profiles'::regclass AND tgname='guard_municipal_document_v46') THEN CREATE TRIGGER guard_municipal_document_v46 BEFORE INSERT OR UPDATE OF municipality_id,cpf_cnpj,cpf,deleted_at ON public.profiles FOR EACH ROW EXECUTE FUNCTION private.guard_municipal_document_v46(); END IF; END $trigger$;
 CREATE UNIQUE INDEX IF NOT EXISTS profiles_external_document_municipality_v46 ON public.profiles(municipality_id,(regexp_replace(coalesce(nullif(cpf_cnpj,''),cpf,''),'[^0-9]','','g'))) WHERE municipality_id IS NOT NULL AND deleted_at IS NULL AND role IN ('profissional_externo','property_owner','proprietario_consulta') AND length(regexp_replace(coalesce(nullif(cpf_cnpj,''),cpf,''),'[^0-9]','','g')) IN (11,14);
 COMMIT;
