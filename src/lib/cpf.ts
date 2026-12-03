@@ -25,3 +25,7 @@ export function isValidCpf(value: string) {
 
   return true;
 }
+
+export function normalizeCnpj(value:string){return value.replace(/[^0-9A-Za-z]/g,"").toUpperCase().slice(0,14);}
+export function formatCnpj(value:string){return normalizeCnpj(value).replace(/^(.{2})(.)/,"$1.$2").replace(/^(.{2})\.(.{3})(.)/,"$1.$2.$3").replace(/\.(.{3})(.)/,".$1/$2").replace(/\/(.{4})(.)/,"/$1-$2");}
+export function isValidCnpj(value:string){const d=value.replace(/[^0-9A-Za-z]/g,"").toUpperCase();if(!/^[0-9A-Z]{12}[0-9]{2}$/.test(d)||/^(.)\1{13}$/.test(d))return false;const check=(prefix:string,weights:number[])=>{const r=[...prefix].reduce((sum,x,i)=>sum+(x.charCodeAt(0)-48)*weights[i],0)%11;return r<2?0:11-r;};const a=check(d.slice(0,12),[5,4,3,2,9,8,7,6,5,4,3,2]);return a===Number(d[12])&&check(d.slice(0,13),[6,5,4,3,2,9,8,7,6,5,4,3,2])===Number(d[13]);}
