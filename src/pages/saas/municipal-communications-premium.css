@@ -178,3 +178,10 @@ html body #root .sig-main-shell .mc-involved-units :is(small,.mc-units-heading>s
 .mc-paper textarea.mc-paper-input[hidden]{display:none!important}
 .mc-draft-error>button{justify-self:start;max-width:100%;white-space:normal;min-height:34px}
 @media print{.mc-paper-edit-guide{display:none!important}}
+
+/* Compact chronological pieces and accessible municipal signer directory. */
+.mc-related-entry[data-expedient-piece]{padding:12px;border:1px solid var(--conversation-border);border-left:3px solid #2988af;border-radius:9px;background:var(--conversation-raised);min-width:0}
+.mc-related-entry[data-expedient-piece]>div{min-width:0}.mc-related-entry[data-expedient-piece]>svg{align-self:start;margin-top:3px}
+.mc-signature-request-results button{width:100%;padding:10px 12px;min-width:0;overflow-wrap:anywhere}
+.mc-signature-request-results button:disabled{opacity:.75}.mc-signature-request-results button small{display:block;white-space:normal;overflow-wrap:anywhere}
+.mc-signature-request-results button[aria-pressed=true]{border:2px solid #2988af}
