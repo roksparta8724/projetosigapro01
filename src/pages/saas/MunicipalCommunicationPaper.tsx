@@ -7,17 +7,17 @@ import {QRCodeCanvas} from "qrcode.react";
 import {municipalCommunicationVerificationUrl} from "@/lib/municipalCommunicationVerification";
 type Identity={name?:string;full_name?:string;title?:string;organogram?:string;municipality?:string};
 export type CommunicationSignatureEvidence={signedAt:string;hash?:string;signer?:Identity|null;authentication?:string};
-type Props={signatures?:CommunicationSignatureEvidence[];authentication?:string;expedient?:ExpedientNumber;hideSubject?:boolean;municipalityId:string;municipalityName?:string;kind:string;number?:number;createdAt?:string;signedAt?:string;signatureHash?:string;subject:string;body?:string;author?:Identity|null;signer?:Identity|null;recipient?:Identity|null;recipientName?:string;process?:{protocol:string;title?:string}|null;onBodyChange?:(body:string)=>void;onInsertTemplate?:()=>void;disabled?:boolean;children?:ReactNode;printId?:string};
+type Props={exportLogoData?:string;signatures?:CommunicationSignatureEvidence[];authentication?:string;expedient?:ExpedientNumber;hideSubject?:boolean;municipalityId:string;municipalityName?:string;kind:string;number?:number;createdAt?:string;signedAt?:string;signatureHash?:string;subject:string;body?:string;author?:Identity|null;signer?:Identity|null;recipient?:Identity|null;recipientName?:string;process?:{protocol:string;title?:string}|null;onBodyChange?:(body:string)=>void;onInsertTemplate?:()=>void;disabled?:boolean;children?:ReactNode;printId?:string};
 const labels:Record<string,string>={memorando:"Memorando",oficio:"Ofício",despacho:"Despacho"};
 export function officialMunicipalityName(value?:string){const name=value?.trim()||"";return !name?"Prefeitura Municipal":/prefeitura/i.test(name)?name:"Prefeitura Municipal de "+name;}
 export function communicationTemplate(kind:string){return kind==="despacho"?"Encaminho o presente despacho para análise e providências cabíveis.\n\n":kind==="oficio"?"Cumprimentando cordialmente, encaminho o presente ofício para ciência e providências cabíveis.\n\n":"Encaminho o presente memorando para ciência e providências cabíveis.\n\n";}
 const dateLabel=(date?:string)=>!date?"Na data da assinatura eletrônica":Number.isFinite(Date.parse(date))?new Date(date).toLocaleDateString("pt-BR",{day:"2-digit",month:"long",year:"numeric",timeZone:"America/Sao_Paulo"}):"Data não disponível";
 function Person({person,fallback}:{person?:Identity|null;fallback:string}){return <><strong>{person?.full_name||person?.name||fallback}</strong>{person?.title&&<span>{person.title}</span>}{person?.organogram&&<small>{person.organogram}</small>}</>;}
-export function MunicipalCommunicationPaper({municipalityId,municipalityName,kind,number,createdAt,signedAt,signatureHash,subject,body="",author,signer,recipient,recipientName,process,onBodyChange,onInsertTemplate,disabled,children,printId,hideSubject=false,expedient,signatures,authentication}:Props){
+export function MunicipalCommunicationPaper({municipalityId,municipalityName,kind,number,createdAt,signedAt,signatureHash,subject,body="",author,signer,recipient,recipientName,process,onBodyChange,onInsertTemplate,disabled,children,printId,hideSubject=false,expedient,signatures,authentication,exportLogoData}:Props){
  const {headerBranding}=useInstitutionBranding(municipalityId);
  const [preview,setPreview]=useState(false),[failedLogo,setFailedLogo]=useState("");
  const area=useRef<HTMLTextAreaElement>(null);
- const logo=headerBranding.logoUrl||headerBranding.fallbackLogoUrl||"";
+ const logo=exportLogoData||headerBranding.logoUrl||headerBranding.fallbackLogoUrl||"";
  const name=officialMunicipalityName(author?.municipality||municipalityName);
  const title=labels[kind]||"Comunicação oficial";
  const documentNumber=number!=null?String(number).padStart(6,"0")+"/"+(createdAt&&Number.isFinite(Date.parse(createdAt))?new Intl.DateTimeFormat("pt-BR",{year:"numeric",timeZone:"America/Sao_Paulo"}).format(new Date(createdAt)):"—"):"Numeração automática ao salvar";
