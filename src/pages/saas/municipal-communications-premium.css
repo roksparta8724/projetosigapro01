@@ -191,3 +191,5 @@ html body #root .sig-main-shell .mc-involved-units :is(small,.mc-units-heading>s
 .mc-signature-dialog .mc-signature-request-results{max-height:min(230px,30dvh);min-height:0}
 .mc-signature-dialog .mc-signature-dialog-footer{position:sticky;bottom:0;padding:10px 0 0;background:inherit;flex-wrap:wrap;min-width:0}
 .mc-signature-dialog .mc-signature-dialog-footer button{white-space:normal;max-width:100%;height:auto;min-height:38px}
+
+.mc-expedient-piece-label{font-weight:650;overflow-wrap:anywhere}.mc-paper-expedient{font-size:11px;color:#334155!important;overflow-wrap:anywhere;line-height:1.4;margin:4px 0}.mc-paper-number{overflow-wrap:anywhere}
