@@ -15,8 +15,8 @@ new_tail text:=$new$), families AS (
  FROM filtered GROUP BY expediente_number,expediente_year
  ), page AS (SELECT * FROM families ORDER BY activity_at DESC,expediente_year DESC,expediente_number DESC LIMIT 30 OFFSET off),
  grouped AS (
- SELECT (SELECT to_jsonb(f) FROM filtered f WHERE f.expediente_number=g.expediente_number AND f.expediente_year=g.expediente_year ORDER BY f.expediente_sequence DESC,f.created_at DESC,f.id LIMIT 1)
- ||jsonb_build_object('expedient_piece_count',g.piece_count,'expedient_unread_count',g.unread_count,'expedient_activity_at',g.activity_at,'expedient_pieces',(SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY s.expediente_sequence,s.id),'[]') FROM (SELECT * FROM filtered f WHERE f.expediente_number=g.expediente_number AND f.expediente_year=g.expediente_year ORDER BY f.expediente_sequence DESC,f.id LIMIT 100) s)) AS item,g.activity_at,g.expediente_year,g.expediente_number FROM page g
+ SELECT (SELECT to_jsonb(piece_row) FROM filtered piece_row WHERE piece_row.expediente_number=g.expediente_number AND piece_row.expediente_year=g.expediente_year ORDER BY piece_row.expediente_sequence DESC,piece_row.created_at DESC,piece_row.id LIMIT 1)
+ ||jsonb_build_object('expedient_piece_count',g.piece_count,'expedient_unread_count',g.unread_count,'expedient_activity_at',g.activity_at,'expedient_pieces',(SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY s.expediente_sequence,s.id),'[]') FROM (SELECT * FROM filtered piece_row WHERE piece_row.expediente_number=g.expediente_number AND piece_row.expediente_year=g.expediente_year ORDER BY piece_row.expediente_sequence DESC,piece_row.id LIMIT 100) s)) AS item,g.activity_at,g.expediente_year,g.expediente_number FROM page g
  )
  SELECT (SELECT coalesce(jsonb_agg(item ORDER BY activity_at DESC,expediente_year DESC,expediente_number DESC),'[]') FROM grouped),(SELECT count(*) FROM families) INTO rows,total_rows;$new$;
 BEGIN
@@ -37,4 +37,5 @@ BEGIN
  END IF;
  EXECUTE source;
 END $v51$;
+DO $fix$ DECLARE source text;BEGIN SELECT pg_get_functiondef('public.municipal_ti_workspace_v1(uuid,text,jsonb)'::regprocedure) INTO source; source:=replace(source,'to_jsonb(f) FROM filtered f WHERE f.expediente_number=g.expediente_number AND f.expediente_year=g.expediente_year ORDER BY f.expediente_sequence DESC,f.created_at DESC,f.id','to_jsonb(piece_row) FROM filtered piece_row WHERE piece_row.expediente_number=g.expediente_number AND piece_row.expediente_year=g.expediente_year ORDER BY piece_row.expediente_sequence DESC,piece_row.created_at DESC,piece_row.id'); source:=replace(source,'SELECT * FROM filtered f WHERE f.expediente_number=g.expediente_number AND f.expediente_year=g.expediente_year ORDER BY f.expediente_sequence DESC,f.id','SELECT * FROM filtered piece_row WHERE piece_row.expediente_number=g.expediente_number AND piece_row.expediente_year=g.expediente_year ORDER BY piece_row.expediente_sequence DESC,piece_row.id'); EXECUTE source; END $fix$;
 COMMIT;
