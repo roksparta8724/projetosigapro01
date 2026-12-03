@@ -22,6 +22,6 @@ describe("Navigation continuity November 27",()=>{
  it("renders accessible scoped transition without mounting old operational data",()=>{
   render(<MunicipalTransitionSurface departmentName="Análise Urbanística"/>);
   expect(screen.getByRole("status")).toHaveTextContent("Abrindo Análise Urbanística");
-  expect(screen.getByText("Sincronizando o ambiente autorizado.")).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent("Confirmando a lotação e as permissões autorizadas.");
  });
 });
