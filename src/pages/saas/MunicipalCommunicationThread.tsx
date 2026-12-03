@@ -12,7 +12,7 @@ import {MunicipalCommunicationPaper} from "./MunicipalCommunicationPaper";
 import {CommunicationPersonIdentity} from "@/components/platform/CommunicationPersonIdentity";
 import {communicationTimeline,type CommunicationEvent} from "@/lib/communicationTimeline";
 import {communicationUnits,communicationUnitRoles,recordedCommunicationUnits,type CommunicationUnitSnapshot} from "@/lib/communicationUnits";
-export type CommunicationPerson={id?:string;name?:string;code?:string;title?:string;organogram?:string;municipality?:string};
+export type CommunicationPerson={id?:string;name?:string;full_name?:string;code?:string;title?:string;organogram?:string;municipality?:string};
 export type ProjectLink={id:string;protocol:string;title:string};
 type Thread={document:ExpedientNumber&{id:string;number:number;subject:string;body:string;author_name:string;author_context?:CommunicationPerson;recipient_context?:CommunicationPerson;external_recipient?:string;signed_snapshot?:{signerContext?:CommunicationPerson;authentication?:string};kind:string;signed_at?:string;signature_sha256?:string;created_at:string};process:ProjectLink|null;messages:{id:string;author_id:string;author_context:CommunicationPerson;body:string;created_at:string}[];canReply:boolean};
 type Related=ExpedientNumber&{unitSnapshots?:CommunicationUnitSnapshot[];id:string;number:number;kind:string;subject:string;status:string;author_name:string;created_at:string};
@@ -80,7 +80,8 @@ function ThreadScope({municipalityId,documentId,actor,external=false,subject,kin
     const history=communicationTimeline(pages,detail.events.filter(event=>event.action!=="rascunho")).map(entry=>entry.type==="event"?entry.label+" · "+entry.actor+" · "+date(entry.createdAt):(identity(entry.message.author_context)||"Resposta")+" · "+date(entry.createdAt)+"\n"+entry.message.body);
     flushSync(()=>setExportSheet({id:doc.id,props:{municipalityId,municipalityName,exportLogoData,kind:doc.kind,number:doc.number,expedient:{...doc,...detail.document},createdAt:doc.created_at,signedAt:doc.signed_at,signatureHash:doc.signature_sha256,authentication:doc.signed_snapshot?.authentication,subject:doc.subject,body:doc.body,author:doc.author_context||{name:doc.author_name},signer:doc.signed_snapshot?.signerContext,recipient:doc.recipient_context,recipientName:doc.external_recipient||"Identificação histórica não registrada",process:thread.process,hideSubject:Boolean(detail.document.expediente_sequence),children:detail.document.delivery_reference?<p>Expedição: {detail.document.delivery_reference}</p>:undefined}}));
     stage="renderização da folha institucional";const paperPages=await captureCommunicationPaper(doc.id);
-    sections.push({title,metadata,body:doc.body,history:mode==="piece"?[]:history,attachments,paperPages});
+    const signature=doc.signed_at&&doc.signature_sha256?{signedAt:doc.signed_at,hash:doc.signature_sha256,name:doc.signed_snapshot?.signerContext?.full_name||doc.signed_snapshot?.signerContext?.name}:undefined;
+    sections.push({title,metadata,body:doc.body,history:mode==="piece"?[]:history,attachments,paperPages,signaturePageIndexes:paperPages.signaturePageIndexes,signature});
    }
    stage="montagem do PDF";setExportProgress("Finalizando arquivo PDF…");const {createCommunicationHistoryPdf}=await import("@/lib/communicationHistoryPdf");
    const bytes=await createCommunicationHistoryPdf(sections,{requireInstitutionalPaper:true,title:mode==="piece"?sections[0].title:"SIGAPRO Municipal — Expediente integral"});
