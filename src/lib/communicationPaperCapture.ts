@@ -23,8 +23,8 @@ export function officialCommunicationLogoPath(municipalityId:string,objectKey:un
  if(typeof objectKey!=="string")return "";
  const id=municipalityId.toLowerCase();
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id))return "";
- const key=objectKey.trim().replace(/^\\/+/, "");
- if(!key.toLowerCase().startsWith("municipalities/"+id+"/branding/")||key.includes("..")||!/^municipalities\\/[0-9a-f-]{36}\\/branding\\/[a-zA-Z0-9/_ .()-]+\\.(png|webp|jpe?g)$/i.test(key))return "";
+ const key=objectKey.trim().replace(/^\/+/, "");
+ if(!key.toLowerCase().startsWith("municipalities/"+id+"/branding/")||key.includes("..")||!/^municipalities\/[0-9a-f-]{36}\/branding\/[a-zA-Z0-9/_ .()-]+\.(png|webp|jpe?g)$/i.test(key))return "";
  return "/api/municipality-logo-open?objectKey="+encodeURIComponent(key);
 }
 export async function loadCommunicationPaperLogo(municipalityId:string){
@@ -42,7 +42,7 @@ export async function loadCommunicationPaperLogo(municipalityId:string){
    const response=await fetch(path,{credentials:"same-origin",cache:"no-cache",signal:AbortSignal.timeout(15000)});
    if(!response.ok)throw Error("HTTP "+response.status);
    const blob=await response.blob();
-   if(!blob.size||blob.size>10*1024*1024||!/^image\\/(png|jpeg|jpg|webp)$/i.test(blob.type))throw Error("Imagem institucional inválida.");
+   if(!blob.size||blob.size>10*1024*1024||!/^image\/(png|jpeg|jpg|webp)$/i.test(blob.type))throw Error("Imagem institucional inválida.");
    const data=await bounded(new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(Error("Leitura do brasão indisponível."));reader.readAsDataURL(blob);}),"Tempo limite para leitura do brasão.");
    const image=new Image();image.src=data;await bounded(image.decode(),"Não foi possível decodificar o brasão oficial.");
    if(!image.naturalWidth)throw Error("Imagem institucional vazia.");
