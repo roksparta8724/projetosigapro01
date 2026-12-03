@@ -376,6 +376,7 @@ export function AppSidebar({
     pendingNearestRevealRef.current = false;
     const activeRect = selected.getBoundingClientRect();
     const containerRect = node.getBoundingClientRect();
+    if (!node.clientHeight || node.scrollHeight <= node.clientHeight) return;
     const isAbove = activeRect.top < containerRect.top;
     const isBelow = activeRect.bottom > containerRect.bottom;
     if (isAbove || isBelow) {
@@ -398,10 +399,8 @@ export function AppSidebar({
 
   useLayoutEffect(() => {
     if (pendingScrollRestoreRef.current === null && !pendingNearestRevealRef.current) return;
-    const frame = window.requestAnimationFrame(() => {
-      restoreScroll();
-    });
-    return () => window.cancelAnimationFrame(frame);
+    // Restore only the actual menu scroll before painting the new route.
+    restoreScroll();
   }, [expandedItems, pathname, search, routeBranches, mobileOpen, expanded, restoreScroll]);
 
   return (
