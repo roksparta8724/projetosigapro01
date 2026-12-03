@@ -10,8 +10,8 @@ describe("SIGAPRO — usuários da prefeitura acima da dobra, sem painel vazio",
   const css = read("src/styles/institutional-premium-v3.css");
 
   it("abre a guia de usuários do link direto na primeira renderização sem mostrar fila ou banner anterior", () => {
-    expect(page).toContain('new URLSearchParams(location.search).get("secao")');
-    expect(page).toContain('hideSectionHeader={workspaceView === "usuarios"}');
+    expect(page).toContain('municipalAdminSection(location.pathname,location.search)??"fila"');
+    expect(page).toContain('hideSectionHeader={true}');
     expect(frame).toContain("!focusMode && !hideSectionHeader");
     expect(page).toContain('<PortalFrame eyebrow="Administração da Prefeitura"');
   });
@@ -31,7 +31,7 @@ describe("SIGAPRO — usuários da prefeitura acima da dobra, sem painel vazio",
   });
 
   it("não reinicia a consulta protegida sempre que processos ou outros usuários atualizam no store", () => {
-    expect(page).toContain("workspaceView, municipalRegistryRefresh]);");
+    expect(page).toContain("workspaceView, municipalRegistryRefresh,delegatedTi,tiSections.users]);");
     expect(page).not.toContain("workspaceView, municipalRegistryRefresh, sessionUsers]);");
     expect(page).toContain("setMunicipalRegistryRefresh((current) => current + 1);");
     expect(page).toContain("listRemoteMunicipalUserRegistry()");
@@ -41,7 +41,7 @@ describe("SIGAPRO — usuários da prefeitura acima da dobra, sem painel vazio",
     const users = page.slice(page.indexOf('{workspaceView === "usuarios" ? ('), page.indexOf('{workspaceView === "organograma" ? ('));
     expect(users).toContain('municipalRegistryConfirmed ? tenantUsers.length : "—"');
     expect(users).toContain("data-municipal-users-sync=");
-    expect(page).toContain('navigate("/prefeitura/usuarios/novo")');
+    expect(page).toContain('navigate(delegatedTi?"/prefeitura/ti/memorandos":"/prefeitura/usuarios/novo")');
     expect(users).toContain("renderDetails={renderUserCard}");
     expect(users).toContain("label=\"Usuários da Prefeitura\"");
   });
