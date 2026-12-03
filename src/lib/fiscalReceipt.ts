@@ -1,3 +1,6 @@
+export function fiscalProtocol(row:{number:number|string;created_at:string}){
+ return "FISC-"+String(row.number).padStart(6,"0")+"/"+new Intl.DateTimeFormat("pt-BR",{year:"numeric",timeZone:"America/Sao_Paulo"}).format(new Date(row.created_at));
+}
 type Receipt={number:number|string;created_at:string;subject:string;address:string;author_name:string;unit:string};
 export async function downloadFiscalReceipt(record:Receipt,protocol:string){
  const {jsPDF}=await import("jspdf");
