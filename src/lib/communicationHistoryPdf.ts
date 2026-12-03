@@ -45,13 +45,23 @@ export async function createCommunicationHistoryPdf(sections:HistorySection[],op
  }
  let currentSignature:HistorySignature|undefined;
  const start=()=>{if(pdf.getPageCount()>=MAX_PAGES)throw Error("Limite de páginas atingido. Nenhum PDF parcial foi gerado.");page=pdf.addPage([595.28,841.89]);created.push(page);markSignature(page,currentSignature,true);page.drawText("SIGAPRO MUNICIPAL  |  COMUNICAÇÕES OFICIAIS",{x:46,y:800,size:10,font:bold,color:ink});page.drawLine({start:{x:46,y:787},end:{x:549,y:787},thickness:.8,color:muted});y=762;};
- const write=(text:string,size=11,font=normal,color=ink)=>{let lines:string[];try{lines=wrap(text,font,size,503);}catch{throw Error("O histórico contém caracteres não representáveis na fonte do PDF. Consulte o original; nenhum PDF parcial foi gerado.");}for(const line of lines){if(y<56+size)start();if(line)page.drawText(line,{x:46,y,size,font,color});y-=size*1.48;}y-=8;};
+ const write=(text:string,size=11,font=normal,color=ink)=>{let lines:string[];try{lines=wrap(text,font,size,503);}catch{throw Error("O histórico contém caracteres não representáveis na fonte do PDF. Consulte o original; nenhum PDF parcial foi gerado.");}for(const line of lines){if(y<48+size)start();if(line)page.drawText(line,{x:46,y,size,font,color});y-=size*1.48;}y-=8;};
  for(const [index,section] of sections.entries()){
   currentSignature=section.signature;
   if(section.paperPages){
    if(!section.paperPages.length)throw Error("Folha institucional sem páginas.");
-   for(const [paperIndex,bytes] of section.paperPages.entries()){if(pdf.getPageCount()>=MAX_PAGES)throw Error("Limite de páginas atingido.");const img=await pdf.embedPng(bytes);const p=pdf.addPage([595.28,841.89]);const w=595.28,h=img.height*w/img.width;if(h>841.89-24)throw Error("Folha fora dos limites A4.");p.drawImage(img,{x:0,y:841.89-12-h,width:w,height:h});if(!section.signaturePageIndexes?.includes(paperIndex))markSignature(p,section.signature);}
-   if(section.history.length||section.attachments.length){start();write("Registro complementar do expediente",14,bold);write(section.title,12,bold);write("Cópia de consulta · movimentações e anexos. A evidência original permanece no SIGAPRO.",10,normal,muted);}
+   for(const [paperIndex,bytes] of section.paperPages.entries()){if(pdf.getPageCount()>=MAX_PAGES)throw Error("Limite de páginas atingido.");const img=await pdf.embedPng(bytes);const p=pdf.addPage([595.28,841.89]);const w=595.28,h=img.height*w/img.width;if(h>841.89-48)throw Error("Folha fora dos limites A4.");p.drawImage(img,{x:0,y:841.89-12-h,width:w,height:h});created.push(p);page=p;y=841.89-12-h-12;if(!section.signaturePageIndexes?.includes(paperIndex))markSignature(p,section.signature);}
+   if(section.history.length||section.attachments.length){
+    // Prefer the free area after the institutional paper. Start a new sheet
+    // only if the heading and first item cannot fit together at readable size.
+    const first=section.history[0]||section.attachments[0]?.filename||"";
+    const firstLines=wrap(first,normal,10,503).length;
+    const required=48+14+12+Math.min(firstLines,3)*14.8+20;
+    if(y<required){start();write(section.title,12,bold);}
+    page.drawLine({start:{x:46,y:y+4},end:{x:549,y:y+4},thickness:.5,color:rgb(.82,.86,.90)});
+    write("Registro complementar do expediente",12,bold);
+    write("Cópia de consulta · evidências originais preservadas no SIGAPRO.",9,normal,muted);
+   }
   }else{
   start();
   if(index===0)write("Histórico consolidado — cópia de consulta. A validade das assinaturas e os arquivos originais permanecem vinculados ao expediente no SIGAPRO.",10,normal,muted);
@@ -70,6 +80,6 @@ export async function createCommunicationHistoryPdf(sections:HistorySection[],op
    if(section.paperPages)await pdf.attach(file.bytes,String(index+1)+"-"+file.filename,{mimeType:"application/pdf",description:"Anexo original · SHA-256 "+file.sha256});
   }
  }
- for(const p of created){const index=pdf.getPages().indexOf(p)+1;p.drawText("Cópia consolidada • Página "+index+" de "+pdf.getPageCount(),{x:46,y:32,font:normal,size:9,color:muted});}
+ for(const p of created){const index=pdf.getPages().indexOf(p)+1;p.drawText("Cópia consolidada • Página "+index+" de "+pdf.getPageCount(),{x:46,y:23,font:normal,size:9,color:muted});}
  return pdf.save();
 }
