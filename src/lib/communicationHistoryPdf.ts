@@ -1,6 +1,7 @@
-import {PDFDocument,StandardFonts,rgb,type PDFFont,type PDFPage} from "pdf-lib";
+import {PDFDocument,StandardFonts,rgb,degrees,type PDFFont,type PDFPage} from "pdf-lib";
 export type HistoryAttachment={filename:string;sha256:string;bytes:Uint8Array};
-export type HistorySection={title:string;metadata:string;body:string;history:string[];attachments:HistoryAttachment[];paperPages?:Uint8Array[]};
+export type HistorySignature={name?:string;signedAt:string;hash:string};
+export type HistorySection={title:string;metadata:string;body:string;history:string[];attachments:HistoryAttachment[];paperPages?:Uint8Array[];signaturePageIndexes?:number[];signature?:HistorySignature};
 const MAX_BYTES=60*1024*1024,MAX_PAGES=1000;
 function safeText(text:string){return text.replace(/\r\n?/g,"\n").replace(/\t/g,"    ").replace(/→/g," > ").replace(/\u00a0/g," ");}
 function wrap(text:string,font:PDFFont,size:number,width:number){
@@ -28,12 +29,28 @@ export async function createCommunicationHistoryPdf(sections:HistorySection[],op
  pdf.setTitle(options.title||"SIGAPRO Municipal — Histórico consolidado");
  const created:PDFPage[]=[];let page:PDFPage;let y=0;
  const ink=rgb(.09,.17,.25),muted=rgb(.27,.35,.43);
- const start=()=>{if(pdf.getPageCount()>=MAX_PAGES)throw Error("Limite de páginas atingido. Nenhum PDF parcial foi gerado.");page=pdf.addPage([595.28,841.89]);created.push(page);page.drawText("SIGAPRO MUNICIPAL  |  COMUNICAÇÕES OFICIAIS",{x:46,y:800,size:10,font:bold,color:ink});page.drawLine({start:{x:46,y:787},end:{x:549,y:787},thickness:.8,color:muted});y=762;};
+ // The margin is a visual reference to the existing signature, not a new
+ // cryptographic signature. Never apply it to reproduced third-party pages.
+ function markSignature(p:PDFPage,signature:HistorySignature|undefined,referenceOnly=false){
+  if(!signature||!Number.isFinite(Date.parse(signature.signedAt))||!/^[a-f0-9]{64}$/i.test(signature.hash))return;
+  const date=new Date(signature.signedAt).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"});
+  const label=referenceOnly?"Referência à assinatura da peça (não assina o histórico)":"Assinado eletronicamente no SIGAPRO";
+  const name=(signature.name||"Signatário: consulte a evidência original").replace(/\s+/g," ").trim();
+  let identity=label+" · "+name+" · "+date;
+  try{normal.encodeText(identity);}catch{identity=label+" · Identificação na evidência original · "+date;}
+  const draw=(line:string,x:number,size:number)=>{const max=p.getHeight()-72;const fontSize=Math.min(size,max/normal.widthOfTextAtSize(line,1));const y=(p.getHeight()-normal.widthOfTextAtSize(line,fontSize))/2;p.drawText(line,{x,y,size:fontSize,font:normal,color:muted,rotate:degrees(90)});};
+  p.drawLine({start:{x:p.getWidth()-31,y:36},end:{x:p.getWidth()-31,y:p.getHeight()-36},thickness:.5,color:rgb(.82,.86,.90)});
+  draw(identity,p.getWidth()-20,8);
+  draw("SHA-256: "+signature.hash.toLowerCase(),p.getWidth()-9,7);
+ }
+ let currentSignature:HistorySignature|undefined;
+ const start=()=>{if(pdf.getPageCount()>=MAX_PAGES)throw Error("Limite de páginas atingido. Nenhum PDF parcial foi gerado.");page=pdf.addPage([595.28,841.89]);created.push(page);markSignature(page,currentSignature,true);page.drawText("SIGAPRO MUNICIPAL  |  COMUNICAÇÕES OFICIAIS",{x:46,y:800,size:10,font:bold,color:ink});page.drawLine({start:{x:46,y:787},end:{x:549,y:787},thickness:.8,color:muted});y=762;};
  const write=(text:string,size=11,font=normal,color=ink)=>{let lines:string[];try{lines=wrap(text,font,size,503);}catch{throw Error("O histórico contém caracteres não representáveis na fonte do PDF. Consulte o original; nenhum PDF parcial foi gerado.");}for(const line of lines){if(y<56+size)start();if(line)page.drawText(line,{x:46,y,size,font,color});y-=size*1.48;}y-=8;};
  for(const [index,section] of sections.entries()){
+  currentSignature=section.signature;
   if(section.paperPages){
    if(!section.paperPages.length)throw Error("Folha institucional sem páginas.");
-   for(const bytes of section.paperPages){if(pdf.getPageCount()>=MAX_PAGES)throw Error("Limite de páginas atingido.");const img=await pdf.embedPng(bytes);const p=pdf.addPage([595.28,841.89]);const w=595.28,h=img.height*w/img.width;if(h>841.89-24)throw Error("Folha fora dos limites A4.");p.drawImage(img,{x:0,y:841.89-12-h,width:w,height:h});}
+   for(const [paperIndex,bytes] of section.paperPages.entries()){if(pdf.getPageCount()>=MAX_PAGES)throw Error("Limite de páginas atingido.");const img=await pdf.embedPng(bytes);const p=pdf.addPage([595.28,841.89]);const w=595.28,h=img.height*w/img.width;if(h>841.89-24)throw Error("Folha fora dos limites A4.");p.drawImage(img,{x:0,y:841.89-12-h,width:w,height:h});if(!section.signaturePageIndexes?.includes(paperIndex))markSignature(p,section.signature);}
    if(section.history.length||section.attachments.length){start();write("Registro complementar do expediente",14,bold);write(section.title,12,bold);write("Cópia de consulta · movimentações e anexos. A evidência original permanece no SIGAPRO.",10,normal,muted);}
   }else{
   start();
