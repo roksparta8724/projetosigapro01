@@ -16,8 +16,46 @@ export function paperPageBreaks(height:number,pageHeight:number,protectedRanges:
 }
 const frame=()=>new Promise<void>(resolve=>{let finished=false;const complete=()=>{if(finished)return;finished=true;clearTimeout(timer);resolve();};const timer=setTimeout(complete,100);requestAnimationFrame(complete);});
 function bounded<T>(work:Promise<T>,message:string,ms=20000):Promise<T>{return new Promise<T>((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(message)),ms);work.then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});});}
+
+// Export must use the persisted municipal asset, not a temporary signed URL
+// or an external fallback that can be displayed but cannot be read by canvas.
+export function officialCommunicationLogoPath(municipalityId:string,objectKey:unknown){
+ if(typeof objectKey!=="string")return "";
+ const id=municipalityId.toLowerCase();
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id))return "";
+ const key=objectKey.trim().replace(/^\\/+/, "");
+ if(!key.toLowerCase().startsWith("municipalities/"+id+"/branding/")||key.includes("..")||!/^municipalities\\/[0-9a-f-]{36}\\/branding\\/[a-zA-Z0-9/_ .()-]+\\.(png|webp|jpe?g)$/i.test(key))return "";
+ return "/api/municipality-logo-open?objectKey="+encodeURIComponent(key);
+}
+export async function loadCommunicationPaperLogo(municipalityId:string){
+ const {getMunicipalityBrandingSafe}=await import("@/integrations/backend/platform");
+ const branding=await bounded(getMunicipalityBrandingSafe(municipalityId),"Não foi possível consultar a identidade institucional.");
+ if(!branding)return "";
+ if(String(branding.municipality_id)!==municipalityId)throw Error("Identidade municipal divergente.");
+ const key=branding.header_logo_object_key||branding.logo_object_key;
+ if(!key)return "";
+ const path=officialCommunicationLogoPath(municipalityId,key);
+ if(!path)throw Error("Referência do brasão institucional inválida.");
+ let lastError:unknown;
+ for(let attempt=0;attempt<2;attempt++){
+  try{
+   const response=await fetch(path,{credentials:"same-origin",cache:"no-cache",signal:AbortSignal.timeout(15000)});
+   if(!response.ok)throw Error("HTTP "+response.status);
+   const blob=await response.blob();
+   if(!blob.size||blob.size>10*1024*1024||!/^image\\/(png|jpeg|jpg|webp)$/i.test(blob.type))throw Error("Imagem institucional inválida.");
+   const data=await bounded(new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(Error("Leitura do brasão indisponível."));reader.readAsDataURL(blob);}),"Tempo limite para leitura do brasão.");
+   const image=new Image();image.src=data;await bounded(image.decode(),"Não foi possível decodificar o brasão oficial.");
+   if(!image.naturalWidth)throw Error("Imagem institucional vazia.");
+   return data;
+  }catch(error){lastError=error;if(attempt===0)await new Promise<void>(resolve=>setTimeout(resolve,350));}
+ }
+ throw Error("Não foi possível carregar o brasão oficial cadastrado no SIGAPRO. "+(lastError instanceof Error?lastError.message:""));
+}
+
 // Prefer the already decoded institutional image; avoid an unnecessary network request.
 async function imageData(img:HTMLImageElement){
+ const embedded=img.currentSrc||img.src;
+ if(/^data:image\/(png|jpeg|jpg|webp);base64,/i.test(embedded)){await bounded(img.decode(),"Tempo limite para decodificar o brasão institucional.");return embedded;}
  if(!img.complete)await bounded(img.decode(),"Tempo limite para carregar o brasão institucional.");
  if(!img.naturalWidth)throw Error("Brasão institucional indisponível para exportação.");
  const canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
