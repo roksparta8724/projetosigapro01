@@ -159,3 +159,15 @@ html body #root .sig-main-shell .mc-expedient-index button:focus-visible{outline
 
 /* Draft feedback remains beside the action, never at the top of a long document. */
 html body #root .sig-main-shell .mc-draft-error{display:grid;gap:4px;min-width:0;padding:12px 14px;border:1px solid #c97d91;border-left:3px solid #a62b4b;border-radius:10px;background:#fce9ee!important;color:#842342!important;-webkit-text-fill-color:#842342!important;overflow-wrap:anywhere;line-height:1.5;font-size:13px}html body #root .sig-main-shell .mc-draft-error :is(strong,span,small){color:inherit!important;-webkit-text-fill-color:currentColor!important}html body #root :is(.dark,[data-layout-mode="inverse-main"]) .sig-main-shell .mc-draft-error{background:#51283a!important;color:#ffd6e2!important;-webkit-text-fill-color:#ffd6e2!important;border-color:#b77a8f;border-left-color:#e68da9}.mc-draft-error small{font-size:11px}@media print{.mc-draft-error{display:none!important}}
+
+/* Historical institutional routing, outside the signed paper. */
+.mc-involved-units{display:grid;gap:9px;min-width:0;padding:12px;border:1px solid var(--conversation-border);border-radius:11px;background:var(--conversation-bg);color:var(--conversation-ink)}
+.mc-units-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.mc-units-heading h3{font-size:13px;font-weight:700}.mc-units-heading>span{font-size:11px;color:var(--conversation-muted)}
+.mc-units-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:7px;min-width:0}
+.mc-unit-item{display:grid;gap:3px;min-width:0;padding:9px 11px;border:1px solid var(--conversation-border);border-radius:8px;background:var(--conversation-raised);overflow-wrap:anywhere}
+.mc-unit-item strong{font-size:12px;font-weight:750}.mc-unit-item span{font-size:12px;line-height:1.45}.mc-unit-item small{font-size:11px;color:var(--conversation-muted)}
+html body #root .sig-main-shell .mc-involved-units{background:var(--conversation-bg)!important;color:var(--conversation-ink)!important;border-color:var(--conversation-border)!important}
+html body #root .sig-main-shell .mc-unit-item{background:var(--conversation-raised)!important;border-color:var(--conversation-border)!important;color:var(--conversation-ink)!important}
+html body #root .sig-main-shell .mc-involved-units :is(h3,strong,.mc-unit-item span){color:var(--conversation-ink)!important;-webkit-text-fill-color:currentColor!important}
+html body #root .sig-main-shell .mc-involved-units :is(small,.mc-units-heading>span){color:var(--conversation-muted)!important;-webkit-text-fill-color:currentColor!important}
+@media print{.mc-involved-units{display:none!important}}
