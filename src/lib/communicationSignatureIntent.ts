@@ -13,3 +13,7 @@ export function validateCommunicationDraft(input:{authorReady:boolean;subject:st
  if(body.length>15000)return "O conteúdo deve ter até 15.000 caracteres.";
  return null;
 }
+
+export function communicationSignatureConfirmed(document:{status?:string;signed_at?:string;signature_sha256?:string}){
+ return ["sent","received","issued","delivered"].includes(document.status??"")&&Boolean(document.signed_at&&Number.isFinite(Date.parse(document.signed_at)))&&/^[a-f0-9]{64}$/i.test(document.signature_sha256??"");
+}
