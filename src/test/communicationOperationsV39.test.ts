@@ -35,7 +35,7 @@ describe("Canal direto da Fiscalização V46",()=>{
  it("protege o destino fixo, a identidade e o isolamento municipal",()=>{const sql=readFileSync("neon/migrations/20261203_zz_citizen_fiscal_channel_v46.sql","utf8");expect(sql).toContain("upper(code)='FISC'");expect(sql).toContain("c.author_id=p.id");expect(sql).toContain("c.unit_id=p.department_id");expect(sql).toContain("p.municipality_id IS DISTINCT FROM m");expect(sql).toContain("UNIQUE(municipality_id,author_id,request_key)");expect(sql).toContain("ENABLE ROW LEVEL SECURITY");const guard=readFileSync("neon/migrations/20261203_zzz_municipal_identity_v46.sql","utf8");expect(guard).toContain("p.municipality_id=NEW.municipality_id");expect(guard).toContain("pg_advisory_xact_lock");});
 });
 
-import {paperPageBreaks} from "@/lib/communicationPaperCapture";
+import {paperPageBreaks,officialCommunicationLogoPath} from "@/lib/communicationPaperCapture";
 it("preserva os cards de assinatura inteiros durante a paginação",()=>{expect(paperPageBreaks(1800,1000,[[850,1100]])).toEqual([0,850,1800]);expect(paperPageBreaks(2100,1000,[])).toEqual([0,1000,2000,2100]);});
 it("exporta a folha institucional real em vez de reconstruir o documento como texto",()=>{const thread=readFileSync("src/pages/saas/MunicipalCommunicationThread.tsx","utf8");const capture=readFileSync("src/lib/communicationPaperCapture.ts","utf8");const pdf=readFileSync("src/lib/communicationHistoryPdf.ts","utf8");expect(thread).toContain("<MunicipalCommunicationPaper key={exportSheet.id}");expect(thread).toContain("captureCommunicationPaper(doc.id)");expect(capture).toContain("html2canvas(paper");expect(pdf).toContain("pdf.embedPng(bytes)");expect(pdf).toContain("pdf.attach(file.bytes");});
 
@@ -45,4 +45,18 @@ it("sincroniza a primeira exportação, bloqueia cliques repetidos e mantém o P
 
 it("agrupa expedientes antes de paginar e preserva leitura individual",()=>{const sql=readFileSync("neon/migrations/20261203_zzzzzzzzzz_expedient_inbox_v51.sql","utf8");expect(sql).toContain("FROM filtered GROUP BY expediente_number,expediente_year");expect(sql).toContain("FROM families ORDER BY activity_at DESC");expect(sql).toContain("PRIMARY KEY(municipality_id,profile_id,document_id)");expect(sql).toContain("expedient_unread_count");expect(ui).toContain("mc-expedient-group");expect(ui).toContain("selectableDocs.find");expect(ui).toContain('rpc("doc_mark_viewed"');expect(ui).toContain("Ver peças");});
 
-it("reutiliza a imagem carregada e identifica a etapa da falha de exportação",()=>{const capture=readFileSync("src/lib/communicationPaperCapture.ts","utf8");const thread=readFileSync("src/pages/saas/MunicipalCommunicationThread.tsx","utf8");expect(capture).toContain('ctx.drawImage(img,0,0)');expect(capture.indexOf('ctx.drawImage(img,0,0)')).toBeLessThan(capture.indexOf('response=await fetch'));expect(thread).toContain('stage="renderização da folha institucional"');expect(thread).toContain('Não foi possível concluir o download');});
+it("reutiliza a imagem carregada e identifica a etapa da falha de exportação",()=>{const capture=readFileSync("src/lib/communicationPaperCapture.ts","utf8");const thread=readFileSync("src/pages/saas/MunicipalCommunicationThread.tsx","utf8");expect(capture).toContain('ctx.drawImage(img,0,0)');const fallback=capture.slice(capture.indexOf('async function imageData'));expect(fallback.indexOf('ctx.drawImage(img,0,0)')).toBeLessThan(fallback.indexOf('response=await fetch'));expect(thread).toContain('stage="renderização da folha institucional"');expect(thread).toContain('Não foi possível concluir o download');});
+
+it("resolve somente o brasão persistido da própria prefeitura pela origem local",()=>{
+ const municipality="49dac0b6-6352-4744-9aab-9ff91c59d970";
+ const key="municipalities/"+municipality+"/branding/header-logo.jpg";
+ expect(officialCommunicationLogoPath(municipality,key)).toBe("/api/municipality-logo-open?objectKey="+encodeURIComponent(key));
+ expect(officialCommunicationLogoPath(municipality,"municipalities/22e96aae-597e-4b29-b5bf-cf2f06c0e967/branding/header-logo.jpg")).toBe("");
+ expect(officialCommunicationLogoPath(municipality,"https://example.org/brasao.png")).toBe("");
+ expect(officialCommunicationLogoPath(municipality,"municipalities/"+municipality+"/branding/../private.png")).toBe("");
+ const thread=readFileSync("src/pages/saas/MunicipalCommunicationThread.tsx","utf8");
+ const paper=readFileSync("src/pages/saas/MunicipalCommunicationPaper.tsx","utf8");
+ expect(thread).toContain("await loadCommunicationPaperLogo(municipalityId)");
+ expect(thread).toContain("exportLogoData,kind:doc.kind");
+ expect(paper).toContain("exportLogoData||headerBranding.logoUrl");
+});
