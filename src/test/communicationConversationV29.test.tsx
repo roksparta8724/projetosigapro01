@@ -1,6 +1,6 @@
 import type {ReactNode} from "react";
 import {describe,it,expect,vi,afterEach} from "vitest";import {render,screen,cleanup,fireEvent} from "@testing-library/react";import {MemoryRouter} from "react-router-dom";import {MunicipalCommunicationThread} from "@/pages/saas/MunicipalCommunicationThread";import {communicationTimeline} from "@/lib/communicationTimeline";
-const {rpc}=vi.hoisted(()=>({rpc:vi.fn()}));vi.mock("@/integrations/backend/platform",()=>({municipalCommunicationThread:rpc,municipalCommunicationAttachments:vi.fn(),transferMunicipalCommunicationPdf:vi.fn()}));vi.mock("@/pages/saas/MunicipalCommunicationPaper",()=>({MunicipalCommunicationPaper:()=>null}));vi.mock("@/lib/platform",()=>({buildProcessPath:()=>"/processos/teste"}));
+const {rpc,signerDirectory,workspace}=vi.hoisted(()=>({rpc:vi.fn(),signerDirectory:vi.fn(),workspace:vi.fn()}));vi.mock("@/integrations/backend/platform",()=>({municipalCommunicationThread:rpc,municipalSignerDirectory:signerDirectory,municipalTiWorkspace:workspace,municipalCommunicationAttachments:vi.fn(),transferMunicipalCommunicationPdf:vi.fn()}));vi.mock("@/pages/saas/MunicipalCommunicationPaper",()=>({MunicipalCommunicationPaper:()=>null}));vi.mock("@/lib/platform",()=>({buildProcessPath:()=>"/processos/teste"}));
 const msg={id:"1",author_id:"a",author_context:{name:"Servidor",title:"Analista"},body:"Resposta oficial",created_at:"2026-12-01T13:00:00Z"};const event={actor_name:"Servidor",action:"doc_sign",created_at:"2026-12-01T12:00:00Z"};afterEach(cleanup);
 describe("V29 conversa institucional única",()=>{it("ordena eventos e mensagens e evita repetição de mensagens",()=>{expect(communicationTimeline([msg,msg],[event]).map(x=>x.type)).toEqual(["event","message"]);expect(communicationTimeline([msg],[event],50)).toHaveLength(1);});it("monta um único expediente com documento, anexos e conversa durante atualizações",async()=>{rpc.mockResolvedValue({document:{id:"d",number:1,kind:"memorando",subject:"Teste",author_name:"Servidor"},process:null,messages:[msg],canReply:true});const ui=(events:typeof event[]) => <MemoryRouter><MunicipalCommunicationThread municipalityId="m" documentId="d" actor="a" subject="Teste" events={events} author={{name:"Servidor"}} recipient={{name:"Destinatário"}}><div data-testid="original">Folha oficial</div><section aria-label="Documentos complementares">Anexos</section></MunicipalCommunicationThread></MemoryRouter>;const {rerender}=render(ui([event]));await screen.findByText("Resposta oficial");for(let i=0;i<16;i++){rerender(ui([event]));expect(screen.getAllByRole("region",{name:"Conversa do expediente"})).toHaveLength(1);expect(screen.getAllByRole("region",{name:"Documentos complementares"})).toHaveLength(1);expect(screen.getAllByTestId("original")).toHaveLength(1);}expect(screen.getByText("Assinatura e emissão")).toBeVisible();expect(screen.queryByRole("button",{name:"Enviar mensagem"})).toBeNull();fireEvent.click(screen.getByRole("button",{name:"Responder"}));expect(screen.getByRole("button",{name:"Enviar mensagem"})).toBeVisible();});});
 
@@ -29,4 +29,21 @@ import {communicationUnits} from "@/lib/communicationUnits";
 it("consolida lotações históricas sem duplicar origens, destinos ou cópias",()=>{
  const units=communicationUnits([{kind:"origin",code:"OBR",organogram:"OBR — Obras"},{kind:"destination",code:"FIN",organogram:"FIN — Financeiro"},{kind:"cc",code:"FIN",organogram:"FIN — Financeiro"},{kind:"forward",organogram:"Lotação a regularizar no organograma",source:"unlinked"}]);
  expect(units).toHaveLength(2);expect(units[1].roles).toEqual(["destination","cc"]);
+});
+
+import {MunicipalSignatureRequest} from "@/pages/saas/MunicipalSignatureRequest";
+it("abre assinatura pessoal no primeiro clique e lista servidores na primeira abertura",async()=>{
+ const person={id:"server",name:"Servidor de teste",full_name:"Servidor de teste",code:"OBR",organogram:"Obras",canRequestSignature:true};
+ signerDirectory.mockResolvedValue({rows:[person]});workspace.mockResolvedValue({document:{id:"d",requested_signer_id:"server"}});
+ const onSign=vi.fn(),onOpenChange=vi.fn(),onChanged=vi.fn().mockResolvedValue(undefined);
+ const props={municipalityId:"m",documentId:"d",isAuthor:true,canSign:true,disabled:false,onSign,onOpenChange,onChanged};
+ const {rerender}=render(<MunicipalSignatureRequest {...props} open={false}/>);
+ fireEvent.click(screen.getByRole("button",{name:"Assinar"}));expect(onSign).toHaveBeenCalledTimes(1);
+ fireEvent.click(screen.getByRole("button",{name:"Solicitar assinatura de outra pessoa"}));expect(onOpenChange).toHaveBeenCalledWith(true);
+ rerender(<MunicipalSignatureRequest {...props} open/>);
+ const choice=await screen.findByRole("button",{name:/Servidor de teste/});
+ expect(signerDirectory).toHaveBeenCalledWith("m","",0);
+ fireEvent.click(choice);fireEvent.click(screen.getByRole("button",{name:"Confirmar solicitação"}));
+ await screen.findByRole("button",{name:"Confirmar solicitação"});
+ expect(workspace).toHaveBeenCalledWith("m","doc_request_signature",{folder:"comunicacoes",id:"d",signerId:"server"});
 });
