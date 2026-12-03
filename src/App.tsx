@@ -162,6 +162,7 @@ function preloadCurrentInternalRoute(pathname: string): Promise<unknown> | null 
   if (/\/processos\/[^/]+\/documentos\/[^/]+\/analisar$/.test(pathname)) return import("@/pages/saas/DocumentAnalysisPage");
   if (pathname.startsWith("/processos/")) return import("@/pages/saas/ProcessDetailPage");
   if (pathname === "/externo/controle/em-andamento" || pathname === "/externo/controle/rascunhos") return import("@/pages/saas/ExternalDraftsPage");
+  if (pathname === "/externo/comunicacoes") return import("@/pages/saas/ExternalMunicipalCommunicationsPage");
   if (pathname.startsWith("/externo/controle")) return import("@/pages/saas/ExternalProcessControlPage");
   if (pathname === "/externo/protocolar" || pathname === "/externo/habite-se") return import("@/pages/saas/ProtocolarProjetoPage");
   if (pathname.startsWith("/externo/pagamentos")) return import("@/pages/saas/ExternalPaymentsPage");
@@ -262,9 +263,10 @@ const AppRoutes = () => {
       if (!(event.target instanceof Element)) return;
       const anchor = event.target.closest("a[href]");
       if (!(anchor instanceof HTMLAnchorElement) || anchor.origin !== window.location.origin) return;
-      void preloadCurrentInternalRoute(anchor.pathname)?.catch(() => undefined);
+      void (preloadCurrentInternalRoute(anchor.pathname) ?? preloadCurrentPublicRoute(anchor.pathname))?.catch(() => undefined);
     };
     document.addEventListener("pointerover", prefetchLink, { passive: true });
+    document.addEventListener("touchstart", prefetchLink, { passive: true });
     document.addEventListener("pointerdown", prefetchLink, { passive: true });
     document.addEventListener("focusin", prefetchLink);
     // Topbar buttons navigate programmatically, without a corresponding <a> href.
@@ -279,6 +281,7 @@ const AppRoutes = () => {
     return () => {
       window.clearTimeout(warmUtilityRoutes);
       document.removeEventListener("pointerover", prefetchLink);
+      document.removeEventListener("touchstart", prefetchLink);
       document.removeEventListener("pointerdown", prefetchLink);
       document.removeEventListener("focusin", prefetchLink);
     };
