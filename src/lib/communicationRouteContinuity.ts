@@ -27,3 +27,14 @@ export function communicationRoute(params:URLSearchParams,change:{documentId?:st
  if(change.offset!==undefined){const page=Math.max(1,Math.min(100000,Math.floor(change.offset/30)+1));if(page>1)next.set("pagina",String(page));else next.delete("pagina");}
  return next;
 }
+
+// Reading mode follows the canonical URL, including F5 and linked manifestations.
+// Navigation preferences outside the expediente remain independent.
+export function isCommunicationReadingRoute(pathname:string,search:string){
+ if(pathname.replace(/\/+$/,"")!=="/prefeitura/comunicacoes")return false;
+ const route=readCommunicationRoute(new URLSearchParams(search));
+ return Boolean(route.documentId||route.parentId);
+}
+export function communicationSidebarExpanded(preferred:boolean,reading:boolean,readingExpanded:boolean){
+ return reading?readingExpanded:preferred;
+}

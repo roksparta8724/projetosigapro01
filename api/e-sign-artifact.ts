@@ -313,8 +313,8 @@ export default async function handler(req: ApiReq, res: Res) {
     if(req.method!=="POST"){json(res,405,{ok:false,error:"Método não permitido."});return;}
     try{
       const bearer=readBearer(req), key=validateServerSecret();
-      if(!bearer||!normalizeOrigin(req)){json(res,401,{ok:false,error:"Sessão não autorizada."});return;}
-      if(!key.ok){json(res,503,{ok:false,error:"Serviço de assinatura indisponível."});return;}
+      if(!bearer||!normalizeOrigin(req)){json(res,401,{ok:false,code:"COMM_SESSION",error:"Sessão não autorizada. Entre novamente."});return;}
+      if(!key.ok){json(res,503,{ok:false,code:"COMM_CONFIGURATION",error:"Serviço de assinatura indisponível. A configuração segura precisa ser verificada."});return;}
       getNeonAuthUrl();
       const body=await readJsonBody(req);
       const municipalityId=typeof body.municipalityId==="string"?body.municipalityId:"";
@@ -323,15 +323,15 @@ export default async function handler(req: ApiReq, res: Res) {
       if(!/^[0-9a-f-]{36}$/i.test(municipalityId)||!/^[0-9a-f-]{36}$/i.test(documentId)||!password||password.length>512){json(res,400,{ok:false,error:"Informe a senha da sua conta e o documento."});return;}
       const identity=await callDataApiRpc<{auth_subject?:string;email?:string;profile_id?:string;municipality_id?:string}>(bearer,"get_current_profile_context",{});
       const c=identity.payload;
-      if(!identity.ok||!c?.auth_subject||!c.email||c.municipality_id!==municipalityId){json(res,403,{ok:false,error:"Identidade municipal não autorizada."});return;}
+      if(!identity.ok||!c?.auth_subject||!c.email||c.municipality_id!==municipalityId){json(res,identity.status>=500?503:403,{ok:false,code:"COMM_IDENTITY",error:"Não foi possível confirmar sua identidade municipal."});return;}
       const detail=await callDataApiRpc<{canSign?:boolean;document?:{status?:string}}>(bearer,"municipal_ti_workspace_v1",{m:municipalityId,a:"doc_detail",payload:{id:documentId,folder:"comunicacoes"}});
-      if(!detail.ok||detail.payload?.canSign!==true||detail.payload?.document?.status!=="draft"){json(res,403,{ok:false,error:"Documento não autorizado para assinatura."});return;}
+      if(!detail.ok||detail.payload?.canSign!==true||detail.payload?.document?.status!=="draft"){json(res,detail.status>=500?503:403,{ok:false,code:"COMM_AUTHORIZATION",error:"Documento não autorizado para assinatura ou consulta indisponível. Confira o signatário e a situação."});return;}
       const confirmed=await reauthenticateWithPassword(c.email,password);
-      if(!confirmed.ok||confirmed.identity.id!==c.auth_subject){json(res,confirmed.status>=500?503:401,{ok:false,error:confirmed.status>=500?"Autenticação indisponível.":"Senha incorreta ou identidade divergente. Nada foi assinado."});return;}
+      if(!confirmed.ok||confirmed.identity.id!==c.auth_subject){const unavailable=confirmed.status>=500||confirmed.status===429;json(res,unavailable?503:401,{ok:false,code:unavailable?"COMM_AUTH_UNAVAILABLE":"COMM_PASSWORD",error:unavailable?"Autenticação temporariamente indisponível.":"Senha incorreta ou identidade divergente. Nada foi assinado."});return;}
       const signed=await callDataApiRpc<Record<string,unknown>>(bearer,"municipal_ti_workspace_v1",{m:municipalityId,a:"doc_sign",payload:{id:documentId,folder:"comunicacoes",consent:true,serverSecret:key.secret,reauthEpoch:String(Math.floor(Date.now()/1000)),authSubject:c.auth_subject}});
-      if(!signed.ok||!signed.payload){json(res,409,{ok:false,error:"Não foi possível assinar este documento. Confira a etapa e suas permissões."});return;}
+      if(!signed.ok||!signed.payload){json(res,signed.status>=500?503:409,{ok:false,code:"COMM_RECORD",error:"Gravação da assinatura não confirmada. Consulte o expediente antes de repetir."});return;}
       json(res,200,{ok:true,result:signed.payload});
-    }catch{json(res,503,{ok:false,error:"Serviço de assinatura temporariamente indisponível."});}
+    }catch{json(res,503,{ok:false,code:"COMM_UNAVAILABLE",error:"Serviço de assinatura temporariamente indisponível."});}
     return;
   }
   if (req.method === "GET") {

@@ -95,6 +95,7 @@ const PersistentPortalFrameLayout = lazy(() =>
 const MasterAdminPage = lazy(() => import("@/pages/saas/MasterAdminPage").then((module) => ({ default: module.MasterAdminPage })));
 const PlatformStaffCreationPage = lazy(() => import("@/pages/saas/PlatformStaffCreationPage").then((module) => ({ default: module.PlatformStaffCreationPage })));
 const TenantAdminPage = lazy(() => import("@/pages/saas/TenantAdminPage").then((module) => ({ default: module.TenantAdminPage })));
+const CitizenFiscalChannelPage = lazy(()=>import("@/pages/saas/CitizenFiscalChannelPage").then(module=>({default:module.CitizenFiscalChannelPage})));
 const ExternalMunicipalCommunicationsPage = lazy(()=>import("@/pages/saas/ExternalMunicipalCommunicationsPage").then(module=>({default:module.ExternalMunicipalCommunicationsPage})));
 const MunicipalCommunicationsPage = lazy(() => import("@/pages/saas/MunicipalCommunicationsPage").then(module=>({default:module.MunicipalCommunicationsPage})));
 const MunicipalItPage = lazy(() => import("@/pages/saas/MunicipalItPage").then(module=>({default:module.MunicipalItPage})));
@@ -408,6 +409,8 @@ const AppRoutes = () => {
             </PermissionRoute>
           }
         />
+        <Route path="/externo/fiscalizacao" element={<PermissionRoute permission="manage_own_profile" allowedRoles={["profissional_externo","property_owner","proprietario_consulta"]}><PlanModuleRoute module="Acesso externo"><CitizenFiscalChannelPage/></PlanModuleRoute></PermissionRoute>}/>
+        <Route path="/prefeitura/fiscalizacao/atendimentos" element={<PermissionRoute permission="manage_own_profile" allowedRoles={["fiscal","setor_intersetorial","prefeitura_supervisor"]}><CitizenFiscalChannelPage/></PermissionRoute>}/>
         <Route path="/externo/comunicacoes" element={<PermissionRoute permission="submit_processes"><PlanModuleRoute module="Acesso externo"><ExternalMunicipalCommunicationsPage/></PlanModuleRoute></PermissionRoute>}/>
         <Route path="/prefeitura/comunicacoes" element={<PermissionRoute permission="manage_own_profile" allowedRoles={["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"]}><MunicipalCommunicationsPage /></PermissionRoute>} />
         <Route path="/prefeitura/ti/*" element={<PermissionRoute permission="manage_own_profile" allowedRoles={["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"]}><MunicipalItPage /></PermissionRoute>} />

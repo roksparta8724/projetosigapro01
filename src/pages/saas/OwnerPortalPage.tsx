@@ -1,7 +1,7 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { MessageSquare, Search, ShieldCheck, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { useLocation } from "react-router-dom";
+import { useLocation, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -191,6 +191,7 @@ export function OwnerPortalPage() {
   return (
     <PortalFrame eyebrow="Acesso do proprietário" title="Acompanhamento do seu projeto, com segurança e transparência">
       <PageContainer>
+        <div className="mb-4 flex flex-wrap items-center gap-3"><Button asChild><Link to="/externo/fiscalizacao"><MessageSquare className="mr-2 h-4 w-4"/> Fale com a Fiscalização</Link></Button></div>
         <PageIntro
           eyebrow="Portal do proprietário"
           title="Acompanhe seu processo com segurança"

@@ -86,6 +86,7 @@ import { buildProcessPath, can, canAccessMunicipalArea,
   getSessionLandingPath, isMunicipalTiDepartmentLabel, municipalAdministrativeServiceDepartment, desktopThemePresets, getVisibleProcessesByScope, isExternalProfessionalRole, isInternalRole, mobileThemePresets, parseMarker, roleLabels, type Permission } from "@/lib/platform";
 import type { PlanModuleName } from "@/lib/planEntitlements";
 import { AppSidebar, type AppSidebarItem } from "@/components/platform/AppSidebar";
+import { isCommunicationReadingRoute, communicationSidebarExpanded } from "@/lib/communicationRouteContinuity";
 import {sidebarBelongsTo,sidebarBasePath, MUNICIPAL_ADMIN_SECTIONS } from "@/lib/municipalAdminNavigation";
 import { InstitutionalLogo } from "@/components/platform/InstitutionalLogo";
 import { UserAvatar } from "@/components/platform/UserAvatar";
@@ -214,6 +215,7 @@ const navItems = [
         { to: "/externo/historico", label: "Histórico", icon: History },
         { to: "/externo/mensagens", label: "Mensagens", icon: Mail },
         { to: "/externo/comunicacoes", label: "Comunicações da Prefeitura", icon: FileText },
+        { to: "/externo/fiscalizacao", label: "Fale com a Fiscalização", icon: Mail },
         { to: "/externo", label: "Resumo da conta", icon: LayoutDashboard },
       ],
     },
@@ -406,6 +408,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     if (typeof window === "undefined") return true;
     return window.localStorage.getItem("sigapro.sidebar.expanded") !== "0";
   });
+  const [readingSidebarExpanded, setReadingSidebarExpanded] = useState(false);
   const [focusSidebarOpen, setFocusSidebarOpen] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [isMobileViewport, setIsMobileViewport] = useState(() =>
@@ -437,6 +440,12 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
   );
   const navigate = useNavigate();
   const location = useLocation();
+  const communicationReading = isCommunicationReadingRoute(location.pathname, location.search);
+  const effectiveSidebarExpanded = communicationSidebarExpanded(sidebarExpanded, communicationReading, readingSidebarExpanded);
+  useLayoutEffect(() => {
+    if (communicationReading) setMobileSidebarOpen(false);
+    else setReadingSidebarExpanded(false);
+  }, [communicationReading]);
   const isConfigPage = location.pathname.startsWith("/configuracoes");
   const { signOut, authenticatedProfileId, authenticatedUserId, authenticatedEmail } = useAuthGateway();
   const { session, sessions, setActiveSession } = usePlatformSession();
@@ -1512,6 +1521,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
         focusMode && "sig-focus-workspace h-auto overflow-visible",
       )}
       data-focus-mode={focusMode ? "true" : "false"}
+      data-communication-reading={communicationReading ? "true" : "false"}
       data-layout-mode={inverseMainTheme ? "inverse-main" : "default"}
       data-premium-design="institutional-v3"
       data-theme-family={inverseMainTheme ? "dark" : "light"}
@@ -1527,7 +1537,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
           "--sig-topbar-highlight": topbarHighlight,
           "--sig-topbar-depth": topbarDepth,
           "--sig-footer": footerFill,
-          "--sig-sidebar-stripe-width": sidebarExpanded ? "232px" : "76px",
+          "--sig-sidebar-stripe-width": effectiveSidebarExpanded ? "232px" : "76px",
           "--sig-topbar-height": "60px",
           "--sig-topbar-height-mobile": "60px",
           "--sig-sidebar-fill": sidebarFill,
@@ -1758,6 +1768,10 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
                     setFocusSidebarOpen((current) => !current);
                     return;
                   }
+                  if (communicationReading) {
+                    setReadingSidebarExpanded((current) => !current);
+                    return;
+                  }
                   setSidebarExpanded((current) => {
                     const next = !current;
                     window.localStorage.setItem("sigapro.sidebar.expanded", next ? "1" : "0");
@@ -1765,7 +1779,8 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
                   });
                 }}
                 aria-label="Alternar menu lateral"
-                title="Menu"
+                aria-expanded={focusMode ? focusSidebarOpen : effectiveSidebarExpanded}
+                title={effectiveSidebarExpanded ? "Recolher menu lateral" : "Expandir menu lateral"}
               >
                 <span className="sig-topbar-menu-icon inline-flex h-[30px] w-[30px] items-center justify-center rounded-[10px]">
                   <Menu className="h-[18px] w-[18px]" />
@@ -2610,7 +2625,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
             pathname={location.pathname}
             search={location.search}
             groups={sidebarGroups}
-            expanded={focusMode ? true : sidebarExpanded}
+            expanded={focusMode ? true : effectiveSidebarExpanded}
             mobileOpen={mobileSidebarOpen}
             onMobileClose={() => {
               setMobileSidebarOpen(false);

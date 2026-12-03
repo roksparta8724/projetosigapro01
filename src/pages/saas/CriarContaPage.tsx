@@ -16,7 +16,7 @@ import {
   saveRemoteProfile,
 } from "@/integrations/backend/platform";
 import { formatCep, lookupCepAddress } from "@/lib/cep";
-import { formatCpf, isValidCpf, normalizeCpf } from "@/lib/cpf";
+import { formatCpf, isValidCpf, normalizeCpf, formatCnpj, isValidCnpj, normalizeCnpj } from "@/lib/cpf";
 import { clearPendingSignup, writePendingSignup } from "@/lib/pendingSignup";
 import { normalizeInvitedProtocol, rememberOwnerInvitation } from "@/lib/ownerInvitation";
 import {
@@ -126,7 +126,7 @@ export function CriarContaPage() {
 
   const [form, setForm] = useState({
     tenantId: tenant.municipalityId || tenantFromLink || availableInstitutions[0]?.id || "",
-    role: (isInvitedOwner ? "property_owner" : "profissional_externo") as UserRole,
+    role: (isInvitedOwner || searchParams.get("perfil")==="morador" ? "property_owner" : "profissional_externo") as UserRole,
     fullName: "",
     email: "",
     phone: "",
@@ -150,6 +150,8 @@ export function CriarContaPage() {
   });
 
   const isOwnerSignup = form.role === "property_owner";
+  const [companySignup,setCompanySignup]=useState(false);
+  const isCompanySignup=!isOwnerSignup&&companySignup;
   const tenantSelectionLocked =
     Boolean(tenant.municipalityId) || Boolean(tenantFromLink) || tenant.mode === "tenant";
   const lockedInstitution =
@@ -243,7 +245,7 @@ export function CriarContaPage() {
       [form.fullName, "Nome completo"],
       [form.email, "E-mail"],
       [form.phone, "Telefone"],
-      [form.cpfCnpj, "CPF"],
+      [form.cpfCnpj, isCompanySignup?"CNPJ":"CPF"],
       [form.rg, "RG"],
       [form.birthDate, "Data de nascimento"],
       [form.addressLine, "Endereço"],
@@ -261,14 +263,14 @@ export function CriarContaPage() {
           [form.registrationNumber, "Registro profissional"],
         ];
 
-    const missingField = [...commonRequired, ...professionalRequired].find(([value]) => !value.trim());
+    const missingField = [...commonRequired, ...professionalRequired,...(isCompanySignup?[[form.companyName,"Razão social"] as [string,string]]:[])].find(([value]) => !value.trim());
     if (missingField) {
       setError(`Preencha o campo obrigatório: ${missingField[1]}.`);
       return;
     }
 
-    if (!isValidCpf(form.cpfCnpj)) {
-      setError("Informe um CPF válido. Cada CPF pode ter apenas uma conta nesta Prefeitura.");
+    if (!(isCompanySignup?isValidCnpj(form.cpfCnpj):isValidCpf(form.cpfCnpj))) {
+      setError("Informe um "+(isCompanySignup?"CNPJ":"CPF")+" válido. Cada documento pode ter apenas uma conta nesta Prefeitura.");
       return;
     }
 
@@ -292,7 +294,7 @@ export function CriarContaPage() {
     setSubmitting(true);
 
     const normalizedEmail = form.email.trim().toLowerCase();
-    const cpf = normalizeCpf(form.cpfCnpj);
+    const cpf = isCompanySignup?normalizeCnpj(form.cpfCnpj):normalizeCpf(form.cpfCnpj);
 
     const draftProfile = {
       fullName: form.fullName,
@@ -473,17 +475,17 @@ export function CriarContaPage() {
           <div className="hidden flex-col justify-between rounded-[30px] border border-white/12 bg-[linear-gradient(180deg,rgba(8,27,46,0.82)_0%,rgba(6,20,36,0.74)_100%)] p-8 backdrop-blur-sm lg:flex">
             <div className="space-y-7">
               <div className="inline-flex h-10 w-fit items-center rounded-full border border-white/18 bg-white/[0.06] px-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-white">
-                {isOwnerSignup ? "Cadastro de proprietário" : "Cadastro profissional"}
+                {isOwnerSignup ? "Cadastro de morador / proprietário" : "Cadastro profissional"}
               </div>
 
               <div className="space-y-4">
                 <h1 className="max-w-[11ch] text-[clamp(34px,3.1vw,48px)] font-semibold leading-[0.95] tracking-[-0.06em] text-white">
-                  {isOwnerSignup ? "Crie seu acesso de proprietário no SIGAPRO." : "Crie seu acesso profissional no SIGAPRO."}
+                  {isOwnerSignup ? "Crie seu acesso de cidadão no SIGAPRO." : "Crie seu acesso profissional no SIGAPRO."}
                 </h1>
 
                 <p className="max-w-[50ch] text-[15px] leading-7 text-slate-100">
                   {isOwnerSignup
-                    ? "Cadastre-se para acompanhar os projetos do seu imóvel. Usuários internos da Prefeitura são criados pelo administrador municipal."
+                    ? "Cadastre-se para falar com a Fiscalização e acompanhar os projetos vinculados ao seu imóvel. Usuários internos da Prefeitura são criados pelo administrador municipal."
                     : "Autoatendimento exclusivo para profissionais externos. Usuários internos da Prefeitura são criados pelo administrador municipal."}
                 </p>
               </div>
@@ -530,12 +532,12 @@ export function CriarContaPage() {
               </div>
 
               <CardTitle className="max-w-sm text-[1.7rem] font-semibold leading-tight tracking-[-0.03em] text-slate-900">
-                {isOwnerSignup ? "Criar conta de proprietário" : "Criar conta profissional"}
+                {isOwnerSignup ? "Criar conta de morador / proprietário" : "Criar conta profissional"}
               </CardTitle>
 
               <p className="max-w-2xl text-sm leading-6 text-slate-600">
                 {isOwnerSignup
-                  ? "Acompanhe o processo do seu imóvel após aprovação do profissional responsável."
+                  ? "Registre reclamações à Fiscalização e acompanhe seus processos autorizados."
                   : "Autoatendimento exclusivo para profissionais externos. Usuários internos da Prefeitura são criados pelo administrador municipal."}
               </p>
             </CardHeader>
@@ -561,6 +563,7 @@ export function CriarContaPage() {
                       onValueChange={(value: UserRole) => setForm((current) => ({
                         ...current,
                         role: value,
+                        cpfCnpj: "",
                         ...(value === "property_owner"
                           ? { professionalType: "", registrationNumber: "", companyName: "", title: "" }
                           : {}),
@@ -571,11 +574,11 @@ export function CriarContaPage() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="profissional_externo">Profissional externo</SelectItem>
-                        <SelectItem value="property_owner">Proprietário do imóvel</SelectItem>
+                        <SelectItem value="property_owner">Morador / proprietário</SelectItem>
                       </SelectContent>
                     </Select>
                     <p className="text-xs leading-5 text-slate-500">
-                      O proprietário acompanha o processo, mas não atua tecnicamente nem fala direto com a Prefeitura.
+                      O morador pode acompanhar seus processos autorizados e enviar reclamações diretamente apenas à Fiscalização.
                     </p>
                     {isInvitedOwner ? (
                       <p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-900">
@@ -640,18 +643,19 @@ export function CriarContaPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="signup-cpf">CPF *</Label>
+                    {!isOwnerSignup&&<label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={isCompanySignup} onChange={event=>{setCompanySignup(event.target.checked);setForm(current=>({...current,cpfCnpj:"",professionalType:event.target.checked?"Loteadora":""}));}}/> Pessoa jurídica / loteadora</label>}
+                    <Label htmlFor="signup-cpf">{isCompanySignup?"CNPJ":"CPF"} *</Label>
                     <Input
                       id="signup-cpf"
                       required
                       value={form.cpfCnpj}
-                      inputMode="numeric"
+                      inputMode={isCompanySignup?"text":"numeric"}
                       autoComplete="off"
-                      maxLength={14}
-                      placeholder="000.000.000-00"
-                      onChange={(event) => setField("cpfCnpj", formatCpf(event.target.value))}
+                      maxLength={isCompanySignup?18:14}
+                      placeholder={isCompanySignup?"00.000.000/0000-00":"000.000.000-00"}
+                      onChange={(event) => setField("cpfCnpj", isCompanySignup?formatCnpj(event.target.value):formatCpf(event.target.value))}
                     />
-                    <p className="text-xs leading-5 text-slate-500">Uma conta por CPF nesta Prefeitura, inclusive entre os dois tipos de acesso.</p>
+                    <p className="text-xs leading-5 text-slate-500">Um CPF ou CNPJ por município. O cadastro em outra Prefeitura é independente.</p>
                   </div>
                 </div>
 
@@ -687,7 +691,7 @@ export function CriarContaPage() {
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label>Registro profissional *</Label>
+                        <Label>{isCompanySignup?"Registro técnico do responsável *":"Registro profissional *"}</Label>
                         <Input
                           required
                           value={form.registrationNumber}
@@ -698,7 +702,7 @@ export function CriarContaPage() {
 
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="space-y-2">
-                        <Label>Empresa, órgão ou escritório</Label>
+                        <Label>{isCompanySignup?"Razão social *":"Empresa, órgão ou escritório"}</Label>
                         <Input
                           value={form.companyName}
                           onChange={(event) => setField("companyName", event.target.value)}

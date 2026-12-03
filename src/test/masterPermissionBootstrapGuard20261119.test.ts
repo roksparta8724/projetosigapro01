@@ -12,7 +12,9 @@ describe("SIGAPRO Master — sessão, rota e bloqueio legítimo", () => {
     expect(app).toContain('<PermissionRoute permission="view_master_dashboard">');
     expect(platform).toContain('master_admin: ["view_master_dashboard"');
     expect(platform).toContain('master_ops: ["view_master_dashboard"');
-    expect(guard).toContain('const permissionAllowed = can(session, permission) && departmentRouteAllowed && roleAllowed');
+    expect(guard).toContain('((can(session, permission) && departmentRouteAllowed) || (sharedAdminAllowed&&permission==="manage_tenant_users")||(sharedSettingsAllowed&&permission==="manage_own_profile")) && roleAllowed');
+    expect(guard).toContain('const activeTiDepartment=isMunicipalEmployee&&isMunicipalTiDepartmentLabel(session.department)');
+    expect(guard).toContain('const sharedAdminPath=pathname==="/prefeitura"');
     expect(guard).toContain('!isActuallyBlocked && permissionAllowed && (!needsDepartmentContext || storeIdentityConfirmed)');
     expect(guard).toContain('const hasStableAuthenticatedMasterView =');
     expect(guard).toContain('!hasStableAuthenticatedMasterView &&');
