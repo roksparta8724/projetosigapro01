@@ -32,6 +32,7 @@ function ThreadScope({municipalityId,documentId,actor,external=false,subject,kin
  async function exportHistory(mode:"piece"|"expedient"="expedient"){
   if(exportLock.current||!loadOfficialDetail)return;
   exportLock.current=true;flushSync(()=>{setExportMode(mode);setExporting(true);setExportError("");setExportProgress("Consultando documentos oficiais…");setDownloadReady(null);});if(downloadUrl.current){URL.revokeObjectURL(downloadUrl.current);downloadUrl.current="";}
+  let stage="consulta do expediente";
   try{
    const first=await loadOfficialDetail(documentId);
    if(first.document.status==="draft")throw Error("Rascunhos não integram o histórico oficial.");
@@ -62,12 +63,12 @@ function ThreadScope({municipalityId,documentId,actor,external=false,subject,kin
    for(const [pieceIndex,{thread,detail,pages}] of documents.entries()){
     if(!exportMounted.current)return;setExportProgress("Preparando documento "+(pieceIndex+1)+" de "+documents.length+"…");
     const doc=thread.document;
-    const listing=await municipalCommunicationAttachments<{rows:PdfAttachment[]}>(municipalityId,"list",{documentId:doc.id});
+    stage="consulta dos anexos";const listing=await municipalCommunicationAttachments<{rows:PdfAttachment[]}>(municipalityId,"list",{documentId:doc.id});
     if(!Array.isArray(listing.rows))throw Error("Lista de anexos não confirmada.");
     const attachments:HistorySection["attachments"]=[];
     for(const file of listing.rows){
      if(!Number.isFinite(file.size_bytes)||file.size_bytes<=0||totalBytes+file.size_bytes>60*1024*1024)throw Error("Limite de anexos para o PDF integral excedido.");
-     const blob=await transferMunicipalCommunicationPdf(municipalityId,doc.id,"read",file.id);
+     stage="download do anexo "+file.filename;const blob=await transferMunicipalCommunicationPdf(municipalityId,doc.id,"read",file.id);
      if(!(blob instanceof Blob)||blob.size!==file.size_bytes)throw Error("Tamanho do anexo não confirmado: "+file.filename);
      const bytes=new Uint8Array(await blob.arrayBuffer());totalBytes+=bytes.length;attachments.push({filename:file.filename,sha256:file.sha256,bytes});
     }
@@ -76,14 +77,14 @@ function ThreadScope({municipalityId,documentId,actor,external=false,subject,kin
     const metadata=(expedientReference({...doc,...detail.document})?"Expediente: "+expedientReference({...doc,...detail.document})+"\nRegistro original: "+String(doc.number).padStart(6,"0")+"\n":"")+"De: "+(identity(doc.author_context)||doc.author_name)+"\nPara: "+(identity(doc.recipient_context)||doc.external_recipient||"Não registrado")+"\nData: "+date(doc.created_at)+(thread.process?"\nProcesso: "+thread.process.protocol+" — "+thread.process.title:"")+(doc.signed_at?"\nAssinatura institucional: "+(identity(doc.signed_snapshot?.signerContext)||doc.author_name)+" · "+date(doc.signed_at):"")+(doc.signature_sha256?"\nSHA-256: "+doc.signature_sha256:"")+(detail.document.delivery_reference?"\nExpedição: "+detail.document.delivery_reference:"")+(unitSummary?"\nUnidades registradas: "+unitSummary:"");
     const history=communicationTimeline(pages,detail.events.filter(event=>event.action!=="rascunho")).map(entry=>entry.type==="event"?entry.label+" · "+entry.actor+" · "+date(entry.createdAt):(identity(entry.message.author_context)||"Resposta")+" · "+date(entry.createdAt)+"\n"+entry.message.body);
     flushSync(()=>setExportSheet({id:doc.id,props:{municipalityId,municipalityName,kind:doc.kind,number:doc.number,expedient:{...doc,...detail.document},createdAt:doc.created_at,signedAt:doc.signed_at,signatureHash:doc.signature_sha256,authentication:doc.signed_snapshot?.authentication,subject:doc.subject,body:doc.body,author:doc.author_context||{name:doc.author_name},signer:doc.signed_snapshot?.signerContext,recipient:doc.recipient_context,recipientName:doc.external_recipient||"Identificação histórica não registrada",process:thread.process,hideSubject:Boolean(detail.document.expediente_sequence),children:detail.document.delivery_reference?<p>Expedição: {detail.document.delivery_reference}</p>:undefined}}));
-    const paperPages=await captureCommunicationPaper(doc.id);
+    stage="renderização da folha institucional";const paperPages=await captureCommunicationPaper(doc.id);
     sections.push({title,metadata,body:doc.body,history:mode==="piece"?[]:history,attachments,paperPages});
    }
-   setExportProgress("Finalizando arquivo PDF…");const {createCommunicationHistoryPdf}=await import("@/lib/communicationHistoryPdf");
+   stage="montagem do PDF";setExportProgress("Finalizando arquivo PDF…");const {createCommunicationHistoryPdf}=await import("@/lib/communicationHistoryPdf");
    const bytes=await createCommunicationHistoryPdf(sections,{requireInstitutionalPaper:true,title:mode==="piece"?sections[0].title:"SIGAPRO Municipal — Expediente integral"});
    const url=URL.createObjectURL(new Blob([new Uint8Array(bytes).buffer],{type:"application/pdf"}));
    const link=document.createElement("a");link.href=url;link.download=mode==="piece"?"SIGAPRO-"+sections[0].title.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").replace(/-+$/,"").slice(0,100)+".pdf":"SIGAPRO-expediente-"+(expedientReference(first.document).replace("/","-")||String(first.document.id))+".pdf";if(!exportMounted.current){URL.revokeObjectURL(url);return;}downloadUrl.current=url;setDownloadReady({url,filename:link.download});link.style.display="none";document.body.append(link);try{link.click();}finally{link.remove();}
-  }catch(e){setExportError(e instanceof Error?e.message:"Não foi possível gerar o histórico completo.");}
+  }catch(e){if(exportMounted.current){const message=e instanceof Error?e.message:"";setExportError("Não foi possível concluir o download ("+stage+"). "+(/failed to fetch|networkerror|load failed|fetch failed/i.test(message)?"Falha de conexão. Tente novamente.":message||"Operação não confirmada."));}}
   finally{exportLock.current=false;if(exportMounted.current){setExportSheet(null);setExporting(false);setExportProgress("");}}
  }
  const origin=author||data?.document.author_context||(data?{name:data.document.author_name}:undefined);
