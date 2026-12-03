@@ -24,3 +24,9 @@ it("mostra índice cronológico apenas das peças autorizadas e permite navegaç
  expect(screen.getAllByTestId("official-paper")).toHaveLength(1);
  expect(container.querySelector(".mc-expedient-index")).toBeVisible();
 });
+
+import {communicationUnits} from "@/lib/communicationUnits";
+it("consolida lotações históricas sem duplicar origens, destinos ou cópias",()=>{
+ const units=communicationUnits([{kind:"origin",code:"OBR",organogram:"OBR — Obras"},{kind:"destination",code:"FIN",organogram:"FIN — Financeiro"},{kind:"cc",code:"FIN",organogram:"FIN — Financeiro"},{kind:"forward",organogram:"Lotação a regularizar no organograma",source:"unlinked"}]);
+ expect(units).toHaveLength(2);expect(units[1].roles).toEqual(["destination","cc"]);
+});
