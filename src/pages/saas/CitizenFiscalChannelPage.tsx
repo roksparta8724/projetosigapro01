@@ -7,13 +7,13 @@ import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {usePlatformSession} from "@/hooks/usePlatformSession";
 import {backendClient} from "@/integrations/backend/databaseClient";
+import {fiscalProtocol} from "@/lib/fiscalReceipt";
 import "./municipal-services.css";
 type Row={id:string;number:number|string;subject:string;address:string;status:string;created_at:string;updated_at:string};
 type Detail={case:Row&{body:string;author_name:string;unit:string};events:{id:string;action:string;body:string;actor:string;created_at:string}[]};
 const status:Record<string,string>={recebida:"Recebida",em_analise:"Em análise",respondida:"Respondida",concluida:"Concluída",complemento:"Complemento"};
 const empty={subject:"",address:"",body:""};
 type Counts={total:number;recebida:number;em_analise:number;respondida:number;concluida:number};
-export function fiscalProtocol(row:Pick<Row,"number"|"created_at">){return "FISC-"+String(row.number).padStart(6,"0")+"/"+new Intl.DateTimeFormat("pt-BR",{year:"numeric",timeZone:"America/Sao_Paulo"}).format(new Date(row.created_at));}
 const dateLabel=(value:string)=>new Date(value).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"});
 export function CitizenFiscalChannelPage(){const {session}=usePlatformSession();const m=session.municipalityId||session.tenantId||"";return <Channel key={m+":"+session.id+":"+session.department} m={m}/>;}
 function Channel({m}:{m:string}){
