@@ -23,7 +23,10 @@ async function imageData(img:HTMLImageElement){
  const canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
  try{const ctx=canvas.getContext("2d");if(ctx){ctx.drawImage(img,0,0);return canvas.toDataURL("image/png");}}catch{/* A cross-origin image requires an authorized CORS read. */}finally{canvas.width=0;canvas.height=0;}
  const source=new URL(img.currentSrc||img.src,window.location.href);
- if(source.pathname==="/api/municipality-logo-open")source.host=window.location.host,source.protocol=window.location.protocol;
+ if(source.pathname==="/api/municipality-logo-open"){
+  source.host=window.location.host;
+  source.protocol=window.location.protocol;
+ }
  let response:Response;
  try{response=await fetch(source.href,{credentials:"same-origin",signal:AbortSignal.timeout(20000)});}catch{throw Error("Não foi possível incorporar o brasão institucional. A imagem não está disponível para exportação nesta conexão.");}
  if(!response.ok)throw Error("Não foi possível carregar o brasão institucional para o PDF.");
