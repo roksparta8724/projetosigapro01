@@ -171,3 +171,10 @@ html body #root .sig-main-shell .mc-unit-item{background:var(--conversation-rais
 html body #root .sig-main-shell .mc-involved-units :is(h3,strong,.mc-unit-item span){color:var(--conversation-ink)!important;-webkit-text-fill-color:currentColor!important}
 html body #root .sig-main-shell .mc-involved-units :is(small,.mc-units-heading>span){color:var(--conversation-muted)!important;-webkit-text-fill-color:currentColor!important}
 @media print{.mc-involved-units{display:none!important}}
+
+/* Distinguish the editable new manifestation from immutable official documents. */
+.mc-paper .mc-paper-edit-guide{display:grid;gap:4px;padding:10px 12px;margin-bottom:12px;border:1px solid #b6c9d8;border-left:3px solid #17628a;border-radius:7px;background:#edf5fa!important;color:#17394f!important;-webkit-text-fill-color:#17394f!important;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.mc-paper .mc-paper-edit-guide strong{font-weight:700!important;color:#17394f!important}.mc-paper .mc-paper-edit-guide span{color:#36556b!important}
+.mc-paper textarea.mc-paper-input[hidden]{display:none!important}
+.mc-draft-error>button{justify-self:start;max-width:100%;white-space:normal;min-height:34px}
+@media print{.mc-paper-edit-guide{display:none!important}}
