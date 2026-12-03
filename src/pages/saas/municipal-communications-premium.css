@@ -219,3 +219,5 @@ html body .mc-pdf-stage .mc-signature-unified{grid-template-columns:minmax(0,1fr
 html body .mc-pdf-stage .mc-paper-content,html body .mc-pdf-stage .mc-paper-prose{min-height:190px!important}
 html body .mc-pdf-stage .mc-paper-footer{margin-top:24px!important}
 @media print{.mc-pdf-stage{display:none!important}}
+
+.mc-download-status{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0;font-size:12px;line-height:1.5;min-width:0;color:var(--conversation-muted);overflow-wrap:anywhere}.mc-download-status a{color:inherit;text-decoration:underline;text-underline-offset:3px;font-weight:650}.mc-download-spinner{width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:mc-download-spin .8s linear infinite;flex-shrink:0}@keyframes mc-download-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.mc-download-spinner{animation:none}}
