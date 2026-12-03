@@ -66,7 +66,7 @@ function ThreadScope({municipalityId,documentId,actor,external=false,subject,kin
      if(!(blob instanceof Blob)||blob.size!==file.size_bytes)throw Error("Tamanho do anexo não confirmado: "+file.filename);
      const bytes=new Uint8Array(await blob.arrayBuffer());totalBytes+=bytes.length;attachments.push({filename:file.filename,sha256:file.sha256,bytes});
     }
-    const title=((({memorando:"Memorando",oficio:"Ofício",despacho:"Despacho"}) as Record<string,string>)[doc.kind]||"Expediente")+" nº "+String(doc.number).padStart(6,"0")+(doc.id===documents[0].thread.document.id?" — "+doc.subject:"");
+    const title=expedientPieceLabel(doc.kind,{...doc,...detail.document})+(doc.id===documents[0].thread.document.id?" — "+doc.subject:"");
     const unitSummary=communicationUnits(detail.unitSnapshots??recordedCommunicationUnits(doc.author_context,doc.recipient_context)).map(unit=>unit.label+" ("+unit.roles.map(role=>communicationUnitRoles[role]).join(", ")+")").join("; ");
     const metadata=(expedientReference({...doc,...detail.document})?"Expediente: "+expedientReference({...doc,...detail.document})+"\nRegistro original: "+String(doc.number).padStart(6,"0")+"\n":"")+"De: "+(identity(doc.author_context)||doc.author_name)+"\nPara: "+(identity(doc.recipient_context)||doc.external_recipient||"Não registrado")+"\nData: "+date(doc.created_at)+(thread.process?"\nProcesso: "+thread.process.protocol+" — "+thread.process.title:"")+(doc.signed_at?"\nAssinatura institucional: "+(identity(doc.signed_snapshot?.signerContext)||doc.author_name)+" · "+date(doc.signed_at):"")+(doc.signature_sha256?"\nSHA-256: "+doc.signature_sha256:"")+(detail.document.delivery_reference?"\nExpedição: "+detail.document.delivery_reference:"")+(unitSummary?"\nUnidades registradas: "+unitSummary:"");
     const history=communicationTimeline(pages,detail.events.filter(event=>event.action!=="rascunho")).map(entry=>entry.type==="event"?entry.label+" · "+entry.actor+" · "+date(entry.createdAt):(identity(entry.message.author_context)||"Resposta")+" · "+date(entry.createdAt)+"\n"+entry.message.body);
@@ -86,11 +86,11 @@ function ThreadScope({municipalityId,documentId,actor,external=false,subject,kin
  const docSubject=subject??data?.document.subject;
 
  const officialEvents=(events??[]).filter(event=>event.action!=="rascunho");
- const officialRelated=(related??[]).filter(item=>item.status!=="draft").sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at)||a.id.localeCompare(b.id));
+ const officialRelated=(related??[]).filter(item=>item.status!=="draft").sort((a,b)=>a.expediente_sequence!=null&&b.expediente_sequence!=null?a.expediente_sequence-b.expediente_sequence:Date.parse(a.created_at)-Date.parse(b.created_at)||a.id.localeCompare(b.id));
  const units=communicationUnits([...(unitSnapshots??recordedCommunicationUnits(origin,destination)),...officialRelated.flatMap(item=>item.unitSnapshots??[])]);
  const unitsComplete=Array.isArray(unitSnapshots)&&officialRelated.every(item=>Array.isArray(item.unitSnapshots))&&(related?.length??0)<100;
  const selectedTime=Date.parse(selectedCreatedAt||data?.document.created_at||"");
- const precedents=selectedIsContinuation&&Number.isFinite(selectedTime)?officialRelated.filter(item=>Date.parse(item.created_at)<selectedTime||Date.parse(item.created_at)===selectedTime&&item.id.localeCompare(documentId)<0):[];
+ const precedents=selectedIsContinuation&&Number.isFinite(selectedTime)?officialRelated.filter(item=>item.expediente_sequence!=null&&numberScope?.expediente_sequence!=null?item.expediente_sequence<numberScope.expediente_sequence:Date.parse(item.created_at)<selectedTime||Date.parse(item.created_at)===selectedTime&&item.id.localeCompare(documentId)<0):[];
  const following=officialRelated.filter(item=>!precedents.some(prior=>prior.id===item.id));
  const timeline=communicationTimeline(data?.messages??[],external?[]:officialEvents,offset);
  const visibleTimeline=expanded||offset>0?timeline:timeline.slice(-3);
@@ -100,7 +100,7 @@ function ThreadScope({municipalityId,documentId,actor,external=false,subject,kin
  const canReply=!external&&Boolean(data?.canReply);
  const documentRef=useRef<HTMLDivElement>(null),activityRef=useRef<HTMLDivElement>(null);
  const navigatorEnabled=!external&&Boolean(onOpenRelated);
- const indexEntries=[...officialRelated.filter(item=>item.id!==documentId),{id:documentId,kind:docKind??"",number:docNumber,...numberScope,created_at:selectedCreatedAt||data?.document.created_at||"",status:statusLabel||""}].sort((a,b)=>(Date.parse(a.created_at)||0)-(Date.parse(b.created_at)||0)||a.id.localeCompare(b.id));
+ const indexEntries=[...officialRelated.filter(item=>item.id!==documentId),{...numberScope,id:documentId,kind:docKind??"",number:docNumber,created_at:selectedCreatedAt||data?.document.created_at||"",status:statusLabel||""}].sort((a,b)=>a.expediente_sequence!=null&&b.expediente_sequence!=null?a.expediente_sequence-b.expediente_sequence:(Date.parse(a.created_at)||0)-(Date.parse(b.created_at)||0)||a.id.localeCompare(b.id));
  const jump=(target:HTMLDivElement|null)=>{target?.scrollIntoView?.({block:"start"});target?.focus({preventScroll:true});};
  return <section className={"mc-thread mc-conversation municipal-thread-stable"+(navigatorEnabled?" mc-indexed-workspace":"")} data-communication-conversation={documentId} aria-label="Conversa do expediente">
  {navigatorEnabled&&<aside className="mc-expedient-index ti-no-print" aria-label="Índice do expediente">
