@@ -74,7 +74,7 @@ describe("SIGAPRO — marcadores com cores semânticas e layout real do controle
     expect(saved[2]).toHaveStyle({ color: "#ca8a04" });
     // The third saved color remains in the record and in the overflow menu;
     // responsive presentation does not delete or recolor the marker.
-    expect(source("src/components/platform/CompactProcessRegistry.tsx")).toContain("style={{ color: extra.color }}");
+    expect(source("src/components/platform/CompactProcessRegistry.tsx")).toContain("style={markerPaint(extra.color)}");
     expect(record.tags).toEqual(["Concluído::green", "Retorno::red", "Prioridade::gold"]);
   });
 
