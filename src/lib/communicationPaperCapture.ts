@@ -72,7 +72,8 @@ async function imageData(img:HTMLImageElement){
  if(!blob.size||!blob.type.startsWith("image/"))throw Error("O brasão retornou um arquivo inválido.");
  return new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(Error("Não foi possível incorporar o brasão institucional."));reader.readAsDataURL(blob);});
 }
-export async function captureCommunicationPaper(documentId:string){
+export type CapturedCommunicationPages=Uint8Array[]&{signaturePageIndexes:number[]};
+export async function captureCommunicationPaper(documentId:string):Promise<CapturedCommunicationPages>{
  let stage:HTMLElement|null=null;
  for(let i=0;i<120;i++){stage=document.querySelector<HTMLElement>('[data-pdf-sheet="'+CSS.escape(documentId)+'"]');if(stage?.querySelector(".mc-paper"))break;await frame();}
  const paper=stage?.querySelector<HTMLElement>(".mc-paper");
@@ -89,6 +90,8 @@ export async function captureCommunicationPaper(documentId:string){
  if(prose){const walker=document.createTreeWalker(prose,NodeFilter.SHOW_TEXT);let node:Node|null;while((node=walker.nextNode())){const range=document.createRange();range.selectNodeContents(node);for(const r of range.getClientRects())ranges.push([r.top-bounds.top-2,r.bottom-bounds.top+2]);}}
  const pageHeight=Math.floor(width*841.89/595.28)-72;
  const breaks=paperPageBreaks(height,pageHeight,ranges);
+ const signatureRanges=Array.from(paper.querySelectorAll(".mc-signature-unified")).map(el=>{const r=el.getBoundingClientRect();return [r.top-bounds.top,r.bottom-bounds.top];});
+ const signaturePageIndexes=breaks.slice(0,-1).flatMap((top,index)=>signatureRanges.some(([a,b])=>a>=top-1&&b<=breaks[index+1]+1)?[index]:[]);
  const canvas=await html2canvas(paper,{scale:2.5,backgroundColor:"#ffffff",useCORS:true,allowTaint:false,logging:false,windowWidth:1280,windowHeight:Math.max(1200,height+100),scrollX:0,scrollY:0,onclone:async cloned=>{const target=cloned.querySelector<HTMLElement>('[data-pdf-sheet="'+CSS.escape(documentId)+'"]');if(!target)return;target.style.setProperty("left","0","important");target.style.setProperty("top","0","important");target.style.setProperty("z-index","0","important");await Promise.all(Array.from(target.querySelectorAll("img")).map(async(img,index)=>{img.src=sources[index];img.removeAttribute("srcset");await img.decode();}));}});
  const ratio=canvas.height/height;const output:Uint8Array[]=[];
  for(let i=1;i<breaks.length;i++){
@@ -99,5 +102,5 @@ export async function captureCommunicationPaper(documentId:string){
   const blob=await new Promise<Blob|null>(resolve=>slice.toBlob(resolve,"image/png"));if(!blob)throw Error("Não foi possível codificar a folha institucional.");
   output.push(new Uint8Array(await blob.arrayBuffer()));slice.width=0;slice.height=0;
  }
- canvas.width=0;canvas.height=0;return output;
+ canvas.width=0;canvas.height=0;return Object.assign(output,{signaturePageIndexes});
 }
