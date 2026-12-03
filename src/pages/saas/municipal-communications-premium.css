@@ -193,3 +193,18 @@ html body #root .sig-main-shell .mc-involved-units :is(small,.mc-units-heading>s
 .mc-signature-dialog .mc-signature-dialog-footer button{white-space:normal;max-width:100%;height:auto;min-height:38px}
 
 .mc-expedient-piece-label{font-weight:650;overflow-wrap:anywhere}.mc-paper-expedient{font-size:11px;color:#334155!important;overflow-wrap:anywhere;line-height:1.4;margin:4px 0}.mc-paper-number{overflow-wrap:anywhere}
+
+/* A single compact evidence block per recorded signature, on the authentic light paper. */
+html body .mc-paper[data-document-paper="true"] .mc-paper-signatures{display:grid;gap:10px;margin-top:16px;min-width:0}
+html body .mc-paper[data-document-paper="true"] .mc-signature-unified{display:grid;grid-template-columns:minmax(0,1fr) 144px;align-items:center;gap:16px;min-width:0;padding:15px 17px;border:1px solid #cbdcd5;border-left:3px solid #22844e;border-radius:9px;background:#f5faf7!important;color:#163147!important;break-inside:avoid;page-break-inside:avoid;box-shadow:none}
+.mc-signature-information,.mc-signature-identity{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.mc-signature-heading{display:flex;align-items:center;gap:8px;margin-bottom:5px;min-width:0}.mc-signature-heading svg{flex-shrink:0;color:#18734c!important;stroke:#18734c!important}
+html body .mc-paper[data-document-paper="true"] .mc-signature-heading strong{font-size:13px;font-weight:750!important;color:#17354a!important;line-height:1.4}
+html body .mc-paper[data-document-paper="true"] .mc-signature-identity strong{font-size:14px;font-weight:700!important;color:#193347!important}
+.mc-signature-identity span,.mc-signature-identity small,.mc-signature-date{font-size:11px;line-height:1.45}
+html body .mc-paper[data-document-paper="true"] :is(.mc-signature-identity span,.mc-signature-identity small,.mc-signature-date,.mc-signature-digest span,.mc-signature-qr small){color:#3e5665!important;-webkit-text-fill-color:#3e5665!important}
+.mc-signature-digest{display:grid;gap:3px;font-size:10px;margin-top:5px;min-width:0}.mc-signature-digest code{font-size:10px;line-height:1.5;white-space:normal;overflow-wrap:anywhere;word-break:break-all;background:transparent!important;color:#273e4f!important;-webkit-text-fill-color:#273e4f!important}
+html body .mc-paper[data-document-paper="true"] .mc-signature-verify-link{font-size:11px;font-weight:600;color:#155575!important;-webkit-text-fill-color:#155575!important;text-decoration:underline;overflow-wrap:anywhere;margin-top:5px}
+.mc-signature-qr{display:grid;gap:4px;justify-items:center;align-content:center;width:144px;max-width:100%;margin:auto;background:#fff!important;border-radius:5px;padding-bottom:5px;text-decoration:none}.mc-signature-qr canvas{display:block;width:144px!important;height:auto!important;max-width:100%;aspect-ratio:1;background:white!important;image-rendering:pixelated}.mc-signature-qr small{font-size:9px;text-align:center}
+@media screen and (max-width:650px){html body .mc-paper[data-document-paper="true"] .mc-signature-unified{grid-template-columns:1fr;padding:12px;gap:12px}.mc-signature-qr{justify-self:center}}
+@media print{html body .mc-paper[data-document-paper="true"] .mc-signature-unified{grid-template-columns:minmax(0,1fr) 34mm;gap:4mm;padding:3mm;break-inside:avoid;page-break-inside:avoid}.mc-signature-qr,.mc-signature-qr canvas{width:34mm!important;max-width:34mm!important}.mc-signature-qr canvas{height:34mm!important}.mc-paper-signatures{gap:2mm!important}.mc-signature-digest code{font-size:8pt}}
