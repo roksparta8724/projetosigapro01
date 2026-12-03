@@ -22,3 +22,30 @@ describe("QA Vercel build is fail-closed for the isolated branch",()=>{
    expect(file).not.toContain('settlePayment');
  });
 });
+
+describe("Homologação principal: desempenho sem perda de cobertura",()=>{
+ const file=readFileSync("scripts/qa-preview-build-gate.mjs","utf8");
+ it("executa a união das duas listas de regressão sem repetir arquivos",()=>{
+   const ui=file.match(/const PROCESS_UI_TESTS=\[([\s\S]*?)\];/)?.[1]??"";
+   const integrations=file.match(/const TESTS=\[([\s\S]*?)\];/)?.[1]??"";
+   const paths=(value:string)=>Array.from(value.matchAll(/"([^"]+\.test\.tsx?)"/g),item=>item[1]);
+   const uiTests=paths(ui),integrationTests=paths(integrations);
+   const integrationOnly=integrationTests.filter(test=>!uiTests.includes(test));
+   expect(uiTests.length).toBeGreaterThanOrEqual(114);
+   expect(integrationTests.length).toBeGreaterThanOrEqual(66);
+   expect(new Set([...uiTests,...integrationOnly])).toEqual(new Set([...uiTests,...integrationTests]));
+   expect([...uiTests,...integrationOnly]).toHaveLength(new Set([...uiTests,...integrationTests]).size);
+   expect(file).toContain("TESTS.filter(test=>!PROCESS_UI_TESTS.includes(test))");
+   expect(file).toContain("workerFlag,...PROCESS_UI_TESTS");
+   expect(file).toContain("workerFlag,...integrationOnly");
+ });
+ it("mantém lint integral, typecheck, verificações reais isoladas e falha bloqueante",()=>{
+   expect(file).toContain('["node_modules/eslint/bin/eslint.js", ".", "--cache", "--cache-strategy", "content"');
+   expect(file).toContain('run("process-ui-typecheck"');
+   expect(file).toContain('run("current-qa-original-byte-audit"');
+   expect(file).toContain('run("current-qa-live-readonly-integrations"');
+   expect(file).toContain('SIGAPRO_QA_LIVE_READONLY_CHECKS:"true"');
+   expect(file).toContain('process.exit(result.status&&result.status>0?result.status:1)');
+   expect(file).toContain("elapsed_ms=");
+ });
+});
