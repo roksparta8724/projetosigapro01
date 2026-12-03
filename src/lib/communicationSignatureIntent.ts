@@ -9,7 +9,7 @@ export function validateCommunicationDraft(input:{authorReady:boolean;subject:st
  if(subject.length<3||subject.length>200)return "Informe um assunto entre 3 e 200 caracteres.";
  if(Boolean(input.recipientId)===Boolean(external))return "Selecione um destinatário interno ou informe o destinatário externo.";
  if(external&&(input.kind!=="oficio"||external.length>300))return "O destinatário externo deve constar em um ofício e ter até 300 caracteres.";
- if(body.length<5||body===input.template.trim())return "Preencha o conteúdo da comunicação antes de salvar.";
+ if(body.length<5)return "Preencha o conteúdo da comunicação antes de salvar.";
  if(body.length>15000)return "O conteúdo deve ter até 15.000 caracteres.";
  return null;
 }
