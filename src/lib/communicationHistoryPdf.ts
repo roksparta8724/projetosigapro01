@@ -18,13 +18,14 @@ function wrap(text:string,font:PDFFont,size:number,width:number){
  }
  return lines;
 }
-export async function createCommunicationHistoryPdf(sections:HistorySection[]){
+export async function createCommunicationHistoryPdf(sections:HistorySection[],options:{requireInstitutionalPaper?:boolean;title?:string}={}){
  if(!sections.length)throw Error("Não há expedientes autorizados para exportar.");
+ if(options.requireInstitutionalPaper&&sections.some(section=>!section.paperPages?.length))throw Error("A folha institucional não foi renderizada. Nenhum relatório simplificado será gerado.");
  let bytesTotal=0;
  for(const section of sections)for(const file of section.attachments){bytesTotal+=file.bytes.byteLength;if(bytesTotal>MAX_BYTES)throw Error("Anexos acima do limite de 60 MB. Nenhum PDF parcial foi gerado.");}
  const pdf=await PDFDocument.create();
  const normal=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
- pdf.setTitle("SIGAPRO Municipal — Histórico consolidado");
+ pdf.setTitle(options.title||"SIGAPRO Municipal — Histórico consolidado");
  const created:PDFPage[]=[];let page:PDFPage;let y=0;
  const ink=rgb(.09,.17,.25),muted=rgb(.27,.35,.43);
  const start=()=>{if(pdf.getPageCount()>=MAX_PAGES)throw Error("Limite de páginas atingido. Nenhum PDF parcial foi gerado.");page=pdf.addPage([595.28,841.89]);created.push(page);page.drawText("SIGAPRO MUNICIPAL  |  COMUNICAÇÕES OFICIAIS",{x:46,y:800,size:10,font:bold,color:ink});page.drawLine({start:{x:46,y:787},end:{x:549,y:787},thickness:.8,color:muted});y=762;};
