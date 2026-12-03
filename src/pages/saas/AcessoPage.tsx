@@ -20,6 +20,7 @@ import { useTenant } from "@/hooks/useTenant";
 import { verifyLoginLandingAccess } from "@/lib/loginLandingAccess";
 import { backendClient } from "@/integrations/backend/databaseClient";
 import { SigaproLogo } from "@/components/platform/SigaproLogo";
+import "@/styles/sigapro-access-brand.css";
 import { normalizeInvitedProtocol, rememberOwnerInvitation } from "@/lib/ownerInvitation";
 
 const institutionalHighlights = [
@@ -172,8 +173,8 @@ export function AcessoPage() {
                   Plataforma institucional de aprovacao de projetos
                 </div>
 
-                <div className="grid w-full max-w-[760px] grid-cols-[104px_minmax(0,1fr)] items-center gap-5 rounded-[24px] border border-white/18 bg-[linear-gradient(180deg,rgba(255,255,255,0.10)_0%,rgba(255,255,255,0.06)_100%)] px-5 py-4 shadow-[0_18px_40px_rgba(2,6,23,0.18)] backdrop-blur-[10px]">
-                  <div className="flex h-[104px] w-[104px] shrink-0 items-center justify-center rounded-[20px] bg-white p-3 shadow-[0_18px_36px_rgba(15,23,42,0.18)]">
+                <div className="sig-access-brand-panel grid w-full max-w-[760px] grid-cols-[104px_minmax(0,1fr)] items-center gap-5 rounded-[24px] border border-white/18 bg-[linear-gradient(180deg,rgba(255,255,255,0.10)_0%,rgba(255,255,255,0.06)_100%)] px-5 py-4 shadow-[0_18px_40px_rgba(2,6,23,0.18)] backdrop-blur-[10px]">
+                  <div className="sig-access-brand-icon flex h-[104px] w-[104px] shrink-0 items-center justify-center rounded-[20px] bg-white p-3 shadow-[0_18px_36px_rgba(15,23,42,0.18)]">
                     <SigaproLogo
                       bare
                       compact
@@ -182,13 +183,12 @@ export function AcessoPage() {
                     />
                   </div>
 
-                  <div className="min-w-0">
-                    <p className="text-[28px] font-semibold leading-none tracking-[-0.02em] text-white min-[1200px]:text-[32px]">
-                      SIGAPRO
+                  <div className="sig-access-brand-copy min-w-0">
+                    <p className="sig-access-brand-title font-semibold leading-none tracking-[-0.02em] text-white">
+                      SIGAPRO <span className="sig-access-brand-qualifier">Municipal</span>
                     </p>
-
-                    <p className="mt-2 max-w-[520px] text-[11px] font-semibold uppercase leading-[1.55] tracking-[0.14em] text-slate-200 min-[1200px]:text-[12px]">
-                      Sistema integrado de gestao e aprovacao de projetos
+                    <p className="sig-access-brand-subtitle mt-2 font-medium text-slate-200">
+                      Sistema Integrado de Gestão e Aprovação de Projetos
                     </p>
                   </div>
                 </div>
@@ -238,8 +238,12 @@ export function AcessoPage() {
               <div className="flex w-full justify-center self-start">
                 <div className="w-full max-w-[392px] min-[1200px]:max-w-[424px]">
                   <div className="mb-5 flex items-center justify-center lg:hidden">
-                    <div className="inline-flex items-center gap-3 rounded-[24px] border border-slate-200 bg-white/92 px-4 py-3 shadow-xl backdrop-blur">
-                      <SigaproLogo compact showInternalWordmark />
+                    <div className="sig-access-brand-mobile flex w-full min-w-0 items-center gap-2 rounded-[20px] border border-slate-200 bg-white px-3 py-3 shadow-xl backdrop-blur">
+                      <SigaproLogo bare compact showInternalWordmark={false} className="sig-access-mobile-icon shrink-0" />
+                      <div className="sig-access-brand-copy flex-1 min-w-0">
+                        <p className="sig-access-brand-title font-bold text-slate-900">SIGAPRO <span className="sig-access-brand-qualifier">Municipal</span></p>
+                        <p className="sig-access-brand-subtitle mt-1 text-slate-600">Sistema Integrado de Gestão e Aprovação de Projetos</p>
+                      </div>
                     </div>
                   </div>
 
