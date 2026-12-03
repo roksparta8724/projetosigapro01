@@ -5,7 +5,7 @@ import { activeMunicipalServices, getMunicipalService,
 
 describe("SIGAPRO municipal service selector", () => {
   it("classifies all existing non-Habite-se process types and preserves their original names", () => {
-    const existing=processTypeCatalog.filter((type)=>!isOccupancyPermitProcessType(type));
+    const existing=processTypeCatalog.filter((type)=>!isOccupancyPermitProcessType(type) && type !== "Certidao de Numeracao Predial");
     const services=activeMunicipalServices();
     expect(services.map(s=>s.type).sort()).toEqual([...existing].sort());
     expect(new Set(services.map(s=>s.id)).size).toBe(services.length);
@@ -14,6 +14,11 @@ describe("SIGAPRO municipal service selector", () => {
       expect(getMunicipalService(service.type)).toEqual(service);
       expect(getMunicipalServicesForCategory(service.categoryId)).toContainEqual(service);
     }
+  });
+  it("keeps predial numbering in its independent service, outside project approval",()=>{
+    expect(activeMunicipalServices().some(s=>s.id==="certidao_numeracao")).toBe(false);
+    expect(getMunicipalServicesForCategory("certidoes_consultas").some(s=>s.id==="certidao_numeracao")).toBe(false);
+    expect(getMunicipalService("Certidao de Numeracao Predial")?.id).toBe("certidao_numeracao");
   });
   it("preserves an independent Habite-se rather than issuing it from project approval",()=>{
     for(const type of ["Habite-se","Carta de Habite-se Parcial","Certificado de Conclusão de Obra"])
