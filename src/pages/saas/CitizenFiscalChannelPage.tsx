@@ -9,6 +9,7 @@ import {usePlatformSession} from "@/hooks/usePlatformSession";
 import {backendClient} from "@/integrations/backend/databaseClient";
 import {fiscalProtocol} from "@/lib/fiscalReceipt";
 import {fiscalAttachmentAccept,validateFiscalFiles,transferFiscalAttachment,type FiscalAttachment} from "@/lib/fiscalAttachments";
+import {callMunicipalRpc,municipalRpcMessage} from "@/lib/municipalRpcRecovery";
 import "./municipal-services.css";
 type Row={id:string;number:number|string;subject:string;address:string;status:string;created_at:string;updated_at:string};
 type Detail={case:Row&{body:string;author_name:string;unit:string};events:{id:string;action:string;body:string;actor:string;created_at:string}[]};
@@ -25,8 +26,8 @@ function Channel({m}:{m:string}){
  const fileInput=useRef<HTMLInputElement>(null),pendingCase=useRef<string|null>(null);
  const [counts,setCounts]=useState<Counts|null>(null),[query,setQuery]=useState(""),[filter,setFilter]=useState("");
  const deepLink=new URLSearchParams(search).get("atendimento");
- const rpc=useCallback(async<T,>(a:string,payload:Record<string,unknown>={}):Promise<T>=>{if(!backendClient||!m)throw Error("Vínculo municipal indisponível.");const r=await backendClient.rpc("citizen_fiscal_channel_v46",{m,a,payload});if(r.error)throw Error(r.error.message||"Operação não confirmada.");return r.data as T;},[m]);
- const loadAttachments=useCallback(async(id:string)=>{const result=await backendClient?.rpc("citizen_fiscal_attachment_v53",{m,a:"list",payload:{caseId:id}});if(!result||result.error||!result.data)throw Error(result?.error?.message||"Não foi possível consultar os anexos.");return (result.data as {rows:FiscalAttachment[]}).rows;},[m]);
+ const rpc=useCallback(async<T,>(a:string,payload:Record<string,unknown>={}):Promise<T>=>{if(!backendClient||!m)throw Error("Vínculo municipal indisponível.");const r=await callMunicipalRpc("citizen_fiscal_channel_v46",a,()=>backendClient.rpc("citizen_fiscal_channel_v46",{m,a,payload}));if(r.error)throw Error(municipalRpcMessage(r.error,"Operação não confirmada."));return r.data as T;},[m]);
+ const loadAttachments=useCallback(async(id:string)=>{const result=await rpc<{rows:FiscalAttachment[]}>("attachment_list",{caseId:id});if(!Array.isArray(result?.rows))throw Error("Não foi possível confirmar a consulta dos anexos.");return result.rows;},[rpc]);
  const listGeneration=useRef(0);
  const refresh=useCallback(async()=>{const generation=++listGeneration.current;const [r,s]=await Promise.all([rpc<{rows:Row[]}>("list",{offset,query,status:filter}),rpc<Counts>("summary")]);if(generation===listGeneration.current){setRows(r.rows);setCounts(s);}},[rpc,offset,query,filter]);
  useEffect(()=>{let active=true;const generation=++listGeneration.current;setLoading(true);setError("");void Promise.all([rpc<{mode:string;ready:boolean}>("context"),rpc<{rows:Row[]}>("list",{offset,query,status:filter}),rpc<Counts>("summary")]).then(([c,r,s])=>{if(active&&generation===listGeneration.current){setContext(c);setRows(r.rows);setCounts(s);}}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;++listGeneration.current;};},[rpc,offset,attempt,query,filter]);
