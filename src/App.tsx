@@ -137,6 +137,7 @@ const AiAssistantPage = lazy(() => import("@/pages/saas/AiAssistantPage").then((
 // authenticated bootstrap. No protected React component is mounted by preload.
 // It prevents a second lazy download gap after the session has been resolved.
 function preloadCurrentInternalRoute(pathname: string): Promise<unknown> | null {
+  if (["/prefeitura/fiscalizacao/atendimentos","/externo/fiscalizacao"].includes(pathname)) return import("@/pages/saas/CitizenFiscalChannelPage");
   if (["/prefeitura/servicos","/prefeitura/fiscalizacao","/prefeitura/cadastro-imobiliario","/externo/servicos"].includes(pathname)) return import("@/pages/saas/MunicipalServicesPage");
   if (pathname.startsWith("/dashboard")) return import("@/pages/saas/DashboardHomePage");
   if (pathname === "/master/comercial") return import("@/pages/saas/MasterCommercialEmailPage");

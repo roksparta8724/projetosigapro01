@@ -5,6 +5,7 @@ import handleProfileAvatarOpen from "../server/api/profile-avatar-open.js";
 import handleSignGet from "../server/api/r2-sign-get.js";
 import handleUpload from "../server/api/r2-upload.js";
 import handleCommunicationPdf from "../server/api/r2-communication-pdf.js";
+import handleCitizenFiscal from "../server/api/r2-citizen-fiscal.js";
 import handleServicePdf from "../server/api/r2-service-pdf.js";
 import handleLegalSignPut from "../server/api/r2-legal-sign-put.js";
 import handleLegalProxyUpload from "../server/api/r2-legal-proxy-upload.js";
@@ -25,6 +26,7 @@ function resolveAction(req: Req) {
 export default async function handler(req: Req, res: Res) {
   const action = resolveAction(req);
 
+  if (action === "citizen-fiscal") return handleCitizenFiscal(req as never,res);
   if (action === "service-pdf") return handleServicePdf(req as never,res);
   if (action === "communication-pdf") return handleCommunicationPdf(req as never,res);
   if (action === "upload") return handleUpload(req as never, res);
