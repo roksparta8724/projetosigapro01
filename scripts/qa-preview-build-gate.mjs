@@ -8,6 +8,8 @@
  * it never writes, logs document contents, or submits data to an AI provider.
  */
 import { spawnSync } from "node:child_process";
+import { availableParallelism, totalmem } from "node:os";
+import { mkdirSync } from "node:fs";
 const BRANCH="fix/qa-triagem-analise-pagamento-20261101";
 const TESTS=[
   "server/qa-architectural-benchmark.test.ts",
@@ -78,6 +80,7 @@ const TESTS=[
   "src/test/qa04StoredPdfAudit.test.tsx",
 ];
 function run(label,args,extraEnv={}){
+  const startedAt=Date.now();
   console.log("[SIGAPRO_QA_BUILD_GATE] START "+label);
   const result=spawnSync(process.execPath,args,{
     stdio:"inherit",cwd:process.cwd(),timeout:240000,
@@ -92,7 +95,7 @@ function run(label,args,extraEnv={}){
       " exit="+String(result.status)+" signal="+String(result.signal));
     process.exit(result.status&&result.status>0?result.status:1);
   }
-  console.log("[SIGAPRO_QA_BUILD_GATE] PASS "+label);
+  console.log("[SIGAPRO_QA_BUILD_GATE] PASS "+label+" elapsed_ms="+(Date.now()-startedAt));
 }
 // The general process-control preview must validate real source, not only a
 // successful Vite asset build. These local checks are read-only and run solely
@@ -104,10 +107,14 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
 const PREMIUM_PROCESS_BRANCH = "fix/homologacao-geral-sei-dashboard-bank-20261113";
 if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === PREMIUM_PROCESS_BRANCH) {
   run("process-ui-typecheck", ["node_modules/typescript/bin/tsc", "-p", "tsconfig.app.json", "--noEmit"]);
-  run("municipal-exit-lint", ["node_modules/eslint/bin/eslint.js", "src/components/platform/MunicipalExitPanel.tsx", "src/test/municipalExitV41.test.ts",
-    "src/test/municipalStorageFormatV41.test.ts", "src/pages/saas/MunicipalInfrastructureWorkspace.tsx"]);
-  run("process-ui-eslint", ["node_modules/eslint/bin/eslint.js", "."]);
-  run("process-ui-regression-tests", ["node_modules/vitest/vitest.mjs", "run", "--maxWorkers=2",
+  // Full lint includes the former focused exit check; retain one content-validated cache.
+  mkdirSync("node_modules/.cache/sigapro",{recursive:true});
+  run("process-ui-eslint", ["node_modules/eslint/bin/eslint.js", ".", "--cache", "--cache-strategy", "content", "--cache-location", "node_modules/.cache/sigapro/eslint"]);
+  // Keep the same tests and isolation. Increase workers only on a suitably sized build machine.
+  const workers=availableParallelism()>=4&&totalmem()>=7.5*1024**3?3:2;
+  const workerFlag="--maxWorkers="+workers;
+  console.log("[SIGAPRO_QA_BUILD_GATE] local regression workers="+workers);
+  const PROCESS_UI_TESTS=[
     "src/test/premiumUnifiedProcessControl20261116.test.tsx",
     "src/test/premiumBlueContrast20261117.test.ts",
     "src/test/premiumCardHierarchy20261117.test.tsx",
@@ -222,9 +229,11 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
     "src/test/habiteSeCompletionRealRpcRegression.test.ts",
     "src/test/closedProcessLifecycleQa.test.ts",
     "src/test/paidTriageDocumentReturnFlow.test.ts",
-  ]);
+  ];
+  run("process-ui-regression-tests", ["node_modules/vitest/vitest.mjs", "run", workerFlag,...PROCESS_UI_TESTS]);
   // Keep finance, signatures, original PDFs, legal and AI regressions on the active QA branch too.
-  run("integration-regression-tests",["node_modules/vitest/vitest.mjs","run","--maxWorkers=2",...TESTS]);
+  const integrationOnly=TESTS.filter(test=>!PROCESS_UI_TESTS.includes(test));
+  if(integrationOnly.length)run("integration-regression-tests",["node_modules/vitest/vitest.mjs","run",workerFlag,...integrationOnly]);
   run("current-qa-proof-control-tests",["--test","scripts/qa-commercial-acceptance.test.mjs","scripts/qa-commercial-evidence-provenance.test.mjs","scripts/qa-r2-original-bytes.test.mjs","scripts/qa-r2-dam-exact-recovery.test.mjs","scripts/qa-visual-provider-config.test.mjs","scripts/qa-linked-payment-document-guards.test.mjs"]);
   run("municipal-rpc-http-contract",["scripts/municipal-rpc-release-smoke.mjs"]);
   run("current-qa-provider-config",["scripts/qa-visual-provider-config.mjs"]);

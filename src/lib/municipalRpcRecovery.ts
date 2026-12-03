@@ -1,5 +1,6 @@
 /** Retry only catalog-cache failures on explicitly read-only municipal RPC actions.
- * Never retry a mutation, permission failure, network failure or ambiguous result. */
+ * Only communication detail and attachment reads may additionally retry explicit transport failures.
+ * Never retry a mutation, permission failure or ambiguous result. */
 export type MunicipalRpcError={code?:string;message?:string};
 type Result={data:unknown;error:MunicipalRpcError|null};
 const reads:Record<string,readonly string[]>={
@@ -15,15 +16,30 @@ const reads:Record<string,readonly string[]>={
 export function isMunicipalSchemaCacheError(error:MunicipalRpcError|null|undefined){
  return !!error&&(error.code==="PGRST202"||/could not find the function[\s\S]*schema cache/i.test(error.message??""));
 }
+function isCommunicationTransportError(error:MunicipalRpcError|null|undefined){
+ return !!error&&!error.code&&/failed to fetch|networkerror when attempting to fetch resource|load failed|fetch failed/i.test(error.message??"");
+}
+function communicationReadRetry(fn:string,action:string){
+ return (fn==="municipal_communication_thread_v1"&&action==="detail")||(fn==="municipal_communication_attachment_v1"&&(action==="list"||action==="read"))||(fn==="municipal_ti_workspace_v1"&&action==="doc_detail");
+}
 export function municipalRpcMessage(error:MunicipalRpcError|null|undefined,fallback:string){
+ if(isCommunicationTransportError(error))return "Não foi possível conectar ao serviço municipal. Tente consultar novamente.";
  return isMunicipalSchemaCacheError(error)?"A conexão com o serviço municipal está sendo atualizada. Tente consultar novamente. Nenhuma gravação foi confirmada.":error?.message||fallback;
 }
 export async function callMunicipalRpc(fn:string,action:string,invoke:()=>PromiseLike<Result>,wait=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms))):Promise<Result>{
- let result=await invoke();
+ const transportRetry=communicationReadRetry(fn,action);
+ const request=async():Promise<Result>=>{
+  try{return await invoke();}
+  catch(error){
+   if(transportRetry&&error instanceof Error&&isCommunicationTransportError({message:error.message}))return {data:null,error:{message:error.message}};
+   throw error;
+  }
+ };
+ let result=await request();
  if(!reads[fn]?.includes(action))return result;
  for(const delay of [350,900]){
-  if(!isMunicipalSchemaCacheError(result.error))break;
-  await wait(delay);result=await invoke();
+  if(result.data!=null||!(isMunicipalSchemaCacheError(result.error)||(transportRetry&&isCommunicationTransportError(result.error))))break;
+  await wait(delay);result=await request();
  }
  return result;
 }
