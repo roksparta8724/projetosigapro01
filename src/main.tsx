@@ -22,6 +22,7 @@ import "./styles/sigapro-shared-surface-contrast-20261124.css";
 import "./styles/sigapro-navigation-continuity-20261127.css";
 import "./styles/sigapro-premium-local-polarity-v22.css";
 import "./styles/sigapro-municipal-surface-audit-20261202.css";
+import "./styles/sigapro-stable-navigation-20261203.css";
 
 // Vite emits this event if a lazy screen points at a chunk removed by a
 // newer deployment. Recover ONCE without exposing session data or showing
