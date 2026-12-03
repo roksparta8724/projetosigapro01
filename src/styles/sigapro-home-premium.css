@@ -17,3 +17,13 @@
 .sig-home-feature-grid h3,.sig-home-audience h3{overflow-wrap:break-word;letter-spacing:-.015em}
 @media(max-width:760px){.sig-home-nav{gap:12px}.sig-home-brand{flex:1;flex-shrink:1;gap:8px}.sig-home-brand img,.sig-home-menu{flex-shrink:0}.sig-home-brand strong{font-size:clamp(17px,4.5vw,21px)}.sig-home-brand small{max-width:230px;font-size:9px}.sig-home-brand-qualifier{white-space:nowrap}}
 @media(max-width:350px){.sig-home-nav{gap:8px}.sig-home-brand img{width:36px;height:36px}.sig-home-brand small{font-size:8px}.sig-home-brand strong{font-size:17px}}
+
+/* One-line institutional identity; collapse navigation before compressing the brand. */
+.sig-home .sig-home-brand{flex:0 1 auto;min-width:0;gap:10px}
+.sig-home .sig-home-brand>span{min-width:0;container-type:inline-size;flex:1;width:280px}
+.sig-home .sig-home-brand strong{white-space:nowrap;font-size:clamp(18px,8.4cqw,25px)}
+.sig-home .sig-home-brand small{white-space:nowrap;max-width:none;font-size:clamp(7px,3.55cqw,11px);letter-spacing:-.015em;line-height:1.4}
+.sig-home .sig-home-brand img{flex-shrink:0}
+@media(max-width:1320px){.sig-home .sig-home-desktop-nav,.sig-home .sig-home-desktop-actions{display:none}.sig-home .sig-home-menu{display:grid;place-items:center;color:var(--ink);border:1px solid var(--line);border-radius:8px;width:43px;height:43px;flex-shrink:0}.sig-home .sig-home-mobile-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-bottom:20px}}
+@media(max-width:760px){.sig-home .sig-home-brand{flex:1;gap:8px}.sig-home .sig-home-brand>span{width:auto}.sig-home .sig-home-brand strong{font-size:clamp(16px,8.4cqw,21px)}.sig-home .sig-home-brand small{font-size:clamp(6.8px,3.55cqw,10px)}}
+@media(max-width:350px){.sig-home .sig-home-nav{padding-inline:12px;gap:8px}.sig-home .sig-home-brand img{width:34px;height:34px}.sig-home .sig-home-menu{width:38px;height:38px}}
