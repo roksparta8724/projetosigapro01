@@ -208,3 +208,14 @@ html body .mc-paper[data-document-paper="true"] .mc-signature-verify-link{font-s
 .mc-signature-qr{display:grid;gap:4px;justify-items:center;align-content:center;width:144px;max-width:100%;margin:auto;background:#fff!important;border-radius:5px;padding-bottom:5px;text-decoration:none}.mc-signature-qr canvas{display:block;width:144px!important;height:auto!important;max-width:100%;aspect-ratio:1;background:white!important;image-rendering:pixelated}.mc-signature-qr small{font-size:9px;text-align:center}
 @media screen and (max-width:650px){html body .mc-paper[data-document-paper="true"] .mc-signature-unified{grid-template-columns:1fr;padding:12px;gap:12px}.mc-signature-qr{justify-self:center}}
 @media print{html body .mc-paper[data-document-paper="true"] .mc-signature-unified{grid-template-columns:minmax(0,1fr) 34mm;gap:4mm;padding:3mm;break-inside:avoid;page-break-inside:avoid}.mc-signature-qr,.mc-signature-qr canvas{width:34mm!important;max-width:34mm!important}.mc-signature-qr canvas{height:34mm!important}.mc-paper-signatures{gap:2mm!important}.mc-signature-digest code{font-size:8pt}}
+
+/* PDF uses the same institutional paper at a stable A4 layout width, independent of screen zoom. */
+.mc-pdf-stage{position:fixed!important;left:-10000px!important;top:0!important;width:794px!important;min-width:794px!important;max-width:794px!important;pointer-events:none!important;z-index:-1!important;background:#fff!important;color-scheme:light!important}
+html body .mc-pdf-stage .mc-paper-workspace{display:block!important;width:794px!important;padding:0!important;border:0!important;background:#fff!important}
+html body .mc-pdf-stage .mc-paper[data-document-paper="true"]{width:794px!important;max-width:794px!important;min-height:0!important;margin:0!important;padding:42px 50px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important}
+html body .mc-pdf-stage .mc-paper-crest{width:192px!important;height:116px!important}
+html body .mc-pdf-stage .mc-paper-meta>div{grid-template-columns:126px minmax(0,1fr)!important}
+html body .mc-pdf-stage .mc-signature-unified{grid-template-columns:minmax(0,1fr) 144px!important;padding:15px 17px!important;gap:16px!important}
+html body .mc-pdf-stage .mc-paper-content,html body .mc-pdf-stage .mc-paper-prose{min-height:190px!important}
+html body .mc-pdf-stage .mc-paper-footer{margin-top:24px!important}
+@media print{.mc-pdf-stage{display:none!important}}
