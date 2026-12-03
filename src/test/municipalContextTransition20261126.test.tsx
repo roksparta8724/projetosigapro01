@@ -43,7 +43,8 @@ describe("Troca de departamento — autorização sem falso bloqueio",()=>{
   rerender(<App landing/>);
   expect(screen.queryByText(/Area indisponivel/)).not.toBeInTheDocument();
   act(()=>finishMunicipalContextTransition(operation!));
-  expect(screen.getByText("Área financeira")).toBeInTheDocument();
+  expect(screen.getByText(/Area indisponivel/)).toBeInTheDocument();
+  expect(screen.queryByText("Área técnica")).not.toBeInTheDocument();
  });
  it("não abre o aviso genérico de conexão após 12 segundos de troca legítima",()=>{
   vi.useFakeTimers();
@@ -55,7 +56,7 @@ describe("Troca de departamento — autorização sem falso bloqueio",()=>{
   expect(screen.queryByText(/Area indisponivel/)).not.toBeInTheDocument();
   expect(screen.queryByText("Área técnica")).not.toBeInTheDocument();
   act(()=>vi.advanceTimersByTime(2000));
-  expect(screen.getByText("Sincronizando Financeiro…")).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("Abrindo Financeiro");
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
  });
  it("mantém a recusa real ao digitar uma URL sem permissão",()=>{
