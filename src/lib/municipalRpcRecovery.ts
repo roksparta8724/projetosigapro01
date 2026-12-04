@@ -4,7 +4,7 @@
 export type MunicipalRpcError={code?:string;message?:string};
 type Result={data:unknown;error:MunicipalRpcError|null};
 const reads:Record<string,readonly string[]>={
- municipal_registry_ingest_v43:["browse"],
+ municipal_registry_ingest_v43:["browse","property_detail"],
  municipal_registry_sources_v42:["status"],
  municipal_exit_v41:["status"],
  municipal_service_v1:["context","list","detail","registry","registry_browse","read"],

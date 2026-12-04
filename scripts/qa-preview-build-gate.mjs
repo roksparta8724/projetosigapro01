@@ -161,6 +161,7 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
     "src/test/municipalArchiveV74.test.ts",
     "src/test/municipalRegistrySourcesV42.test.ts",
     "src/test/municipalRegistryAdapterV43.test.ts",
+    "src/test/municipalPropertyRegistryV79.test.ts",
     "src/test/municipalIntegrationCenterV44.test.tsx",
     "src/test/municipalSurfaceAudit20261202.test.ts",
     "src/test/municipalPredialDraftUpload20261130.test.tsx",
