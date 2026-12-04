@@ -261,8 +261,9 @@ export function NotificationsPage() {
   };
 
   const officialNotificationItems = useMemo<ActivityItem[]>(
-    () =>
-      officialNotifications.map((notification) => {
+    () => {
+      const visibleActions=new Set((view==="notificacoes"?paginateHistoryRows(officialNotifications,feedPage).rows:view==="visao-geral"?officialNotifications.slice(0,10):[]).map(n=>n.id));
+      return officialNotifications.map((notification) => {
         const linkedProcess = notification.processId
           ? processById.get(notification.processId)
           : undefined;
@@ -292,9 +293,9 @@ export function NotificationsPage() {
           ).toLocaleString("pt-BR")}`,
           badge: notification.isRead ? notification.category : "Nova",
           icon,
-          action: (
+          action: visibleActions.has(notification.id)?(
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              {view==="notificacoes"&&<label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                 <input
                   type="checkbox"
                   checked={selectedNotificationIds.includes(notification.id)}
@@ -303,7 +304,7 @@ export function NotificationsPage() {
                   aria-label={`Selecionar notificação ${notification.title}`}
                 />
                 Selecionar
-              </label>
+              </label>}
               {!notification.isRead ? (
                 <button
                   type="button"
@@ -325,10 +326,10 @@ export function NotificationsPage() {
                 </Link>
               ) : null}
             </div>
-          ),
+          ):undefined,
         };
-      }),
-    [markRead, officialNotifications, processById, selectedNotificationIds],
+      });},
+    [markRead, officialNotifications, processById, selectedNotificationIds,view,feedPage],
   );
 
   const operationalItems = useMemo(

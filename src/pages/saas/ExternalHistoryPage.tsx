@@ -65,9 +65,9 @@ export function ExternalHistoryPage() {
   const { processes: allProcesses } = usePlatformData();
   const { municipality, scopeId } = useMunicipality();
   const effectiveScopeId = municipality?.id ?? scopeId ?? session.tenantId ?? null;
-  const processes = getVisibleProcessesByScope(session, effectiveScopeId, allProcesses).filter(
+  const processes = useMemo(() => getVisibleProcessesByScope(session, effectiveScopeId, allProcesses).filter(
     (process) => process.isOfficial !== false,
-  );
+  ),[session,effectiveScopeId,allProcesses]);
 
   const [search, setSearch] = useState("");
   const [page,setPage]=useState(0);

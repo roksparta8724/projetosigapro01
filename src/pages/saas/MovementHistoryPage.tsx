@@ -1,4 +1,4 @@
-import {paginateHistoryRows,visibleHistorySelection} from "@/lib/historyQueuePagination";
+import {paginateHistoryRows,visibleHistorySelection,summarizeHistoryUnits} from "@/lib/historyQueuePagination";
 import { ArrowRightLeft, CheckCheck, Clock3, Filter, History, Inbox, PauseCircle, Search, Send, ShieldCheck, Undo2, UserRoundCheck, Workflow } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
@@ -65,11 +65,9 @@ export function MovementHistoryPage() {
     ? municipality?.id ?? scopeId ?? session.municipalityId ?? session.tenantId ?? null
     : session.municipalityId ?? session.tenantId ?? municipality?.id ?? scopeId ?? null;
   const processes = useMemo(() => getInstitutionalHistoryProcesses(session, effectiveScopeId, allProcesses), [allProcesses, effectiveScopeId, session]);
-  const mayOperate = (processId: string) => {
-    const process = processes.find((item) => item.id === processId);
-    return Boolean(process && canOperateInstitutionalHistoryProcess(session, process, effectiveScopeId));
-  };
-  const hasActionableProcesses = processes.some((process) => canOperateInstitutionalHistoryProcess(session, process, effectiveScopeId));
+  const operableIds=useMemo(()=>new Set(processes.filter(process=>canOperateInstitutionalHistoryProcess(session,process,effectiveScopeId)).map(process=>process.id)),[processes,session,effectiveScopeId]);
+  const mayOperate = (processId: string) => operableIds.has(processId);
+  const hasActionableProcesses = operableIds.size>0;
 
   const sectorOptions = useMemo(() => Array.from(new Set([currentUnit, ...processes.flatMap((process) => [process.processControl?.currentFolder, ...process.dispatches.flatMap((dispatch) => [dispatch.from, dispatch.to])])].filter(Boolean) as string[])), [currentUnit, processes]);
 
@@ -116,9 +114,9 @@ export function MovementHistoryPage() {
   const dispatchTemplates = documentTemplates.filter((template) => template.type === "despacho");
   const unitUsers = sessionUsers.filter((user) => !batchTargetUnit || (user.department || user.title || "").toLowerCase().includes(batchTargetUnit.toLowerCase()) || batchTargetUnit.toLowerCase().includes((user.department || user.title || "").toLowerCase()));
   const historyRows = useMemo(() => processes.flatMap((process) => [...process.timeline.map((entry) => ({ id: `${process.id}-${entry.id}`, processId: process.id, protocol: process.protocol, title: entry.title, detail: entry.detail, actor: entry.actor, at: entry.at })), ...process.auditTrail.filter((entry) => entry.visibleToExternal || canReadInstitutionalHistory(session)).map((entry) => ({ id: `${process.id}-${entry.id}`, processId: process.id, protocol: process.protocol, title: entry.title, detail: entry.detail, actor: entry.actor, at: entry.at }))]), [processes, session.role, session.accountStatus]);
-  const historySeen = new Set<string>();
-  const filteredHistory = [...historyRows].sort((a, b) => historicTimestamp(b.at) - historicTimestamp(a.at)).filter((item) => {
-    if (!`${item.protocol} ${item.title} ${item.detail} ${item.actor}`.toLowerCase().includes(search.toLowerCase())) return false;
+  const sortedHistory=useMemo(()=>[...historyRows].sort((a,b)=>historicTimestamp(b.at)-historicTimestamp(a.at)),[historyRows]);
+  const filteredHistory=useMemo(()=>{const historySeen=new Set<string>();const term=search.toLowerCase();return sortedHistory.filter((item) => {
+    if (!`${item.protocol} ${item.title} ${item.detail} ${item.actor}`.toLowerCase().includes(term)) return false;
     const detail = String(item.detail ?? '').trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ');
     const stamp = String(item.at ?? '').trim();
     if (!detail || !stamp) return true;
@@ -127,8 +125,8 @@ export function MovementHistoryPage() {
     if (historySeen.has(identity)) return false;
     historySeen.add(identity);
     return true;
-  });
-  const processBoxes = useMemo(() => sectorOptions.map((sector) => ({ sector, received: dispatchRows.filter((item) => item.to === sector).length, generated: dispatchRows.filter((item) => item.from === sector).length, awaiting: dispatchRows.filter((item) => item.currentFolder === sector && item.dispatchStatus === "aguardando").length })), [dispatchRows, sectorOptions]);
+  });},[sortedHistory,search]);
+  const processBoxes=useMemo(()=>summarizeHistoryUnits(sectorOptions,dispatchRows),[dispatchRows,sectorOptions]);
   const responsibleSummary = useMemo(() => Array.from(dispatchRows.reduce((map, item) => { const key = item.assignedTo || "Sem atribuição"; const current = map.get(key) || { name: key, total: 0, pending: 0, critical: 0 }; current.total += 1; if (item.dispatchStatus === "aguardando") current.pending += 1; if (item.priority === "alta" || item.priority === "critica") current.critical += 1; map.set(key, current); return map; }, new Map<string, { name: string; total: number; pending: number; critical: number }>())).map(([, value]) => value).sort((a, b) => b.pending - a.pending || b.critical - a.critical || b.total - a.total).slice(0, 6), [dispatchRows]);
   const tabs = [
     { value: "visao-geral", label: "Visão geral", helper: "Leitura executiva" },
