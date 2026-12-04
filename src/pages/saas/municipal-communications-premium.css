@@ -263,3 +263,17 @@ html body .mc-pdf-stage .mc-paper-footer{margin-top:13px!important;padding-top:6
 .mc-paper-workspace{container-type:inline-size}
 @container (max-width:410px){html body .mc-paper[data-document-paper="true"] .mc-signature-unified{grid-template-columns:1fr;gap:6px;padding:9px}.mc-signature-qr{justify-self:start;margin-inline:0}}
 html body .mc-pdf-stage .mc-signature-unified .mc-signature-qr{margin:auto!important}
+
+/* V64 — one canonical action bar; document identity and status are independent
+   of downloads. No duplicate browser-print action for the institutional PDF. */
+.mc-expedient-return{justify-content:flex-start;min-width:0;margin-block:0 2px}
+.mc-conversation-header .mc-expedient-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0}
+.mc-expedient-heading .mc-conversation-title{flex:1;min-width:0}
+.mc-expedient-heading .mc-expedient-status{flex:0 0 auto;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.mc-conversation-title .mc-expedient-subject{margin-top:4px;line-height:1.5;overflow-wrap:anywhere}
+.mc-conversation-header .mc-expedient-toolbar{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:8px;min-width:0;padding-block:10px;border-block:1px solid var(--conversation-border)}
+.mc-expedient-toolbar button{min-height:40px;max-width:100%;min-width:0;white-space:normal;line-height:1.35;gap:7px;transform:none!important;transition:none!important;text-align:center}
+.mc-expedient-toolbar button svg{flex-shrink:0}
+.mc-expedient-toolbar button:focus-visible{outline:2px solid #2988af;outline-offset:2px}
+@media(max-width:600px){.mc-conversation-header .mc-expedient-heading{flex-wrap:wrap}.mc-conversation-header .mc-expedient-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mc-expedient-toolbar button{width:100%;min-height:44px;height:auto;padding:8px;overflow-wrap:anywhere}.mc-expedient-heading .mc-expedient-status{max-width:100%}}
+@media(max-width:360px){.mc-conversation-header .mc-expedient-toolbar{grid-template-columns:minmax(0,1fr)}}

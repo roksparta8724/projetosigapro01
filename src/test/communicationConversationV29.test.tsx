@@ -47,3 +47,20 @@ it("abre assinatura pessoal no primeiro clique e lista servidores na primeira ab
  await screen.findByRole("button",{name:"Confirmar solicitação"});
  expect(workspace).toHaveBeenCalledWith("m","doc_request_signature",{folder:"comunicacoes",id:"d",signerId:"server"});
 });
+
+import {readFileSync} from "node:fs";
+it("V64 apresenta um único conjunto de ações e distingue PDF individual de expediente completo",async()=>{
+ rpc.mockResolvedValue({document:{id:"d",number:1,kind:"memorando",subject:"Teste",author_name:"Servidor"},process:null,messages:[],canReply:false});
+ const props={municipalityId:"m",documentId:"d",actor:"a",loadOfficialDetail:vi.fn().mockResolvedValue({document:{id:"d",status:"sent"},events:[]})};
+ const {rerender}=render(<MemoryRouter><MunicipalCommunicationThread {...props} statusLabel="Encaminhado" workflowActions={<button>Encaminhar</button>}/></MemoryRouter>);
+ const toolbar=screen.getByRole("group",{name:"Ações do expediente"});
+ expect(toolbar).toContainElement(screen.getByRole("button",{name:"Encaminhar"}));
+ expect(screen.getAllByRole("button",{name:"Baixar documento (PDF)"})).toHaveLength(1);
+ expect(screen.getAllByRole("button",{name:"Baixar expediente completo"})).toHaveLength(1);
+ expect(toolbar).not.toContainElement(screen.getByText("Encaminhado"));
+ rerender(<MemoryRouter><MunicipalCommunicationThread {...props} statusLabel="Rascunho"/></MemoryRouter>);
+ expect(screen.queryByRole("button",{name:"Baixar documento (PDF)"})).toBeNull();
+ expect(screen.queryByRole("button",{name:"Baixar expediente completo"})).toBeNull();
+ const parent=readFileSync("src/pages/saas/MunicipalTiAdministration.tsx","utf8");
+ expect(parent).not.toContain("PDF do documento");expect(parent).not.toContain("window.print()");expect(parent).toContain("workflowActions={canForward(doc)");
+});
