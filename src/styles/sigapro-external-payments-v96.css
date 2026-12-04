@@ -1,0 +1,46 @@
+/* V96 — dense payment register, isolated from document paper and other lists. */
+#root .sig-app-frame .sig-main-shell .sig-payment-view-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#root .sig-app-frame .sig-main-shell .sig-payment-view-nav button{min-height:36px;border-radius:9px;box-shadow:none!important}
+#root .sig-app-frame .sig-main-shell .sig-payment-view-nav button[aria-pressed="true"]{background:#12567e!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#237aa2!important}
+#root .sig-app-frame .sig-main-shell .sig-payment-table-wrap{min-width:0;max-width:100%;overflow-x:auto;border:1px solid var(--sig-shared-border);border-radius:11px;background:var(--sig-shared-panel)}
+#root .sig-app-frame .sig-main-shell .sig-payment-table{width:100%;min-width:890px;table-layout:fixed;border-collapse:collapse;font-size:12px;color:var(--sig-shared-ink);font-variant-numeric:tabular-nums}
+#root .sig-app-frame .sig-main-shell .sig-payment-table :is(th,td){padding:9px 10px;text-align:left;vertical-align:middle;overflow-wrap:anywhere;border-bottom:1px solid var(--sig-shared-border);color:var(--sig-shared-ink)!important;-webkit-text-fill-color:var(--sig-shared-ink)!important}
+#root .sig-app-frame .sig-main-shell .sig-payment-table th{background:var(--sig-shared-nav)!important;font-weight:600;font-size:11px}
+#root .sig-app-frame .sig-main-shell .sig-payment-table th:nth-child(1){width:15%}
+#root .sig-app-frame .sig-main-shell .sig-payment-table th:nth-child(2){width:20%}
+#root .sig-app-frame .sig-main-shell .sig-payment-table th:nth-child(3){width:16%}
+#root .sig-app-frame .sig-main-shell .sig-payment-table th:nth-child(4){width:11%}
+#root .sig-app-frame .sig-main-shell .sig-payment-table th:nth-child(5){width:10%}
+#root .sig-app-frame .sig-main-shell .sig-payment-table th:nth-child(6){width:16%}
+#root .sig-app-frame .sig-main-shell .sig-payment-table th:nth-child(7){width:12%}
+#root .sig-app-frame .sig-main-shell .sig-payment-table tbody tr{background:var(--sig-shared-item)!important}
+#root .sig-app-frame .sig-main-shell .sig-payment-table tbody tr:hover{background:var(--sig-shared-hover)!important}
+#root .sig-app-frame .sig-main-shell .sig-payment-table tbody tr:last-child td{border-bottom:0}
+#root .sig-app-frame .sig-main-shell .sig-payment-table small{display:block;margin-top:2px;font-size:11px;line-height:1.35;color:var(--sig-shared-muted)!important;-webkit-text-fill-color:var(--sig-shared-muted)!important}
+#root .sig-app-frame .sig-main-shell .sig-payment-process-link{font-weight:650;color:var(--sig-shared-ink)!important;-webkit-text-fill-color:var(--sig-shared-ink)!important;text-decoration:underline;text-underline-offset:3px}
+#root .sig-app-frame .sig-main-shell .sig-payment-project-title{font-weight:600;line-height:1.3}
+#root .sig-app-frame .sig-main-shell .sig-payment-table .sig-payment-amount{text-align:right;white-space:nowrap}
+#root .sig-app-frame .sig-main-shell .sig-payment-table .sig-payment-date{white-space:nowrap}
+#root .sig-app-frame .sig-main-shell .sig-payment-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;flex-wrap:nowrap}
+#root .sig-app-frame .sig-main-shell .sig-payment-row-actions button{min-width:0;height:32px;min-height:32px;max-width:100%;padding:0 6px;gap:4px;border-radius:7px;box-shadow:none!important;transform:none!important}
+#root .sig-app-frame .sig-main-shell .sig-payment-row-actions button[data-size="icon"]{width:32px}
+#root .sig-app-frame .sig-main-shell .sig-payment-status[data-payment-tone]{display:inline-flex;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.3;font-size:11px;padding:3px 7px;border-radius:6px;--payment-status-bg:#fff0ce;--payment-status-ink:#744500;--payment-status-border:#c79b4e;background:var(--payment-status-bg)!important;color:var(--payment-status-ink)!important;-webkit-text-fill-color:var(--payment-status-ink)!important;border-color:var(--payment-status-border)!important}
+#root .sig-app-frame .sig-main-shell .sig-payment-status[data-payment-tone="paid"]{--payment-status-bg:#e3f5ea;--payment-status-ink:#15583a;--payment-status-border:#87c2a2}
+#root .sig-app-frame .sig-main-shell .sig-payment-status[data-payment-tone="overdue"]{--payment-status-bg:#ffebeb;--payment-status-ink:#952626;--payment-status-border:#e0a0a0}
+#root .sig-app-frame .sig-main-shell .sig-payment-status[data-payment-tone="test"]{--payment-status-bg:#e5f1f8;--payment-status-ink:#145777;--payment-status-border:#b5cfdf}
+#root .sig-app-frame[data-layout-mode="inverse-main"] .sig-main-shell .sig-payment-status[data-payment-tone="paid"]{--payment-status-bg:#194b3b;--payment-status-ink:#e0ffed;--payment-status-border:#609e86}
+#root .sig-app-frame[data-layout-mode="inverse-main"] .sig-main-shell .sig-payment-status[data-payment-tone="overdue"]{--payment-status-bg:#592a38;--payment-status-ink:#ffe4e9;--payment-status-border:#b47787}
+#root .sig-app-frame[data-layout-mode="inverse-main"] .sig-main-shell .sig-payment-status[data-payment-tone="pending"]{--payment-status-bg:#523d21;--payment-status-ink:#fff0c9;--payment-status-border:#b59760}
+#root .sig-app-frame[data-layout-mode="inverse-main"] .sig-main-shell .sig-payment-status[data-payment-tone="test"]{--payment-status-bg:#1d4564;--payment-status-ink:#dcf0ff;--payment-status-border:#649dc6}
+#root .sig-app-frame .sig-main-shell .sig-payment-pagination{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;font-size:12px;color:var(--sig-shared-muted)}
+#root .sig-app-frame .sig-main-shell .sig-payment-pagination :is(label,nav){display:flex;align-items:center;gap:7px}
+#root .sig-app-frame .sig-main-shell .sig-payment-pagination select{padding:5px;border:1px solid var(--sig-shared-border);border-radius:7px;background:var(--sig-shared-item);color:var(--sig-shared-ink)}
+#root .sig-app-frame .sig-main-shell .sig-payment-pagination button{height:32px;width:32px;border-radius:7px}
+#root .sig-app-frame .sig-main-shell .sig-payment-detail{display:grid;gap:12px}
+#root .sig-app-frame .sig-main-shell .sig-payment-detail-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;border:1px solid var(--sig-shared-border);border-radius:10px;padding:12px;background:var(--sig-shared-item)}
+#root .sig-app-frame .sig-main-shell .sig-payment-detail-facts dt{font-size:11px;color:var(--sig-shared-muted)}
+#root .sig-app-frame .sig-main-shell .sig-payment-detail-facts dd{margin:3px 0 0;font-size:13px;font-weight:600;color:var(--sig-shared-ink);overflow-wrap:anywhere}
+#root .sig-app-frame .sig-main-shell .sig-payment-detail-actions button{max-width:100%;height:auto;min-height:36px;white-space:normal}
+#root .sig-app-frame .sig-main-shell .sig-payment-feedback{border:1px solid var(--sig-shared-border);border-radius:8px;background:var(--sig-shared-item);color:var(--sig-shared-ink);padding:9px 12px;font-size:12px}
+#root .sig-app-frame .sig-main-shell .sig-payment-table .sig-payment-empty{text-align:center;padding:20px}
+@media(pointer:coarse){#root .sig-app-frame .sig-main-shell .sig-payment-row-actions button,#root .sig-app-frame .sig-main-shell .sig-payment-pagination button{min-height:44px;min-width:44px}}
