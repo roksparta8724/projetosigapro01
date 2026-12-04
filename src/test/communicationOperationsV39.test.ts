@@ -15,7 +15,9 @@ describe("Confirmações de operações institucionais",()=>{
   expect(ui).not.toContain('setNotice("Operação confirmada.")');
   expect(ui).toContain('async function run(action:()=>Promise<void>,success?:string)');
   expect(ui).toContain('await action();if(success)setNotice(success)');
-  expect(ui).toContain('run(()=>readDoc(d.id))');
+  expect(ui).toContain('run(()=>readDoc(primary.id))');
+  expect(ui).toContain('run(()=>readDoc(piece.id))');
+  expect(ui).toContain('const primary=root??d');
   expect(ui).toContain('setError(e instanceof Error?e.message:"Operação não confirmada.")');
  });
  it("exibe recibo acessível, dispensável, temporário e sem deslocar o conteúdo",()=>{
