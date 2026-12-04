@@ -63,7 +63,7 @@ export function CompactUserRegistry({
           <span className="font-semibold text-slate-900">{paged.total.toLocaleString("pt-BR")}</span>
           {" "}cadastros encontrados
         </p>
-        <span className="text-xs text-slate-500">Selecione uma linha para consultar ou editar.</span>
+        <span className="text-xs text-muted-foreground">Abra Detalhes para consultar ou editar.</span>
       </div>
       {paged.total === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-6 text-sm text-slate-600" role="status">
@@ -109,17 +109,17 @@ export function CompactUserRegistry({
                             fallbackClassName="!bg-slate-100 !text-slate-700"
                           />
                           <div className="min-w-0">
-                            <div className="flex min-w-0 items-center gap-1.5"><MunicipalIdentityPrefix badge={identityBadges?.get(user.id)}/><p className="min-w-0 truncate font-semibold text-slate-950 dark:text-slate-100" title={user.name}>{user.name || "Usuário"}</p></div>
-                            <p className="truncate text-xs text-slate-500" title={user.email}>{user.email || "E-mail não informado"}</p>
+                            <div className="flex min-w-0 items-center gap-1.5"><MunicipalIdentityPrefix badge={identityBadges?.get(user.id)}/><p className="min-w-0 font-semibold leading-snug text-foreground [overflow-wrap:anywhere]" title={user.name}>{user.name || "Usuário"}</p></div>
+                            <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]" title={user.email}>{user.email || "E-mail não informado"}</p>
                           </div>
                         </div>
                       </td>
                       <td data-mobile-label="Perfil e acesso" className="max-w-0 px-4 py-3">
-                        <p className="truncate font-medium text-slate-800" title={roleLabels[user.role] || user.role}>{roleLabels[user.role] || user.role}</p>
-                        <p className="truncate text-xs text-slate-500">{accessLevelLabels[user.accessLevel] || "Sem nível"}</p>
+                        <p className="font-medium leading-snug text-foreground [overflow-wrap:anywhere]" title={roleLabels[user.role] || user.role}>{roleLabels[user.role] || user.role}</p>
+                        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{accessLevelLabels[user.accessLevel] || "Sem nível"}</p>
                       </td>
                       <td data-mobile-label="Lotação" className="max-w-0 px-4 py-3">
-                        <p className="truncate text-slate-600" title={user.department || user.title || ""}>{user.department || user.title || "Não informada"}</p>
+                        <p className="text-muted-foreground [overflow-wrap:anywhere]" title={user.department || user.title || ""}>{user.department || user.title || "Não informada"}</p>
                       </td>
                       <td data-mobile-label="Situação" className="px-4 py-3">
                         <span data-registry-status={user.accountStatus} className={"inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold " + statusClass(user.accountStatus)}>
@@ -127,7 +127,7 @@ export function CompactUserRegistry({
                         </span>
                       </td>
                       <td data-mobile-label="Último acesso" className="max-w-0 px-4 py-3">
-                        <span className="block truncate text-xs text-slate-600" title={user.lastAccessAt || ""}>{user.lastAccessAt || "Não registrado"}</span>
+                        <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]" title={user.lastAccessAt || ""}>{user.lastAccessAt || "Não registrado"}</span>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <button type="button" aria-expanded={expanded} aria-controls={rowId} title={"Detalhes de " + (user.name || "usuário")}
@@ -155,15 +155,15 @@ export function CompactUserRegistry({
       {paged.total > 0 ? (
         <nav aria-label={"Paginação de " + label.toLowerCase()} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3">
           <span className="text-xs text-slate-600" aria-live="polite">
-            Mostrando {paged.start + 1}–{paged.end} de {paged.total.toLocaleString("pt-BR")} · Página {paged.page} de {paged.totalPages}
+            {paged.start + 1}–{paged.end} de {paged.total.toLocaleString("pt-BR")} · Página {paged.page} de {paged.totalPages}
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <button type="button" onClick={() => { setExpandedId(null); onPageChange(paged.page - 1); }} disabled={paged.page === 1}
-              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40">
               <ChevronLeft aria-hidden="true" className="h-4 w-4" /> Anterior
             </button>
             <button type="button" onClick={() => { setExpandedId(null); onPageChange(paged.page + 1); }} disabled={paged.page >= paged.totalPages}
-              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40">
               Próxima <ChevronRight aria-hidden="true" className="h-4 w-4" />
             </button>
           </div>
