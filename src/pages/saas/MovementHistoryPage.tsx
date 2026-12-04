@@ -1,3 +1,4 @@
+import {paginateHistoryRows,visibleHistorySelection} from "@/lib/historyQueuePagination";
 import { ArrowRightLeft, CheckCheck, Clock3, Filter, History, Inbox, PauseCircle, Search, Send, ShieldCheck, Undo2, UserRoundCheck, Workflow } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
@@ -43,6 +44,7 @@ export function MovementHistoryPage() {
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<ControlTab>("visao-geral");
   const [selectedProcessIds, setSelectedProcessIds] = useState<string[]>([]);
+  const [queuePage,setQueuePage]=useState(0);
   const [batchTargetUnit, setBatchTargetUnit] = useState("");
   const [batchSubject, setBatchSubject] = useState("");
   const [batchDueDate, setBatchDueDate] = useState("");
@@ -67,7 +69,6 @@ export function MovementHistoryPage() {
     const process = processes.find((item) => item.id === processId);
     return Boolean(process && canOperateInstitutionalHistoryProcess(session, process, effectiveScopeId));
   };
-  const actionableSelectedProcessIds = selectedProcessIds.filter(mayOperate);
   const hasActionableProcesses = processes.some((process) => canOperateInstitutionalHistoryProcess(session, process, effectiveScopeId));
 
   const sectorOptions = useMemo(() => Array.from(new Set([currentUnit, ...processes.flatMap((process) => [process.processControl?.currentFolder, ...process.dispatches.flatMap((dispatch) => [dispatch.from, dispatch.to])])].filter(Boolean) as string[])), [currentUnit, processes]);
@@ -144,7 +145,15 @@ export function MovementHistoryPage() {
     setSelectedProcessIds((current) => current.includes(processId) ? current.filter((item) => item !== processId) : [...current, processId]);
   };
   const clearSelection = () => setSelectedProcessIds([]);
-  const getVisibleRowsByTab = () => activeTab === "recebidos" ? filteredReceived : activeTab === "gerados" ? filteredGenerated : activeTab === "despachos" ? filteredDispatches : filteredReceived.slice(0, 6);
+  const dispatchQueue=activeTab==="recebidos"?filteredReceived:activeTab==="gerados"?filteredGenerated:activeTab==="despachos"?filteredDispatches:[];
+  const dispatchPage=paginateHistoryRows(dispatchQueue,queuePage);
+  const historyPage=paginateHistoryRows(filteredHistory,queuePage);
+  const activePage=activeTab==="historico"?historyPage:dispatchPage;
+  const getVisibleRowsByTab=()=>dispatchPage.rows;
+  const actionableSelectedProcessIds=visibleHistorySelection(selectedProcessIds,dispatchPage.rows).filter(mayOperate);
+  const resetQueue=()=>{setQueuePage(0);clearSelection();};
+  const changeQueuePage=(page:number)=>{setQueuePage(page);clearSelection();};
+  const queuePagination=activePage.total>0?<nav className="sig-history-queue-pagination" aria-label="Paginação das movimentações"><span>{activePage.start+1}–{activePage.end} de {activePage.total.toLocaleString("pt-BR")}</span><Button type="button" size="sm" variant="outline" disabled={operationBusy||activePage.page===0} onClick={()=>changeQueuePage(activePage.page-1)}>Anterior</Button><Button type="button" size="sm" variant="outline" disabled={operationBusy||activePage.page+1>=activePage.pageCount} onClick={()=>changeQueuePage(activePage.page+1)}>Próxima</Button></nav>:null;
   const selectAllVisible = () => setSelectedProcessIds(Array.from(new Set(getVisibleRowsByTab().map((item) => item.processId).filter(mayOperate))));
 
   const runWorkflowAction = async (
@@ -298,7 +307,7 @@ export function MovementHistoryPage() {
     rows.length === 0 ? (
       <div className="sig-dark-panel rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-5 text-sm leading-6 text-slate-600">{emptyText}</div>
     ) : (
-      <div className="space-y-3">
+      <div className="space-y-3" data-history-density="compact">
         {rows.map((item) => (
           <div key={item.id} className="sig-dark-panel rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -321,7 +330,7 @@ export function MovementHistoryPage() {
                 {item.assignedTo ? <Badge variant="outline" className="rounded-full">{item.assignedTo}</Badge> : null}
               </div>
             </div>
-            <div className={`mt-3 grid gap-3 ${compact ? "md:grid-cols-3" : "md:grid-cols-4"}`}>
+            <div data-history-metadata="true" className={`mt-3 grid gap-3 ${compact ? "md:grid-cols-3" : "md:grid-cols-4"}`}>
               <div className="sig-dark-panel rounded-xl border border-slate-200 bg-slate-50 p-3"><p className="sig-label">Prazo</p><p className="mt-2 text-sm font-medium text-slate-900">{item.dueDate}</p></div>
               <div className="sig-dark-panel rounded-xl border border-slate-200 bg-slate-50 p-3"><p className="sig-label">Pasta atual</p><p className="mt-2 sig-fit-title break-words text-sm font-medium text-slate-900">{item.currentFolder}</p></div>
               <div className="sig-dark-panel rounded-xl border border-slate-200 bg-slate-50 p-3"><p className="sig-label">Visibilidade</p><p className="mt-2 text-sm font-medium text-slate-900">{item.externalTransitView === "restrito" ? "Fluxo restrito" : "Fluxo completo"}</p></div>
@@ -335,8 +344,8 @@ export function MovementHistoryPage() {
   const renderHistoryList = () => filteredHistory.length === 0 ? (
     <div className="sig-dark-panel rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-5 text-sm leading-6 text-slate-600">Nenhum registro histórico encontrado com os filtros atuais.</div>
   ) : (
-    <div className="space-y-3">
-      {filteredHistory.map((item) => (
+    <div className="space-y-3" data-history-density="compact">
+      {historyPage.rows.map((item) => (
         <div key={item.id} className="sig-dark-panel rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
@@ -383,20 +392,20 @@ export function MovementHistoryPage() {
           <StatCard label="Pendências de prazo" value={String(urgentDispatches.length)} description="Aguardando resposta formal" icon={Clock3} tone="rose" />
         </PageStatsRow>
 
-        <InternalTabs items={tabs as unknown as Array<{ value: string; label: string; helper?: string }>} value={activeTab} onChange={(value) => setActiveTab(value as ControlTab)} />
+        <InternalTabs items={tabs as unknown as Array<{ value: string; label: string; helper?: string }>} value={activeTab} onChange={(value) => {resetQueue();setActiveTab(value as ControlTab);}} />
 
         {showFilters ? (
           <SectionCard title="Pesquisa e filtros" description="Localize protocolos, unidades, prioridades e marcadores sem poluir a visão principal." icon={Filter}>
             <div className="space-y-3">
               <div className="relative">
                 <Search className="sig-history-search-icon sig-search-icon pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: "#38bdf8", stroke: "#38bdf8" }} />
-                <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por protocolo, assunto, origem, destino ou responsável" className="sig-dispatch-field h-12 rounded-2xl pl-11" />
+                <Input value={search} onChange={(event) => {resetQueue();setSearch(event.target.value);}} placeholder="Buscar por protocolo, assunto, origem, destino ou responsável" className="sig-dispatch-field h-12 rounded-2xl pl-11" />
               </div>
               <div className="grid gap-3 xl:grid-cols-4">
-                <Select value={priorityFilter} onValueChange={(value) => setPriorityFilter(value as "todas" | DispatchPriority)}><SelectTrigger className="sig-dispatch-field rounded-2xl"><SelectValue placeholder="Prioridade" /></SelectTrigger><SelectContent><SelectItem value="todas">Todas as prioridades</SelectItem><SelectItem value="baixa">Baixa</SelectItem><SelectItem value="media">Média</SelectItem><SelectItem value="alta">Alta</SelectItem><SelectItem value="critica">Crítica</SelectItem></SelectContent></Select>
-                <Select value={unitFilter} onValueChange={setUnitFilter}><SelectTrigger className="sig-dispatch-field rounded-2xl"><SelectValue placeholder="Unidade" /></SelectTrigger><SelectContent><SelectItem value="todas">Todas as unidades</SelectItem>{sectorOptions.map((sector) => <SelectItem key={sector} value={sector}>{sector}</SelectItem>)}</SelectContent></Select>
-                <Select value={markerFilter} onValueChange={setMarkerFilter}><SelectTrigger className="sig-dispatch-field rounded-2xl"><SelectValue placeholder="Marcador" /></SelectTrigger><SelectContent><SelectItem value="todos">Todos os marcadores</SelectItem>{markerOptions.map((marker) => <SelectItem key={marker} value={marker}>{marker}</SelectItem>)}</SelectContent></Select>
-                <Button type="button" variant="outline" className="sig-history-outline-btn sig-history-muted-btn rounded-full" onClick={() => { setPriorityFilter("todas"); setUnitFilter("todas"); setMarkerFilter("todos"); setSearch(""); }}>Limpar filtros</Button>
+                <Select value={priorityFilter} onValueChange={(value) => {resetQueue();setPriorityFilter(value as "todas" | DispatchPriority);}}><SelectTrigger className="sig-dispatch-field rounded-2xl"><SelectValue placeholder="Prioridade" /></SelectTrigger><SelectContent><SelectItem value="todas">Todas as prioridades</SelectItem><SelectItem value="baixa">Baixa</SelectItem><SelectItem value="media">Média</SelectItem><SelectItem value="alta">Alta</SelectItem><SelectItem value="critica">Crítica</SelectItem></SelectContent></Select>
+                <Select value={unitFilter} onValueChange={(value)=>{resetQueue();setUnitFilter(value);}}><SelectTrigger className="sig-dispatch-field rounded-2xl"><SelectValue placeholder="Unidade" /></SelectTrigger><SelectContent><SelectItem value="todas">Todas as unidades</SelectItem>{sectorOptions.map((sector) => <SelectItem key={sector} value={sector}>{sector}</SelectItem>)}</SelectContent></Select>
+                <Select value={markerFilter} onValueChange={(value)=>{resetQueue();setMarkerFilter(value);}}><SelectTrigger className="sig-dispatch-field rounded-2xl"><SelectValue placeholder="Marcador" /></SelectTrigger><SelectContent><SelectItem value="todos">Todos os marcadores</SelectItem>{markerOptions.map((marker) => <SelectItem key={marker} value={marker}>{marker}</SelectItem>)}</SelectContent></Select>
+                <Button type="button" variant="outline" className="sig-history-outline-btn sig-history-muted-btn rounded-full" onClick={() => { resetQueue();setPriorityFilter("todas"); setUnitFilter("todas"); setMarkerFilter("todos"); setSearch(""); }}>Limpar filtros</Button>
               </div>
             </div>
           </SectionCard>
@@ -438,10 +447,10 @@ export function MovementHistoryPage() {
 
         {activeTab === "visao-geral" ? <PageMainGrid className="2xl:grid-cols-[minmax(0,1.8fr)_minmax(320px,0.9fr)]"><PageMainContent><TableCard title="Caixas por unidade" description="Leitura institucional das pastas ativas, com recebidos, gerados e itens aguardando ação." icon={Workflow}><div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">{processBoxes.map((box) => <div key={box.sector} className="sig-dark-panel h-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p className="sig-fit-title break-words text-sm font-semibold text-slate-950">{box.sector}</p><div className="mt-4 grid gap-3 sm:grid-cols-3"><div className="sig-dark-panel min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3.5"><p className="sig-label break-words text-[10px] leading-tight">Recebidos</p><p className="mt-2 text-sm font-medium text-slate-900">{box.received}</p></div><div className="sig-dark-panel min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3.5"><p className="sig-label break-words text-[10px] leading-tight">Gerados</p><p className="mt-2 text-sm font-medium text-slate-900">{box.generated}</p></div><div className="sig-dark-panel min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3.5"><p className="sig-label break-words text-[10px] leading-tight">Aguardando</p><p className="mt-2 text-sm font-medium text-slate-900">{box.awaiting}</p></div></div></div>)}</div></TableCard><div className="grid gap-5 xl:grid-cols-2"><TableCard title="Recebidos da unidade" description="Fila principal da pasta atual." icon={Inbox}>{renderDispatchList(filteredReceived.slice(0, 4), "Nenhum despacho recebido para esta unidade.", true, true)}</TableCard><TableCard title="Atribuídos a mim" description="Pendências direcionadas ao usuário atual." icon={UserRoundCheck}>{renderDispatchList(assignedToMe.slice(0, 4), "Nenhum despacho atribuído diretamente a você.", true, true)}</TableCard></div></PageMainContent><PageSideContent><SectionCard title="Painel da unidade" description="Contexto rápido da pasta ativa, do modelo de despacho e da visibilidade do fluxo." icon={ShieldCheck}><div className="space-y-3"><div className="sig-dark-panel rounded-2xl border border-slate-200 bg-slate-50 p-4"><p className="sig-label">Unidade ativa</p><p className="mt-2 sig-fit-title break-words text-sm font-medium text-slate-900">{currentUnit}</p></div><div className="sig-dark-panel rounded-2xl border border-slate-200 bg-slate-50 p-4"><p className="sig-label">Fluxo restrito</p><p className="mt-2 text-sm font-medium text-slate-900">{restrictedProcesses.length} processo(s)</p><p className="mt-1 text-sm text-slate-500">Trâmites internos ocultos para o acesso externo.</p></div><div className="sig-dark-panel rounded-2xl border border-slate-200 bg-slate-50 p-4"><p className="sig-label">Texto padrão ativo</p><p className="mt-2 sig-fit-copy text-sm font-medium text-slate-900">{selectedTemplateId ? dispatchTemplates.find((item) => item.id === selectedTemplateId)?.title : "Nenhum texto padrão selecionado"}</p></div></div></SectionCard><SectionCard title="Prioridades de tramitação" description="Itens urgentes que pedem leitura ou resposta institucional." icon={Clock3}><div className="space-y-3">{criticalDispatches.length === 0 ? <div className="sig-dark-panel rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-600">Nenhum despacho prioritário agora.</div> : criticalDispatches.slice(0, 4).map((item) => <div key={item.id} className="sig-dark-panel rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="sig-fit-title text-sm font-medium text-slate-900">{formatOfficialProcessNumber(item.protocol)}</p><p className="mt-2 sig-fit-copy text-sm text-slate-600">{item.subject}</p><p className="mt-2 text-xs uppercase tracking-[0.18em] text-slate-400">{item.from} → {item.to}</p></div>)}</div></SectionCard><SectionCard title="Distribuição por responsável" description="Leitura de carga para coordenação e chefia." icon={UserRoundCheck}><div className="space-y-3">{responsibleSummary.length === 0 ? <div className="sig-dark-panel rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-600">Nenhum responsável atribuído no momento.</div> : responsibleSummary.map((item) => <div key={item.name} className="sig-dark-panel rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="sig-fit-title break-words text-sm font-medium text-slate-900">{item.name}</p><div className="mt-3 grid gap-2 sm:grid-cols-3"><div className="sig-dark-panel rounded-xl border border-slate-200 bg-slate-50 p-3"><p className="sig-label">Total</p><p className="mt-2 text-sm font-medium text-slate-900">{item.total}</p></div><div className="sig-dark-panel rounded-xl border border-slate-200 bg-slate-50 p-3"><p className="sig-label">Aguardando</p><p className="mt-2 text-sm font-medium text-slate-900">{item.pending}</p></div><div className="sig-dark-panel rounded-xl border border-slate-200 bg-slate-50 p-3"><p className="sig-label">Críticos</p><p className="mt-2 text-sm font-medium text-slate-900">{item.critical}</p></div></div></div>)}</div></SectionCard></PageSideContent></PageMainGrid> : null}
 
-        {activeTab === "recebidos" ? <TableCard title="Despachos recebidos" description="Fila da unidade com prazo, responsável e pasta atual." icon={Inbox}>{renderDispatchList(filteredReceived, "Nenhum despacho recebido com os filtros atuais.")}</TableCard> : null}
-        {activeTab === "gerados" ? <TableCard title="Despachos gerados" description="Saídas formais emitidas pela unidade atual." icon={Send}>{renderDispatchList(filteredGenerated, "Nenhum despacho gerado com os filtros atuais.")}</TableCard> : null}
-        {activeTab === "despachos" ? <TableCard title="Tramitação entre pastas" description="Mesa completa de despachos, atribuições e prioridades." icon={ArrowRightLeft}>{renderDispatchList(filteredDispatches, "Nenhuma tramitação registrada com os filtros atuais.")}</TableCard> : null}
-        {activeTab === "historico" ? <TableCard title="Histórico operacional" description="Linha institucional de auditoria, eventos e marcos do processo." icon={History}>{renderHistoryList()}</TableCard> : null}
+        {activeTab === "recebidos" ? <TableCard title="Despachos recebidos" description="Fila da unidade com prazo, responsável e pasta atual." icon={Inbox}>{renderDispatchList(dispatchPage.rows, "Nenhum despacho recebido com os filtros atuais.")}{queuePagination}</TableCard> : null}
+        {activeTab === "gerados" ? <TableCard title="Despachos gerados" description="Saídas formais emitidas pela unidade atual." icon={Send}>{renderDispatchList(dispatchPage.rows, "Nenhum despacho gerado com os filtros atuais.")}{queuePagination}</TableCard> : null}
+        {activeTab === "despachos" ? <TableCard title="Tramitação entre pastas" description="Mesa completa de despachos, atribuições e prioridades." icon={ArrowRightLeft}>{renderDispatchList(dispatchPage.rows, "Nenhuma tramitação registrada com os filtros atuais.")}{queuePagination}</TableCard> : null}
+        {activeTab === "historico" ? <TableCard title="Histórico operacional" description="Linha institucional de auditoria, eventos e marcos do processo." icon={History}>{renderHistoryList()}{queuePagination}</TableCard> : null}
       </PageShell>
     </PortalFrame>
   );

@@ -23,3 +23,13 @@
 #root .sig-app-frame .sig-dashboard-premium [data-dashboard-list-density="compact"]>[data-dashboard-process-card="true"]>p{margin-top:3px;line-height:1.4;overflow-wrap:anywhere}
 #root .sig-app-frame .sig-dashboard-premium [data-dashboard-list-density="compact"]>[data-dashboard-process-card="true"]>p:first-child{margin-top:0}
 @media(pointer:coarse){#root .sig-app-frame .sig-section-nav[data-shared-nav-contract="v1"] .sig-nav-item{min-height:48px}}
+
+/* V83: compact, paginated operational history; leave document and process controls intact. */
+#root .sig-app-frame .sig-history-page [data-history-density="compact"]{border:1px solid hsl(var(--border));border-radius:12px;overflow:hidden}
+#root .sig-app-frame .sig-history-page [data-history-density="compact"]>.sig-dark-panel{margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:10px 12px!important;min-width:0}
+#root .sig-app-frame .sig-history-page [data-history-density="compact"]>.sig-dark-panel+.sig-dark-panel{border-top:1px solid hsl(var(--border))!important}
+#root .sig-app-frame .sig-history-page [data-history-density="compact"] [data-history-metadata="true"]{margin-top:7px;gap:7px}
+#root .sig-app-frame .sig-history-page [data-history-density="compact"] [data-history-metadata="true"]>.sig-dark-panel{padding:5px 0!important;border:0!important;box-shadow:none!important;background:transparent!important}
+#root .sig-app-frame .sig-history-page [data-history-density="compact"] [data-history-metadata="true"]>.sig-dark-panel>p{margin-top:2px;line-height:1.35;overflow-wrap:anywhere}
+#root .sig-app-frame .sig-history-page .sig-history-queue-pagination{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;padding-top:10px}
+#root .sig-app-frame .sig-history-page .sig-history-queue-pagination>span{margin-inline-end:auto;font-size:12px;color:hsl(var(--muted-foreground))}

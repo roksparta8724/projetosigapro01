@@ -148,6 +148,7 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
     "src/test/routePreloadPathV62.test.ts",
     "src/test/stableNavigation20261203.test.ts",
     "src/test/municipalWorkspaceStabilityV59.test.tsx",
+    "src/test/historyQueuePaginationV83.test.ts",
     "src/test/operationalWorkspaceOrganizationV61.test.ts",
     "src/test/avatarContrastV58.test.ts",
     "src/test/fiscalReceiptInstitutionalV57.test.ts",
