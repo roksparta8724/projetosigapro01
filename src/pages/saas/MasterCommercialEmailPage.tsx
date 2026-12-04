@@ -52,7 +52,7 @@ export function MasterCommercialEmailPage(){
  <section className="rounded-2xl border border-border bg-card p-5 text-card-foreground sm:p-8"><div className="flex items-start gap-4"><div className="rounded-xl bg-primary p-3 text-primary-foreground"><Mail size={23}/></div><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Gestão da plataforma</p><h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Central comercial</h1><p className="mt-2 text-sm text-muted-foreground">Defina os destinatários oficiais de vendas e orçamentos do SIGAPRO, independentes dos cadastros municipais.</p></div></div></section>
  <section className="rounded-2xl border border-border bg-card p-5 text-card-foreground sm:p-8">
  <h2 className="text-lg font-semibold">Destinatários comerciais</h2><p className="mt-1 text-sm text-muted-foreground">Os endereços são privados e somente a administração master pode consultá-los ou alterá-los.</p>
- {loading?<p role="status" className="mt-5 text-sm text-muted-foreground">Carregando configuração…</p>:null}
+ <p role="status" className="mt-5 min-h-5 text-sm text-muted-foreground">{loading?"Carregando configuração…":""}</p>
  <form onSubmit={submit} className="mt-6 space-y-5">
  <div className="grid gap-5 md:grid-cols-2">
  <label className="min-w-0 space-y-2"><span className="block text-sm font-medium">E-mail de vendas</span><Input type="email" required maxLength={254} className="h-12 text-base" value={value.sales_email} onChange={e=>{setValue(v=>({...v,sales_email:e.target.value}));setNotice("");}} disabled={!ready||busy} placeholder="vendas@seudominio.com.br"/><span className="block text-xs text-muted-foreground">Contatos e solicitações de demonstração.</span></label>
