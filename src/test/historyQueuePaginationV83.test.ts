@@ -17,3 +17,25 @@ it("V87 mantém os controles de seleção somente na fila de notificações",()=
 
 it("V88 restringe a pesquisa ao vínculo e à competência confirmados",async()=>{const {searchProcessVisible,searchDirectoryVisible,searchInstitutionVisible}=await import("@/lib/globalSearchAccess");const actor={id:"a",name:"A",email:"a@example.test",role:"profissional_externo",accountStatus:"active",accessLevel:1,municipalityId:"m",title:"Profissional"} as const;const p={id:"p",tenantId:"m",professionalProfileId:"a"} as import("@/lib/platform").ProcessRecord;expect(searchProcessVisible(actor,"m",p,[])).toBe(true);expect(searchProcessVisible(actor,"m",{...p,professionalProfileId:"b"},[])).toBe(false);expect(searchProcessVisible(actor,"m",{...p,tenantId:"other"},[])).toBe(false);expect(searchDirectoryVisible(actor,"m",actor)).toBe(false);expect(searchInstitutionVisible(actor,"m","m")).toBe(false);const internal={...actor,role:"prefeitura_admin" as const,accessLevel:3 as const};expect(searchProcessVisible(internal,"m",p,[])).toBe(true);expect(searchDirectoryVisible(internal,"m",actor)).toBe(true);expect(searchDirectoryVisible(internal,"m",{...actor,municipalityId:"other"})).toBe(false);expect(searchInstitutionVisible(internal,"m","other")).toBe(false);expect(searchProcessVisible({...internal,accountStatus:"blocked"},"m",p,[])).toBe(false);const owner={...actor,role:"property_owner" as const};expect(searchProcessVisible(owner,"m",p,[])).toBe(false);expect(searchProcessVisible(owner,"m",{...p,ownerProfileId:"a"},[])).toBe(true);});
 it("V88 indexa marcadores e invalida a seleção de outra competência",()=>{const ui=readFileSync("src/pages/saas/MovementHistoryPage.tsx","utf8");expect(ui).toContain("markerIndex.get(item.processId)?.has(markerFilter)");expect(ui).toContain("selection.scope===selectionScope?selection.ids:[]");expect(readFileSync("src/pages/saas/GlobalSearchPage.tsx","utf8")).toContain("storeIdentityConfirmed?processes.filter");});
+
+it("V91 mantém os componentes compartilhados compactos e os atalhos internos sem recarga de página",()=>{
+ const empty=readFileSync("src/components/platform/EmptyState.tsx","utf8");
+ const table=readFileSync("src/components/platform/TableCard.tsx","utf8");
+ const quick=readFileSync("src/components/platform/QuickActionsCard.tsx","utf8");
+ const stat=readFileSync("src/components/platform/StatCard.tsx","utf8");
+ const metric=readFileSync("src/components/platform/MetricCard.tsx","utf8");
+ const users=readFileSync("src/components/platform/CompactUserRegistry.tsx","utf8");
+ expect(empty).toContain("bg-muted/30");
+ expect(empty).toContain("whitespace-normal");
+ expect(table).toContain("lg:max-w-[55%]");
+ expect(table).toContain('<h2 className="sig-section-title');
+ expect(quick).toContain("<Link to={action.href}>");
+ expect(quick).toContain('!action.href.startsWith("//")');
+ expect(quick).toContain("whitespace-normal");
+ expect(stat).not.toContain("hover:-translate-y");
+ expect(stat).toContain("min-h-[108px]");
+ expect(metric).not.toContain("line-clamp-2");
+ expect(metric).toContain("min-h-[120px]");
+ expect(users).toContain('text-foreground [overflow-wrap:anywhere]" title={user.name}');
+ expect(users).toContain('data-sigapro-user-details-row="true"');
+});
