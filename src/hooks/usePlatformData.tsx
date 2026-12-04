@@ -2,7 +2,7 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { isConfirmedStoreIdentity } from "@/lib/confirmedStoreIdentity";
-import { assertPersonalProcessMarkerLimit } from "@/lib/processMarkerLimits";
+import { assertPersonalProcessMarkerLimit,type ProcessMarkerIdentity } from "@/lib/processMarkerLimits";
 import { IdentityScopedSingleFlight } from "@/lib/identityScopedSingleFlight";
 import { contextEpoch, isMunicipalContextBusy, cancelForeignMunicipalTransition } from "@/lib/municipalContextTransition";
 import type { MunicipalStaffAssignment } from "@/lib/municipalStaffAssignments";
@@ -962,12 +962,12 @@ function isAuthError(error: unknown) {
   return status === 401 || status === 403;
 }
 
-async function loadRemotePlatformStoreWithRetry(focusProcessRouteKey?: string | null, maxAttempts = 3, expectedAssignment?: MunicipalStaffAssignment) {
+async function loadRemotePlatformStoreWithRetry(focusProcessRouteKey?: string | null, maxAttempts = 3, expectedAssignment?: MunicipalStaffAssignment,markerIdentity?:ProcessMarkerIdentity) {
   let lastError: unknown = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
-      return await loadRemotePlatformStore(focusProcessRouteKey, expectedAssignment);
+      return await loadRemotePlatformStore(focusProcessRouteKey, expectedAssignment, markerIdentity);
     } catch (error) {
       lastError = error;
       if (isAuthError(error) || attempt >= maxAttempts) {
@@ -1138,7 +1138,7 @@ export function PlatformDataProvider({ children }: { children: React.ReactNode }
         setDataError(null);
       }
       try {
-        let remote = await loadRemotePlatformStoreWithRetry(null);
+        let remote = await loadRemotePlatformStoreWithRetry(null,3,undefined,{profileId:authenticatedProfileId||authenticatedUserId,legacyUserId:authenticatedUserId});
         let sanitized = buildSanitizedStore(remote, false);
 
         const legacyStore = initialStateRef.current?.legacyStore ?? null;
@@ -1236,7 +1236,7 @@ export function PlatformDataProvider({ children }: { children: React.ReactNode }
               window.localStorage.removeItem(LEGACY_RECONCILIATION_PENDING_KEY);
               window.localStorage.removeItem(STORAGE_KEY);
               initialStateRef.current.legacyStore = null;
-              remote = await loadRemotePlatformStoreWithRetry();
+              remote = await loadRemotePlatformStoreWithRetry(undefined,3,undefined,{profileId:authenticatedProfileId||authenticatedUserId,legacyUserId:authenticatedUserId});
               sanitized = buildSanitizedStore(remote, false);
             }
           } else {
@@ -1365,7 +1365,7 @@ export function PlatformDataProvider({ children }: { children: React.ReactNode }
         // Read the scoped store and confirm the active lotation in parallel. Do not
         // publish any data until both checks have completed successfully.
         const [remote] = await Promise.all([
-          loadRemotePlatformStoreWithRetry(focusProcessRouteKey, expectedAssignment ? 1 : 3, expectedAssignment),
+          loadRemotePlatformStoreWithRetry(focusProcessRouteKey, expectedAssignment ? 1 : 3, expectedAssignment,{profileId:authenticatedProfileId||authenticatedUserId,legacyUserId:authenticatedUserId}),
           confirmAssignment?.() ?? Promise.resolve(),
         ]);
         // Never apply a late response from a previously signed-in account.
@@ -1452,6 +1452,7 @@ export function PlatformDataProvider({ children }: { children: React.ReactNode }
       if (!hasBackendEnv) throw new Error("Banco oficial indisponível para salvar marcador.");
       const process = store.processes.find(item => item.id === processId);
       if (!process) throw new Error("Processo não sincronizado. Atualize a lista e tente novamente.");
+      if(!authenticatedUserId||!isConfirmedStoreIdentity(remoteContextUserId,authenticatedUserId,authenticatedProfileId))throw Error("Confirme seu acesso antes de alterar marcadores.");
       assertPersonalProcessMarkerLimit(process.tags ?? [], normalized);
       if (markerWritesInFlightRef.current.has(processId)) {
         throw new Error("Uma gravação de marcador já está em andamento neste processo.");
@@ -2566,7 +2567,8 @@ export function PlatformDataProvider({ children }: { children: React.ReactNode }
         if (!normalizedLabel) return;
         if (!hasBackendEnv) throw new Error("Banco oficial indisponível para remover marcador.");
 
-        await removeRemoteProcessMarkerByLabel(processId, normalizedLabel);
+        if(!authenticatedUserId||!isConfirmedStoreIdentity(remoteContextUserId,authenticatedUserId,authenticatedProfileId))throw Error("Confirme seu acesso antes de alterar marcadores.");
+        await removeRemoteProcessMarkerByLabel(processId, normalizedLabel,{profileId:authenticatedProfileId||authenticatedUserId,legacyUserId:authenticatedUserId});
 
         updateStore((current) => ({
           ...current,

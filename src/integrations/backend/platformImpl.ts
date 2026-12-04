@@ -1,3 +1,4 @@
+import {isOwnProcessMarker,type ProcessMarkerIdentity} from "@/lib/processMarkerLimits";
 import {callMunicipalRpc,municipalRpcMessage} from "@/lib/municipalRpcRecovery";
 import { municipalUnitSaveError } from "@/lib/municipalUnitName";
 import { databaseClient as db, neonAuthUrl } from "@/integrations/backend/databaseClient";
@@ -495,7 +496,7 @@ async function completeMunicipalityCatalog(firstResponse: {
   throw new Error("A carteira excedeu a capacidade segura da leitura em páginas. Use busca paginada do servidor.");
 }
 
-export async function loadRemotePlatformStore(focusProcessRouteKey?: string | null, expectedAssignment?: MunicipalStaffAssignment) {
+export async function loadRemotePlatformStore(focusProcessRouteKey?: string | null, expectedAssignment?: MunicipalStaffAssignment, markerIdentity?:ProcessMarkerIdentity) {
   if (!db) {
     throw new Error("Banco oficial indisponível.");
   }
@@ -876,6 +877,7 @@ export async function loadRemotePlatformStore(focusProcessRouteKey?: string | nu
     messagesByProcess.set(item.process_id, list);
   }
   for (const item of markersResult.data ?? []) {
+    if (!isOwnProcessMarker(item,markerIdentity)) continue;
     const list = markersByProcess.get(item.process_id) ?? [];
     list.push(item);
     markersByProcess.set(item.process_id, list);
@@ -2732,18 +2734,16 @@ export async function returnRemoteProcessDispatch(
   });
 }
 
-export async function removeRemoteProcessMarkerByLabel(processId: string, label: string) {
+export async function removeRemoteProcessMarkerByLabel(processId: string, label: string, markerIdentity?:ProcessMarkerIdentity) {
   if (!db) throw new Error("Banco oficial indisponível.");
 
   const { data: rows, error: findError } = await db
     .from("process_markers")
-    .select("id")
-    .eq("process_id", processId)
-    .ilike("label", label)
-    .limit(1);
+    .select("id,label,created_by_profile_id,created_by")
+    .eq("process_id", processId);
 
   if (findError) throw findError;
-  const markerId = Array.isArray(rows) ? rows[0]?.id : null;
+  const markerId = Array.isArray(rows) ? rows.find((row:DatabaseRow)=>isOwnProcessMarker(row,markerIdentity)&&String(row.label??"").trim().toLowerCase()===label.trim().toLowerCase())?.id : null;
   if (!markerId) return null;
 
   return callProcessRpc("remove_process_marker", {

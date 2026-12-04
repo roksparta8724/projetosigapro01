@@ -68,7 +68,7 @@ describe("SIGAPRO — fidelidade ao painel gráfico aprovado", () => {
     ]) expect(layout).toContain(token);
     expect(layout).toContain("grid-template-areas: \"marker number subject stage owner deadline pending actions\"");
     expect(source("src/components/platform/CompactProcessRegistry.tsx")).toContain('title={"Abrir " + number}');
-    expect(source("src/components/platform/CompactProcessRegistry.tsx")).toContain("markers.slice(0, 2)");
+    expect(source("src/components/platform/CompactProcessRegistry.tsx")).toContain("markers.slice(0, MAX_PERSONAL_PROCESS_MARKERS)");
     expect(panel).not.toContain("5.482");
   });
 });
