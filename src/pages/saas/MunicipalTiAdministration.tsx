@@ -10,7 +10,7 @@ import {Input} from "@/components/ui/input";
 import {usePlatformSession} from "@/hooks/usePlatformSession";
 import {municipalTiWorkspace,signMunicipalCommunication} from "@/integrations/backend/platform";
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from "@/components/ui/dialog";
-import {ArrowLeft,FileText,Inbox,Send,PenLine,Search,ShieldCheck,UserRound,Plus,CheckCircle2,ChevronDown,ChevronUp} from "lucide-react";
+import {ArrowLeft,FileText,Inbox,Send,PenLine,Search,ShieldCheck,UserRound,Plus,CheckCircle2,ChevronUp} from "lucide-react";
 import "./municipal-communications-premium.css";
 import "./municipal-ti.css";
 import {MunicipalAuditHistory} from "./MunicipalAuditHistory";
