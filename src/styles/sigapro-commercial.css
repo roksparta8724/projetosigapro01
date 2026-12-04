@@ -39,3 +39,12 @@
 .sig-commercial-benefits{margin:22px 0}
 }
 @media(max-width:350px){.sig-commercial-city{grid-template-columns:1fr}.sig-commercial-card{padding:14px}.sig-commercial-wrap{padding-inline:12px}}
+
+/* V66 — compact grouped proposal form. */
+.sig-commercial fieldset.sig-commercial-form-group{padding:14px 0 0;border:0;border-top:1px solid var(--sig-line);border-radius:0;margin:0;min-width:0}
+.sig-commercial-form-group legend{padding:0 10px 0 0;color:var(--sig-ink);font-size:13px;font-weight:750;letter-spacing:.01em}
+.sig-commercial-form-group .sig-commercial-fields{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px}
+.sig-commercial-form-group .sig-commercial-city{grid-column:1/-1}
+.sig-commercial-form-group .sig-commercial-fields>label{min-width:0}
+.sig-commercial-form-group .sig-commercial-module-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+@media(max-width:600px){.sig-commercial-form-group .sig-commercial-fields,.sig-commercial-form-group .sig-commercial-module-options{grid-template-columns:minmax(0,1fr)}}
