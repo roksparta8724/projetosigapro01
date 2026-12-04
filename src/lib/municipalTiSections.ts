@@ -47,6 +47,8 @@ export function tiCanonicalLegacyPath(path:string,c:TiCapabilities|null|undefine
 }
 
 export const TI_SETTING_SECTIONS=[
+ {folder:"integracoes_cadastrais",section:"ti-cadastro-fontes",label:"Fontes cadastrais"},
+ {folder:"integracoes_cadastrais",section:"ti-cadastro-importacao",label:"Importação cadastral"},
  {folder:"diagnostico_integracoes",section:"ti-diagnostico",label:"Integrações e APIs"},
  {folder:"diagnostico_integracoes",section:"ti-armazenamento",label:"Dados e armazenamento"},
  {folder:"diagnostico_integracoes",section:"ti-operacao",label:"Monitoramento de eventos"},
