@@ -16,7 +16,7 @@ describe("Estabilidade das novas páginas municipais V59",()=>{
   expect(container.querySelectorAll(".rs-source,.municipal-import")).toHaveLength(0);
   expect(mock.rpc).not.toHaveBeenCalled();
   rerender(<MunicipalPropertyRegistry municipalityId="municipio-teste" editable={false} enabled/>);
-  await waitFor(()=>expect(screen.getByText("Nenhuma inscrição localizada.")).toBeInTheDocument());
+  await waitFor(()=>expect(screen.getByText("Nenhuma inscrição corresponde à pesquisa.")).toBeInTheDocument());
   expect(container.querySelector(".rs-grid")).toBeNull();
   expect(container.querySelector(".registry-list-body")).toBe(list);
   expect(mock.rpc).toHaveBeenCalledTimes(1);

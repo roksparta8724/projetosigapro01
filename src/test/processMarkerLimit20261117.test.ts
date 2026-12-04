@@ -34,9 +34,9 @@ describe("SIGAPRO — até 3 marcadores individuais + 1 situação automática",
     const header = read("src/components/platform/ProcessWorkspaceHeader.tsx");
     expect(selector).toContain('import { Check, Flag, X } from "@/components/platform/PremiumIcons"');
     expect(registry).toContain('Flag as ProfessionalMarkerIcon');
-    expect(registry).toContain('item.origin === "saved" ? ProfessionalMarkerIcon : markerIcon(item.label)');
-    expect(registry).toContain('thirdMarker.origin === "saved" ? ProfessionalMarkerIcon');
-    expect(registry).toContain('fourthMarker.origin === "saved" ? ProfessionalMarkerIcon');
+    expect(registry).toContain('data-marker-origin="saved"');
+    expect(registry).toContain("markers.slice(0, MAX_PERSONAL_PROCESS_MARKERS)");
+    expect(registry).not.toContain('data-marker-origin="automatic"');
     expect(header).toContain('Flag as ProfessionalMarkerIcon');
   });
 

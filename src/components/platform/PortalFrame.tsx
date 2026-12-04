@@ -93,6 +93,7 @@ import { UserAvatar } from "@/components/platform/UserAvatar";
 import { TopbarBrandMark } from "@/components/platform/TopbarBrandMark";
 import { MunicipalDepartmentSwitcher } from "@/components/platform/MunicipalDepartmentSwitcher";
 import { SecureRoutePending } from "@/components/platform/SecureRoutePending";
+import { composeProfessionalMarkerLabel, canApplyPersonalProcessMarker, MAX_PERSONAL_PROCESS_MARKERS, parseProfessionalMarkerSymbol } from "@/lib/processMarkerLimits";
 import { MARKER_COLOR_OPTIONS, SYSTEM_MARKER_IDS, useMarkerPresets, type MarkerPreset } from "@/hooks/useMarkerPresets";
 
 interface PortalFrameProps {
@@ -847,11 +848,12 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
   const visibleTenantProcesses = getVisibleProcessesByScope(session, activeInstitutionId, processes);
   const currentProcessRouteMatch = location.pathname.match(/^\/processos\/([^/?#]+)/);
   const currentProcessId = currentProcessRouteMatch?.[1] ? decodeURIComponent(currentProcessRouteMatch[1]) : "";
-  const currentProcess = currentProcessId
+  const markerIdentityReady = storeIdentityConfirmed && !!signedInProfileId && signedInProfileId === session.id;
+  const currentProcess = markerIdentityReady && currentProcessId
     ? visibleTenantProcesses.find((process) => process.id === currentProcessId) ?? null
     : null;
-  const currentProcessMarker = currentProcess?.tags?.[0] ? parseMarker(currentProcess.tags[0]) : null;
-  const bookmarkedProcesses = visibleTenantProcesses.filter((process) => (process.tags ?? []).length > 0);
+  const currentProcessMarkers = (currentProcess?.tags ?? []).map(tag=>({...parseMarker(tag),tag}));
+  const bookmarkedProcesses = (markerIdentityReady ? visibleTenantProcesses : []).filter((process) => (process.tags ?? []).length > 0);
   const bookmarkedMarkers = useMemo(
     () =>
       bookmarkedProcesses.map((process) => {
@@ -1257,35 +1259,13 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
   const applyMarkerToCurrentProcess = async (preset: MarkerPreset) => {
     if (!currentProcess || !preset.active || markerActionBusy) return;
 
-    const nextLabel = preset.label.trim();
+    const nextLabel = composeProfessionalMarkerLabel(preset.label, preset.emoji);
     if (!nextLabel) return;
 
     setMarkerActionBusy(true);
     setMarkerActionStatus("");
     try {
-      const existingTags = currentProcess.tags ?? [];
-      const alreadyApplied = existingTags.some(
-        (tag) => parseMarker(tag).label.trim().toLowerCase() === nextLabel.toLowerCase(),
-      );
-
-      // A process has one operational marker. Replacing it from the topbar
-      // prevents parallel marker systems and keeps the process view clean.
-      for (const tag of existingTags) {
-        const parsed = parseMarker(tag);
-        if (alreadyApplied && parsed.label.trim().toLowerCase() === nextLabel.toLowerCase()) {
-          continue;
-        }
-        await removeProcessMarker(currentProcess.id, tag, session.name);
-      }
-
-      if (!alreadyApplied) {
-        await addProcessMarkerWithColor(
-          currentProcess.id,
-          nextLabel,
-          preset.color || "#2563eb",
-          session.name,
-        );
-      }
+      await addProcessMarkerWithColor(currentProcess.id,nextLabel,preset.color || "#2563eb",session.name);
 
       setMarkerActionStatus(`Marcador "${nextLabel}" aplicado ao processo.`);
     } catch (error) {
@@ -1297,23 +1277,15 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     }
   };
 
-  const clearCurrentProcessMarker = async () => {
-    if (!currentProcess || markerActionBusy) return;
-
-    const existingTags = currentProcess.tags ?? [];
-    if (existingTags.length === 0) return;
-
+  const clearCurrentProcessMarker = async (tag: string) => {
+    if (!currentProcess || markerActionBusy || !(currentProcess.tags ?? []).includes(tag)) return;
     setMarkerActionBusy(true);
     setMarkerActionStatus("");
     try {
-      for (const tag of existingTags) {
-        await removeProcessMarker(currentProcess.id, tag, session.name);
-      }
-      setMarkerActionStatus("Marcador removido deste processo.");
+      await removeProcessMarker(currentProcess.id,tag,session.name);
+      setMarkerActionStatus("Marcador individual removido.");
     } catch (error) {
-      setMarkerActionStatus(
-        error instanceof Error ? error.message : "Não foi possível remover o marcador.",
-      );
+      setMarkerActionStatus(error instanceof Error ? error.message : "Não foi possível remover o marcador.");
     } finally {
       setMarkerActionBusy(false);
     }
@@ -1325,8 +1297,8 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     const statusLabel = preset.active ? "Ativo" : "Inativo";
     const badgeLabel = preset.system ? "Sistema" : "Personalizado";
     const isAppliedToCurrentProcess =
-      !!currentProcessMarker &&
-      currentProcessMarker.label.trim().toLowerCase() === preset.label.trim().toLowerCase();
+      currentProcessMarkers.some(marker=>marker.label.trim().toLowerCase()===composeProfessionalMarkerLabel(preset.label,preset.emoji).toLowerCase());
+    const canApplyCurrent = canApplyPersonalProcessMarker(currentProcess?.tags ?? [],composeProfessionalMarkerLabel(preset.label,preset.emoji));
 
     return (
       <div
@@ -1491,7 +1463,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
             onClick={() => {
               void applyMarkerToCurrentProcess(preset);
             }}
-            disabled={!preset.active || markerActionBusy || isAppliedToCurrentProcess}
+            disabled={!preset.active || markerActionBusy || isAppliedToCurrentProcess || !canApplyCurrent}
           >
             <Check className="h-3.5 w-3.5" />
             {isAppliedToCurrentProcess ? "Aplicado neste processo" : "Aplicar neste processo"}
@@ -1954,47 +1926,27 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-                            Marcador deste processo
+                            Meus marcadores
                           </p>
                           <p className="mt-1 truncate text-[12px] text-slate-500">
                             {currentProcess.protocol || currentProcess.title || "Processo administrativo"}
                           </p>
                         </div>
-                        {currentProcessMarker ? (
-                          <button
-                            type="button"
-                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[11px] border border-slate-200 bg-white px-2.5 text-[10px] font-semibold text-slate-600 transition hover:bg-slate-100"
-                            onClick={() => {
-                              void clearCurrentProcessMarker();
-                            }}
-                            disabled={markerActionBusy}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                            Remover
-                          </button>
-                        ) : null}
+                        <span className="text-xs text-muted-foreground">{currentProcessMarkers.length}/{MAX_PERSONAL_PROCESS_MARKERS}</span>
                       </div>
-                      <div className="mt-3 flex items-center gap-3 rounded-[16px] border border-slate-200 bg-white px-3 py-3">
-                        <span
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border"
-                          style={markerIconSurface(currentProcessMarker?.color || "#64748b")}
-                        >
-                          <Flag
-                            className="h-4 w-4 sig-flag-filled"
-                            style={{
-                              color: currentProcessMarker?.color || "#64748b",
-                              fill: currentProcessMarker?.color || "#64748b",
-                            }}
-                          />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[12px] font-semibold text-slate-900">
-                            {currentProcessMarker?.label || "Sem marcador aplicado"}
-                          </p>
-                          <p className="mt-1 text-[11px] text-slate-500">
-                            Escolha abaixo um marcador seu para aplicar ou substituir o atual.
-                          </p>
-                        </div>
+                      <div className="mt-3 grid gap-2">
+                        {currentProcessMarkers.length===0 && <p className="text-xs text-muted-foreground">Nenhum marcador aplicado.</p>}
+                        {currentProcessMarkers.map(marker=>{
+                          const {label,emoji}=parseProfessionalMarkerSymbol(marker.label);
+                          return <div key={marker.tag} className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-card p-2">
+                            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={markerIconSurface(marker.color)}>
+                              {emoji||<Flag className="h-4 w-4 sig-flag-filled" style={{color:marker.color,fill:marker.color}}/>}
+                            </span>
+                            <span className="min-w-0 flex-1 text-xs font-medium text-foreground [overflow-wrap:anywhere]">{label}</span>
+                            <Button type="button" size="icon" variant="ghost" disabled={markerActionBusy} aria-label={"Remover marcador "+label} onClick={()=>void clearCurrentProcessMarker(marker.tag)}><X className="h-4 w-4"/></Button>
+                          </div>;
+                        })}
+                        <p className="text-xs text-muted-foreground">Aplique até três marcadores pessoais.</p>
                       </div>
                       {markerActionStatus ? (
                         <p className="mt-3 text-[11px] leading-5 text-slate-500">{markerActionStatus}</p>

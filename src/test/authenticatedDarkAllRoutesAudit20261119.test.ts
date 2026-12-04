@@ -82,7 +82,7 @@ describe("SIGAPRO — vistoria do tema em todas as páginas", () => {
   it("corrige as legendas pastéis e o rodapé das tabelas em qualquer departamento", () => {
     expect(registry).toContain('data-sigapro-process-footer="reference"');
     for (const tone of ["pending","warning","blue","purple","green"]) {
-      expect(registry).toContain('sig-reference-legend-chip ' + tone);
+      expect(registry).not.toContain('sig-reference-legend-chip ' + tone);
       expect(css).toContain(".sig-reference-legend-chip." + tone);
     }
     expect(css).toContain(".sig-reference-footer");

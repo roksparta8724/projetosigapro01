@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import {
   Archive, ArchiveRestore, CalendarClock, ChevronLeft,
   ChevronRight, Clock3, ExternalLink, FileWarning, Flag, History,
-  MoreHorizontal, Send, Workflow, Flame, Eye, MapPin, CheckCircle2, Layers3, AlertCircle, ClipboardCheck, Gavel, Tag, ArrowUpDown, FileText, Star,
+  MoreHorizontal, Send, Workflow, ArrowUpDown,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Flag as ProfessionalMarkerIcon } from "@/components/platform/PremiumIcons";
@@ -64,117 +64,16 @@ function markersFor(process: ProcessRecord) {
   return (process.tags ?? []).map((tag) => parseMarker(tag));
 }
 
-// The automatic marker is exclusively the CURRENT process situation. Payment,
-// deadlines and requirements already have their own columns/KPIs; they must not
-// silently become extra markers or overwrite a professional's selection.
-const processMarkerColors = {
-  sla: "#dc2626",
-  guia: "#9333ea",
-  exigencia: "#d97706",
-  analise: "#2563eb",
-  vistoria: "#7c3aed",
-  decisao: "#15803d",
-  concluido: "#16a34a",
-  indeferido: "#dc2626",
-  triagem: "#2563eb",
-  aguardando: "#64748b",
-  arquivado: "#64748b",
-} as const;
-type ProcessMarkerKind = keyof typeof processMarkerColors;
-
-function normalizeMarkerName(value: string) {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-}
-
-type VisibleProcessMarker = {
-  label: string;
-  color: string;
-  origin: "saved" | "automatic";
-  kind: ProcessMarkerKind | "custom";
-  emoji?: string;
-};
-
-function situationMarker(process: ProcessRecord, allowInternalStage: boolean): VisibleProcessMarker {
-  const result = (kind: ProcessMarkerKind, label: string): VisibleProcessMarker => ({
-    kind, label, origin: "automatic", color: processMarkerColors[kind],
-  });
-  // A final administrative act takes precedence over a stale stage caption.
-  if (process.status === "deferido") return result("concluido", "Deferido");
-  if (process.status === "indeferido") return result("indeferido", "Indeferido");
-  if (process.status === "arquivado") return result("arquivado", "Arquivado");
-
-  const stage = allowInternalStage ? normalizeMarkerName([
-    process.processControl?.currentFolder, process.sla?.currentStage,
-  ].filter(Boolean).join(" ")) : "";
-  if (process.status === "exigencia" || process.status === "pendencia_documental") {
-    return result("exigencia", "Exigência documental");
-  }
-  if (process.status === "guia_emitida" || process.status === "pagamento_pendente") {
-    return result("guia", "Pagamento pendente");
-  }
-  if (process.status === "rascunho") return result("aguardando", "Rascunho");
-  if (process.status === "triagem") return result("triagem", "Triagem");
-  if (process.status === "reapresentacao") return result("exigencia", "Reapresentação");
-  if (process.status === "pagamento_confirmado") return result("concluido", "Pagamento confirmado");
-
-  // The internal desk has explicit workflow stages beyond the canonical status
-  // (such as Vistoria and Em decisão). Never infer those from private data
-  // for property owners or external applicants.
-  if (/vistoria|fiscalizacao de obra/.test(stage)) return result("vistoria", "Vistoria");
-  if (/decisao|aguardando assinatura|diretor|secretario/.test(stage)) {
-    return result("decisao", "Em decisão");
-  }
-  if (process.status === "analise_tecnica" || /analise/.test(stage)) {
-    return result("analise", "Análise");
-  }
-  if (process.status === "despacho_intersetorial") return result("triagem", "Despacho intersetorial");
-  if (process.status === "distribuicao") return result("aguardando", "Distribuição");
-  return result("aguardando", statusLabel(process.status));
-}
-
+// Process tags are the authenticated user's persisted personal markers.
 function markerPaint(color: string): CSSProperties {
   return { color, "--sig-marker-color": color } as CSSProperties;
 }
-
-function visibleProcessMarkers(
-  process: ProcessRecord,
-  canViewInternalDetails: boolean,
-): VisibleProcessMarker[] {
-  const automatic = situationMarker(process, canViewInternalDetails);
-  const saved = markersFor(process).map((marker): VisibleProcessMarker => {
+function visibleProcessMarkers(process: ProcessRecord) {
+  return markersFor(process).map(marker => {
     const { label, emoji } = parseProfessionalMarkerSymbol(marker.label);
-    return {
-      label, emoji, color: marker.color, origin: "saved", kind: "custom",
-    };
+    return { label, emoji, color: marker.color };
   });
-  // One and only one automatic situation indicator; ALWAYS retain all saved
-  // professional markers regardless of their wording, color, or similarity.
-  return [automatic, ...saved];
 }
-
-/** Only the official situation gets a semantic glyph. Professional markers
- * always show the same Phosphor filled Tag as the personal marker folder. */
-function markerIcon(label: string) {
-  const value = label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  if (/sla|urgente|critico|prioridade/.test(value)) return Flame;
-  if (/indeferido|reprovado/.test(value)) return AlertCircle;
-  if (/deferido|concluido|aprovado|recebido/.test(value)) return ClipboardCheck;
-  if (/arquivado/.test(value)) return Archive;
-  if (/triagem|distribuicao/.test(value)) return Workflow;
-  if (/favorito|destaque/.test(value)) return Star;
-  if (/retorno|devolutiva/.test(value)) return History;
-  if (/prazo/.test(value)) return CalendarClock;
-  if (/guia|pagamento pendente/.test(value)) return FileText;
-  if (/vistoria|localizacao|mapa|local/.test(value)) return MapPin;
-  if (/exigencia|pendencia|alerta/.test(value)) return AlertCircle;
-  if (/decisao|deferimento|assinatura/.test(value)) return Gavel;
-  if (/analise|projeto|avaliacao|andamento/.test(value)) return Layers3;
-  if (/visualizacao|acompanha|especial/.test(value)) return Eye;
-  if (/concluido|aprovado|recebido/.test(value)) return ClipboardCheck;
-  if (/validado|confirmado/.test(value)) return CheckCircle2;
-  return Tag;
-}
-
 /**
  * The same responsive process-control workspace is reused by dashboard,
  * municipality administration and process registry. It never fetches another
@@ -276,17 +175,8 @@ export function CompactProcessRegistry({
 
           <div className="divide-y divide-slate-200 dark:divide-slate-800" role="list" aria-label="Processos encontrados">
             {pageData.items.map((process, index) => {
-              const marker = process.tags?.[0] ? parseMarker(process.tags[0]) : null;
               const facts = processFacts(process);
-              const markers = visibleProcessMarkers(process, showSensitiveDetails);
-              const thirdMarker = markers[2];
-              const fourthMarker = markers[3];
-              const ThirdMarkerIcon = thirdMarker
-                ? thirdMarker.origin === "saved" ? ProfessionalMarkerIcon : markerIcon(thirdMarker.label)
-                : null;
-              const FourthMarkerIcon = fourthMarker
-                ? fourthMarker.origin === "saved" ? ProfessionalMarkerIcon : markerIcon(fourthMarker.label)
-                : null;
+              const markers = visibleProcessMarkers(process);
               const archived = archivedProcessIds.includes(process.id);
               const fact = facts;
               // External/owner views must not reveal internal ownership, folder,
@@ -319,112 +209,46 @@ export function CompactProcessRegistry({
                     archived && "opacity-75",
                     selected && "bg-sky-100/70 dark:bg-sky-950/40",
                   )}>
-                  <div className="sig-process-marker flex min-w-0 flex-wrap items-center justify-center gap-1" aria-label="Situação automática e até três marcadores individuais do processo">
+                  <div className="sig-process-marker flex min-w-0 flex-wrap items-center justify-center gap-1" aria-label="Meus marcadores individuais do processo">
                     {selectable ? (
                       <input type="checkbox" checked={selected}
                         onChange={(event) => onToggleSelection?.(process.id, event.target.checked)}
                         aria-label={"Selecionar processo " + number}
                         className="mr-1 h-4 w-4 shrink-0 cursor-pointer accent-sky-800" />
                     ) : null}
-                    {markers.slice(0, 2).map((item, markerIndex) => {
-                      const MarkerIcon = item.origin === "saved" ? ProfessionalMarkerIcon : markerIcon(item.label);
-                      return (
-                        <span key={markerIndex}
-                          title={item.origin === "automatic" ? "Indicador automático: " + item.label : item.label}
-                          data-marker-origin={item.origin} data-marker-kind={item.kind}
-                          className="sig-reference-marker inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg"
-                          data-marker-color={item.color} style={markerPaint(item.color)}>
-                          {item.emoji ? (
-                            <span className="sig-reference-custom-emoji" aria-hidden="true">{item.emoji}</span>
-                          ) : (
-                            <MarkerIcon className={item.origin === "saved" ? "h-4 w-4 sig-professional-marker-icon sig-flag-filled" : "h-4 w-4"}
-                              strokeWidth={item.origin === "saved" ? undefined : 2.6}
-                              style={item.origin === "saved" ? { color: item.color, fill: item.color } : { color: item.color, stroke: item.color }}
-                              aria-hidden="true" />
-                          )}
-                        </span>
-                      );
-                    })}
-                    {thirdMarker && ThirdMarkerIcon ? (
-                      <>
-                        <span className="sig-reference-marker sig-reference-marker-third inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg"
-                          title={thirdMarker.origin === "automatic" ? "Indicador automático: " + thirdMarker.label : thirdMarker.label}
-                          data-marker-origin={thirdMarker.origin} data-marker-kind={thirdMarker.kind}
-                          data-marker-color={thirdMarker.color} style={markerPaint(thirdMarker.color)}>
-                          {thirdMarker.emoji ? (
-                            <span className="sig-reference-custom-emoji" aria-hidden="true">{thirdMarker.emoji}</span>
-                          ) : (
-                            <ThirdMarkerIcon className={thirdMarker.origin === "saved" ? "h-4 w-4 sig-professional-marker-icon sig-flag-filled" : "h-4 w-4"}
-                              strokeWidth={thirdMarker.origin === "saved" ? undefined : 2.6}
-                              style={thirdMarker.origin === "saved" ? { color: thirdMarker.color, fill: thirdMarker.color } : { color: thirdMarker.color, stroke: thirdMarker.color }}
-                              aria-hidden="true" />
-                          )}
-                        </span>
-                        {fourthMarker && FourthMarkerIcon ? (
-                          <span className="sig-reference-marker sig-reference-marker-fourth inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg"
-                            title={fourthMarker.origin === "automatic" ? "Indicador automático: " + fourthMarker.label : fourthMarker.label}
-                            data-marker-origin={fourthMarker.origin} data-marker-kind={fourthMarker.kind}
-                            data-marker-color={fourthMarker.color} style={markerPaint(fourthMarker.color)}>
-                            {fourthMarker.emoji ? (
-                              <span className="sig-reference-custom-emoji" aria-hidden="true">{fourthMarker.emoji}</span>
-                            ) : (
-                              <FourthMarkerIcon className={fourthMarker.origin === "saved" ? "h-4 w-4 sig-professional-marker-icon sig-flag-filled" : "h-4 w-4"}
-                                strokeWidth={fourthMarker.origin === "saved" ? undefined : 2.6}
-                                style={fourthMarker.origin === "saved" ? { color: fourthMarker.color, fill: fourthMarker.color } : { color: fourthMarker.color, stroke: fourthMarker.color }}
-                                aria-hidden="true" />
-                            )}
-                          </span>
-                        ) : null}
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <button type="button" className="sig-reference-extra-count sig-reference-extra-count-narrow"
-                              aria-label={"Ver " + (markers.length - 2) + " marcador(es) adicional(is) do processo"}
-                              title="Ver todos os marcadores cadastrados">+{markers.length - 2}</button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="start" className="max-w-[290px] bg-white text-slate-900 dark:bg-slate-900 dark:text-white">
-                            {markers.slice(2).map((extra, n) => (
-                              <DropdownMenuItem key={n} disabled className="opacity-100 text-slate-900 dark:text-white">
-                                <span className="mr-2 inline-flex h-5 w-5 shrink-0 items-center justify-center"
-                                  data-marker-origin="saved" data-marker-color={extra.color} style={markerPaint(extra.color)}>
-                                  {extra.emoji || <ProfessionalMarkerIcon className="h-4 w-4 sig-professional-marker-icon sig-flag-filled" style={{ color: extra.color, fill: extra.color }} aria-hidden="true" />}
-                                </span>
-                                <span className="truncate">{extra.label}</span>
-                              </DropdownMenuItem>
-                            ))}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                        {markers.length > MAX_PERSONAL_PROCESS_MARKERS + 1 ? (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <button type="button" className="sig-reference-extra-count sig-reference-extra-count-wide"
-                                aria-label={"Ver " + (markers.length - 4) + " marcador(es) adicional(is) do processo"}
-                                title="Ver todos os marcadores cadastrados">+{markers.length - 4}</button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="start" className="max-w-[290px] bg-white text-slate-900 dark:bg-slate-900 dark:text-white">
-                              {markers.slice(4).map((extra, n) => (
-                                <DropdownMenuItem key={n} disabled className="opacity-100 text-slate-900 dark:text-white">
-                                  <span className="mr-2 inline-flex h-5 w-5 shrink-0 items-center justify-center"
-                                    data-marker-origin="saved" data-marker-color={extra.color} style={markerPaint(extra.color)}>
-                                    {extra.emoji || <ProfessionalMarkerIcon className="h-4 w-4 sig-professional-marker-icon sig-flag-filled" style={{ color: extra.color, fill: extra.color }} aria-hidden="true" />}
-                                  </span>
-                                  <span className="truncate">{extra.label}</span>
-                                </DropdownMenuItem>
-                              ))}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        ) : null}
-                      </>
-                    ) : null}
-                    {markers.length === 0 ? <Flag className="h-4 w-4 shrink-0 text-slate-400" aria-label="Situação não informada" /> : null}
+                    {markers.slice(0, MAX_PERSONAL_PROCESS_MARKERS).map((item, markerIndex) => (
+                      <span key={markerIndex} title={item.label} aria-label={item.label}
+                        data-marker-origin="saved" data-marker-kind="custom" data-marker-color={item.color}
+                        className={cn("sig-reference-marker inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg", markerIndex === 2 && "sig-reference-marker-third")}
+                        style={markerPaint(item.color)}>
+                        {item.emoji ? <span className="sig-reference-custom-emoji" aria-hidden="true">{item.emoji}</span> :
+                          <ProfessionalMarkerIcon className="h-4 w-4 sig-professional-marker-icon sig-flag-filled" style={{color:item.color,fill:item.color}} aria-hidden="true"/>}
+                      </span>
+                    ))}
+                    {([2, MAX_PERSONAL_PROCESS_MARKERS] as const).filter(limit => markers.length > limit).map(limit => (
+                      <DropdownMenu key={limit}>
+                        <DropdownMenuTrigger asChild>
+                          <button type="button" className={cn("sig-reference-extra-count",limit===2?"sig-reference-extra-count-narrow":"sig-reference-extra-count-wide")}
+                            aria-label={"Ver " + (markers.length-limit) + " marcador(es) adicional(is) do processo"} title="Ver meus marcadores">+{markers.length-limit}</button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="max-w-[290px] bg-card text-foreground">
+                          {markers.slice(limit).map((extra,n) => (
+                            <DropdownMenuItem key={n} disabled className="opacity-100 text-foreground">
+                              <span className="mr-2 inline-flex h-5 w-5 shrink-0 items-center justify-center" data-marker-origin="saved" data-marker-color={extra.color} style={markerPaint(extra.color)}>
+                                {extra.emoji || <ProfessionalMarkerIcon className="h-4 w-4 sig-professional-marker-icon sig-flag-filled" style={{color:extra.color,fill:extra.color}} aria-hidden="true"/>}
+                              </span>
+                              <span className="break-words">{extra.label}</span>
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ))}
                   </div>
 
                   <div className="sig-process-number min-w-0">
                     <Link to={detailPath} data-sei-process-link="true"
                       className="sig-process-number-link inline-block max-w-full align-middle text-[13px] font-extrabold leading-5 text-sky-900 underline decoration-sky-300 underline-offset-[3px] hover:text-sky-700 dark:text-sky-200"
                       title={"Abrir " + number}>{compactNumber}</Link>
-                    {marker ? (
-                      <p title={marker.label} className="sig-process-marker-label mt-1 max-w-full text-[11px] font-semibold text-slate-600 dark:text-slate-300">{marker.label}</p>
-                    ) : null}
                   </div>
 
                   <div className="sig-process-subject min-w-0">
@@ -527,15 +351,7 @@ export function CompactProcessRegistry({
           <span aria-live="polite">
             Exibindo {pageData.start + 1}–{pageData.end} de {pageData.total.toLocaleString("pt-BR")} processos
           </span>
-          <div className="sig-reference-legend" aria-label="Legenda da situação automática">
-            <span className="sig-reference-legend-label">Situação automática:</span>
-            <span className="sig-reference-legend-chip pending"><FileWarning className="h-3.5 w-3.5" /> Pagamento</span>
-            <span className="sig-reference-legend-chip warning"><AlertCircle className="h-3.5 w-3.5" /> Exigência</span>
-            <span className="sig-reference-legend-chip blue"><Layers3 className="h-3.5 w-3.5" /> Análise</span>
-            <span className="sig-reference-legend-chip purple"><MapPin className="h-3.5 w-3.5" /> Vistoria</span>
-            <span className="sig-reference-legend-chip green"><Gavel className="h-3.5 w-3.5" /> Em decisão</span>
-            <span className="text-[10px] text-slate-600 dark:text-slate-300">Demais símbolos: marcadores dos profissionais</span>
-          </div>
+
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor={pageSizeControlId} className="font-medium">Itens por página:</label>
