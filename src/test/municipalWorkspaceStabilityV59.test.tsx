@@ -26,6 +26,12 @@ describe("Estabilidade das novas páginas municipais V59",()=>{
   expect(page).toContain('enabled={registryAuthorized}');
   expect(page).toContain('ctx&&!showRegistry');
  });
+ it("evita esqueletos duplicados e efeitos pulsantes nas rotas adicionais",()=>{
+  const external=readFileSync("src/pages/saas/ExternalPortalPage.tsx","utf8");
+  expect(external).not.toContain("animate-pulse");
+  expect(external).toContain('loading && allProcesses.length === 0 ? "—"');
+  for(const file of ["ZoningPage","ProcessDetailPage"])expect(readFileSync("src/pages/saas/"+file+".tsx","utf8")).not.toContain("animate-pulse");
+ });
  it("mantém a geometria dos indicadores de TI durante a consulta",()=>{
   const page=readFileSync("src/pages/saas/MunicipalItPage.tsx","utf8");
   expect(page.match(/className="ti-kpis"/g)).toHaveLength(1);
