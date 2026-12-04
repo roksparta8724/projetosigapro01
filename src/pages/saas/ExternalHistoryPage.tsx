@@ -123,8 +123,8 @@ export function ExternalHistoryPage() {
       <PageContainer className="sig-external-history-compact">
         <PageIntro
           eyebrow="Histórico"
-          title="Movimentações e eventos recentes"
-          description="Acompanhe tudo o que mudou nos seus protocolos, com filtros rápidos."
+          title="Histórico dos protocolos"
+          description="Consulte as movimentações dos seus protocolos."
           icon={History}
           actions={
             <Button variant="outline" className="rounded-full" onClick={() => navigate("/externo/controle")}>
@@ -146,7 +146,7 @@ export function ExternalHistoryPage() {
         <StatsCards>
           <MetricCard title="Atividades registradas" value={String(activityCount)} helper="Eventos no histórico" icon={History} tone="blue" />
           <MetricCard title="Últimos 7 dias" value={String(lastWeek)} helper="Atualizações recentes" icon={Calendar} tone="emerald" />
-          <MetricCard title="Protocolos ativos" value={String(activeProcesses)} helper="Acompanhamentos" icon={Calendar} tone="amber" />
+          <MetricCard title="Protocolos acompanhados" value={String(activeProcesses)} helper="Protocolos disponíveis" icon={Calendar} tone="amber" />
         </StatsCards>
 
         <MainContent>
@@ -154,18 +154,19 @@ export function ExternalHistoryPage() {
               title="Linha do tempo"
               description="Eventos organizados do mais recente para o mais antigo."
               actions={
-                <div className="mt-2 grid w-full gap-3 xl:grid-cols-[minmax(0,1fr)_220px]">
+                <div className="grid w-full min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,220px)]">
                   <div className="relative min-w-0">
                     <Search className="sig-search-icon pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
                     <Input
                       value={search}
                       onChange={(event) => {setPage(0);setSearch(event.target.value);}}
+                      aria-label="Buscar protocolo ou evento"
                       placeholder="Buscar protocolo ou evento"
                       className="h-11 rounded-2xl pl-9 text-[14px]"
                     />
                   </div>
                   <Select value={periodFilter} onValueChange={(value)=>{setPage(0);setPeriodFilter(value);}}>
-                    <SelectTrigger className="h-11 rounded-2xl sig-dark-panel text-[14px]">
+                    <SelectTrigger aria-label="Período do histórico" className="h-11 rounded-2xl sig-dark-panel text-[14px]">
                       <SelectValue placeholder="Todo o período" />
                     </SelectTrigger>
                     <SelectContent>
@@ -181,16 +182,16 @@ export function ExternalHistoryPage() {
               contentClassName="space-y-4"
             >
               <div className="sig-external-history-rows">{historyPage.rows.map((entry) => (
-                <div key={`${entry.process.id}-${entry.id}`} className="sig-dark-panel rounded-[12px] border border-[#E5E7EB] p-4 shadow-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900">{labelSIGAPROHistoryEvent(entry.title)}</p>
-                      <p className="mt-1 text-sm text-slate-600">{entry.detail}</p>
-                      <p className="mt-2 text-xs uppercase tracking-[0.16em] text-slate-500">
+                <div key={`${entry.process.id}-${entry.id}`} className="sig-dark-panel min-w-0 rounded-xl border border-border p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
+                      <p className="text-sm font-semibold text-foreground">{labelSIGAPROHistoryEvent(entry.title)}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">{entry.detail}</p>
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                         {formatOfficialProcessNumber(entry.process.protocol)} · {entry.actor}
                       </p>
                     </div>
-                    <p className="text-xs font-semibold text-slate-500">
+                    <p className="text-xs font-semibold text-muted-foreground">
                       {entry.date ? entry.date.toLocaleString("pt-BR") : "Data não informada"}
                     </p>
                   </div>
@@ -199,10 +200,10 @@ export function ExternalHistoryPage() {
               {historyPage.total>0&&<nav className="sig-simple-pagination" aria-label="Paginação do histórico"><span>{historyPage.start+1}–{historyPage.end} de {historyPage.total.toLocaleString("pt-BR")}</span><Button type="button" size="sm" variant="outline" disabled={historyPage.page===0} onClick={()=>setPage(historyPage.page-1)}>Anterior</Button><Button type="button" size="sm" variant="outline" disabled={historyPage.page+1>=historyPage.pageCount} onClick={()=>setPage(historyPage.page+1)}>Próxima</Button></nav>}
 
               {filteredEntries.length === 0 ? (
-                <div className="sig-dark-panel rounded-[12px] border border-dashed border-slate-300 p-8 text-center">
-                  <p className="text-[18px] font-semibold text-slate-900">Nenhum evento encontrado</p>
-                  <p className="mt-2 text-[15px] text-slate-600">
-                    Você ainda não possui movimentações com os filtros selecionados.
+                <div className="sig-dark-panel rounded-xl border border-dashed border-border p-5 text-center">
+                  <p className="text-sm font-semibold text-foreground">Nenhum evento encontrado</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Nenhuma movimentação corresponde aos filtros selecionados.
                   </p>
                 </div>
               ) : null}
