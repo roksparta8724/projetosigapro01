@@ -52,7 +52,8 @@ describe("SIGAPRO — controle de processos em uma linha na largura real da Pref
     expect(table).toContain('title={"Abrir " + number}');
     expect(table).toContain("Interessado: " + "${process.ownerName}");
     expect(table).toContain("statusLabel(process.status), visibleFlow");
-    expect(table).toContain("markers.slice(0, 2)");
-    expect(table).toContain("markers.length - 2");
+    expect(table).toContain("markers.slice(0, MAX_PERSONAL_PROCESS_MARKERS)");
+    expect(table).toContain("markers.slice(limit)");
+    expect(table).toContain("markers.length-limit");
   });
 });

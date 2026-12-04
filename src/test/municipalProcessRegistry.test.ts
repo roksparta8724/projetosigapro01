@@ -46,7 +46,9 @@ describe("municipal process registry", () => {
   });
 
   it("shows persisted operational markers without mounting the editor in readonly list rows", () => {
-    expect(registry).toContain("process.tags?.[0]");
+    expect(registry).toContain("markersFor(process)");
+    expect(registry).toContain("data-marker-origin=\"saved\"");
+    expect(registry).not.toContain("data-marker-origin=\"automatic\"");
     expect(registry).not.toContain("MarkerSelector");
     expect(analyst).toContain("CompactProcessRegistry");
     expect(analyst).toContain("Abrir processo");
