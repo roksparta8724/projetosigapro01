@@ -71,7 +71,7 @@ import {
   type RecoverableProcessFile,
 } from "@/integrations/r2/client";
 import { uploadFileToStorage } from "@/integrations/r2/storage";
-import { createQa04ArchitecturalPdf, createQa04DocumentKit, isQa04ArchitecturalImportAllowed, QA04_DOCUMENT_LABELS } from "@/lib/qa04ArchitecturalFixture";
+import { isQa04ArchitecturalImportAllowed, QA04_DOCUMENT_LABELS } from "@/lib/qa04ArchitecturalAccess";
 import { upgradeRemoteQa04ArchitecturalPlanV2 } from "@/integrations/backend/platformImpl";
 import {
   buildProcessPath,
@@ -2825,6 +2825,7 @@ export function ProcessDetailPage() {
       return;
     }
     await runProcessAction("qa04-import-project", async () => {
+      const {createQa04DocumentKit}=await import("@/lib/qa04ArchitecturalFixture");
       const kit = createQa04DocumentKit().filter((entry) =>
         qa04MissingFixtureLabels.some((needed) => needed === entry.label),
       );
@@ -2866,6 +2867,7 @@ export function ProcessDetailPage() {
       return;
     }
     const ok = await runProcessAction("qa04-upgrade-plan", async () => {
+      const {createQa04ArchitecturalPdf}=await import("@/lib/qa04ArchitecturalFixture");
       const file = createQa04ArchitecturalPdf();
       const uploaded = await uploadFileToStorage({
         bucket: "process-documents",

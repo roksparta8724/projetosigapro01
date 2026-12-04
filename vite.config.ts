@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import dns from "node:dns";
+import { gzipSync } from "node:zlib";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
@@ -702,6 +703,22 @@ function createR2DevApiPlugin(): Plugin {
   };
 }
 
+// Measure the actual static entry closure, not just the name of the main chunk.
+ // This diagnostic never changes the chunk graph or exposes environment values.
+ function entryFootprint(): Plugin {
+   return {name:"sigapro-entry-footprint",apply:"build",generateBundle(_options,bundle){
+     for(const item of Object.values(bundle)){
+       if(item.type!=="chunk"||!item.isEntry)continue;
+       const seen=new Set<string>();const totals=new Map<string,number>();let bytes=0,gzip=0;
+       const visit=(name:string)=>{if(seen.has(name))return;const chunk=bundle[name];if(!chunk||chunk.type!=="chunk")return;seen.add(name);bytes+=Buffer.byteLength(chunk.code);gzip+=gzipSync(chunk.code).byteLength;
+         for(const [id,module] of Object.entries(chunk.modules)){const normalized=id.replace(/\\/g,"/");const pkg=normalized.match(/\/node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1]??"application";totals.set(pkg,(totals.get(pkg)??0)+module.renderedLength);}
+         chunk.imports.forEach(visit);
+       };visit(item.fileName);
+       console.log("SIGAPRO_ENTRY_FOOTPRINT "+JSON.stringify({entry:item.name,chunks:seen.size,bytes,gzipBytes:gzip,largestSources:[...totals].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([name,renderedBytes])=>({name,renderedBytes}))}));
+     }
+   }};
+ }
+ 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   // Keep the explicit, public QA Auth/Data pairing supplied by npm run dev:qa,
@@ -788,7 +805,7 @@ export default defineConfig(({ mode }) => {
       overlay: false,
     },
   },
-  plugins: [react(), mode === "development" && componentTagger(), createR2DevApiPlugin()].filter(
+  plugins: [react(), mode === "development" && componentTagger(), createR2DevApiPlugin(), entryFootprint()].filter(
     Boolean,
   ),
   resolve: {

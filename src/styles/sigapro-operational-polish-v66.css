@@ -56,3 +56,9 @@
 #root .sig-app-frame .sig-global-search-compact .sig-strong-card{padding:16px;min-width:0}
 #root .sig-app-frame .sig-external-history-rows p{line-height:1.45;overflow-wrap:anywhere}
 #root .sig-app-frame .sig-global-search-compact .sig-search-result-rows>div>div{flex:1 1 180px;min-width:0}
+
+/* V86: actions on table panels wrap inside their available space, including long institutional names. */
+#root .sig-app-frame .sig-ui-card[data-content-flow="card"]>.sig-table-content{min-width:0;max-width:100%}
+#root .sig-app-frame .sig-ui-card[data-content-flow="card"]>div>.sig-section-actions{min-width:0;max-width:100%;flex-shrink:1}
+#root .sig-app-frame .sig-ui-card[data-content-flow="card"]>div>.sig-section-actions>*{min-width:0;max-width:100%;flex-wrap:wrap}
+@media(min-width:1024px){#root .sig-app-frame .sig-ui-card[data-content-flow="card"]>div>.sig-section-actions{max-width:55%}}
