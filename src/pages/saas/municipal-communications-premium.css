@@ -350,3 +350,7 @@ html body .mc-paper[data-document-paper="true"] .mc-signature-qr canvas{width:10
 html body .mc-paper[data-document-paper="true"] .mc-signature-qr small{font-size:9px}
 @container(max-width:410px){html body .mc-paper[data-document-paper="true"] .mc-signature-unified{grid-template-columns:1fr}html body .mc-paper[data-document-paper="true"] .mc-signature-qr{justify-self:start;margin:0}html body .mc-paper[data-document-paper="true"][data-paper-mode="document"]>.mc-paper-content{min-block-size:100px}}
 @media print{html body .mc-paper[data-document-paper="true"] .mc-signature-unified{grid-template-columns:minmax(0,1fr) 30mm}html body .mc-paper[data-document-paper="true"] .mc-signature-qr,html body .mc-paper[data-document-paper="true"] .mc-signature-qr canvas{width:30mm!important;height:30mm!important}}
+
+/* More usable vertical space without changing the document's horizontal margins. */
+html body .mc-paper[data-document-paper="true"][data-paper-mode="document"]{padding-block:clamp(18px,4.2cqw,34px)}
+@media print{html body #ti-print-document.mc-paper[data-document-paper="true"][data-paper-mode="document"]{padding:0!important}}

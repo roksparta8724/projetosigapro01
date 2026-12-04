@@ -57,8 +57,8 @@ export async function createCommunicationHistoryPdf(sections:HistorySection[],op
     const first=section.history[0]||section.attachments[0]?.filename||"";
     const firstLines=wrap(first,normal,10,503).length;
     const required=48+52+(currentReference?15:0)+Math.min(firstLines,3)*12.5;
-    inComplement=true;
     if(y<required){start();}
+    inComplement=true;
     page.drawLine({start:{x:46,y:y-2},end:{x:549,y:y-2},thickness:.8,color:rgb(.18,.35,.46)});
     y-=13;
     write("Registro complementar do expediente",10,bold,ink,2);
