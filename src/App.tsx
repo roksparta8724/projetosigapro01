@@ -21,6 +21,7 @@ import { SeamlessRefreshGate } from "@/components/platform/SeamlessRefreshGate";
 import { TenantNotFoundPage } from "@/pages/saas/TenantNotFoundPage";
 import { captureOwnerPreviewAccess } from "@/lib/ownerInvitation";
 import { shouldShowPublicLanding } from "@/lib/tenant";
+import { normalizeRoutePreloadPath } from "@/lib/routePreloadPath";
 
 
 
@@ -71,6 +72,8 @@ const CommercialPage = lazy(() => import("@/pages/saas/CommercialPage").then((mo
 const PublicSignatureVerificationPage = lazy(() => import("@/pages/saas/PublicSignatureVerificationPage").then((module) => ({ default: module.PublicSignatureVerificationPage })));
 
 function preloadCurrentPublicRoute(pathname: string): Promise<unknown> | null {
+  pathname = normalizeRoutePreloadPath(pathname);
+  if (/^\/cliente\/[^/]+$/.test(pathname)) return import("@/pages/saas/ClientePortalPage");
   if (pathname === "/" || pathname === "/inicio" || pathname === "/apresentacao") return import("@/pages/saas/LandingPage");
   if (pathname === "/acesso") return import("@/pages/saas/AcessoPage");
   if (pathname === "/criar-conta") return import("@/pages/saas/CriarContaPage");
@@ -137,6 +140,7 @@ const AiAssistantPage = lazy(() => import("@/pages/saas/AiAssistantPage").then((
 // authenticated bootstrap. No protected React component is mounted by preload.
 // It prevents a second lazy download gap after the session has been resolved.
 function preloadCurrentInternalRoute(pathname: string): Promise<unknown> | null {
+  pathname = normalizeRoutePreloadPath(pathname);
   if (["/prefeitura/fiscalizacao/atendimentos","/externo/fiscalizacao"].includes(pathname)) return import("@/pages/saas/CitizenFiscalChannelPage");
   if (["/prefeitura/servicos","/prefeitura/fiscalizacao","/prefeitura/cadastro-imobiliario","/externo/servicos"].includes(pathname)) return import("@/pages/saas/MunicipalServicesPage");
   if (pathname.startsWith("/dashboard")) return import("@/pages/saas/DashboardHomePage");
@@ -199,7 +203,7 @@ if (typeof window !== "undefined") {
   captureOwnerPreviewAccess();
   // Import the REAL persistent frame and REAL route in parallel; no fake shell,
   // DOM snapshot, cached protected state or change to routing/authorization.
-  const initialPath = window.location.pathname;
+  const initialPath = normalizeRoutePreloadPath(window.location.pathname);
   if (isWorkspaceBootPath(initialPath)) {
     void import("@/components/platform/PortalFrame").catch(() => undefined);
     void preloadCurrentInternalRoute(initialPath)?.catch(() => undefined);
