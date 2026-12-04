@@ -43,7 +43,7 @@ export function MovementHistoryPage() {
   useLivePlatformRefresh(refreshRemoteStore, { intervalMs: 30000, refreshOnMount: false });
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<ControlTab>("visao-geral");
-  const [selectedProcessIds, setSelectedProcessIds] = useState<string[]>([]);
+  const [selection,setSelection]=useState<{scope:string;ids:string[]}>({scope:"",ids:[]});
   const [queuePage,setQueuePage]=useState(0);
   const [batchTargetUnit, setBatchTargetUnit] = useState("");
   const [batchSubject, setBatchSubject] = useState("");
@@ -64,6 +64,9 @@ export function MovementHistoryPage() {
   const effectiveScopeId = session.role === "master_admin" || session.role === "master_ops"
     ? municipality?.id ?? scopeId ?? session.municipalityId ?? session.tenantId ?? null
     : session.municipalityId ?? session.tenantId ?? municipality?.id ?? scopeId ?? null;
+  const selectionScope=JSON.stringify([session.id,session.role,session.department,effectiveScopeId,session.accountStatus]);
+  const selectedProcessIds=selection.scope===selectionScope?selection.ids:[];
+  const setSelectedProcessIds=(next:string[]|((ids:string[])=>string[]))=>setSelection(prev=>({scope:selectionScope,ids:typeof next==="function"?next(prev.scope===selectionScope?prev.ids:[]):next}));
   const processes = useMemo(() => getInstitutionalHistoryProcesses(session, effectiveScopeId, allProcesses), [allProcesses, effectiveScopeId, session]);
   const operableIds=useMemo(()=>new Set(processes.filter(process=>canOperateInstitutionalHistoryProcess(session,process,effectiveScopeId)).map(process=>process.id)),[processes,session,effectiveScopeId]);
   const mayOperate = (processId: string) => operableIds.has(processId);
@@ -93,12 +96,12 @@ export function MovementHistoryPage() {
 
   const markerOptions = useMemo(() => Array.from(new Set(processes.flatMap((process) => process.tags.map((tag) => (tag.includes("::") ? tag.split("::")[0] : tag))))), [processes]);
 
+  const markerIndex=useMemo(()=>new Map(processes.map(p=>[p.id,new Set(p.tags.map(tag=>tag.includes("::")?tag.split("::")[0]:tag))])),[processes]);
   const filterDispatchRow = (item: (typeof dispatchRows)[number]) => {
     const matchesSearch = `${item.protocol} ${item.subject} ${item.from} ${item.to} ${item.title} ${item.assignedTo} ${item.createdBy || ""}`.toLowerCase().includes(search.toLowerCase());
     const matchesPriority = priorityFilter === "todas" || item.priority === priorityFilter;
     const matchesUnit = unitFilter === "todas" || item.from === unitFilter || item.to === unitFilter || item.currentFolder === unitFilter;
-    const process = processes.find((entry) => entry.id === item.processId);
-    const matchesMarker = markerFilter === "todos" || !!process?.tags.some((tag) => (tag.includes("::") ? tag.split("::")[0] : tag) === markerFilter);
+    const matchesMarker = markerFilter === "todos" || markerIndex.get(item.processId)?.has(markerFilter)===true;
     return matchesSearch && matchesPriority && matchesUnit && matchesMarker;
   };
 

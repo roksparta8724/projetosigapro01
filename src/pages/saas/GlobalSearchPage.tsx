@@ -1,3 +1,4 @@
+import {searchProcessVisible,searchDirectoryVisible,searchInstitutionVisible} from "@/lib/globalSearchAccess";
 import {paginateHistoryRows} from "@/lib/historyQueuePagination";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -10,27 +11,23 @@ import { usePlatformSession } from "@/hooks/usePlatformSession";
 import { useMunicipality } from "@/hooks/useMunicipality";
 import {
   buildProcessPath,
-  can,
   formatOfficialProcessNumber,
   formatOfficialProcessTitle,
-  matchesOperationalScope,
 } from "@/lib/platform";
 
 export function GlobalSearchPage() {
   const [params] = useSearchParams();
   const query = params.get("query") ?? "";
   const normalizedQuery = query.trim().toLowerCase();
-  const { processes, institutions, sessionUsers } = usePlatformData();
+  const { processes, institutions, sessionUsers,ownerLinks,storeIdentityConfirmed } = usePlatformData();
   const { session } = usePlatformSession();
   const { municipality, scopeId } = useMunicipality();
-  const activeInstitutionId = municipality?.id ?? scopeId ?? session.tenantId ?? null;
+  const activeInstitutionId = session.role==="master_admin"||session.role==="master_ops"?municipality?.id??scopeId??null:session.municipalityId??session.tenantId??null;
 
   const visibleProcesses = useMemo(
     () =>
-      processes.filter((process) =>
-        matchesOperationalScope(activeInstitutionId, process),
-      ),
-    [activeInstitutionId, processes],
+      storeIdentityConfirmed?processes.filter(process=>searchProcessVisible(session,activeInstitutionId,process,ownerLinks)):[],
+    [activeInstitutionId, processes, session, ownerLinks, storeIdentityConfirmed],
   );
 
   const filteredProcesses = useMemo(() => {
@@ -64,13 +61,8 @@ export function GlobalSearchPage() {
   }, [filteredProcesses, normalizedQuery]);
 
   const visibleInstitutions = useMemo(() => {
-    if (can(session, "manage_tenants") || can(session, "manage_tenant_users")) {
-      return institutions;
-    }
-    return activeInstitutionId
-      ? institutions.filter((institution) => institution.id === activeInstitutionId)
-      : [];
-  }, [activeInstitutionId, institutions, session]);
+    return storeIdentityConfirmed?institutions.filter(institution=>searchInstitutionVisible(session,activeInstitutionId,institution.id)):[];
+  }, [activeInstitutionId, institutions, session,storeIdentityConfirmed]);
 
   const filteredInstitutions = useMemo(() => {
     if (!normalizedQuery) return [];
@@ -89,13 +81,9 @@ export function GlobalSearchPage() {
   }, [normalizedQuery, visibleInstitutions]);
 
   const filteredUsers = useMemo(() => {
-    if (!normalizedQuery) return [];
+    if (!normalizedQuery||!storeIdentityConfirmed) return [];
     return sessionUsers
-      .filter((user) => {
-        if (session.role === "master_admin" || session.role === "master_ops") return true;
-        if (!activeInstitutionId) return false;
-        return user.tenantId === activeInstitutionId || user.municipalityId === activeInstitutionId;
-      })
+      .filter(user=>searchDirectoryVisible(session,activeInstitutionId,user))
       .filter((user) => {
         const haystack = [user.name, user.email, user.title, user.role]
           .filter(Boolean)
@@ -103,7 +91,7 @@ export function GlobalSearchPage() {
           .toLowerCase();
         return haystack.includes(normalizedQuery);
       });
-  }, [activeInstitutionId, normalizedQuery, session.role, sessionUsers]);
+  }, [activeInstitutionId, normalizedQuery, session, sessionUsers,storeIdentityConfirmed]);
 
   const [pagination,setPagination]=useState<{key:string;pages:Record<string,number>}>({key:"",pages:{}});
   const searchKey=JSON.stringify([session.id,activeInstitutionId,normalizedQuery]);
@@ -146,7 +134,8 @@ export function GlobalSearchPage() {
           </Card>
         ) : null}
 
-        {normalizedQuery && !hasResults ? (
+        {normalizedQuery&&!storeIdentityConfirmed?<Card className="sig-strong-card border border-slate-200/70 p-4 text-sm text-muted-foreground" role="status">Confirmando acesso à pesquisa…</Card>:null}
+        {normalizedQuery && storeIdentityConfirmed && !hasResults ? (
           <Card className="sig-strong-card border border-dashed border-slate-200/70 bg-white p-8 text-center text-sm text-slate-600">
             Nenhum resultado encontrado para a pesquisa atual. Revise o termo e tente novamente.
           </Card>
@@ -225,7 +214,7 @@ export function GlobalSearchPage() {
                     </p>
                   </div>
                   <Button asChild variant="outline" className="h-9 rounded-full text-xs">
-                    <Link to="/prefeitura">Ver painel</Link>
+                    <Link to={session.role==="master_admin"||session.role==="master_ops"?"/master":"/prefeitura"}>{session.role==="master_admin"||session.role==="master_ops"?"Consultar cadastro":"Ver painel"}</Link>
                   </Button>
                 </div>
               ))}
