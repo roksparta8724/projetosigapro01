@@ -58,13 +58,14 @@ describe("SIGAPRO QA — 2.000 processos não criam 2.000 linhas no DOM", () => 
     expect(header?.querySelector(".sr-only")).toHaveTextContent("Marcador");
     expect(header?.querySelector("svg")).toBeInTheDocument();
     expect(row?.className).toContain("sig-process-row");
-    expect(row?.querySelectorAll('[title="' + longMarker + '"]')).toHaveLength(2);
+    expect(row?.querySelectorAll('[title="' + longMarker + '"]')).toHaveLength(1);
+    expect(row?.querySelector('[data-marker-origin="saved"]')).toHaveAttribute("aria-label",longMarker);
     expect(row?.querySelector(".sig-process-marker")).toBeInTheDocument();
     expect(row?.querySelector(".sig-process-number-link")).toBeInTheDocument();
     expect(row?.querySelector(".sig-process-actions")).toBeInTheDocument();
   });
 
-  it("preserva três cores individuais diferentes e a situação automática nos dois temas", () => {
+  it("preserva três cores individuais diferentes sem situação automática nos dois temas", () => {
     const process = {...records[0], tags:["Urgente::#e63946","Conferência::#10b981","Retorno::#f59e0b"]} as ProcessRecord;
     const {container} = render(<MemoryRouter><div data-layout-mode="inverse-main"><CompactProcessRegistry processes={[process]} /></div></MemoryRouter>);
     const row = container.querySelector('[data-sei-process-row="true"]')!;
@@ -75,7 +76,8 @@ describe("SIGAPRO QA — 2.000 processos não criam 2.000 linhas no DOM", () => 
       expect(marker.style.getPropertyValue("--sig-marker-color")).toBe(marker.dataset.markerColor);
       expect(marker.querySelector('svg[data-sigapro-icon-paint="filled"]')).toBeInTheDocument();
     }
-    expect(row.querySelectorAll('.sig-process-marker [data-marker-origin="automatic"]')).toHaveLength(1);
+    expect(row.querySelectorAll('.sig-process-marker [data-marker-origin="automatic"]')).toHaveLength(0);
+    expect(row.querySelector('.sig-process-status')).toBeInTheDocument();
     container.querySelector('[data-layout-mode]')?.setAttribute("data-layout-mode","default");
     expect(markers.map(x=>x.style.getPropertyValue("--sig-marker-color"))).toEqual(["#e63946","#10b981","#f59e0b"]);
   });

@@ -15,3 +15,15 @@ html body #root .registry-sources button{background:#145477!important;color:#fff
 
 /* Maintain the same integration grid while authorization and data resolve. */
 .registry-sources .rs-source{min-block-size:218px;align-content:start}.registry-sources .rs-diagnostics{min-block-size:92px}.registry-sources .rs-feedback{min-block-size:20px;min-width:0;overflow-wrap:anywhere}.registry-sources .rs-feedback:empty{visibility:hidden}.registry-sources :is(.rs-grid,.rs-source,.rs-diagnostics,.rs-header,.rs-feedback){animation:none!important;transition:none!important}
+
+/* V92: stable, compact integration cards; adapt to actual available workspace width. */
+.registry-sources{container:registry-sources / inline-size;gap:10px}
+.registry-sources .rs-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.registry-sources .rs-source{min-block-size:184px;padding:12px;gap:7px}
+.registry-sources .rs-diagnostics{min-block-size:0;padding:10px 12px;gap:6px}
+.registry-sources .rs-heading>div,.registry-sources .rs-heading h4{min-width:0;overflow-wrap:anywhere}
+.registry-sources .rs-source button{margin-top:0}
+.registry-sources .rs-note{font-size:12px;overflow-wrap:anywhere}
+.registry-sources .rs-note summary{cursor:pointer;font-weight:600}
+@container registry-sources (max-width:790px){.registry-sources .rs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container registry-sources (max-width:520px){.registry-sources .rs-grid,.registry-sources .rs-diagnostics{grid-template-columns:1fr}.registry-sources .rs-source{min-block-size:0}}

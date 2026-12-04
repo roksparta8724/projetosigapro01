@@ -968,11 +968,11 @@ export function MasterAdminPage() {
         <PageHero
           eyebrow="Governança SaaS"
           title="Carteira institucional do SIGAPRO"
-          description="Acompanhe base ativa, risco operacional e saúde comercial em uma visão única de governança."
+          description="Gerencie prefeituras, contratos e acessos da plataforma."
           icon={ShieldPlus}
           actions={
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Button type="button" variant="outline" className="sig-dark-action-btn rounded-full text-slate-50" onClick={() => navigate("/master/comercial")}>Central comercial</Button>
+            <div className="flex min-w-0 flex-wrap gap-2">
+              <Button type="button" variant="outline" className="sig-dark-action-btn rounded-lg text-slate-50" onClick={() => navigate("/master/comercial")}>Central comercial</Button>
               <Button type="button" variant="outline" className="sig-dark-action-btn rounded-full text-slate-50" onClick={() => navigate("/master/planos")}>
                 <CreditCard className="mr-2 h-4 w-4 text-sky-200" />
                 Planos e níveis
@@ -988,12 +988,12 @@ export function MasterAdminPage() {
           if (saving || savingPlanOnly) return;
           if (value === "cadastro" && (!isCreatingNewInstitution || formIdentityRef.current !== "novo")) resetForNewInstitution();
           else openMasterSection(value as WorkspaceView);
-        }} urlParam="secao" persistInUrl={false} items={[{ value: "visao-geral", label: "Visão geral", helper: "Resumo executivo" }, { value: "carteira", label: "Carteira", helper: "Prefeituras e contratos" }, {value:"capacidade",label:"Capacidade contratada",helper:"Consumo e limites"}, { value: "cadastro", label: "Nova Prefeitura", helper: "Formulário limpo" }, { value: "organograma", label: "Organograma", helper: "Estrutura da Prefeitura" }, { value: "usuarios", label: "Acessos e equipe", helper: "Prefeituras e equipe SIGAPRO" }]} />
+        }} urlParam="secao" persistInUrl={false} items={[{ value: "visao-geral", label: "Visão geral", helper: "Resumo executivo" }, { value: "carteira", label: "Carteira", helper: "Prefeituras e contratos" }, {value:"capacidade",label:"Capacidade contratada",helper:"Consumo e limites"}, { value: "cadastro", label: "Nova Prefeitura", helper: "Cadastro institucional" }, { value: "organograma", label: "Organograma", helper: "Estrutura da Prefeitura" }, { value: "usuarios", label: "Acessos e equipe", helper: "Prefeituras e equipe SIGAPRO" }]} />
 
         {workspaceView === "capacidade" ? (
           <div data-master-contract-capacity="true" className="min-w-0">
           <SectionCard title="Capacidade e cadastros por Prefeitura"
-            description="Consumo por município: plano, usuários internos, processos, departamentos e documentos. Dados atualizados pelo núcleo SIGAPRO.">
+            description="Consulte os limites e o consumo de cada contrato.">
             <label className="mb-4 grid gap-2 text-sm font-medium">Pesquisar município ou plano<Input value={capacitySearch} onChange={e=>{setCapacitySearch(e.target.value);setContractCapacityPage(1);}} placeholder="Nome da prefeitura, cidade ou plano"/></label>
             {planCapacity.error ? <p role="alert" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{planCapacity.error}</p> : null}
             {!planCapacity.loaded ? (
@@ -1028,8 +1028,8 @@ export function MasterAdminPage() {
         {workspaceView === "visao-geral" ? <><PageStatsRow className="xl:grid-cols-4"><MetricCard title="Prefeituras ativas" value={String(activeInstitutionCount)} helper="Carteira em operação" icon={Landmark} tone="blue" /><MetricCard title="Usuários ativos" value={String(activeUsersCount)} helper="Contas habilitadas" icon={Users2} tone="emerald" /><MetricCard title="Planos ativos" value={String(activePlansCount)} helper="Recorrência mensal" icon={CreditCard} tone="amber" /><MetricCard title="Receita contratada/mês" value={formatCurrency(monthlyRevenue)} helper="Recorrência prevista, não arrecadação" icon={Zap} tone="rose" valueTitle={monthlyRevenue.toString()} /></PageStatsRow><PageMainGrid><PageMainContent><TableCard title="Carteira institucional" description="Prefeituras prioritárias e leitura comercial da operação." icon={Building2}><div className="space-y-4">{overviewInstitutions.length === 0 ? <div className="rounded-[24px] border border-dashed border-slate-300 bg-slate-50 p-6 text-sm leading-6 text-slate-600">Nenhuma Prefeitura ativa cadastrada ainda. Use o cadastro para abrir a primeira conta institucional.</div> : null}{overviewInstitutions.map((tenant) => (
   <div key={tenant.id} className="flex min-w-0 flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
     <div className="min-w-0">
-      <p className="truncate text-sm font-semibold text-slate-950" title={tenant.name}>{tenant.name}</p>
-      <p className="mt-0.5 truncate text-xs text-slate-600">
+      <p className="text-sm font-semibold text-foreground [overflow-wrap:anywhere]" title={tenant.name}>{tenant.name}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
         {tenant.city || "Município"}{tenant.state ? " / " + tenant.state : ""} · Plano: {tenant.plan || "A definir"}
       </p>
     </div>
@@ -1049,7 +1049,7 @@ export function MasterAdminPage() {
                 <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-sky-800 dark:text-sky-200">Master · Diretório institucional</p>
                 <h2 className="mt-1 break-words text-xl font-bold tracking-tight text-slate-950 dark:text-white">Prefeituras e contratos</h2>
                 <p className="mt-1 max-w-[72ch] text-sm leading-6 text-slate-600 dark:text-slate-300">
-                  Pesquise e consulte uma Prefeitura de cada vez. A equipe própria SIGAPRO fica separada dos servidores municipais.
+                  Pesquise uma Prefeitura para consultar seu contrato e cadastro.
                 </p>
               </div>
               <Button type="button" className="h-10 w-full rounded-xl bg-[#123b58] !text-white hover:bg-[#1b587c] sm:w-auto"
@@ -1063,10 +1063,7 @@ export function MasterAdminPage() {
               ) : null}
               <CompactPortfolioRegistry institutions={institutionCatalog} renderDetails={renderInstitutionCard} />
             </div>
-            <footer className="mt-5 flex min-w-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
-              <p className="min-w-0 flex-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
-                Limites e consumos estão em Capacidade contratada; colaboradores e administradores estão em Acessos e equipe.
-              </p>
+            <footer className="mt-3 flex min-w-0 flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
               <Button type="button" variant="outline"
                 className="h-10 w-full rounded-xl border-slate-300 bg-white text-slate-800 sm:w-auto dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
                 onClick={() => openMasterSection("usuarios")}>Acessos e equipe <Users2 className="ml-2 h-4 w-4" /></Button>
@@ -1081,7 +1078,7 @@ export function MasterAdminPage() {
             <header className="flex min-w-0 flex-wrap items-center justify-between gap-4 bg-[linear-gradient(110deg,#0e3048,#14516b)] px-5 py-6 text-white sm:px-7">
               <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-sky-200">Master / Cadastro e gestão / Prefeitura</p>
-                <h2 className="mt-1 text-2xl font-bold tracking-tight text-white">{isCreatingNewInstitution ? "Nova Prefeitura · Cadastro limpo" : "Editar Prefeitura e contrato"}</h2>
+                <h2 className="mt-1 text-2xl font-bold tracking-tight text-white">{isCreatingNewInstitution ? "Nova Prefeitura" : "Editar Prefeitura e contrato"}</h2>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-sky-100">{isCreatingNewInstitution ? "Novo cadastro independente, sem dados de outras prefeituras." : "Edição exclusiva da Prefeitura selecionada na Carteira."}</p>
               </div>
               <div className="flex w-full flex-wrap gap-2 sm:w-auto">

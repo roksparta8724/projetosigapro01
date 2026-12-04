@@ -1185,7 +1185,7 @@ export function TenantAdminPage() {
           />
         </section>
 
-        {workspaceView === "visao-geral" && session.role === "prefeitura_admin" && effectiveScopeId && <MunicipalExitPanel key={session.id+":"+effectiveScopeId} municipalityId={effectiveScopeId}/>}
+        {workspaceView === "visao-geral" && overviewSubpage === "resumo" && session.role === "prefeitura_admin" && effectiveScopeId && <MunicipalExitPanel key={session.id+":"+effectiveScopeId} municipalityId={effectiveScopeId}/>}
         {workspaceView === "visao-geral" ? (
           <MunicipalOverviewSubnav active={overviewSubpage} counts={{
             processos: tenantProcesses.length,
@@ -1290,7 +1290,7 @@ export function TenantAdminPage() {
                         className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-white/15 bg-[#123b56] px-3 py-2.5">
                         <div className="min-w-0 flex-1">
                           <p data-summary-label="true" className="truncate text-xs font-bold text-sky-100" title={process.protocol}>{process.protocol}</p>
-                          <p data-summary-title="true" className="mt-1 truncate text-sm font-semibold text-white" title={process.title}>{process.title}</p>
+                          <p data-summary-title="true" className="mt-1 text-sm font-semibold text-white [overflow-wrap:anywhere]" title={process.title}>{process.title}</p>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
                           <Badge variant="outline" className={getPriorityTone(process)}>
@@ -1454,7 +1454,7 @@ export function TenantAdminPage() {
         {workspaceView === "visao-geral" && overviewSubpage === "pendencias" ? (
           <PageMainContent className="min-w-0 gap-4">
             <TableCard title="Pendências e prazos"
-              description="Processos que exigem atenção por prazo, documentação, exigência técnica ou guia pendente. Consulta separada do resumo executivo."
+              description="Processos com prazos, documentos, exigências ou guias pendentes."
               icon={AlertTriangle}>
               <div className="min-w-0 space-y-4">
                 <div className="grid gap-2 sm:grid-cols-3">
@@ -1495,7 +1495,7 @@ export function TenantAdminPage() {
         {workspaceView === "visao-geral" && overviewSubpage === "atividades" ? (
           <PageMainContent className="min-w-0 gap-4">
             <TableCard title="Movimentações e atividades"
-              description="Histórico municipal em ordem cronológica, exibindo apenas 15 eventos por página. Abra uma linha para ver o conteúdo completo."
+              description="Abra uma movimentação para consultar os detalhes."
               icon={Clock3}>
               <div className="min-w-0 space-y-4">
                 {overviewActivityPageData.total === 0 ? (
@@ -1518,7 +1518,7 @@ export function TenantAdminPage() {
                             <summary className="flex min-w-0 cursor-pointer list-none flex-col gap-2 px-4 py-3 outline-offset-2 focus-visible:outline-2 focus-visible:outline-sky-600 sm:flex-row sm:items-center [&::-webkit-details-marker]:hidden">
                               <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
                                 <span className="shrink-0 text-xs font-semibold text-sky-900">{item.protocol}</span>
-                                <span className="min-w-0 truncate text-sm font-medium text-slate-900" title={item.title}>
+                                <span className="min-w-0 text-sm font-medium text-foreground [overflow-wrap:anywhere]" title={item.title}>
                                   {municipalActivityTitle(item.title)}
                                 </span>
                               </div>
@@ -1637,7 +1637,7 @@ export function TenantAdminPage() {
             <PageMainContent>
               <TableCard
                 title="Organograma municipal"
-                description="Lista hierárquica de secretarias, diretorias e unidades. Pesquise, expanda ou recolha cada nível."
+                description="Secretarias, diretorias e unidades da Prefeitura."
                 icon={Network}
               >
                 <div data-municipal-org-quick-actions="true" className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3"><span className="text-xs font-semibold text-muted-foreground">Unidades de atendimento</span>{[{code:"FISC",name:"Fiscalização",unitType:"departamento",description:"Vistorias e fiscalização municipal"},{code:"IPTU",name:"Cadastro Imobiliário / IPTU",unitType:"setor",description:"Inscrições municipais e receitas imobiliárias"}].map(unit=><Button key={unit.code} type="button" size="sm" variant="outline" disabled={!departmentLoaded||!canEditOrg||orgBusy||activeDepartments.some(d=>d.code===unit.code)} onClick={()=>{setEditingDepartmentId(null);setOrgForm({...unit,parentDepartmentId:"",email:"",phone:""});setTimeout(()=>document.getElementById("municipal-org-editor")?.scrollIntoView({behavior:"smooth"}),0);}}>{activeDepartments.some(d=>d.code===unit.code)?unit.name+" · cadastrada":"Criar "+unit.name}</Button>)}</div>

@@ -27,3 +27,12 @@ describe("Comprovante fiscal institucional V57",()=>{
   expect(s).toContain("WHERE mu.id=m");
  });
 });
+
+it("V78 mantém orientação no rodapé da última folha e preserva o texto da manifestação",async()=>{
+ const receipt=await createFiscalReceipt(data,"",new Date("2026-12-04T11:00:00Z"));
+ const pages=(receipt.internal as unknown as {pages:string[][]}).pages;
+ const page=pages[1].join("\n");expect(page).toContain("AO SOLICITANTE");expect(page).toContain("de teste.");expect(page).toContain("FISC-000001/2026");
+ const long=await createFiscalReceipt({...data,case:{...data.case,body:("Manifestação extensa de teste. ").repeat(400)}});
+ const longPages=(long.internal as unknown as {pages:string[][]}).pages.slice(1).map(p=>p.join("\n"));
+ expect(longPages.length).toBeGreaterThan(1);expect(longPages.slice(0,-1).every(p=>!p.includes("AO SOLICITANTE"))).toBe(true);expect(longPages.at(-1)).toContain("AO SOLICITANTE");
+});

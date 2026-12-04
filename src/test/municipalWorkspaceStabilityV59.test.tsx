@@ -1,4 +1,4 @@
-import {render,screen,waitFor} from "@testing-library/react";
+import {render,screen,waitFor,fireEvent} from "@testing-library/react";
 import {describe,it,expect,vi} from "vitest";
 import {readFileSync} from "node:fs";
 import {MunicipalPropertyRegistry} from "@/pages/saas/MunicipalPropertyRegistry";
@@ -16,7 +16,7 @@ describe("Estabilidade das novas páginas municipais V59",()=>{
   expect(container.querySelectorAll(".rs-source,.municipal-import")).toHaveLength(0);
   expect(mock.rpc).not.toHaveBeenCalled();
   rerender(<MunicipalPropertyRegistry municipalityId="municipio-teste" editable={false} enabled/>);
-  await waitFor(()=>expect(screen.getByText("Nenhuma inscrição localizada.")).toBeInTheDocument());
+  await waitFor(()=>expect(screen.getByText("Nenhuma inscrição corresponde à pesquisa.")).toBeInTheDocument());
   expect(container.querySelector(".rs-grid")).toBeNull();
   expect(container.querySelector(".registry-list-body")).toBe(list);
   expect(mock.rpc).toHaveBeenCalledTimes(1);
@@ -49,3 +49,8 @@ describe("Estabilidade das novas páginas municipais V59",()=>{
   expect(page).toContain('value:data?data.team.filter(t=>t.enabled).length:"—"');
  });
 });
+
+it("V81 oculta registros imediatamente quando a competência é revogada",async()=>{mock.rpc.mockReset();mock.rpc.mockResolvedValue({data:{rows:[{id:"imovel-teste",iptu_code:"000001",address:"Endereço sintético",duplicate_count:1}],total:1},error:null});const {rerender}=render(<MunicipalPropertyRegistry municipalityId="municipio-teste" enabled/>);await screen.findByText("Endereço sintético");rerender(<MunicipalPropertyRegistry municipalityId="municipio-teste" enabled={false}/>);expect(screen.queryByText("Endereço sintético")).toBeNull();expect(screen.getByText("Validando acesso ao cadastro…")).toBeVisible();});
+it("V81 abre ficha individual sem depender de rota na lista isolada",async()=>{mock.rpc.mockReset();const property={id:"imovel-teste",iptu_code:"000001",address:"Endereço sintético",duplicate_count:1};mock.rpc.mockImplementation(async(_fn:string,args:{a:string})=>args.a==="property_detail"?{data:{property,version:0,supplement:null,canEdit:false,history:[]},error:null}:{data:{rows:[property],total:1},error:null});render(<MunicipalPropertyRegistry municipalityId="municipio-teste" enabled/>);fireEvent.click(await screen.findByRole("button",{name:"Ficha"}));await screen.findByRole("button",{name:"Titularidades"});expect(screen.getByRole("button",{name:"Voltar às inscrições"})).toBeVisible();expect(mock.rpc.mock.calls.some(([,args])=>args.a==="property_detail")).toBe(true);});
+
+it("V82 mantém a ficha, a navegação compartilhada e a lista executiva compactas",()=>{const css=readFileSync("src/styles/sigapro-operational-polish-v66.css","utf8");expect(css).toContain('.sig-section-nav[data-shared-nav-contract="v1"]');expect(css).toContain('[data-dashboard-list-density="compact"]');const dashboard=readFileSync("src/pages/saas/DashboardHomePage.tsx","utf8");expect(dashboard).toContain('data-dashboard-list-density="compact"');expect(dashboard).toContain("priorityProcesses.map");const detail=readFileSync("src/pages/saas/MunicipalPropertyDetail.tsx","utf8");expect(detail).toContain("</fieldset></>}</section>");expect(detail).toContain("d.version!==detail.version+1");});

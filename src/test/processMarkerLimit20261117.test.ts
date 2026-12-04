@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import {
   MAX_PERSONAL_PROCESS_MARKERS, PERSONAL_PROCESS_MARKER_LIMIT_ERROR,
   canApplyPersonalProcessMarker, assertPersonalProcessMarkerLimit,
-  composeProfessionalMarkerLabel, parseProfessionalMarkerSymbol,
+  composeProfessionalMarkerLabel, parseProfessionalMarkerSymbol, isOwnProcessMarker,
 } from "@/lib/processMarkerLimits";
 
 const read = (path: string) => readFileSync(path, "utf8");
@@ -34,9 +34,9 @@ describe("SIGAPRO — até 3 marcadores individuais + 1 situação automática",
     const header = read("src/components/platform/ProcessWorkspaceHeader.tsx");
     expect(selector).toContain('import { Check, Flag, X } from "@/components/platform/PremiumIcons"');
     expect(registry).toContain('Flag as ProfessionalMarkerIcon');
-    expect(registry).toContain('item.origin === "saved" ? ProfessionalMarkerIcon : markerIcon(item.label)');
-    expect(registry).toContain('thirdMarker.origin === "saved" ? ProfessionalMarkerIcon');
-    expect(registry).toContain('fourthMarker.origin === "saved" ? ProfessionalMarkerIcon');
+    expect(registry).toContain('data-marker-origin="saved"');
+    expect(registry).toContain("markers.slice(0, MAX_PERSONAL_PROCESS_MARKERS)");
+    expect(registry).not.toContain('data-marker-origin="automatic"');
     expect(header).toContain('Flag as ProfessionalMarkerIcon');
   });
 
@@ -73,4 +73,20 @@ describe("SIGAPRO — até 3 marcadores individuais + 1 situação automática",
     expect(migration).toContain(">= 3");
     expect(migration).not.toContain("DELETE FROM public.process_markers");
   });
+});
+
+it("V94 não entrega marcadores de outro perfil mesmo com resposta de lote ampla",()=>{
+ const own={profileId:"perfil-a",legacyUserId:"usuario-a"};
+ expect(isOwnProcessMarker({created_by_profile_id:"perfil-a"},own)).toBe(true);
+ expect(isOwnProcessMarker({created_by_profile_id:"perfil-b",created_by:"usuario-a"},own)).toBe(false);
+ expect(isOwnProcessMarker({created_by_profile_id:null,created_by:"usuario-a"},own)).toBe(true);
+ expect(isOwnProcessMarker({created_by_profile_id:null,created_by:"usuario-b"},own)).toBe(false);
+ expect(isOwnProcessMarker({},own)).toBe(false);
+ expect(isOwnProcessMarker({created_by_profile_id:"perfil-a"})).toBe(false);
+ const backend=read("src/integrations/backend/platformImpl.ts");
+ expect(backend).toContain("if (!isOwnProcessMarker(item,markerIdentity)) continue;");
+ expect(backend).toContain("rows.find((row:DatabaseRow)=>isOwnProcessMarker(row,markerIdentity)");
+ const topbar=read("src/components/platform/PortalFrame.tsx");
+ expect(topbar).toContain("currentProcessMarkers.map");
+ expect(topbar).not.toContain("for (const tag of existingTags)");
 });

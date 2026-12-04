@@ -45,20 +45,23 @@ describe("Live integration evidence, current QA preview only",()=>{
   if(!bucket||!accessKeyId||!secretAccessKey){emit("synthetic_r2_pdf","NOT_VERIFIED_CONFIG");return;}
   let bytes:Uint8Array|null=null;
   let mismatch=false;
+  const reasons=new Set<string>();
   for(const endpoint of getR2EndpointCandidates()){
    const s3=new S3Client({region:"auto",endpoint,maxAttempts:1,credentials:{accessKeyId,secretAccessKey}});
    const abort=new AbortController(),deadline=setTimeout(()=>abort.abort(),8000);
    try{
     const head=await s3.send(new HeadObjectCommand({Bucket:bucket,Key:key}),{abortSignal:abort.signal});
-    if(head.ContentLength!==16575){mismatch=true;continue;}
+    if(head.ContentLength!==16575){mismatch=true;reasons.add(head.ContentLength===undefined?"HEAD_LENGTH_UNAVAILABLE":"HEAD_LENGTH_MISMATCH");continue;}
     const object=await s3.send(new GetObjectCommand({Bucket:bucket,Key:key}),{abortSignal:abort.signal});
     const candidate=await object.Body?.transformToByteArray();
-    if(candidate?.length===16575&&Buffer.from(candidate.subarray(0,5)).toString("ascii")==="%PDF-"&&
-       createHash("sha256").update(candidate).digest("hex")===sha){bytes=candidate;break;}
-    mismatch=true;
-   }catch{/* Only fixed configured storage endpoints. */}finally{clearTimeout(deadline);s3.destroy();}
+    if(!candidate){reasons.add("BODY_UNAVAILABLE");continue;}
+    if(candidate.length!==16575){mismatch=true;reasons.add("BODY_LENGTH_MISMATCH");continue;}
+    if(Buffer.from(candidate.subarray(0,5)).toString("ascii")!=="%PDF-"){mismatch=true;reasons.add("PDF_HEADER_MISMATCH");continue;}
+    if(createHash("sha256").update(candidate).digest("hex")!==sha){mismatch=true;reasons.add("SHA256_MISMATCH");continue;}
+    bytes=candidate;break;
+   }catch{reasons.add("READ_FAILED");/* Only fixed configured storage endpoints. */}finally{clearTimeout(deadline);s3.destroy();}
   }
-  if(!bytes){emit("synthetic_r2_pdf",mismatch?"INTEGRITY_MISMATCH":"NOT_VERIFIED_STORAGE");return;}
+  if(!bytes){emit("synthetic_r2_pdf",mismatch?"INTEGRITY_MISMATCH":"NOT_VERIFIED_STORAGE");for(const reason of reasons)emit("synthetic_r2_pdf_diagnostic",reason);return;}
   emit("synthetic_r2_pdf","PASS_FULL_SHA256");
   try{
    const reading=extractNativeArchitecturalPdf(bytes);

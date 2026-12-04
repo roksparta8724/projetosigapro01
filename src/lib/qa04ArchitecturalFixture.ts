@@ -1,21 +1,5 @@
 import { jsPDF } from "jspdf";
-import type { ProcessRecord, UserRole } from "./platform.js";
-
-const QA04_ID = "915e1c63-ebda-4cdd-8e95-34316d9e0089";
-const QA04_TITLE = "QA-URBAN-E2E-20261024 PROCESSO A FICTÍCIO";
-
-/** Closed default: this fixture never appears in production or other tenants. */
-export function isQa04ArchitecturalImportAllowed(input: {
-  isolatedQa: boolean;
-  role: UserRole;
-  process: ProcessRecord | null | undefined;
-}): boolean {
-  return input.isolatedQa === true &&
-    ["master_admin", "master_ops"].includes(input.role) &&
-    input.process?.id === QA04_ID &&
-    input.process?.protocol === "PM-2026-00004" &&
-    input.process?.title === QA04_TITLE;
-}
+export {isQa04ArchitecturalImportAllowed,QA04_DOCUMENT_LABELS} from "./qa04ArchitecturalAccess.js";
 
 /** Hypothetical geometry, measured on this drawing - not the municipal legal limits. */
 export const QA04_SITE_GEOMETRY = {
@@ -210,12 +194,7 @@ export function createQa04ArchitecturalPdf(): File {
 }
 
 /** All four QA-only document categories so the receipt/dispatch workflow can be exercised. */
-export const QA04_DOCUMENT_LABELS = [
-  "Projeto Arquitetônico",
-  "Memorial Descritivo",
-  "ART/RRT",
-  "Escritura/Matrícula",
-] as const;
+
 
 function createAbsentDocumentPlaceholder(label: string, fileName: string): File {
   const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });

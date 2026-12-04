@@ -1167,7 +1167,7 @@ export function DashboardHomePage() {
             {priorityProcesses.length === 0 ? (
               <EmptyState title="Fila sem criticidade alta" description="A operacao atual nao apresenta gargalos imediatos." icon={CheckCircle2} />
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-3" data-dashboard-list-density="compact">
                 {priorityProcesses.map((process) => (
                   <div key={process.id} data-dashboard-process-card="true" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_4px_12px_rgba(15,23,42,0.04)] dark:border-slate-600 dark:bg-slate-800">
                     <p className="text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:text-slate-300">{formatOfficialProcessNumber(process.protocol)}</p>

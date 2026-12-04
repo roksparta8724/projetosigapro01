@@ -43,3 +43,12 @@ export function composeProfessionalMarkerLabel(label: string, emoji?: string) {
   const symbol = emoji?.trim();
   return symbol ? `${symbol} ${name}` : name;
 }
+
+/** The server's ownership fields, never the marker label, establish visibility. */
+export type ProcessMarkerIdentity = {profileId?:string|null;legacyUserId?:string|null};
+export function isOwnProcessMarker(row:{created_by_profile_id?:unknown;created_by?:unknown},identity?:ProcessMarkerIdentity):boolean {
+  if(!identity)return false;
+  const owner=typeof row.created_by_profile_id==="string"?row.created_by_profile_id:"";
+  if(owner)return !!identity.profileId&&owner===identity.profileId;
+  return !!identity.legacyUserId&&row.created_by===identity.legacyUserId;
+}

@@ -27,12 +27,12 @@ export function MetricCard({
       data-mobile-premium-card="metric"
       data-tone={tone}
       className={cn(
-        "sig-metric-card group flex h-full min-h-[150px] min-w-0 flex-col overflow-hidden [overflow-wrap:anywhere] rounded-[22px] border border-slate-200/80 bg-white p-4.5 shadow-[0_12px_26px_rgba(15,23,42,0.075)] transition-[transform,box-shadow,border-color] duration-200",
+        "sig-metric-card group flex h-full min-h-[120px] min-w-0 flex-col overflow-hidden [overflow-wrap:anywhere] rounded-[16px] border border-slate-200/80 bg-white p-4 shadow-sm transition-colors duration-150",
       )}
     >
       <div className="flex h-full min-w-0 max-w-full items-start justify-between gap-2.5 sm:gap-4">
         <div className="sig-text-wrap flex min-w-0 flex-1 flex-col">
-          <p className="sig-metric-title min-w-0 line-clamp-2 min-h-[1.15rem] max-w-full text-[10px] font-semibold uppercase leading-[1.15] tracking-[0.14em] text-slate-500" title={title}>
+          <p className="sig-metric-title min-w-0 max-w-full text-xs font-medium leading-snug [overflow-wrap:anywhere] text-slate-500" title={title}>
             {title}
           </p>
           <p
@@ -44,13 +44,13 @@ export function MetricCard({
           >
             {value}
           </p>
-          <p className="sig-metric-helper mt-auto max-w-full break-words [overflow-wrap:anywhere] pt-2 text-[13px] font-normal leading-5.5 text-slate-500" title={helper}>
+          <p className="sig-metric-helper mt-auto max-w-full break-words [overflow-wrap:anywhere] pt-1.5 text-xs font-normal leading-relaxed text-slate-500" title={helper}>
             {helper}
           </p>
         </div>
         <div
           className={cn(
-            "sig-stat-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] border shadow-[0_8px_18px_rgba(15,23,42,0.075)]",
+            "sig-stat-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border",
             tone === "emerald" && "border-emerald-200 bg-emerald-50 text-emerald-700",
             tone === "blue" && "border-sky-200 bg-sky-50 text-sky-700",
             tone === "amber" && "border-amber-200 bg-amber-50 text-amber-700",

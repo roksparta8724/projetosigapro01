@@ -173,7 +173,7 @@ export function IptuDeskPage() {
   return (
     <PortalFrame
       eyebrow="SETOR FISCAL"
-      title="ISSQN, verificação fiscal e conformidade da arrecadação"
+      title="ISSQN e conferência fiscal"
     >
       <PageShell>
         <PageHero
@@ -183,32 +183,21 @@ export function IptuDeskPage() {
           icon={Landmark}
           actions={
             <div className="flex flex-wrap gap-3">
-              <Link to="/prefeitura/financeiro">
-                <Button
+              <Button asChild
                   type="button"
                   variant="outline"
                   className="rounded-full border border-slate-200 bg-white/96 text-slate-700 shadow-sm hover:border-slate-300 hover:bg-white hover:text-slate-950 dark:border-white/10 dark:bg-white/5 dark:text-slate-100 dark:hover:border-white/20 dark:hover:bg-white/10 dark:hover:text-white"
                 >
-                  Visão geral
+                  <Link to="/prefeitura/financeiro">Visão geral</Link>
                 </Button>
-              </Link>
-              <Link to="/prefeitura/financeiro/protocolos">
-                <Button
+              <Button asChild
                   type="button"
                   variant="outline"
                   className="rounded-full border border-slate-200 bg-white/96 text-slate-700 shadow-sm hover:border-slate-300 hover:bg-white hover:text-slate-950 dark:border-white/10 dark:bg-white/5 dark:text-slate-100 dark:hover:border-white/20 dark:hover:bg-white/10 dark:hover:text-white"
                 >
-                  Protocolos e recolhimento
+                  <Link to="/prefeitura/financeiro/protocolos">Protocolos e recolhimento</Link>
                 </Button>
-              </Link>
-              <Link to="/prefeitura/financeiro/iptu">
-                <Button
-                  type="button"
-                  className="rounded-full border border-sky-300/30 bg-[linear-gradient(135deg,#0f4a7a_0%,#2f6ea8_100%)] text-white shadow-[0_12px_24px_rgba(15,23,42,0.24)] hover:brightness-105"
-                >
-                  Fiscal e ISSQN
-                </Button>
-              </Link>
+
             </div>
           }
         />
@@ -459,7 +448,7 @@ export function IptuDeskPage() {
             >
               <div className="space-y-3">
                 <AlertCard
-                  title="⛔ Casos bloqueados"
+                  title="Casos bloqueados"
                   description={
                     blockedCases.length > 0
                       ? `${blockedCases.length} processo(s) com bloqueio documental ou prazo vencido.`
@@ -469,7 +458,7 @@ export function IptuDeskPage() {
                   icon={AlertTriangle}
                 />
                 <AlertCard
-                  title="📄 Dados fiscais ausentes"
+                  title="Dados fiscais ausentes"
                   description={
                     missingFiscalData.length > 0
                       ? `${missingFiscalData.length} cadastro(s) sem IPTU ou matrícula completa.`
@@ -479,11 +468,11 @@ export function IptuDeskPage() {
                   icon={FileSpreadsheet}
                 />
                 <AlertCard
-                  title="📌 Atenção de compliance"
+                  title="Conformidade fiscal"
                   description={
                     criticalCases.length > 0
                       ? `${criticalCases.length} caso(s) podem comprometer prazo e arrecadação.`
-                      : "Sem pressão crítica de compliance no momento."
+                      : "Nenhum risco crítico identificado."
                   }
                   tone={criticalCases.length > 0 ? "warning" : "success"}
                   icon={Scale}
@@ -496,11 +485,12 @@ export function IptuDeskPage() {
               title="Validações recentes"
               description="Últimos casos conciliados."
             >
-              <div className="space-y-3">
+              <div className="space-y-2">
+                {!validatedGuides.length&&<p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">Nenhuma guia conciliada.</p>}
                 {validatedGuides.slice(0, 4).map(({ process, guide }) => (
                   <div
                     key={`${process.id}:${guide.code}:validated`}
-                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                    className="min-w-0 rounded-lg border border-border bg-card p-3 [overflow-wrap:anywhere]"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -522,16 +512,17 @@ export function IptuDeskPage() {
               title="Histórico recente"
               description="Movimentos recentes do setor."
             >
-              <div className="space-y-3">
+              <div className="space-y-2">
+                {!recentActivity.length&&<p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">Nenhuma movimentação recente.</p>}
                 {recentActivity.map((entry) => (
                   <div
                     key={entry.id}
-                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                    className="min-w-0 rounded-lg border border-border bg-card p-3 [overflow-wrap:anywhere]"
                   >
                     <p className="text-sm font-semibold text-slate-950">{formatOfficialProcessNumber(entry.protocol)}</p>
                     <p className="mt-1 text-sm text-slate-700">{entry.title}</p>
                     <p className="mt-1 text-xs text-slate-500">{entry.detail}</p>
-                    <p className="mt-2 text-xs text-slate-400">{entry.at}</p>
+                    <p className="mt-2 text-xs text-muted-foreground">{entry.at}</p>
                   </div>
                 ))}
               </div>
