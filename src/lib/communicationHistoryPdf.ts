@@ -45,7 +45,7 @@ export async function createCommunicationHistoryPdf(sections:HistorySection[],op
  }
  let currentSignature:HistorySignature|undefined;let currentReference:HistorySection["reference"];let inComplement=false;
  const start=()=>{if(pdf.getPageCount()>=MAX_PAGES)throw Error("Limite de páginas atingido. Nenhum PDF parcial foi gerado.");page=pdf.addPage([595.28,841.89]);created.push(page);pageReferences.set(page,currentReference);markSignature(page,currentSignature,true);page.drawText("SIGAPRO MUNICIPAL  |  COMUNICAÇÕES OFICIAIS",{x:46,y:800,size:10,font:bold,color:ink});page.drawLine({start:{x:46,y:787},end:{x:549,y:787},thickness:.8,color:muted});y=762;if(inComplement){page.drawText("Registro complementar — continuação",{x:46,y,size:12,font:bold,color:ink});y-=19;if(currentReference){page.drawText("Documento nº "+currentReference.documentNumber+" | Expediente nº "+currentReference.expedientNumber,{x:46,y,size:9,font:normal,color:muted});y-=21;}}};
- const write=(text:string,size=11,font=normal,color=ink)=>{let lines:string[];try{lines=wrap(text,font,size,503);}catch{throw Error("O histórico contém caracteres não representáveis na fonte do PDF. Consulte o original; nenhum PDF parcial foi gerado.");}for(const line of lines){if(y<48+size)start();if(line)page.drawText(line,{x:46,y,size,font,color});y-=size*1.48;}y-=8;};
+ const write=(text:string,size=11,font=normal,color=ink,spacing=8)=>{let lines:string[];try{lines=wrap(text,font,size,503);}catch{throw Error("O histórico contém caracteres não representáveis na fonte do PDF. Consulte o original; nenhum PDF parcial foi gerado.");}for(const line of lines){if(y<48+size)start();if(line)page.drawText(line,{x:46,y,size,font,color});y-=size*1.35;}y-=spacing;};
  for(const [index,section] of sections.entries()){
   currentSignature=section.signature;currentReference=section.reference;inComplement=false;
   if(section.paperPages){
@@ -56,22 +56,22 @@ export async function createCommunicationHistoryPdf(sections:HistorySection[],op
     // belongs above the heading, never across its glyphs or the captured paper.
     const first=section.history[0]||section.attachments[0]?.filename||"";
     const firstLines=wrap(first,normal,10,503).length;
-    const required=48+96+(currentReference?17:0)+Math.min(firstLines,3)*14.8;
-    if(y<required){start();}
+    const required=48+52+(currentReference?15:0)+Math.min(firstLines,3)*12.5;
     inComplement=true;
+    if(y<required){start();}
     page.drawLine({start:{x:46,y:y-2},end:{x:549,y:y-2},thickness:.8,color:rgb(.18,.35,.46)});
-    y-=20;
-    write("Registro complementar do expediente",12,bold);
-    if(currentReference)write("Documento nº "+currentReference.documentNumber+" | Expediente nº "+currentReference.expedientNumber,9,bold,ink);
-    write("Cópia de consulta · evidências originais preservadas no SIGAPRO.",9,normal,muted);
+    y-=13;
+    write("Registro complementar do expediente",10,bold,ink,2);
+    if(currentReference)write("Documento nº "+currentReference.documentNumber+" | Expediente nº "+currentReference.expedientNumber,8.5,normal,muted,2);
+    write("Cópia de consulta · evidências originais preservadas no SIGAPRO.",8.5,normal,muted,3);
    }
   }else{
   start();
   if(index===0)write("Histórico consolidado — cópia de consulta. A validade das assinaturas e os arquivos originais permanecem vinculados ao expediente no SIGAPRO.",10,normal,muted);
   write(section.title,16,bold);write(section.metadata,10,normal,muted);write(section.body);
   }
-  if(section.history.length){if(y<82)start();write("Movimentações e manifestações",11,bold);for(const entry of section.history){if(y<65)start();write(entry,10);}}
-  if(section.attachments.length){if(y<95)start();write("Documentos anexos reproduzidos a seguir",11,bold);for(const file of section.attachments){write(file.filename+"\nSHA-256: "+file.sha256,9,normal,muted);}}
+  if(section.history.length){if(y<64)start();write("Movimentações e manifestações",9.5,bold,ink,2);for(const entry of section.history){if(y<62)start();write(entry,9,normal,ink,4);}}
+  if(section.attachments.length){if(y<80)start();write("Documentos anexos reproduzidos a seguir",10,bold,ink,3);for(const file of section.attachments){write(file.filename+"\nSHA-256: "+file.sha256,9,normal,muted,4);}}
   for(const file of section.attachments){
    if(!/^[a-f0-9]{64}$/i.test(file.sha256))throw Error("Hash de anexo não confirmado: "+file.filename);
    const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(file.bytes).buffer))).map(n=>n.toString(16).padStart(2,"0")).join("");
