@@ -36,9 +36,9 @@ export function TableCard({
               </div>
             ) : null}
             <div className="min-w-0 max-w-full flex-1 sig-text-wrap [overflow-wrap:anywhere]">
-              <p className="sig-section-title max-w-full break-words [overflow-wrap:anywhere]" title={title}>
+              <h2 className="sig-section-title max-w-full break-words [overflow-wrap:anywhere]" title={title}>
                 {title}
-              </p>
+              </h2>
               {description ? (
                 <p className="sig-subtitle mt-1 max-w-full break-words [overflow-wrap:anywhere]" title={description}>
                   {description}
@@ -48,7 +48,7 @@ export function TableCard({
           </div>
         </div>
         {actions ? (
-          <div className="sig-section-actions flex w-full shrink-0 flex-wrap items-center gap-2 lg:w-auto lg:justify-end [&>*]:w-full sm:[&>*]:w-auto">
+          <div className="sig-section-actions flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 lg:w-auto lg:max-w-[55%] lg:justify-end [&>*]:min-w-0 [&>*]:max-w-full [&>*]:w-full sm:[&>*]:w-auto">
             {actions}
           </div>
         ) : null}
