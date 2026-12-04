@@ -289,6 +289,7 @@ export function ExternalProcessControlPage() {
 
         <InternalTabs
           items={externalTabs.map(({ value, label, helper }) => ({ value, label, helper }))}
+          persistInUrl={false}
           value={activeTab.value}
           onChange={(value) => {
             const target = externalTabs.find((tab) => tab.value === value);
