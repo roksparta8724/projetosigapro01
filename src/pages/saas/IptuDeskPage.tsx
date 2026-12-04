@@ -8,7 +8,9 @@ import {
   Scale,
 } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { InternalTabs } from "@/components/platform/InternalTabs";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AlertCard } from "@/components/platform/AlertCard";
@@ -17,7 +19,6 @@ import {
   PageMainContent,
   PageMainGrid,
   PageShell,
-  PageSideContent,
   PageStatsRow,
 } from "@/components/platform/PageShell";
 import { PortalFrame } from "@/components/platform/PortalFrame";
@@ -41,6 +42,11 @@ export function IptuDeskPage() {
   const { session } = usePlatformSession();
   const { municipality, scopeId, institutionSettingsCompat } = useMunicipality();
   const { processes: allProcesses, getInstitutionSettings, issuePaymentGuide } = usePlatformData();
+  const [params,setParams]=useSearchParams();
+  const requested=params.get("secao");
+  const section=requested==="emissao"||requested==="conferencia"||requested==="historico"||requested==="alertas"?requested:"emissao";
+  const [search,setSearch]=useState("");
+  const [page,setPage]=useState(1);
   const [issueBusyId, setIssueBusyId] = useState("");
   const [issueStatus, setIssueStatus] = useState("");
   const effectiveScopeId = municipality?.id ?? scopeId ?? session.tenantId ?? null;
@@ -154,6 +160,12 @@ export function IptuDeskPage() {
     return a.process.sla.hoursRemaining - b.process.sla.hoursRemaining;
   });
 
+  const matches=(process:(typeof processes)[number],guideCode="")=>[process.protocol,process.title,process.address,process.property.iptu,guideCode].filter(Boolean).join(" ").toLocaleLowerCase("pt-BR").includes(search.trim().toLocaleLowerCase("pt-BR"));
+  const emissionRows=awaitingIssGuide.filter(p=>matches(p));
+  const reviewRows=priorityQueue.filter(({process,guide})=>matches(process,guide.code));
+  const rowCount=section==="emissao"?emissionRows.length:reviewRows.length;
+  const pages=Math.max(1,Math.ceil(rowCount/15)),currentPage=Math.min(page,pages),start=(currentPage-1)*15;
+  const changeSection=(next:string)=>{setSearch("");setPage(1);setParams(prev=>{const p=new URLSearchParams(prev);p.set("secao",next);return p;});};
   return (
     <PortalFrame
       eyebrow="SETOR FISCAL"
@@ -162,8 +174,8 @@ export function IptuDeskPage() {
       <PageShell>
         <PageHero
           eyebrow="Verificação fiscal"
-          title="📊 Conferência de ISSQN, pendências e conformidade"
-          description="Uma mesa fiscal única para validar guias, priorizar riscos e manter a arrecadação sob controle."
+          title="ISSQN e conferência fiscal"
+          description="Emissão, conferência e acompanhamento das guias do setor."
           icon={Landmark}
           actions={
             <div className="flex flex-wrap gap-3">
@@ -209,28 +221,28 @@ export function IptuDeskPage() {
 
         <PageStatsRow className="xl:grid-cols-4">
           <StatCard
-            label="📊 ISSQN no setor"
+            label="ISSQN no setor"
             value={String(issGuides.length + awaitingIssGuide.length)}
             description={`${awaitingIssGuide.length} aguardando emissão e ${issGuides.length} guia(s) emitida(s)`}
             icon={ReceiptText}
             tone="blue"
           />
           <StatCard
-            label="⚠ Pendências fiscais"
+            label="Pendências fiscais"
             value={String(pendingGuides.length)}
             description="Guias sem compensação confirmada"
             icon={FileSpreadsheet}
             tone="amber"
           />
           <StatCard
-            label="✅ Validados"
+            label="Validados"
             value={String(validatedGuides.length)}
             description="Casos já conciliados pelo setor"
             icon={CheckCircle2}
             tone="emerald"
           />
           <StatCard
-            label="⏱ Casos críticos"
+            label="Casos críticos"
             value={String(criticalCases.length)}
             description="Pendências com pressão de prazo"
             icon={Clock3}
@@ -238,11 +250,12 @@ export function IptuDeskPage() {
           />
         </PageStatsRow>
 
-        <PageMainGrid>
+        <InternalTabs persistInUrl={false} value={section} onChange={changeSection} disabled={Boolean(issueBusyId)} items={[{value:"emissao",label:"Aguardando emissão"},{value:"conferencia",label:"Conferência de guias"},{value:"alertas",label:"Pendências e riscos"},{value:"historico",label:"Histórico"}]}/>
+        {(section==="emissao"||section==="conferencia")&&<PageMainGrid className="xl:grid-cols-1">
           <PageMainContent>
             <TableCard
-              title="📌 Fila de verificação fiscal"
-              description="Casos ordenados por risco, pendência e prazo."
+              title={section==="emissao"?"Guias aguardando emissão":"Guias emitidas"}
+              description="Localize o processo e execute a atividade correspondente."
               icon={Scale}
               actions={
                 <div className="flex flex-wrap gap-2">
@@ -262,6 +275,7 @@ export function IptuDeskPage() {
               }
             >
               <div className="space-y-4">
+                <label className="grid gap-2 text-sm font-medium">Pesquisar protocolo, endereço, inscrição ou guia<Input value={search} disabled={Boolean(issueBusyId)} onChange={e=>{setSearch(e.target.value);setPage(1);}} placeholder="Pesquisar registros fiscais"/></label>
                 {issueStatus ? (
                   <div className={`rounded-2xl border px-4 py-3 text-sm ${
                     issueStatus.startsWith("Guia de ISSQN emitida")
@@ -272,7 +286,7 @@ export function IptuDeskPage() {
                   </div>
                 ) : null}
 
-                {awaitingIssGuide.length > 0 ? (
+                {section==="emissao"&&emissionRows.length > 0 ? (
                   <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4">
                     <div className="mb-4">
                       <p className="text-sm font-semibold text-slate-950">Aguardando emissão de ISSQN</p>
@@ -281,7 +295,7 @@ export function IptuDeskPage() {
                       </p>
                     </div>
                     <div className="space-y-3">
-                      {awaitingIssGuide.map((process) => (
+                      {emissionRows.slice(start,start+15).map((process) => (
                         <div
                           key={`${process.id}:awaiting-iss`}
                           className="flex flex-col gap-3 rounded-2xl border border-sky-200 bg-white p-4 lg:flex-row lg:items-center lg:justify-between"
@@ -312,13 +326,13 @@ export function IptuDeskPage() {
                   </div>
                 ) : null}
 
-                {priorityQueue.length === 0 && awaitingIssGuide.length === 0 ? (
+                {rowCount===0 ? (
                   <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-600">
-                    Nenhum processo aguardando emissão ou conferência de ISSQN neste momento.
+                    Nenhum registro localizado nesta seção.
                   </div>
                 ) : null}
 
-                {priorityQueue.map(({ process, guide }) => {
+                {section==="conferencia"&&reviewRows.slice(start,start+15).map(({ process, guide }) => {
                   const isCritical =
                     guide.status === "pendente" &&
                     (process.sla.breached || process.sla.hoursRemaining <= 8);
@@ -429,13 +443,14 @@ export function IptuDeskPage() {
                     </div>
                   );
                 })}
+                <nav className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3" aria-label="Paginação fiscal"><span className="text-sm text-muted-foreground">{rowCount} registro(s) · Página {currentPage} de {pages}</span><div className="flex gap-2"><Button type="button" variant="outline" disabled={currentPage<=1||Boolean(issueBusyId)} onClick={()=>setPage(currentPage-1)}>Anterior</Button><Button type="button" variant="outline" disabled={currentPage>=pages||Boolean(issueBusyId)} onClick={()=>setPage(currentPage+1)}>Próxima</Button></div></nav>
               </div>
             </TableCard>
           </PageMainContent>
-
-          <PageSideContent>
+        </PageMainGrid>}
+        {section==="alertas"&&<div className="grid gap-4">
             <SectionCard
-              title="⚠ Alertas e conformidade"
+              title="Alertas e conformidade"
               description="Riscos imediatos da fila fiscal."
             >
               <div className="space-y-3">
@@ -471,9 +486,10 @@ export function IptuDeskPage() {
                 />
               </div>
             </SectionCard>
-
+        </div>}
+        {section==="historico"&&<div className="grid gap-4 lg:grid-cols-2">
             <SectionCard
-              title="✅ Validações recentes"
+              title="Validações recentes"
               description="Últimos casos conciliados."
             >
               <div className="space-y-3">
@@ -499,7 +515,7 @@ export function IptuDeskPage() {
             </SectionCard>
 
             <SectionCard
-              title="🕘 Histórico recente"
+              title="Histórico recente"
               description="Movimentos recentes do setor."
             >
               <div className="space-y-3">
@@ -517,27 +533,7 @@ export function IptuDeskPage() {
               </div>
             </SectionCard>
 
-            <SectionCard
-              title="🏛 Atalhos fiscais"
-              description="Ações rápidas do setor."
-            >
-              <div className="space-y-3">
-                <Button asChild variant="outline" className="h-11 w-full justify-start rounded-2xl">
-                  <Link to="/prefeitura/financeiro">
-                    <Landmark className="mr-2 h-4 w-4" />
-                    Voltar ao financeiro
-                  </Link>
-                </Button>
-                <Button asChild variant="outline" className="h-11 w-full justify-start rounded-2xl">
-                  <Link to="/prefeitura/financeiro/protocolos">
-                    <ReceiptText className="mr-2 h-4 w-4" />
-                    Guias e recolhimento
-                  </Link>
-                </Button>
-              </div>
-            </SectionCard>
-          </PageSideContent>
-        </PageMainGrid>
+        </div>}
       </PageShell>
     </PortalFrame>
   );
