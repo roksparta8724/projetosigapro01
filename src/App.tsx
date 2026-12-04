@@ -277,6 +277,10 @@ const AppRoutes = () => {
         import("@/pages/saas/MovementHistoryPage"),
         import("@/pages/saas/GlobalSearchPage"),
       ]);
+      if (isWorkspaceBootPath(window.location.pathname)) {
+        // Warm only code for the new municipal workspaces, never records or permissions.
+        void Promise.allSettled([import("@/pages/saas/MunicipalServicesPage"),import("@/pages/saas/CitizenFiscalChannelPage"),import("@/pages/saas/MunicipalCommunicationsPage"),import("@/pages/saas/MunicipalItPage")]);
+      }
     }, 1800);
     return () => {
       window.clearTimeout(warmUtilityRoutes);
