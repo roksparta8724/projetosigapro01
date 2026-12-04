@@ -7,7 +7,7 @@ import {
   ReceiptText,
   Scale,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { InternalTabs } from "@/components/platform/InternalTabs";
 import { Input } from "@/components/ui/input";
@@ -47,6 +47,7 @@ export function IptuDeskPage() {
   const section=requested==="emissao"||requested==="conferencia"||requested==="historico"||requested==="alertas"?requested:"emissao";
   const [search,setSearch]=useState("");
   const [page,setPage]=useState(1);
+  const issueLock=useRef(false);
   const [issueBusyId, setIssueBusyId] = useState("");
   const [issueStatus, setIssueStatus] = useState("");
   const effectiveScopeId = municipality?.id ?? scopeId ?? session.tenantId ?? null;
@@ -97,6 +98,7 @@ export function IptuDeskPage() {
       });
 
   const handleIssueIssGuide = async (processId: string) => {
+    if(issueLock.current)return;
     if (tenantSettings?.issStageEnabled === false) {
       setIssueStatus("A etapa de ISSQN está desativada no workflow financeiro desta Prefeitura.");
       return;
@@ -106,6 +108,7 @@ export function IptuDeskPage() {
       return;
     }
 
+    issueLock.current=true;
     setIssueBusyId(processId);
     setIssueStatus("");
     try {
@@ -118,6 +121,7 @@ export function IptuDeskPage() {
           : "Não foi possível emitir a guia de ISSQN no banco oficial.",
       );
     } finally {
+      issueLock.current=false;
       setIssueBusyId("");
     }
   };
@@ -314,7 +318,7 @@ export function IptuDeskPage() {
                             <Button
                               type="button"
                               className="rounded-full"
-                              disabled={issueBusyId === process.id}
+                              disabled={Boolean(issueBusyId)}
                               onClick={() => void handleIssueIssGuide(process.id)}
                             >
                               {issueBusyId === process.id ? "Emitindo..." : "Emitir guia ISSQN"}
