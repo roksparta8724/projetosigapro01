@@ -44,7 +44,7 @@ export async function createCommunicationHistoryPdf(sections:HistorySection[],op
   draw("SHA-256: "+signature.hash.toLowerCase(),p.getWidth()-9,7);
  }
  let currentSignature:HistorySignature|undefined;let currentReference:HistorySection["reference"];let inComplement=false;
- const start=()=>{if(pdf.getPageCount()>=MAX_PAGES)throw Error("Limite de páginas atingido. Nenhum PDF parcial foi gerado.");page=pdf.addPage([595.28,841.89]);created.push(page);pageReferences.set(page,currentReference);markSignature(page,currentSignature,true);page.drawText("SIGAPRO MUNICIPAL  |  COMUNICAÇÕES OFICIAIS",{x:46,y:800,size:10,font:bold,color:ink});page.drawLine({start:{x:46,y:787},end:{x:549,y:787},thickness:.8,color:muted});y=762;if(inComplement){page.drawText("Registro complementar — continuação",{x:46,y,size:12,font:bold,color:ink});y-=19;if(currentReference){page.drawText("Documento nº "+currentReference.documentNumber+"  |  Expediente nº "+currentReference.expedientNumber,{x:46,y,size:9,font:normal,color:muted});y-=21;}}};
+ const start=()=>{if(pdf.getPageCount()>=MAX_PAGES)throw Error("Limite de páginas atingido. Nenhum PDF parcial foi gerado.");page=pdf.addPage([595.28,841.89]);created.push(page);pageReferences.set(page,currentReference);markSignature(page,currentSignature,true);page.drawText("SIGAPRO MUNICIPAL  |  COMUNICAÇÕES OFICIAIS",{x:46,y:800,size:10,font:bold,color:ink});page.drawLine({start:{x:46,y:787},end:{x:549,y:787},thickness:.8,color:muted});y=762;if(inComplement){page.drawText("Registro complementar — continuação",{x:46,y,size:12,font:bold,color:ink});y-=19;if(currentReference){page.drawText("Documento nº "+currentReference.documentNumber+" | Expediente nº "+currentReference.expedientNumber,{x:46,y,size:9,font:normal,color:muted});y-=21;}}};
  const write=(text:string,size=11,font=normal,color=ink)=>{let lines:string[];try{lines=wrap(text,font,size,503);}catch{throw Error("O histórico contém caracteres não representáveis na fonte do PDF. Consulte o original; nenhum PDF parcial foi gerado.");}for(const line of lines){if(y<48+size)start();if(line)page.drawText(line,{x:46,y,size,font,color});y-=size*1.48;}y-=8;};
  for(const [index,section] of sections.entries()){
   currentSignature=section.signature;currentReference=section.reference;inComplement=false;
@@ -62,7 +62,7 @@ export async function createCommunicationHistoryPdf(sections:HistorySection[],op
     page.drawLine({start:{x:46,y:y-2},end:{x:549,y:y-2},thickness:.8,color:rgb(.18,.35,.46)});
     y-=20;
     write("Registro complementar do expediente",12,bold);
-    if(currentReference)write("Documento nº "+currentReference.documentNumber+"  |  Expediente nº "+currentReference.expedientNumber,9,bold,ink);
+    if(currentReference)write("Documento nº "+currentReference.documentNumber+" | Expediente nº "+currentReference.expedientNumber,9,bold,ink);
     write("Cópia de consulta · evidências originais preservadas no SIGAPRO.",9,normal,muted);
    }
   }else{

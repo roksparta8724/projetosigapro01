@@ -5,7 +5,7 @@ const css=readFileSync("src/pages/saas/municipal-communications-premium.css","ut
 describe("Assinatura institucional compacta",()=>{
  it("reduz o espaço visual no documento e na exportação A4 sem cortar conteúdo",()=>{
   expect(css).toContain("grid-template-columns:minmax(0,1fr) 116px;align-items:center;gap:10px;min-width:0;padding:7px 11px");
-  expect(css).toContain("grid-template-columns:minmax(0,1fr) 116px!important;gap:10px!important;padding:7px 11px!important");
+  expect(css).not.toContain(".mc-pdf-stage .mc-signature-unified{grid-template-columns");
   expect(css).toContain("width:30mm!important;max-width:30mm!important");
   expect(css).toContain("break-inside:avoid;page-break-inside:avoid");
   expect(css).toContain("@container (max-width:410px)");

@@ -109,16 +109,20 @@ it("pagina histórico longo sem omitir a última manifestação",async()=>{
   expect(draw.mock.calls.some(([s])=>s==="Manifestação 99")).toBe(true);
  }finally{draw.mockRestore();}
 });
-it("não reserva área de edição na exportação",()=>{
+it("V68 usa a mesma geometria da folha e mantém a assinatura na parte inferior",()=>{
  const css=readFileSync("src/pages/saas/municipal-communications-premium.css","utf8");
- expect(css).toContain(".mc-pdf-stage .mc-paper-prose{min-height:0!important;height:auto!important}");
- expect(css).toContain(".mc-pdf-stage .mc-paper-crest{width:156px!important;height:86px!important");
+ expect(css).toContain("min-block-size:min(1000px,126cqw)");
+ expect(css).toContain(">.mc-paper-content{flex:1 0 auto;min-block-size:240px}");
+ expect(css).not.toContain(".mc-pdf-stage .mc-paper-prose{min-height:0");
+ expect(css).not.toContain(".mc-pdf-stage .mc-paper-closing{margin-top:15px");
+ expect(css).not.toContain(".mc-pdf-stage .mc-paper-crest{width:156px");
+ expect(paperPageBreaks(1500,1000,[[800,1100],[900,1100]])).toEqual([0,800,1500]);
 });
 
 import {officialCommunicationNumber} from "@/lib/expedientNumbering";
 it("V67 preserva o número individual distinto do expediente e mantém o rodapé em cada folha",async()=>{
  expect(officialCommunicationNumber(10,"2026-12-03T17:47:45Z")).toBe("000010/2026");expect(officialCommunicationNumber(2,"2027-01-01T01:00:00Z")).toBe("000002/2026");expect(officialCommunicationNumber(10,"inválida")).toBe("000010");
  const png=new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK9sAAAAASUVORK5CYII=","base64"));const draw=vi.spyOn(PDFPage.prototype,"drawText");const lines=vi.spyOn(PDFPage.prototype,"drawLine");
- try{const section:HistorySection={title:"Despacho 2",metadata:"Origem",body:"Texto",history:["Assinatura e emissão"],attachments:[],paperPages:[png],signaturePageIndexes:[0],reference:{documentNumber:"000010/2026",expedientNumber:"000002/2026",pieceLabel:"Despacho 2"}};const pdf=await PDFDocument.load(await createCommunicationHistoryPdf([section],{requireInstitutionalPaper:true}));expect(pdf.getPageCount()).toBe(1);expect(draw.mock.calls.some(([v])=>v==="Documento nº 000010/2026  |  Expediente nº 000002/2026")).toBe(true);expect(draw.mock.calls.some(([v])=>v==="Documento nº 000010/2026")).toBe(true);const heading=draw.mock.calls.find(([v])=>v==="Registro complementar do expediente")?.[1];expect(heading?.y).toBeDefined();expect(lines.mock.calls.some(([opts])=>opts.start.y>(heading?.y??0)+14)).toBe(true);}
+ try{const section:HistorySection={title:"Despacho 2",metadata:"Origem",body:"Texto",history:["Assinatura e emissão"],attachments:[],paperPages:[png],signaturePageIndexes:[0],reference:{documentNumber:"000010/2026",expedientNumber:"000002/2026",pieceLabel:"Despacho 2"}};const pdf=await PDFDocument.load(await createCommunicationHistoryPdf([section],{requireInstitutionalPaper:true}));expect(pdf.getPageCount()).toBe(1);expect(draw.mock.calls.some(([v])=>v==="Documento nº 000010/2026 | Expediente nº 000002/2026")).toBe(true);expect(draw.mock.calls.some(([v])=>v==="Documento nº 000010/2026")).toBe(true);const heading=draw.mock.calls.find(([v])=>v==="Registro complementar do expediente")?.[1];expect(heading?.y).toBeDefined();expect(lines.mock.calls.some(([opts])=>opts.start.y>(heading?.y??0)+14)).toBe(true);}
  finally{draw.mockRestore();lines.mockRestore();}
 });
