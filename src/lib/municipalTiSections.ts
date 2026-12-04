@@ -5,7 +5,8 @@ export const TI_SECTIONS=[
  {key:"docs",path:"/prefeitura/ti/comunicacoes",label:"Comunicações Oficiais",description:"Memorandos, ofícios e despachos"},
  {key:"staff",path:"/prefeitura/ti/servidores",label:"Cadastro de Servidores",description:"Consulta e manutenção dos dados autorizados"},
  {key:"organization",path:"/prefeitura/ti/organograma",label:"Organograma Municipal",description:"Consulta e manutenção dos contatos das unidades"},
- {key:"team",path:"/prefeitura/ti/equipe",label:"Equipe de TI",description:"Integrantes e estrutura técnica"},
+ {key:"team",path:"/prefeitura/ti/equipe",label:"Equipe de TI",description:"Integrantes e delegações técnicas"},
+ {key:"team-org",path:"/prefeitura/ti/equipe/organograma",label:"Organograma do TI",description:"Hierarquia e lotações da equipe técnica"},
  {key:"history",path:"/prefeitura/ti/historico",label:"Histórico de Movimentações",description:"Auditoria em modo de consulta"},
  {key:"grants",path:"/prefeitura/ti/permissoes",label:"Gestão de Permissões",description:"Delegação exclusiva do administrador municipal"},
 ] as const;
@@ -18,7 +19,7 @@ export function canOpenTiSection(section:TiSection,c:TiCapabilities|null|undefin
  if(section==="docs")return !!(c.authority||c.support&&c.communicationsRead);
  if(!c.support)return false;
  if(section==="staff")return !!c.requestRead;
- if(section==="organization"||section==="team")return !!c.orgRead;
+ if(section==="organization"||section==="team"||section==="team-org")return !!c.orgRead;
  if(section==="history")return !!c.historyRead;
  return false;
 }
@@ -50,6 +51,7 @@ export const TI_SETTING_SECTIONS=[
  {folder:"integracoes_cadastrais",section:"ti-cadastro-fontes",label:"Fontes cadastrais"},
  {folder:"integracoes_cadastrais",section:"ti-cadastro-importacao",label:"Importação cadastral"},
  {folder:"diagnostico_integracoes",section:"ti-diagnostico",label:"Integrações e APIs"},
+ {folder:"diagnostico_integracoes",section:"ti-pagamentos",label:"Diagnóstico de pagamentos"},
  {folder:"diagnostico_integracoes",section:"ti-armazenamento",label:"Dados e armazenamento"},
  {folder:"diagnostico_integracoes",section:"ti-operacao",label:"Monitoramento de eventos"},
  {folder:"incidentes_tecnicos",section:"ti-incidentes",label:"Incidentes técnicos"},
