@@ -19,3 +19,8 @@ html body #root .sig-app-frame .sig-sidebar-panel .sig-sidebar-subitem>span:not(
 #root .sig-app-frame .sigapro-pending-line>span{width:36%;transform:none;}
 /* Never mask permission errors, real progress spinners, dialog semantics or focus rings. */
 @media(max-width:1023px){#root .sig-app-frame[data-focus-mode="false"] .sig-main-shell{min-block-size:calc(100dvh - var(--sig-topbar-height-mobile,60px) - 24px);}}
+
+/* V59: include newer nested workspaces and route-level placeholders. */
+html body #root .sig-app-frame :is(.registry-sources,.rs-grid,.rs-source,.rs-diagnostics,.municipal-registry,.ms-tabs,.ms-routing,.ms-row,.ti-workspace,.ti-kpi,.ti-main-nav,.ti-admin-workspace,.mc-institution,.mc-tabs,.mc-list,.mc-list-row,.municipal-initial-services,.sig-section-card,.sig-stat-card,[data-content-flow="card"],[data-content-flow="grid"]){animation:none!important;transition:none!important;}
+html body #root .sig-app-frame :is(.municipal-static-line,.sig-static-skeleton,.animate-pulse){animation:none!important;transition:none!important;transform:none!important;}
+.registry-list-body{min-block-size:164px;overflow-anchor:none}.registry-query-status{min-block-size:1.6em;overflow-wrap:anywhere}.sig-app-frame .municipal-list-body{min-width:0;overflow-anchor:none}.sig-app-frame .ms-tabs{min-block-size:48px;align-items:center}.sig-app-frame .ti-main-nav{min-block-size:54px}.sig-app-frame .ti-kpi{min-block-size:118px;align-content:start}
