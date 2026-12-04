@@ -1429,7 +1429,7 @@ export function ProtocolDeskPage() {
                 onClick={() => setMarkerFilter("todos")}
                 aria-pressed={markerFilter === "todos"}
                 data-protocol-marker-active={markerFilter === "todos" ? "true" : "false"}
-                className={`sig-protocol-marker inline-flex h-8 items-center gap-2 rounded-full border px-3 text-[11px] font-semibold transition-all duration-200 ${
+                className={`sig-protocol-marker inline-flex h-8 items-center gap-2 rounded-full border px-3 text-[11px] font-semibold transition-colors duration-0 ${
                   markerFilter === "todos"
                     ? "border-slate-950 bg-slate-950 text-white shadow-[0_7px_16px_rgba(15,23,42,0.22)]"
                     : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
@@ -1454,7 +1454,7 @@ export function ProtocolDeskPage() {
                     onClick={() => setMarkerFilter(marker.id)}
                     aria-pressed={markerActive}
                     data-protocol-marker-active={markerActive ? "true" : "false"}
-                    className={`sig-protocol-marker inline-flex h-8 max-w-[210px] items-center gap-2 rounded-full border px-3 text-[11px] font-semibold transition-all duration-200 hover:-translate-y-px ${
+                    className={`sig-protocol-marker inline-flex h-8 max-w-[210px] items-center gap-2 rounded-full border px-3 text-[11px] font-semibold transition-colors duration-0 ${
                       markerActive
                         ? "border-slate-950 bg-slate-950 text-white shadow-[0_7px_16px_rgba(15,23,42,0.22)]"
                         : ""
