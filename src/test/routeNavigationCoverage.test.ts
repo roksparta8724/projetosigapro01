@@ -22,12 +22,15 @@ describe("route and navigation coverage", () => {
 
   it("keeps every internal navigation target backed by a declared route", () => {
     const missing = navigationTargets.filter(
-      (target) =>
+      (href) => {
+        const target = new URL(href, "https://sigapro.invalid").pathname;
+        return
         !routePaths.includes(target) &&
         !routePaths.some((route) => route.endsWith("/*") && (
           target === route.slice(0, -2) || target.startsWith(route.slice(0, -1))
         )) &&
-        !routePaths.some((route) => route.includes(":") && target.startsWith(route.split("/:")[0])),
+        !routePaths.some((route) => route.includes(":") && target.startsWith(route.split("/:")[0]));
+      },
     );
 
     expect(missing, `Navigation without route: ${missing.join(", ")}`).toEqual([]);
