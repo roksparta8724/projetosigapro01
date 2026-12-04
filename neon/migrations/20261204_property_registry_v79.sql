@@ -14,7 +14,7 @@ s:=replace(s,'IF a=''browse'' THEN IF NOT admin','IF a IN (''browse'',''property
 s:=replace(s,'admin OR a<>''browse''','admin OR a NOT IN (''browse'',''property_detail'',''property_save'')');
 s:=replace(s,'construction_standard,work_type,building_type FROM public.properties t','construction_standard,work_type,building_type,(SELECT count(*) FROM public.properties q WHERE q.municipality_id=m AND q.tenant_id=m AND lower(btrim(q.iptu_code))=lower(btrim(t.iptu_code))) AS duplicate_count,private.property_supplement_v79(m,t.id)->>''cib'' AS cib,private.property_supplement_v79(m,t.id)->>''venal_total'' AS venal_total,private.property_supplement_v79(m,t.id)->>''exercise'' AS exercise FROM public.properties t');
 s:=replace(s,'t.zone_code,t.usage_type)))','t.zone_code,t.usage_type,t.lot,t.block,private.property_supplement_v79(m,t.id)->>''cib'')))');
-s:=replace(s,' IF a=''browse'' THEN\n  search:=',$action$ IF a IN ('property_detail','property_save') THEN
+s:=replace(s,' IF a=''browse'' THEN'||chr(10)||'  search:=',$action$ IF a IN ('property_detail','property_save') THEN
  DECLARE target_id uuid:=(p->>'id')::uuid; current_version integer; data_record jsonb; holder jsonb; field text; field_value text; duplicates bigint; can_edit boolean; history jsonb; BEGIN
  SELECT * INTO oldrow FROM public.properties t WHERE t.id=target_id AND t.municipality_id=m AND t.tenant_id=m;
  IF oldrow.id IS NULL THEN RAISE EXCEPTION 'Imóvel não localizado ou não autorizado.' USING ERRCODE='42501';END IF;
@@ -31,7 +31,7 @@ s:=replace(s,' IF a=''browse'' THEN\n  search:=',$action$ IF a IN ('property_det
  IF field='holders' THEN CONTINUE;END IF;
  IF field NOT IN ('cib','exercise','land_area','built_area','venal_land','venal_building','venal_total','iptu_amount','source','external_id') OR jsonb_typeof(data_record->field) IS DISTINCT FROM 'string' THEN RAISE EXCEPTION 'Campo cadastral inválido.';END IF;
  field_value:=btrim(data_record->>field);
- IF length(field_value)>CASE WHEN field='source' THEN 500 ELSE 100 END THEN RAISE EXCEPTION 'Campo excede o limite.';END IF;
+ IF length(field_value)>(CASE WHEN field='source' THEN 500 ELSE 100 END) THEN RAISE EXCEPTION 'Campo excede o limite.';END IF;
  IF field IN ('land_area','built_area','venal_land','venal_building','venal_total','iptu_amount') AND field_value<>'' THEN
  IF field_value !~ '^[0-9]{1,14}([.,][0-9]{1,4})?$' THEN RAISE EXCEPTION 'Valor ou área inválida: %',field;END IF;
  data_record:=jsonb_set(data_record,ARRAY[field],to_jsonb(replace(field_value,',','.')));
@@ -55,7 +55,7 @@ s:=replace(s,' IF a=''browse'' THEN\n  search:=',$action$ IF a IN ('property_det
  END IF;
  IF a='browse' THEN
   search:=$action$);
-IF position('property_save' in s)=0 OR position('INSERT INTO private.municipal_property_versions_v79' in s)=0 THEN RAISE EXCEPTION 'Patch cadastral incompleto';END IF;
+IF position('property_save' in s)=0 OR position('INSERT INTO private.municipal_property_versions_v79' in s)=0 OR position('AS duplicate_count' in s)=0 THEN RAISE EXCEPTION 'Patch cadastral incompleto';END IF;
 EXECUTE s;END $patch$;
 NOTIFY pgrst, 'reload schema';
 COMMIT;
