@@ -22,7 +22,9 @@ describe("Atendimento fiscal protocolado V52",()=>{
   const nav=readFileSync("src/components/platform/PortalFrame.tsx","utf8");
   expect(page).toContain('get("atendimento")');
   expect(page).toContain('rpc<Detail>("detail",{id:deepLink})');
-  expect(page).toContain('downloadFiscalReceipt(detail.case,fiscalProtocol(detail.case))');
+  expect(page).toContain('rpc<FiscalReceiptData>("receipt",{id})');
+  expect(page).toContain('downloadFiscalReceipt(data,m)');
+  expect(page).toContain('data.institution?.municipalityId!==m');
   expect(page).toContain('rpc<Counts>("summary")');
   expect(nav).toContain('to:"/prefeitura/fiscalizacao/atendimentos",label:"Manifestações do cidadão"');
  });
