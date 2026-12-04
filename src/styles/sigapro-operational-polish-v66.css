@@ -45,3 +45,14 @@
 #root .sig-app-frame .sig-notifications-compact .sig-notification-pagination{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;padding-top:10px}
 #root .sig-app-frame .sig-notifications-compact .sig-notification-pagination>span{margin-inline-end:auto;font-size:12px;color:hsl(var(--muted-foreground))}
 @media(max-width:700px){#root .sig-app-frame .sig-notifications-compact .sig-notifications-feed>.sig-ui-card>div>.shrink-0:last-child:not(.sig-section-icon){flex:1 0 100%;min-width:0}}
+
+/* V85 — compact external history and global search, consistent pagination. */
+#root .sig-app-frame :is(.sig-external-history-compact,.sig-global-search-compact) .sig-simple-pagination{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;padding-top:10px}
+#root .sig-app-frame :is(.sig-external-history-compact,.sig-global-search-compact) .sig-simple-pagination>span{margin-inline-end:auto;font-size:12px;color:hsl(var(--muted-foreground))}
+#root .sig-app-frame :is(.sig-external-history-rows,.sig-search-result-rows){border:1px solid hsl(var(--border));border-radius:12px;overflow:hidden;min-width:0}
+#root .sig-app-frame :is(.sig-external-history-rows,.sig-search-result-rows):empty{display:none}
+#root .sig-app-frame :is(.sig-external-history-rows,.sig-search-result-rows)>div{margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:10px 12px!important;background:hsl(var(--card))!important;overflow-wrap:anywhere}
+#root .sig-app-frame :is(.sig-external-history-rows,.sig-search-result-rows)>div+div{border-top:1px solid hsl(var(--border))!important}
+#root .sig-app-frame .sig-global-search-compact .sig-strong-card{padding:16px;min-width:0}
+#root .sig-app-frame .sig-external-history-rows p{line-height:1.45;overflow-wrap:anywhere}
+#root .sig-app-frame .sig-global-search-compact .sig-search-result-rows>div>div{flex:1 1 180px;min-width:0}

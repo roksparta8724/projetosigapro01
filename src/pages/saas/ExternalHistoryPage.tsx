@@ -1,3 +1,4 @@
+import {paginateHistoryRows} from "@/lib/historyQueuePagination";
 import { useMemo, useState } from "react";
 import { Calendar, History, Search } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -6,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MetricCard } from "@/components/platform/MetricCard";
 import { InternalTabs } from "@/components/platform/InternalTabs";
-import { MainContent, MainGrid, PageContainer, SideContent, StatsCards } from "@/components/platform/PageLayout";
+import { MainContent, PageContainer, StatsCards } from "@/components/platform/PageLayout";
 import { PageIntro } from "@/components/platform/PageIntro";
 import { PortalFrame } from "@/components/platform/PortalFrame";
 import { SectionPanel } from "@/components/platform/SectionPanel";
@@ -69,6 +70,7 @@ export function ExternalHistoryPage() {
   );
 
   const [search, setSearch] = useState("");
+  const [page,setPage]=useState(0);
   const [periodFilter, setPeriodFilter] = useState("todos");
   const activeTab = getExternalTabByPath(location.pathname);
 
@@ -114,11 +116,11 @@ export function ExternalHistoryPage() {
   const activityCount = timelineEntries.length;
   const lastWeek = timelineEntries.filter((entry) => (entry.date?.getTime() ?? 0) > Date.now() - 7 * 24 * 60 * 60 * 1000).length;
   const activeProcesses = processes.length;
-  const activeTabLabel = activeTab.label;
+  const historyPage=paginateHistoryRows(filteredEntries,page);
 
   return (
     <PortalFrame eyebrow="Acesso Externo" title="Histórico">
-      <PageContainer>
+      <PageContainer className="sig-external-history-compact">
         <PageIntro
           eyebrow="Histórico"
           title="Movimentações e eventos recentes"
@@ -145,11 +147,9 @@ export function ExternalHistoryPage() {
           <MetricCard title="Atividades registradas" value={String(activityCount)} helper="Eventos no histórico" icon={History} tone="blue" />
           <MetricCard title="Últimos 7 dias" value={String(lastWeek)} helper="Atualizações recentes" icon={Calendar} tone="emerald" />
           <MetricCard title="Protocolos ativos" value={String(activeProcesses)} helper="Acompanhamentos" icon={Calendar} tone="amber" />
-          <MetricCard title="Aba atual" value={activeTabLabel} helper="Histórico externo" icon={History} tone="default" />
         </StatsCards>
 
-        <MainGrid>
-          <MainContent>
+        <MainContent>
             <SectionPanel
               title="Linha do tempo"
               description="Eventos organizados do mais recente para o mais antigo."
@@ -159,12 +159,12 @@ export function ExternalHistoryPage() {
                     <Search className="sig-search-icon pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
                     <Input
                       value={search}
-                      onChange={(event) => setSearch(event.target.value)}
+                      onChange={(event) => {setPage(0);setSearch(event.target.value);}}
                       placeholder="Buscar protocolo ou evento"
                       className="h-11 rounded-2xl pl-9 text-[14px]"
                     />
                   </div>
-                  <Select value={periodFilter} onValueChange={setPeriodFilter}>
+                  <Select value={periodFilter} onValueChange={(value)=>{setPage(0);setPeriodFilter(value);}}>
                     <SelectTrigger className="h-11 rounded-2xl sig-dark-panel text-[14px]">
                       <SelectValue placeholder="Todo o período" />
                     </SelectTrigger>
@@ -180,7 +180,7 @@ export function ExternalHistoryPage() {
               }
               contentClassName="space-y-4"
             >
-              {filteredEntries.map((entry) => (
+              <div className="sig-external-history-rows">{historyPage.rows.map((entry) => (
                 <div key={`${entry.process.id}-${entry.id}`} className="sig-dark-panel rounded-[12px] border border-[#E5E7EB] p-4 shadow-sm">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
@@ -195,7 +195,8 @@ export function ExternalHistoryPage() {
                     </p>
                   </div>
                 </div>
-              ))}
+              ))}</div>
+              {historyPage.total>0&&<nav className="sig-simple-pagination" aria-label="Paginação do histórico"><span>{historyPage.start+1}–{historyPage.end} de {historyPage.total.toLocaleString("pt-BR")}</span><Button type="button" size="sm" variant="outline" disabled={historyPage.page===0} onClick={()=>setPage(historyPage.page-1)}>Anterior</Button><Button type="button" size="sm" variant="outline" disabled={historyPage.page+1>=historyPage.pageCount} onClick={()=>setPage(historyPage.page+1)}>Próxima</Button></nav>}
 
               {filteredEntries.length === 0 ? (
                 <div className="sig-dark-panel rounded-[12px] border border-dashed border-slate-300 p-8 text-center">
@@ -208,21 +209,7 @@ export function ExternalHistoryPage() {
             </SectionPanel>
           </MainContent>
 
-          <SideContent>
-            <SectionPanel
-              title="Resumo rápido"
-              description="Leitura curta para orientar o próximo passo."
-              contentClassName="space-y-3"
-            >
-              <div className="sig-dark-panel rounded-[10px] border border-[#E5E7EB] p-4 text-sm text-slate-700">
-                Os eventos do histórico são registrados automaticamente quando o protocolo muda de etapa ou recebe nova exigência.
-              </div>
-              <div className="sig-dark-panel rounded-[10px] border border-[#E5E7EB] p-4 text-sm text-slate-700">
-                Use a busca para localizar protocolos específicos e revisar decisões anteriores.
-              </div>
-            </SectionPanel>
-          </SideContent>
-        </MainGrid>
+
       </PageContainer>
     </PortalFrame>
   );

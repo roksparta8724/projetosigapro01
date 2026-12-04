@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import {paginateHistoryRows} from "@/lib/historyQueuePagination";
+import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ExternalLink, FileText, Search, Users2 } from "lucide-react";
 import { PortalFrame } from "@/components/platform/PortalFrame";
@@ -104,6 +105,14 @@ export function GlobalSearchPage() {
       });
   }, [activeInstitutionId, normalizedQuery, session.role, sessionUsers]);
 
+  const [pagination,setPagination]=useState<{key:string;pages:Record<string,number>}>({key:"",pages:{}});
+  const searchKey=JSON.stringify([session.id,activeInstitutionId,normalizedQuery]);
+  const pages=pagination.key===searchKey?pagination.pages:{};
+  const protocolPage=paginateHistoryRows(filteredProcesses.filter(p=>p.id!==exactProcess?.id),pages.protocols??0,15);
+  const institutionPage=paginateHistoryRows(filteredInstitutions,pages.institutions??0,15);
+  const userPage=paginateHistoryRows(filteredUsers,pages.users??0,15);
+  const move=(kind:string,page:number)=>setPagination(prev=>({key:searchKey,pages:{...(prev.key===searchKey?prev.pages:{}),[kind]:page}}));
+  const pager=(kind:string,page:{total:number;page:number;start:number;end:number;pageCount:number})=>page.total>0?<nav className="sig-simple-pagination" aria-label={"Paginação "+kind}><span>{page.start+1}–{page.end} de {page.total.toLocaleString("pt-BR")}</span><Button type="button" size="sm" variant="outline" disabled={page.page===0} onClick={()=>move(kind,page.page-1)}>Anterior</Button><Button type="button" size="sm" variant="outline" disabled={page.page+1>=page.pageCount} onClick={()=>move(kind,page.page+1)}>Próxima</Button></nav>:null;
   const hasResults =
     filteredProcesses.length > 0 ||
     filteredInstitutions.length > 0 ||
@@ -111,7 +120,7 @@ export function GlobalSearchPage() {
 
   return (
     <PortalFrame title="Pesquisa rápida" eyebrow="Busca global">
-      <div className="space-y-6">
+      <div className="space-y-4 sig-global-search-compact">
         <Card className="sig-strong-card border border-slate-200/70 p-6">
           <div className="flex items-start gap-4">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-700">
@@ -152,7 +161,7 @@ export function GlobalSearchPage() {
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-slate-900">Protocolos</p>
-                  <p className="text-xs text-slate-500">Resultados operacionais</p>
+                  <p className="text-xs text-slate-500">{filteredProcesses.length.toLocaleString("pt-BR")} resultados</p>
                 </div>
               </div>
             </div>
@@ -169,8 +178,8 @@ export function GlobalSearchPage() {
                 </Button>
               </div>
             ) : null}
-            <div className="mt-4 space-y-3">
-              {filteredProcesses.slice(0, 8).map((process) => (
+            <div className="mt-4 sig-search-result-rows">
+              {protocolPage.rows.map((process) => (
                 <div
                   key={process.id}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/70 bg-white px-4 py-3"
@@ -188,6 +197,7 @@ export function GlobalSearchPage() {
                 </div>
               ))}
             </div>
+            {pager("protocols",protocolPage)}
           </Card>
         ) : null}
 
@@ -199,11 +209,11 @@ export function GlobalSearchPage() {
               </div>
               <div>
                 <p className="text-sm font-semibold text-slate-900">Prefeituras</p>
-                <p className="text-xs text-slate-500">Instituições no seu escopo</p>
+                <p className="text-xs text-slate-500">{filteredInstitutions.length.toLocaleString("pt-BR")} resultados</p>
               </div>
             </div>
-            <div className="mt-4 space-y-3">
-              {filteredInstitutions.slice(0, 6).map((institution) => (
+            <div className="mt-4 sig-search-result-rows">
+              {institutionPage.rows.map((institution) => (
                 <div
                   key={institution.id}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/70 bg-white px-4 py-3"
@@ -220,6 +230,7 @@ export function GlobalSearchPage() {
                 </div>
               ))}
             </div>
+            {pager("institutions",institutionPage)}
           </Card>
         ) : null}
 
@@ -231,11 +242,11 @@ export function GlobalSearchPage() {
               </div>
               <div>
                 <p className="text-sm font-semibold text-slate-900">Usuários</p>
-                <p className="text-xs text-slate-500">Equipe e acessos cadastrados</p>
+                <p className="text-xs text-slate-500">{filteredUsers.length.toLocaleString("pt-BR")} resultados</p>
               </div>
             </div>
-            <div className="mt-4 space-y-3">
-              {filteredUsers.slice(0, 8).map((user) => (
+            <div className="mt-4 sig-search-result-rows">
+              {userPage.rows.map((user) => (
                 <div
                   key={user.id}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/70 bg-white px-4 py-3"
@@ -250,6 +261,7 @@ export function GlobalSearchPage() {
                 </div>
               ))}
             </div>
+            {pager("users",userPage)}
           </Card>
         ) : null}
       </div>
