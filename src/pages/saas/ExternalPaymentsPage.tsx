@@ -541,7 +541,7 @@ export function ExternalPaymentsPage() {
 
   const guides = useMemo(() => {
     const entries = processes.flatMap((process) =>
-      getExternallyVisibleProcessPaymentGuides(process, tenantSettings).map((guide) => ({
+      getExternallyVisibleProcessPaymentGuides(process, tenantSettings).map<GuideListEntry>((guide) => ({
         process,
         guide,
         status: getGuideStatus(guide),
