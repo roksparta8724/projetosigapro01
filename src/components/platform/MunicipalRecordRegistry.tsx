@@ -1,5 +1,6 @@
+import {DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuTrigger} from "@/components/ui/dropdown-menu";
 import {Fragment,type ReactNode} from "react";
-import {ExternalLink,Flag} from "lucide-react";
+import {ExternalLink,Flag,MoreHorizontal,Archive,ArchiveRestore} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import "./municipal-record-registry.css";
 export type MunicipalRegistryRow={id:string;number:ReactNode;subject:ReactNode;status?:ReactNode;movement:ReactNode;markers?:ReactNode;actions:ReactNode;expanded?:ReactNode;unread?:boolean;selected?:boolean};
@@ -14,3 +15,5 @@ export function MunicipalRecordRegistry({label,numberHeading,subjectHeading,show
  <tbody>{rows.map((row,index)=><Fragment key={row.id}><tr data-selected={!!row.selected} data-unread={!!row.unread} data-stripe={index%2===1}>{showMarkers&&<td className="sig-municipal-marker-col">{row.markers}</td>}<td className="sig-municipal-number-col">{row.number}</td><td className="sig-municipal-subject-col">{row.subject}</td>{showStatus&&<td className="sig-municipal-stage-col">{row.status}</td>}<td className="sig-municipal-movement-col">{row.movement}</td><td className="sig-municipal-action-col"><div className="sig-municipal-actions">{row.actions}</div></td></tr>{row.expanded!=null&&<tr className="sig-municipal-expanded"><td colSpan={count}>{row.expanded}</td></tr>}</Fragment>)}{!rows.length&&!busy&&<tr><td colSpan={count} className="sig-municipal-empty">{emptyMessage}{retry&&<div><Button type="button" variant="outline" size="sm" onClick={retry}>Tentar novamente</Button></div>}</td></tr>}</tbody>
  </table></div><footer className="sig-municipal-registry-footer" aria-live="polite">{busy?"Consultando registros…":rows.length+" registro(s) nesta página"}</footer></section>;
 }
+
+export function RegistryArchiveMenu({archived,scope,documentLabel,disabled,onAction}:{archived:boolean;scope:string;documentLabel:string;disabled?:boolean;onAction:()=>void}){const action=archived?"Restaurar":"Arquivar";return <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon" className="sig-municipal-more" disabled={disabled} aria-label={"Mais ações de "+documentLabel}><MoreHorizontal size={16}/></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem disabled={disabled} onSelect={onAction}>{archived?<ArchiveRestore size={16}/>:<Archive size={16}/>}<span>{action} {scope}</span></DropdownMenuItem></DropdownMenuContent></DropdownMenu>;}
