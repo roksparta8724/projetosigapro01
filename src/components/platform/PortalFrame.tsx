@@ -477,6 +477,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     loading,
     dataError,
     dataReadyForCurrentUser,
+    storeIdentityConfirmed,
     refreshRemoteStore,
     institutions,
     sessionUsers,
@@ -2644,7 +2645,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
             }}
             inverseMain={inverseMainTheme}
             darkSurface={darkSidebar}
-            activeDepartment={isInternalRole(session.role) && dataReadyForCurrentUser ? session.department : undefined}
+            activeDepartment={isInternalRole(session.role) && storeIdentityConfirmed && signedInProfileId === session.id ? session.department : undefined}
           />
         ) : null}
 

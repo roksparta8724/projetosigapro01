@@ -10,7 +10,7 @@ export function validInstitutionCnpj(value?:string|null){
  if(check(s.slice(0,12))!==s[12]||check(s.slice(0,13))!==s[13])return "";
  return s.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,"$1.$2.$3/$4-$5");
 }
-const clean=(value?:string|null)=>String(value||"").trim().replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g,"");
+const clean=(value?:string|null)=>Array.from(String(value||"").trim()).filter(character=>{const code=character.charCodeAt(0);return code===9||code===10||(code>=32&&code!==127);}).join("");
 const date=(value:string)=>new Date(value).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"});
 export async function createFiscalReceipt(data:FiscalReceiptData,logoData="",issuedAt=new Date()){
  const {jsPDF}=await import("jspdf");
