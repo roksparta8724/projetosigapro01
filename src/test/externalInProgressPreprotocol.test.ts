@@ -16,7 +16,7 @@ describe("external in-progress preprotocols", () => {
     expect(draftsPage).toContain("usePlatformData");
     expect(draftsPage).toContain("provisionalProcesses");
     expect(draftsPage).toContain('process.isOfficial === false');
-    expect(draftsPage).toContain('data-external-in-progress-preprotocol="true"');
+    expect(draftsPage).toContain('data-external-in-progress-preprotocol={row.kind==="pending"?"true":undefined}');
     expect(draftsPage).toContain("Aguardando pagamento");
     expect(draftsPage).toContain("Ver guia e pagar");
     expect(draftsPage).toContain("/externo/pagamentos?preprotocolo=");

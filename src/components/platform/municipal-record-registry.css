@@ -1,0 +1,98 @@
+/* Same visual grammar as CompactProcessRegistry: one table, alternating rows, marker icons first, number link, blue open action. */
+.sig-municipal-registry{min-width:0;width:100%;overflow:hidden;border:1px solid hsl(var(--border));border-radius:20px;background:hsl(var(--card));color:hsl(var(--foreground));box-shadow:0 14px 34px rgba(15,23,42,.075)}
+.sig-municipal-table-scroll{width:100%;overflow-x:auto;scrollbar-gutter:stable;min-width:0}.sig-municipal-table-scroll:focus-visible{outline:2px solid #2988af;outline-offset:-2px}
+.sig-municipal-table{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed;font-size:12px;line-height:1.45;color:hsl(var(--foreground))}.sig-municipal-table th{padding:10px 9px;background:hsl(var(--muted));border-bottom:1px solid hsl(var(--border));text-align:left;font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.045em;color:hsl(var(--muted-foreground));white-space:normal;overflow-wrap:anywhere}.sig-municipal-table th svg{display:inline;vertical-align:middle;margin-right:3px}.sig-municipal-table td{padding:9px;vertical-align:middle;border-bottom:1px solid hsl(var(--border));overflow-wrap:anywhere;min-width:0}.sig-municipal-table tr[data-stripe=true]{background:hsl(var(--muted)/.45)}.sig-municipal-table tbody tr:hover{background:hsl(var(--muted)/.7)}.sig-municipal-table tr[data-selected=true]{background:hsl(var(--accent))}.sig-municipal-table tr[data-unread=true]>td:first-child{box-shadow:inset 3px 0 #2988af}
+.sig-municipal-table .sig-municipal-marker-col{width:118px;text-align:center}.sig-municipal-table .sig-municipal-number-col{width:126px}.sig-municipal-table .sig-municipal-stage-col{width:126px}.sig-municipal-table .sig-municipal-movement-col{width:148px}.sig-municipal-table .sig-municipal-action-col{width:112px;text-align:right}.sig-municipal-table strong{display:block;font-size:12px;font-weight:700;color:hsl(var(--foreground))}.sig-municipal-table small{display:block;margin-top:2px;font-size:11px;line-height:1.4;color:hsl(var(--muted-foreground))}.sig-municipal-number-link{font-size:12px;font-weight:800;color:#075985;text-decoration:underline;text-underline-offset:3px;text-align:left;max-width:100%;overflow-wrap:anywhere}.dark .sig-municipal-number-link{color:#bae6fd}.sig-municipal-number-link:disabled{opacity:.55;cursor:not-allowed}.sig-municipal-unread{color:#0369a1;font-weight:700}.dark .sig-municipal-unread{color:#7dd3fc}.sig-municipal-status{display:inline-block;border:1px solid hsl(var(--border));border-radius:999px;padding:3px 7px;font-size:11px;font-weight:700;max-width:100%;color:hsl(var(--foreground));background:hsl(var(--muted))}
+.sig-municipal-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}.sig-municipal-actions button{min-height:32px;height:auto;padding:5px 8px;font-size:11px;white-space:normal;line-height:1.3;max-width:100%;transform:none!important}.sig-municipal-actions .sig-municipal-open{background:#0b3e67!important;color:#fff!important;border-radius:8px;font-weight:750}.sig-municipal-open svg{flex-shrink:0}.sig-municipal-registry .sig-municipal-markers{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px}.sig-municipal-registry .sig-record-markers{display:flex!important;flex-wrap:wrap;justify-content:center;align-items:center;border:0!important;padding:0!important;gap:3px}.sig-municipal-registry .mc-expedient-marker-items{display:flex;flex-wrap:wrap;justify-content:center;gap:3px}.sig-municipal-registry .sig-municipal-marker-icon{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;flex:0 0 23px;border:1px solid;border-radius:6px}.sig-municipal-registry .sig-record-markers button{width:27px;height:27px;min-height:27px;padding:0;flex-shrink:0}.sig-municipal-registry .sig-municipal-expanded td{padding:0 12px 8px;background:hsl(var(--muted)/.45)}.sig-municipal-registry .mc-expedient-pieces{margin:0;padding:6px 10px}.sig-municipal-registry .sig-municipal-empty{text-align:center;padding:24px}.sig-municipal-registry-notice,.sig-municipal-registry-footer{padding:9px 12px;font-size:11px;color:hsl(var(--muted-foreground));background:hsl(var(--muted)/.45);margin:0}.sig-municipal-registry-footer{border-top:1px solid hsl(var(--border))}
+
+
+/* Keep registry density close to the process list even with a single record. */
+.sig-municipal-registry .sig-municipal-table tbody td{padding-block:8px}.sig-municipal-registry .sig-municipal-table tbody tr:not(.sig-municipal-expanded){height:auto;min-height:0}.sig-municipal-registry .sig-municipal-subject-col strong{font-size:13px}.sig-municipal-registry .sig-municipal-stage-col small:empty{display:none}.sig-municipal-registry .sig-municipal-actions{align-items:center}.sig-municipal-registry .sig-municipal-marker-col .mc-document-checkbox{margin:0}
+
+/* V74 — per-marker editing and reversible archive actions. */
+.sig-registry-archive-tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sig-registry-archive-tabs small{font-size:11px;color:hsl(var(--muted-foreground))}.sig-municipal-actions .sig-municipal-more{width:30px;min-height:32px;padding:0;flex-shrink:0}.sig-marker-slot-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.sig-marker-slot-list button{height:auto;min-height:38px;white-space:normal;overflow-wrap:anywhere}.sig-marker-preview{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px;border:1px solid hsl(var(--border));border-radius:8px}.sig-marker-preview .sig-municipal-marker-icon{display:inline-flex;width:28px;height:28px;align-items:center;justify-content:center;border-radius:6px;border:1px solid}.sig-marker-preview strong{overflow-wrap:anywhere}.sig-marker-preview small{color:hsl(var(--muted-foreground));margin-left:auto}.mc-expedient-marker-items button:focus-visible{outline:2px solid #2988af;outline-offset:2px}.sig-municipal-registry .sig-municipal-marker-icon:not(:disabled){cursor:pointer}.sig-municipal-registry .sig-municipal-marker-icon:disabled{cursor:default}
+
+/* V75 — compact density based on actual workspace width, matching the process registry.
+   Desktop retains one semantic table row per record; narrow containers reflow
+   the same cells instead of forcing a wide, horizontally scrolling table. */
+.sig-municipal-registry{container:municipal-registry / inline-size;max-width:100%;border-radius:16px}
+.sig-municipal-registry .sig-municipal-table-scroll{overflow-x:visible;scrollbar-gutter:auto}
+.sig-municipal-registry .sig-municipal-table{width:100%;max-width:100%;min-width:0;font-size:12px;line-height:1.35}
+.sig-municipal-registry .sig-municipal-table th{padding:8px 6px;font-size:10px;letter-spacing:0}
+.sig-municipal-registry .sig-municipal-table tbody td{padding:6px;line-height:1.35}
+.sig-municipal-registry .sig-municipal-table .sig-municipal-marker-col{width:88px}
+.sig-municipal-registry .sig-municipal-table .sig-municipal-number-col{width:110px}
+.sig-municipal-registry .sig-municipal-table .sig-municipal-stage-col{width:116px}
+.sig-municipal-registry .sig-municipal-table .sig-municipal-movement-col{width:132px}
+.sig-municipal-registry .sig-municipal-table .sig-municipal-action-col{width:124px}
+.sig-municipal-registry .sig-municipal-table .sig-municipal-subject-col strong{font-size:12px;line-height:1.4}
+.sig-municipal-registry .sig-municipal-table small{font-size:11px;line-height:1.3;margin-top:1px}
+.sig-municipal-registry .sig-municipal-number-link{font-size:12px;line-height:1.35;font-variant-numeric:tabular-nums}
+.sig-municipal-registry .sig-municipal-status{padding:2px 5px;line-height:1.3;font-size:10px}
+.sig-municipal-registry .sig-municipal-actions{flex-wrap:nowrap;gap:3px}
+.sig-municipal-registry .sig-municipal-actions button{min-height:29px;height:29px;padding:3px 6px;font-size:11px;white-space:nowrap}
+.sig-municipal-registry .sig-municipal-actions .sig-municipal-open{gap:4px;padding-inline:6px;flex-shrink:0}
+.sig-municipal-registry .sig-municipal-actions :is(.sig-municipal-more,.sig-municipal-expand){width:26px;min-width:26px;padding:0;flex-shrink:0}
+.sig-municipal-registry .sig-municipal-markers,.sig-municipal-registry .sig-record-markers,.sig-municipal-registry .mc-expedient-marker-items{gap:2px}
+.sig-municipal-registry .sig-record-markers button{width:20px;height:22px;min-height:22px;padding:0}
+.sig-municipal-registry .sig-record-markers .sig-municipal-marker-icon{flex:0 0 20px;width:20px;height:22px;border-radius:5px}
+.sig-municipal-registry .sig-record-markers button svg{width:13px;height:13px}
+.sig-municipal-registry .sig-municipal-marker-col .mc-document-checkbox{width:14px;height:14px;flex-shrink:0}
+.sig-municipal-registry .sig-municipal-registry-notice,.sig-municipal-registry .sig-municipal-registry-footer{padding:6px 9px;font-size:11px}
+.sig-municipal-registry .sig-municipal-expanded td{padding:4px 8px}
+.sig-municipal-registry .mc-expedient-pieces{padding:4px 8px}
+.sig-municipal-registry .sig-municipal-cell-label{display:none}
+@container municipal-registry (min-width:710px) and (max-width:880px){
+ .sig-municipal-registry .sig-municipal-table .sig-municipal-marker-col{width:78px}
+ .sig-municipal-registry .sig-municipal-table .sig-municipal-number-col{width:100px}
+ .sig-municipal-registry .sig-municipal-table .sig-municipal-stage-col{width:106px}
+ .sig-municipal-registry .sig-municipal-table .sig-municipal-movement-col{width:112px}
+ .sig-municipal-registry .sig-municipal-table .sig-municipal-action-col{width:124px}
+ .sig-municipal-registry .sig-municipal-table th,.sig-municipal-registry .sig-municipal-table tbody td{padding-inline:4px}
+}
+@container municipal-registry (max-width:709px){
+ .sig-municipal-registry .sig-municipal-table,.sig-municipal-registry .sig-municipal-table tbody{display:block;width:100%;min-width:0}
+ .sig-municipal-registry .sig-municipal-table thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+ .sig-municipal-registry .sig-municipal-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 10px;padding:8px;border-bottom:1px solid hsl(var(--border))}
+ .sig-municipal-registry .sig-municipal-table tbody td{display:block;width:auto!important;min-width:0;border:0;padding:0}
+ .sig-municipal-registry .sig-municipal-table .sig-municipal-marker-col{text-align:left}
+ .sig-municipal-registry .sig-municipal-table .sig-municipal-subject-col,.sig-municipal-registry .sig-municipal-table .sig-municipal-action-col,.sig-municipal-registry .sig-municipal-table .sig-municipal-empty,.sig-municipal-registry .sig-municipal-expanded td{grid-column:1/-1}
+ .sig-municipal-registry .sig-municipal-table[data-markers=false] .sig-municipal-number-col{grid-column:1/-1}
+ .sig-municipal-registry .sig-municipal-markers,.sig-municipal-registry .sig-record-markers,.sig-municipal-registry .mc-expedient-marker-items{justify-content:flex-start}
+ .sig-municipal-registry .sig-municipal-actions{justify-content:flex-end}
+ .sig-municipal-registry .sig-municipal-cell-label{display:block;font-size:10px;font-weight:700;color:hsl(var(--muted-foreground));margin-bottom:2px}
+}
+@media(pointer:coarse){.sig-municipal-registry .sig-municipal-actions button{min-height:44px;height:auto}.sig-municipal-registry .sig-municipal-actions :is(.sig-municipal-more,.sig-municipal-expand){min-width:44px;width:44px}.sig-municipal-registry .sig-record-markers button{min-width:32px;min-height:32px;width:32px;height:32px}.sig-municipal-registry .sig-record-markers .sig-municipal-marker-icon{flex-basis:32px}}
+
+@media(pointer:coarse){.sig-municipal-registry .sig-municipal-actions{flex-wrap:wrap}}
+
+/* V76 — document-first operational hierarchy with restrained semantic colors. */
+.sig-municipal-registry .sig-municipal-table[data-document-type=true] .sig-municipal-type-col{width:112px}
+.sig-municipal-registry .sig-municipal-table th{vertical-align:middle;text-align:left;font-size:10px;font-weight:700}
+.sig-municipal-registry .sig-municipal-table th.sig-municipal-marker-col svg{display:none}
+.sig-municipal-registry .sig-municipal-table th.sig-municipal-marker-col{text-align:center}
+.sig-municipal-registry .sig-municipal-table th.sig-municipal-action-col{text-align:right;padding-right:10px}
+.sig-municipal-registry .sig-municipal-table tbody td{padding-block:8px}
+.sig-municipal-registry .sig-municipal-table .sig-municipal-subject-col strong{font-size:13px;font-weight:650;line-height:1.4}
+.sig-municipal-registry .sig-municipal-subject-col :is(strong,small),.sig-municipal-registry .sig-municipal-movement-col strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.sig-registry-document-type{display:inline-flex;align-items:center;gap:5px;max-width:100%;font-size:11px;line-height:1.35;font-weight:650;color:hsl(var(--foreground));overflow-wrap:anywhere}
+.sig-registry-document-type svg{flex:0 0 14px;color:#0369a1}.sig-registry-document-type[data-kind=oficio] svg{color:#6d28d9}.sig-registry-document-type[data-kind=despacho] svg{color:#0f766e}
+.dark .sig-registry-document-type svg{color:#7dd3fc}.dark .sig-registry-document-type[data-kind=oficio] svg{color:#c4b5fd}.dark .sig-registry-document-type[data-kind=despacho] svg{color:#5eead4}
+.sig-registry-number-meta{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin-top:3px;font-size:10px}
+.sig-registry-count{font-size:10px;color:hsl(var(--muted-foreground));line-height:1.3;padding:1px 4px;border-radius:4px;background:hsl(var(--muted));border:1px solid hsl(var(--border))}
+.sig-municipal-registry .sig-registry-status{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:650;border-radius:6px;padding:3px 5px;text-align:left;white-space:normal;line-height:1.3;color:hsl(var(--foreground));background:hsl(var(--muted));border-color:hsl(var(--border))}
+.sig-registry-status i{height:6px;width:6px;flex:0 0 6px;border-radius:50%;background:currentColor}
+.sig-municipal-registry .sig-registry-status[data-tone=active]{color:#075985;background:#e0f2fe;border-color:#bae6fd}
+.sig-municipal-registry .sig-registry-status[data-tone=success]{color:#166534;background:#dcfce7;border-color:#bbf7d0}
+.sig-municipal-registry .sig-registry-status[data-tone=attention]{color:#92400e;background:#fef3c7;border-color:#fde68a}
+.sig-municipal-registry .sig-registry-status[data-tone=danger]{color:#991b1b;background:#fee2e2;border-color:#fecaca}
+.dark .sig-municipal-registry .sig-registry-status[data-tone=active]{color:#bae6fd;background:#0c3a50;border-color:#23556f}
+.dark .sig-municipal-registry .sig-registry-status[data-tone=success]{color:#bbf7d0;background:#143d2c;border-color:#295d43}
+.dark .sig-municipal-registry .sig-registry-status[data-tone=attention]{color:#fde68a;background:#493512;border-color:#755528}
+.dark .sig-municipal-registry .sig-registry-status[data-tone=danger]{color:#fecaca;background:#4a2329;border-color:#783842}
+.sig-municipal-registry .sig-record-markers .sig-registry-add-marker{border:1px dashed hsl(var(--border));border-radius:5px;color:hsl(var(--muted-foreground));background:transparent}
+.sig-municipal-registry .sig-record-markers .sig-registry-add-marker:not(:disabled):hover{color:#0369a1;border-color:#0369a1}
+.dark .sig-municipal-registry .sig-record-markers .sig-registry-add-marker:not(:disabled):hover{color:#7dd3fc;border-color:#7dd3fc}
+.sig-municipal-registry .sig-registry-number-meta:empty,.sig-municipal-registry .mc-expedient-marker-items:empty{display:none}
+@container municipal-registry (min-width:710px) and (max-width:880px){.sig-municipal-registry .sig-municipal-table[data-document-type=true] .sig-municipal-type-col{width:96px}}
+@container municipal-registry (max-width:709px){.sig-municipal-registry .sig-municipal-table tbody td{padding:0}.sig-municipal-registry .sig-municipal-table[data-document-type=true] .sig-municipal-type-col{width:auto}.sig-municipal-registry .sig-municipal-table .sig-municipal-type-col{grid-column:1/-1}.sig-municipal-registry .sig-municipal-table th.sig-municipal-marker-col svg{display:none}}
