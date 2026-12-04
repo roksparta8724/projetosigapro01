@@ -64,3 +64,11 @@ it("V64 apresenta um único conjunto de ações e distingue PDF individual de ex
  const parent=readFileSync("src/pages/saas/MunicipalTiAdministration.tsx","utf8");
  expect(parent).not.toContain("PDF do documento");expect(parent).not.toContain("window.print()");expect(parent).toContain("workflowActions={canForward(doc)");
 });
+
+it("V65 mantém a sequência de anexos antes da assinatura e um único ponto de retorno do PDF",()=>{
+ const admin=readFileSync("src/pages/saas/MunicipalTiAdministration.tsx","utf8");const draft=admin.slice(admin.indexOf("const draftEditor="),admin.indexOf("return <section className=\"ti-panel ti-admin-workspace"));
+ expect(draft.indexOf("05 · Anexos")).toBeGreaterThan(draft.indexOf("04 · Redação institucional"));expect(draft.indexOf("06 · Assinatura eletrônica")).toBeGreaterThan(draft.indexOf("05 · Anexos"));
+ const detail=admin.slice(admin.indexOf('<MunicipalCommunicationThread key='),admin.indexOf('</MunicipalCommunicationThread>'));expect(detail.indexOf('<MunicipalCommunicationAttachments')).toBeLessThan(detail.indexOf('<MunicipalSignatureRequest'));
+ const thread=readFileSync("src/pages/saas/MunicipalCommunicationThread.tsx","utf8");expect(thread.match(/downloadReady\.url/g)).toHaveLength(1);expect(thread.indexOf('className="mc-export-feedback"')).toBeLessThan(thread.indexOf('className="mc-conversation-activity'));
+ expect(thread).toContain('!external&&data?.process&&<Link');
+});

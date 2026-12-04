@@ -277,3 +277,18 @@ html body .mc-pdf-stage .mc-signature-unified .mc-signature-qr{margin:auto!impor
 .mc-expedient-toolbar button:focus-visible{outline:2px solid #2988af;outline-offset:2px}
 @media(max-width:600px){.mc-conversation-header .mc-expedient-heading{flex-wrap:wrap}.mc-conversation-header .mc-expedient-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mc-expedient-toolbar button{width:100%;min-height:44px;height:auto;padding:8px;overflow-wrap:anywhere}.mc-expedient-heading .mc-expedient-status{max-width:100%}}
 @media(max-width:360px){.mc-conversation-header .mc-expedient-toolbar{grid-template-columns:minmax(0,1fr)}}
+
+/* V65 — operational hierarchy for inbox, composition and document feedback. */
+.mc-institution[data-communication-view=detail],.mc-institution[data-communication-view=compose]{padding-block:10px;min-height:0;gap:10px}
+.mc-institution[data-communication-view=detail]>svg,.mc-institution[data-communication-view=compose]>svg{width:23px;height:23px;flex-shrink:0}
+.mc-institution[data-communication-view=detail] h2,.mc-institution[data-communication-view=compose] h2{font-size:clamp(15px,1.5vw,18px);line-height:1.4;overflow-wrap:anywhere}
+.mc-draft-attachments .mc-upload-picker{display:grid;gap:8px;min-width:0;padding:0;border:0;box-shadow:none;background:transparent}
+.mc-draft-finish{display:grid;gap:10px;min-width:0}
+.mc-draft-finish .mc-actions{justify-content:flex-end}
+.mc-export-feedback{display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}
+.mc-export-feedback .mc-download-status{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.mc-export-feedback .mc-download-spinner{animation:none!important;transform:none!important}
+.mc-attachment-row{min-width:0;display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center}
+.mc-attachment-row>div{min-width:0}.mc-attachment-row strong{overflow-wrap:anywhere;white-space:normal;word-break:normal}.mc-attachment-row .mc-actions{flex-wrap:wrap;justify-content:flex-end}
+.mc-external-inbox{min-width:0;gap:12px}.mc-external-inbox .mc-list-row>div{min-width:0;overflow-wrap:anywhere}.mc-external-pagination{justify-content:flex-end}.mc-external-pagination>span{margin-inline-end:auto}
+@media(max-width:600px){.mc-attachment-row{grid-template-columns:22px minmax(0,1fr)}.mc-attachment-row .mc-actions{grid-column:2;justify-content:flex-start}.mc-attachment-row button,.mc-draft-finish button,.mc-external-inbox .mc-heading button,.mc-external-inbox .mc-heading a{min-height:44px;max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere}.mc-draft-finish .mc-actions{justify-content:stretch}.mc-draft-finish .mc-actions>button{flex:1 1 130px}}
