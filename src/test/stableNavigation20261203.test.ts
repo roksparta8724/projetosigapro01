@@ -24,7 +24,9 @@ describe("SIGAPRO — estabilidade da navegação global",()=>{
   const page=read("src/pages/saas/CitizenFiscalChannelPage.tsx");
   expect(page).toContain('count??"—"');
   expect(page).toContain("fisc-list-body");
-  expect(page).toContain("!listConfirmed?");
+  expect(page).toContain("const currentList=listConfirmed&&query.trim()===serverQuery&&!loading");
+  expect(page).toContain("!currentList||busy");
+  expect(page).toContain("!currentList&&<p role=");
   expect(page).toContain("setListConfirmed(true)");
  });
 });
