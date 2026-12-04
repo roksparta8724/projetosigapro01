@@ -17,7 +17,7 @@ describe("route and navigation coverage", () => {
   );
 
   const navigationTargets = unique(
-    [...portal.matchAll(/to:\s*"([^"]+)"/g)].map((match) => match[1]),
+    [...portal.matchAll(/to:\s*"([^"]+)"/g)].map((match) => match[1].split(/[?#]/, 1)[0]),
   );
 
   it("keeps every internal navigation target backed by a declared route", () => {

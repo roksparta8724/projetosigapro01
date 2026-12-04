@@ -12,18 +12,20 @@ export function SecureRoutePending({
   detail = "Aguardando confirmação da sessão e do módulo.",
   surface = "standard",
   failed = false,
+  recoveryDelayMs = 12000,
 }: {
   title?: string;
   detail?: string;
   surface?: "standard" | "document" | "route";
   failed?: boolean;
+  recoveryDelayMs?: number;
 }) {
   const [slow, setSlow] = useState(false);
 
   useEffect(() => {
-    const id = window.setTimeout(() => setSlow(true), 12000);
+    const id = window.setTimeout(() => setSlow(true), recoveryDelayMs);
     return () => window.clearTimeout(id);
-  }, []);
+  }, [recoveryDelayMs]);
 
   return (
     <>

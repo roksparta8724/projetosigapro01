@@ -18,7 +18,8 @@ const qr = read("src/lib/qrCode.ts");
 const signatureQr = read("src/components/platform/SignatureVerificationQr.tsx");
 const permitPdf = read("src/lib/constructionPermitPdf.ts");
 const dashboard = read("src/pages/saas/DashboardHomePage.tsx");
-const landing = read("src/pages/saas/LandingPage.tsx");
+const landing = read("src/components/landing/LandingCommercialShowcase.tsx");
+const commercialCss=read("src/styles/sigapro-commercial-showcase.css");
 
 describe("premium institutional visual contract", () => {
   it("keeps core cards adaptive with readable polarity in both workspace themes", () => {
@@ -50,10 +51,10 @@ describe("premium institutional visual contract", () => {
   });
 
   it("keeps the public product mock navigation bright on the blue institutional sidebar", () => {
-    expect(landing).toContain('data-landing-module={module.label}');
-    expect(landing).toContain('!text-[#f7fbff]');
-    expect(landing).toContain('!text-[#d8ecf9]');
-    expect(landing).toContain('bg-white/[0.025]');
+    expect(landing).toContain('aria-pressed={i===index}');
+    expect(commercialCss).toContain('.sig-pro-tour-shell>aside{background:#11324b;color:#fff');
+    expect(commercialCss).toContain('color:#dbeaf5');
+    expect(commercialCss).toContain('button[aria-pressed=true]{color:#fff;background:#245c7d');
     expect(landing).not.toContain('? "font-medium text-slate-200"');
     expect(sidebar).toContain('!text-[#f7fbff]');
     expect(sidebar).toContain('!text-[#e7f3fb]');

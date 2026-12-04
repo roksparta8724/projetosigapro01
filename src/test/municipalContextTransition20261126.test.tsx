@@ -1,5 +1,5 @@
-import {act,render,screen} from "@testing-library/react";
-import {MemoryRouter,Route,Routes} from "react-router-dom";
+import {act,render,screen,fireEvent} from "@testing-library/react";
+import {MemoryRouter,Route,Routes,useNavigate} from "react-router-dom";
 import {describe,it,expect,vi,afterEach} from "vitest";
 import {beginMunicipalContextTransition,finishMunicipalContextTransition,isCurrentMunicipalContextTransition,contextEpoch} from "@/lib/municipalContextTransition";
 import {PermissionRoute} from "@/components/platform/PermissionRoute";
@@ -19,8 +19,9 @@ vi.mock("@/hooks/useTenant",()=>({useTenant:()=>({mode:"root",loading:false,inac
 const assignment:MunicipalStaffAssignment={id:"finance",profileId:"profile",municipalityId:"city",departmentId:"fin",departmentName:"Financeiro",departmentCode:"FIN",role:"financeiro",isActive:true,isCurrent:false};
 let operation:ReturnType<typeof beginMunicipalContextTransition>=null;
 afterEach(()=>{vi.useRealTimers();if(operation)finishMunicipalContextTransition(operation);operation=null;mock.session.role="analista";mock.session.department="Análise Urbanística";mock.bootstrap.profile.accountStatus="active";});
+function ConfirmedLanding(){const navigate=useNavigate();return <button onClick={()=>navigate(getSessionLandingPath(mock.session as SessionUser),{replace:true,state:{sigaproContextLanding:true}})}>Confirmar lotação</button>;}
 function App({landing=false}:{landing?:boolean}){
- return <MemoryRouter initialEntries={[{pathname:"/prefeitura/analise",state:landing?{sigaproContextLanding:true}:null}]}><Routes>
+ return <MemoryRouter initialEntries={[{pathname:"/prefeitura/analise",state:landing?{sigaproContextLanding:true}:null}]}><ConfirmedLanding/><Routes>
  <Route path="/prefeitura/analise" element={<PermissionRoute permission="review_processes"><p>Área técnica</p></PermissionRoute>}/>
  <Route path="/prefeitura/financeiro" element={<PermissionRoute permission="manage_financial"><p>Área financeira</p></PermissionRoute>}/>
  <Route path="/dashboard" element={<p>Dashboard</p>}/>
@@ -42,8 +43,11 @@ describe("Troca de departamento — autorização sem falso bloqueio",()=>{
   mock.session.role="financeiro";mock.session.department="Financeiro";
   rerender(<App landing/>);
   expect(screen.queryByText(/Area indisponivel/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Confirmar lotação"}));
+  expect(screen.queryByText("Área financeira")).not.toBeInTheDocument();
   act(()=>finishMunicipalContextTransition(operation!));
   expect(screen.getByText("Área financeira")).toBeInTheDocument();
+  expect(screen.queryByText("Área técnica")).not.toBeInTheDocument();
  });
  it("não abre o aviso genérico de conexão após 12 segundos de troca legítima",()=>{
   vi.useFakeTimers();
@@ -55,7 +59,7 @@ describe("Troca de departamento — autorização sem falso bloqueio",()=>{
   expect(screen.queryByText(/Area indisponivel/)).not.toBeInTheDocument();
   expect(screen.queryByText("Área técnica")).not.toBeInTheDocument();
   act(()=>vi.advanceTimersByTime(2000));
-  expect(screen.getByText("Sincronizando Financeiro…")).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("Abrindo Financeiro");
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
  });
  it("mantém a recusa real ao digitar uma URL sem permissão",()=>{

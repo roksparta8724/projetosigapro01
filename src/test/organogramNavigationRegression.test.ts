@@ -22,7 +22,7 @@ describe("municipal organogram navigation", () => {
   it("keeps the dedicated route and the administration tab", () => {
     expect(app).toContain('path="/prefeitura/organograma"');
     expect(app).toContain("<MunicipalOrganizationPage />");
-    expect(tenantAdmin).toContain('{ value: "organograma", label: "Organograma"');
+    expect(read("src/lib/municipalAdminNavigation.ts")).toContain('value:"organograma",label:"Organograma"');
     expect(tenantAdmin).toContain('workspaceView === "organograma"');
   });
 
@@ -32,6 +32,7 @@ describe("municipal organogram navigation", () => {
     expect(page).toContain("<MunicipalOrganizationChart");
     expect(chart).toContain('data-premium-organogram="true"');
     expect(chart).toContain('data-organogram-node="true"');
-    expect(chart).toContain('data-organogram-children="true"');
+    expect(chart).toContain('filterOrganizationRows(rows,query,effectiveExpanded)');
+    expect(chart).toContain('aria-expanded={open}');
   });
 });

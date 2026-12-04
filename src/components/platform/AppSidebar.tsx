@@ -102,7 +102,8 @@ function SidebarInner({
                 {expanded&&<p className={cn("sig-sidebar-group-title px-2.5 pt-1 text-[10px] font-semibold uppercase",darkSurface?"!text-[#bcd7e8]":"text-slate-600")}>{group.title}</p>}
                 {group.items.map((item) => {
                   const hasChildren = (item.children?.length ?? 0) > 0;
-                  const isExactActive = sidebarRouteActive(pathname, search, item.to);
+                  const hasSeparateOrganogram = groups.some(section => section.items.some(entry => entry.to === "/prefeitura/organograma"));
+                  const isExactActive = sidebarRouteActive(pathname, search, item.to) && !(hasSeparateOrganogram && item.to === "/prefeitura" && pathname.replace(/\/+$/, "") === "/prefeitura/organograma");
                   const parentActive = hasChildren ? sidebarParentActive(pathname,search,item) : isExactActive;
                   const isExpanded = hasChildren ? (expandedItems[item.to] ?? parentActive) : false;
                   const sectionOpen = hasChildren && isExpanded;

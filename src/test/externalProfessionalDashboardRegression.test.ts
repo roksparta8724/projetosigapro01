@@ -97,8 +97,8 @@ describe("external professional dashboard", () => {
     expect(dashboard.indexOf('label: "Processos"')).toBeLessThan(
       dashboard.indexOf('label: "Visão geral"'),
     );
-    expect(sidebar).toContain('if (route === "/dashboard")');
-    expect(sidebar).toContain('pathname.startsWith("/dashboard/")');
+    expect(sidebar).toContain("sidebarRouteActive(pathname, search, item.to)");
+    expect(read("src/lib/municipalAdminNavigation.ts")).toContain('if(target==="/dashboard")return current===target||current.startsWith(target+"/");');
   });
 
   it("keeps the dashboard usable while remote data is loading or temporarily unavailable", () => {

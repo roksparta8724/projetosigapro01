@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import {sidebarRouteActive,sidebarParentActive} from "@/lib/municipalAdminNavigation";
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 
@@ -16,13 +17,10 @@ describe("Habite-se sidebar navigation", () => {
   });
 
   it("uses the current child route to activate both the child indicator and its parent group", () => {
-    expect(sidebar).toContain(
-      "const isChildActive = item.children?.some((child) => isRouteActive(pathname, child.to))",
-    );
-    expect(sidebar).toContain(
-      "const parentActive = hasChildren ? isParentActive(pathname, item.to) || isChildActive : isExactActive",
-    );
-    expect(sidebar).toContain("const childActive = isRouteActive(pathname, child.to)");
+    expect(sidebarParentActive("/externo/habite-se","",{to:"/externo/controle",children:[{to:"/externo/habite-se"}]})).toBe(true);
+    expect(sidebarRouteActive("/externo/habite-se","","/externo/habite-se")).toBe(true);
+    expect(sidebarRouteActive("/externo/habite-se","","/externo/controle")).toBe(false);
+    expect(sidebar).toContain("const childActive = sidebarRouteActive(pathname,search,child.to)");
     expect(sidebar).toContain("childActive");
     expect(sidebar).toContain("darkSurface");
   });

@@ -49,7 +49,7 @@ const neonMock = vi.hoisted(() => {
       }),
     },
     rpc: vi.fn(async (name: string): Promise<{ data: unknown; error: null }> => {
-      if (name === "get_current_profile_context") return { data: { profile_id: profileId, role: "prefeitura_admin", municipality_id: municipalityId, account_status: "active", email: authUser.email, full_name: "Prefeitura Admin", access_level: 3 }, error: null };
+      if (name === "get_current_profile_context") return { data: { profile_id: profileId, auth_subject: authUser.id, role: "prefeitura_admin", municipality_id: municipalityId, account_status: "active", email: authUser.email, full_name: "Prefeitura Admin", access_level: 3 }, error: null };
       if (name === "mark_current_profile_access") return { data: true, error: null };
       throw new Error(`Unexpected RPC: ${name}`);
     }),
@@ -172,6 +172,15 @@ describe("AppBootstrapProvider Neon-first login", () => {
     window.sessionStorage.clear();
     document.cookie = "sigapro_browser_session_v1=; Path=/; Max-Age=0; SameSite=Lax";
     vi.clearAllMocks();
+    neonMock.client.auth.getSession.mockResolvedValue({data:{session:null}});
+    neonMock.client.auth.getUser.mockResolvedValue({data:{user:null},error:null});
+    neonMock.client.auth.signOut.mockResolvedValue({error:null});
+    neonMock.client.auth.signInWithPassword.mockResolvedValue({data:{user:neonMock.authUser,session:{user:neonMock.authUser}},error:null});
+    neonMock.client.rpc.mockImplementation(async(name:string)=>{
+      if(name==="mark_current_profile_access")return {data:true,error:null};
+      if(name==="get_current_profile_context")return {data:{profile_id:neonMock.profileId,auth_subject:neonMock.authUser.id,role:"prefeitura_admin",municipality_id:neonMock.municipalityId,account_status:"active",email:neonMock.authUser.email,access_level:3},error:null};
+      throw new Error(`Unexpected RPC: ${name}`);
+    });
   });
 
   it("resolves the authenticated Neon subject through get_current_profile_context", async () => {
@@ -190,6 +199,19 @@ describe("AppBootstrapProvider Neon-first login", () => {
     expect(screen.getByTestId("profile-id")).toHaveTextContent(neonMock.profileId);
     expect(neonMock.client.rpc).toHaveBeenCalledWith("get_current_profile_context");
   });
+  it("rejects the previous authenticated subject rather than granting its municipal permissions", async () => {
+    neonMock.client.rpc.mockImplementation(async (name:string)=>{
+      if(name==="get_current_profile_context")return {data:{profile_id:neonMock.profileId,auth_subject:"another-subject",role:"prefeitura_admin",municipality_id:neonMock.municipalityId,account_status:"active"},error:null};
+      if(name==="mark_current_profile_access")return {data:true,error:null};
+      throw new Error(`Unexpected RPC: ${name}`);
+    });
+    render(<AppBootstrapProvider><Probe /></AppBootstrapProvider>);
+    fireEvent.click(screen.getByRole("button",{name:"Sign in Neon"}));
+    expect(await screen.findByText("failed",{},{timeout:3000})).toBeInTheDocument();
+    expect(screen.getByTestId("profile-id")).toHaveTextContent("none");
+    expect(screen.getByTestId("role")).toHaveTextContent("none");
+    expect(neonMock.client.rpc).not.toHaveBeenCalledWith("mark_current_profile_access");
+  });
   it("retries get_current_profile_context when Neon auth propagation is transient", async () => {
     let profileRpcAttempt = 0;
     neonMock.client.rpc.mockImplementation(async (name: string) => {
@@ -199,7 +221,7 @@ describe("AppBootstrapProvider Neon-first login", () => {
       if (profileRpcAttempt === 1) {
         return { data: null, error: null };
       }
-      return { data: { profile_id: neonMock.profileId, role: "prefeitura_admin", municipality_id: neonMock.municipalityId, account_status: "active", email: neonMock.authUser.email, access_level: 3 }, error: null };
+      return { data: { profile_id: neonMock.profileId, auth_subject: neonMock.authUser.id, role: "prefeitura_admin", municipality_id: neonMock.municipalityId, account_status: "active", email: neonMock.authUser.email, access_level: 3 }, error: null };
     });
 
     render(

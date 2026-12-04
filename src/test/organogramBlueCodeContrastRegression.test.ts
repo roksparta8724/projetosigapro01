@@ -23,11 +23,13 @@ const processDetail = readFileSync(
 describe("organogram institutional blue code contrast", () => {
   it("renders legible white badges with larger, non-scaled institutional acronyms", () => {
     expect(chart).toContain('data-organogram-level-badge="true"');
-    expect(chart).toContain('data-organogram-code-surface="blue"');
-    expect(chart).toContain('data-organogram-code-text="true"');
-    expect(chart).toContain("text-[12px] font-extrabold");
-    expect(chart).toContain("inline-flex min-h-7 min-w-[54px]");
-    expect(chart).toContain("!text-white");
+    expect(chart).toContain('data-organogram-code-surface={depth===0?"blue":undefined}');
+    expect(chart).toContain('sig-org-hierarchy-code inline-flex shrink-0');
+    expect(chart).toContain('text-xs font-bold');
+    const hierarchy=readFileSync(resolve(process.cwd(),"src/components/platform/municipal-organization-hierarchy.css"),"utf8");
+    expect(hierarchy).toContain('--org-badge-bg:#145477;--org-badge-fg:#fff');
+    expect(hierarchy).toContain('color:var(--org-badge-fg)!important');
+    expect(hierarchy).toContain('-webkit-text-fill-color:var(--org-badge-fg)!important');
     // The SVG fallback remains available for other compatible surfaces.
     expect(glyph).toContain('data-organogram-code-glyph="true"');
     expect(glyph).toContain('fill="#ffffff"');
