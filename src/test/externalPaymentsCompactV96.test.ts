@@ -34,3 +34,5 @@ describe("V96 — cadastro compacto de guias",()=>{
   expect(page).toContain("setInterval(refresh, 15000)");
  });
 });
+
+it("V96 aplica a mesma densidade e paginação aos rascunhos e pré-protocolos",()=>{const draft=readFileSync("src/pages/saas/ExternalDraftsPage.tsx","utf8");expect(draft).toContain('data-draft-registry="compact-v96"');expect(draft).toContain("paged.items.map");expect(draft).toContain("/externo/pagamentos?preprotocolo=");expect(draft).toContain("Editar rascunho");expect(draft).toContain("Ver guia e pagar");expect(draft).not.toContain("<article");});

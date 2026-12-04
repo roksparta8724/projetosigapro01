@@ -44,3 +44,14 @@
 #root .sig-app-frame .sig-main-shell .sig-payment-feedback{border:1px solid var(--sig-shared-border);border-radius:8px;background:var(--sig-shared-item);color:var(--sig-shared-ink);padding:9px 12px;font-size:12px}
 #root .sig-app-frame .sig-main-shell .sig-payment-table .sig-payment-empty{text-align:center;padding:20px}
 @media(pointer:coarse){#root .sig-app-frame .sig-main-shell .sig-payment-row-actions button,#root .sig-app-frame .sig-main-shell .sig-payment-pagination button{min-height:44px;min-width:44px}}
+
+#root .sig-app-frame .sig-main-shell .sig-draft-table{min-width:900px}
+#root .sig-app-frame .sig-main-shell .sig-draft-table th:nth-child(1){width:15%}
+#root .sig-app-frame .sig-main-shell .sig-draft-table th:nth-child(2){width:24%}
+#root .sig-app-frame .sig-main-shell .sig-draft-table th:nth-child(3){width:10%}
+#root .sig-app-frame .sig-main-shell .sig-draft-table th:nth-child(4){width:16%}
+#root .sig-app-frame .sig-main-shell .sig-draft-table th:nth-child(5){width:15%}
+#root .sig-app-frame .sig-main-shell .sig-draft-table th:nth-child(6){width:20%}
+#root .sig-app-frame .sig-main-shell .sig-draft-table .sig-payment-row-actions{flex-wrap:wrap}
+#root .sig-app-frame .sig-main-shell .sig-draft-table .sig-payment-row-actions a{white-space:normal;min-height:32px;height:auto;padding:5px 8px;font-size:11px;border-radius:7px;box-shadow:none!important}
+#root .sig-app-frame .sig-main-shell .sig-draft-filter{min-width:0;min-height:40px;padding:6px 10px;border:1px solid var(--sig-shared-border);border-radius:8px;background:var(--sig-shared-item);color:var(--sig-shared-ink)}

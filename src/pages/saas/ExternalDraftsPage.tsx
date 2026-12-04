@@ -1,4 +1,7 @@
-import { Building2, Clock3, CreditCard, FilePenLine, FilePlus2, FolderKanban, Paperclip } from "lucide-react";
+import { useState } from "react";
+import { Input } from "@/components/ui/input";
+import { paginateMunicipalItems } from "@/lib/municipalListPagination";
+import { Building2, FilePenLine, FilePlus2, FolderKanban, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { InternalTabs } from "@/components/platform/InternalTabs";
@@ -36,6 +39,26 @@ export function ExternalDraftsPage() {
     (process) => process.isOfficial === false,
   );
   const inProgressCount = drafts.length + provisionalProcesses.length;
+  const [search,setSearch]=useState("");
+  const [filter,setFilter]=useState("todos");
+  const [page,setPage]=useState(1);
+  const [pageSize,setPageSize]=useState(25);
+  const rows=[
+    ...provisionalProcesses.map(process=>{
+      const preProtocol=process.preProtocol||process.protocol;
+      const isHabiteSe=String(process.type||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").includes("habite");
+      return {key:"pre:"+process.id,reference:preProtocol,title:process.title,type:process.type,address:process.address,files:process.documents.length,kind:"pending" as const,secondary:formatCurrency(process.payment.amount),guide:process.payment.guideNumber||"Guia emitida",route:`${isHabiteSe?"/externo/habite-se":"/externo/protocolar"}?preprotocolo=${encodeURIComponent(preProtocol)}`,paymentRoute:`/externo/pagamentos?preprotocolo=${encodeURIComponent(preProtocol)}`};
+    }),
+    ...drafts.map(draft=>{
+      const isHabiteSeDraft=inferProtocolDraftEntryMode(draft)==="habite-se";
+      const date=new Date(draft.updatedAt);
+      return {key:"draft:"+draft.draftNumber,reference:draft.draftNumber,title:draft.form.titulo?.trim()||(isHabiteSeDraft?`Habite-se - ${draft.form.endereco?.trim()||"imóvel não informado"}`:"Projeto sem título"),type:isHabiteSeDraft?"Habite-se independente":"Projeto",address:draft.form.endereco||"",files:Object.values(draft.files).reduce((total,items)=>total+items.length,0),kind:"draft" as const,secondary:Number.isFinite(date.getTime())?date.toLocaleDateString("pt-BR"):"Data não informada",guide:"",route:`${isHabiteSeDraft?"/externo/habite-se":"/externo/protocolar"}?rascunho=${encodeURIComponent(draft.draftNumber)}`,paymentRoute:""};
+    })
+  ];
+  const term=search.trim().toLocaleLowerCase("pt-BR");
+  const filtered=rows.filter(row=>(filter==="todos"||row.kind===filter)&&[row.reference,row.title,row.address,row.type,row.guide].some(value=>String(value??"").toLocaleLowerCase("pt-BR").includes(term)));
+  const paged=paginateMunicipalItems(filtered,page,pageSize);
+
 
   return (
     <PortalFrame eyebrow="Acesso do profissional" title="Controle de processos">
@@ -107,221 +130,32 @@ export function ExternalDraftsPage() {
           </div>
         ) : null}
 
-        <SectionPanel
-          title="Processos em andamento"
-          description="Continue exatamente de onde parou. Rascunhos podem ser retomados; pré-protocolos enviados permanecem aqui até a compensação da guia inicial."
-          contentClassName="space-y-4"
-        >
-          {inProgressCount === 0 ? (
-            <div className="rounded-[20px] border border-dashed border-slate-300 bg-slate-50/70 px-6 py-10 text-center dark:border-slate-700 dark:bg-slate-900/50">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-500 shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                <FilePenLine className="h-5 w-5" />
-              </div>
-              <p role="status" className="mt-4 text-base font-semibold text-slate-900 dark:text-white">
-                {platformLoading ? "Consultando processos em andamento…" : dataError ? "Consulta indisponível" : "Nenhum processo em andamento"}
-              </p>
-              <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                {platformLoading ? "Aguardando os registros oficiais da sua conta." : dataError ? "Tente novamente antes de concluir que não há registros." : "Quando você salvar um protocolo antes de concluir, ele aparecerá aqui para continuar depois sem perder os dados."}
-              </p>
-              <Button asChild data-draft-dark-action="true" className="mt-5 rounded-full bg-slate-950 !text-white hover:bg-slate-900 [&_*]:!text-white">
-                <Link to="/externo/protocolar">Criar novo protocolo</Link>
-              </Button>
-            </div>
-          ) : (
-            <>
-              {provisionalProcesses.map((process) => {
-                const preProtocol = process.preProtocol || process.protocol;
-                const isHabiteSe = String(process.type || "")
-                  .normalize("NFD")
-                  .replace(/[\u0300-\u036f]/g, "")
-                  .toLocaleLowerCase("pt-BR")
-                  .includes("habite");
-                const paymentRoute = `/externo/pagamentos?preprotocolo=${encodeURIComponent(
-                  preProtocol,
-                )}`;
-
-                return (
-                  <article
-                    key={`preprotocol-${process.id}`}
-                    data-external-in-progress-preprotocol="true"
-                    className="overflow-hidden rounded-[22px] border border-sky-200 bg-[linear-gradient(180deg,#ffffff_0%,#f7fbff_100%)] shadow-[0_14px_34px_rgba(15,23,42,0.08)] dark:border-sky-500/25 dark:bg-[linear-gradient(180deg,#10263a_0%,#0b1c2b_100%)]"
-                  >
-                    <div className="grid gap-0 lg:grid-cols-[1.35fr_0.8fr_0.9fr_auto] lg:items-stretch">
-                      <div className="min-w-0 p-5 lg:border-r lg:border-sky-100 dark:lg:border-sky-500/20">
-                        <div className="flex items-start gap-4">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-sky-200 bg-sky-50 text-sky-700 shadow-sm dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-sky-300">
-                            {isHabiteSe ? (
-                              <Building2 className="h-5 w-5" />
-                            ) : (
-                              <FilePenLine className="h-5 w-5" />
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.08em] text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-200">
-                                Aguardando pagamento
-                              </span>
-                              <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-sky-800 dark:border-sky-400/25 dark:bg-sky-400/10 dark:text-sky-200">
-                                {isHabiteSe ? "Habite-se" : process.type}
-                              </span>
-                            </div>
-                            <p className="mt-2 truncate text-lg font-bold text-slate-950 dark:text-white">
-                              {process.title}
-                            </p>
-                            <p className="mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
-                              Referência temporária: {preProtocol}
-                            </p>
-                            <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500 dark:text-slate-400">
-                              Ainda não existe número de processo municipal. Esta abertura continua editável enquanto a guia estiver pendente; a numeração oficial será gerada automaticamente somente após a compensação.
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="border-t border-sky-100 p-5 dark:border-sky-500/20 lg:border-r lg:border-t-0">
-                        <div className="flex items-center gap-2 text-slate-500 dark:text-slate-300">
-                          <Paperclip className="h-4 w-4" />
-                          <span className="text-[11px] font-semibold uppercase tracking-[0.13em]">Documentos</span>
-                        </div>
-                        <p className="mt-3 text-xl font-bold text-slate-950 dark:text-white">
-                          {process.documents.length}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                          arquivo(s) enviados
-                        </p>
-                      </div>
-
-                      <div className="border-t border-sky-100 p-5 dark:border-sky-500/20 lg:border-r lg:border-t-0">
-                        <div className="flex items-center gap-2 text-slate-500 dark:text-slate-300">
-                          <CreditCard className="h-4 w-4" />
-                          <span className="text-[11px] font-semibold uppercase tracking-[0.13em]">Guia inicial</span>
-                        </div>
-                        <p className="mt-3 text-base font-bold text-slate-950 dark:text-white">
-                          {process.payment.guideNumber || "Guia emitida"}
-                        </p>
-                        <p className="mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
-                          {formatCurrency(process.payment.amount)}
-                        </p>
-                        <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
-                          Pagamento pendente
-                        </p>
-                      </div>
-
-                      <div className="flex items-center border-t border-sky-100 p-5 dark:border-sky-500/20 lg:border-t-0">
-                        <div className="grid w-full gap-2">
-                          <Button
-                            asChild
-                            data-preprotocol-edit-action="true"
-                            className="rounded-full bg-sky-700 px-5 font-bold !text-white shadow-[0_10px_24px_rgba(3,105,161,0.22)] hover:bg-sky-800 [&_*]:!text-white"
-                          >
-                            <Link
-                              to={`${isHabiteSe ? "/externo/habite-se" : "/externo/protocolar"}?preprotocolo=${encodeURIComponent(
-                                preProtocol,
-                              )}`}
-                            >
-                              Editar rascunho
-                            </Link>
-                          </Button>
-                          <Button asChild variant="outline" className="rounded-full font-semibold">
-                            <Link to={paymentRoute}>Ver guia e pagar</Link>
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-
-              {drafts.map((draft) => {
-              const fileCount = Object.values(draft.files).reduce(
-                (total, items) => total + items.length,
-                0,
-              );
-              const entryMode = inferProtocolDraftEntryMode(draft);
-              const isHabiteSeDraft = entryMode === "habite-se";
-              const resumeRoute = isHabiteSeDraft ? "/externo/habite-se" : "/externo/protocolar";
-              const draftTitle =
-                draft.form.titulo?.trim() ||
-                (isHabiteSeDraft
-                  ? `Habite-se - ${draft.form.endereco?.trim() || "imóvel não informado"}`
-                  : "Projeto sem título");
-
-              return (
-                <article
-                  key={draft.draftNumber}
-                  className="overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-[0_12px_32px_rgba(15,23,42,0.06)] dark:border-slate-700 dark:bg-slate-900"
-                >
-                  <div className="grid gap-0 lg:grid-cols-[1.35fr_0.8fr_0.8fr_auto] lg:items-stretch">
-                    <div className="min-w-0 p-5 lg:border-r lg:border-slate-200 dark:lg:border-slate-700">
-                      <div className="flex items-start gap-4">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-sky-100 bg-sky-50 text-sky-600 dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-sky-300">
-                          <FilePenLine className="h-5 w-5" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-                              Rascunho
-                            </p>
-                            <span
-                              className={
-                                isHabiteSeDraft
-                                  ? "rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-sky-800"
-                                  : "rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-700"
-                              }
-                            >
-                              {isHabiteSeDraft ? "Habite-se independente" : "Projeto"}
-                            </span>
-                          </div>
-                          <p className="mt-1 truncate text-lg font-bold text-slate-950 dark:text-white">
-                            {draftTitle}
-                          </p>
-                          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                            {draft.draftNumber}
-                          </p>
-                          {draft.form.endereco?.trim() ? (
-                            <p className="mt-2 truncate text-sm text-slate-500 dark:text-slate-400" title={draft.form.endereco}>
-                              {draft.form.endereco}
-                            </p>
-                          ) : null}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="border-t border-slate-200 p-5 dark:border-slate-700 lg:border-r lg:border-t-0">
-                      <div className="flex items-center gap-2 text-slate-500 dark:text-slate-300">
-                        <Paperclip className="h-4 w-4" />
-                        <span className="text-[11px] font-semibold uppercase tracking-[0.13em]">Documentos</span>
-                      </div>
-                      <p className="mt-3 text-xl font-bold text-slate-950 dark:text-white">{fileCount}</p>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">arquivo(s) vinculados</p>
-                    </div>
-
-                    <div className="border-t border-slate-200 p-5 dark:border-slate-700 lg:border-r lg:border-t-0">
-                      <div className="flex items-center gap-2 text-slate-500 dark:text-slate-300">
-                        <Clock3 className="h-4 w-4" />
-                        <span className="text-[11px] font-semibold uppercase tracking-[0.13em]">Atualizado</span>
-                      </div>
-                      <p className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
-                        {new Date(draft.updatedAt).toLocaleDateString("pt-BR")}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        {new Date(draft.updatedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center border-t border-slate-200 p-5 dark:border-slate-700 lg:border-t-0">
-                      <Button asChild data-draft-dark-action="true" className="w-full rounded-full bg-slate-950 px-5 !text-white hover:bg-slate-900 [&_*]:!text-white">
-                        <Link to={`${resumeRoute}?rascunho=${encodeURIComponent(draft.draftNumber)}`}>
-                          {isHabiteSeDraft ? "Continuar Habite-se" : "Continuar projeto"}
-                        </Link>
-                      </Button>
-                    </div>
-                  </div>
-                </article>
-              );
-              })}
-            </>
-          )}
+        <SectionPanel title="Processos em andamento" description="Ainda não existe número de processo municipal para os pré-protocolos; a numeração oficial será gerada automaticamente somente após a compensação." actions={
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_190px]">
+            <div className="relative min-w-0"><Search className="sig-search-icon absolute left-3 top-1/2 size-4 -translate-y-1/2"/><Input className="h-10 pl-9 rounded-lg" aria-label="Pesquisar rascunhos" placeholder="Pesquisar referência, projeto ou endereço" value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}}/></div>
+            <select className="sig-draft-filter" aria-label="Situação do rascunho" value={filter} onChange={e=>{setFilter(e.target.value);setPage(1);}}><option value="todos">Todos</option><option value="pending">Aguardando pagamento</option><option value="draft">Rascunhos</option></select>
+          </div>
+        }>
+          <div className="sig-payment-table-wrap" role="region" aria-label="Processos em andamento" tabIndex={0}>
+            <table className="sig-payment-table sig-draft-table" data-draft-registry="compact-v96">
+              <thead><tr><th scope="col">Referência</th><th scope="col">Projeto</th><th scope="col">Documentos</th><th scope="col">Guia / atualização</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>
+              <tbody>
+                {paged.items.map(row=><tr key={row.key} data-external-in-progress-preprotocol={row.kind==="pending"?"true":undefined}>
+                  <td><Link to={row.route} className="sig-payment-process-link">{row.reference}</Link>{row.kind==="pending"&&<small>Referência temporária:</small>}</td>
+                  <td><span className="sig-payment-project-title">{row.title}</span><small>{row.type}</small>{row.address&&<small>{row.address}</small>}</td>
+                  <td>{row.files}</td><td>{row.guide&&<span>{row.guide}</span>}<small>{row.secondary}</small></td>
+                  <td><span className="sig-payment-status" data-payment-tone={row.kind==="pending"?"pending":"test"}>{row.kind==="pending"?"Aguardando pagamento":"Rascunho"}</span></td>
+                  <td><div className="sig-payment-row-actions"><Button asChild size="sm" variant="outline" data-preprotocol-edit-action={row.kind==="pending"?"true":undefined} data-draft-dark-action="true"><Link to={row.route}>{row.kind==="pending"?"Editar rascunho":"Continuar"}</Link></Button>{row.paymentRoute&&<Button asChild size="sm" variant="outline"><Link to={row.paymentRoute}>Ver guia e pagar</Link></Button>}</div></td>
+                </tr>)}
+                {!paged.total&&<tr><td colSpan={6} className="sig-payment-empty" role="status">{platformLoading&&!inProgressCount?"Consultando processos em andamento…":dataError&&!inProgressCount?"Consulta indisponível":inProgressCount?"Nenhum registro corresponde aos filtros.":"Nenhum processo em andamento"}</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <footer className="sig-payment-pagination mt-3">
+            <span aria-live="polite">{paged.total?paged.start+1:0}–{paged.end} de {paged.total.toLocaleString("pt-BR")} registros</span>
+            <label>Itens por página <select aria-label="Rascunhos por página" value={pageSize} onChange={e=>{setPageSize(Number(e.target.value));setPage(1);}}>{[10,25,50].map(size=><option key={size} value={size}>{size}</option>)}</select></label>
+            <nav aria-label="Paginação de rascunhos"><Button size="icon" variant="outline" aria-label="Página anterior" disabled={paged.page<=1} onClick={()=>setPage(paged.page-1)}><ChevronLeft className="size-4"/></Button><span>{paged.page} / {paged.totalPages}</span><Button size="icon" variant="outline" aria-label="Próxima página" disabled={paged.page>=paged.totalPages} onClick={()=>setPage(paged.page+1)}><ChevronRight className="size-4"/></Button></nav>
+          </footer>
         </SectionPanel>
       </PageContainer>
     </PortalFrame>
