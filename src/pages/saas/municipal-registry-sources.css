@@ -12,3 +12,6 @@ html body #root .registry-sources button{background:#145477!important;color:#fff
 
 /* Source form is also mounted in the integration center, independently of the registry page. */
 .registry-sources .ms-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}.registry-sources .ms-field{display:grid;gap:6px;min-width:0;font-size:13px;font-weight:600}.registry-sources .ms-field select{border-radius:9px;padding:10px;min-height:40px}.registry-sources .ms-actions{display:flex;flex-wrap:wrap;gap:8px}.registry-sources .ms-grid>label:last-child{grid-column:1/-1}@media(max-width:650px){.registry-sources .ms-grid{grid-template-columns:1fr}.registry-sources .ms-actions>button{width:100%}}
+
+/* Maintain the same integration grid while authorization and data resolve. */
+.registry-sources .rs-source{min-block-size:218px;align-content:start}.registry-sources .rs-diagnostics{min-block-size:92px}.registry-sources .rs-feedback{min-block-size:20px;min-width:0;overflow-wrap:anywhere}.registry-sources .rs-feedback:empty{visibility:hidden}.registry-sources :is(.rs-grid,.rs-source,.rs-diagnostics,.rs-header,.rs-feedback){animation:none!important;transition:none!important}

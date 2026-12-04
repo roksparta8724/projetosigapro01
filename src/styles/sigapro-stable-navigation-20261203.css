@@ -19,3 +19,15 @@ html body #root .sig-app-frame .sig-sidebar-panel .sig-sidebar-subitem>span:not(
 #root .sig-app-frame .sigapro-pending-line>span{width:36%;transform:none;}
 /* Never mask permission errors, real progress spinners, dialog semantics or focus rings. */
 @media(max-width:1023px){#root .sig-app-frame[data-focus-mode="false"] .sig-main-shell{min-block-size:calc(100dvh - var(--sig-topbar-height-mobile,60px) - 24px);}}
+
+/* V59: include newer nested workspaces and route-level placeholders. */
+html body #root .sig-app-frame :is(.registry-sources,.rs-grid,.rs-source,.rs-diagnostics,.municipal-registry,.ms-tabs,.ms-routing,.ms-row,.ti-workspace,.ti-kpi,.ti-main-nav,.ti-admin-workspace,.mc-institution,.mc-tabs,.mc-list,.mc-list-row,.municipal-initial-services,.sig-section-card,.sig-stat-card,[data-content-flow="card"],[data-content-flow="grid"]){animation:none!important;transition:none!important;}
+html body #root .sig-app-frame :is(.municipal-static-line,.sig-static-skeleton,.animate-pulse){animation:none!important;transition:none!important;transform:none!important;}
+.registry-list-body{min-block-size:164px;overflow-anchor:none}.registry-query-status{min-block-size:1.6em;overflow-wrap:anywhere}.sig-app-frame .municipal-list-body{min-width:0;overflow-anchor:none}.sig-app-frame .ms-tabs{min-block-size:48px;align-items:center}.sig-app-frame .ti-main-nav{min-block-size:54px}.sig-app-frame .ti-kpi{min-block-size:118px;align-content:start}
+
+/* V63 — stable geometry for internal and external operational surfaces. No
+   translation on hover, no layout animations, real focus and status remain. */
+#root .sig-app-frame :is(.sig-page-shell,.sig-main-grid,.sig-main-content,.sig-side-content,.mc-list,.mc-thread,.mc-conversation-activity,.municipal-queue-card,.fisc-list-body){min-inline-size:0;overflow-anchor:none;}
+#root .sig-app-frame :is(.sig-section-card,.sig-stat-card,.sig-dark-panel,[data-process-list-header],.mc-list-row,.ms-row):not([role="dialog"]){transition-property:color,background-color,border-color,box-shadow!important;transition-duration:0ms!important;animation:none!important;}
+#root .sig-app-frame :is(.sig-section-card,.sig-stat-card,.sig-dark-panel,.mc-list-row,.ms-row):hover{transform:none!important;}
+#root .sig-app-frame .mc-list.municipal-list-body{min-block-size:164px;}

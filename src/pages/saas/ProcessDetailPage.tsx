@@ -1196,8 +1196,8 @@ export function ProcessDetailPage() {
               <h1 className="mt-2 text-xl font-bold text-white">Carregando informações do processo</h1>
               <p className="mt-1 text-sm text-sky-100">Consultando os dados autorizados desta prefeitura.</p>
               <div className="mt-4 grid gap-3 sm:grid-cols-2" aria-hidden="true">
-                <div className="h-16 animate-pulse rounded-xl border border-white/15 bg-white/10" />
-                <div className="h-16 animate-pulse rounded-xl border border-white/15 bg-white/10" />
+                <div className="h-16 sig-static-skeleton rounded-xl border border-white/15 bg-white/10" />
+                <div className="h-16 sig-static-skeleton rounded-xl border border-white/15 bg-white/10" />
               </div>
             </section>
           </PageShell>
@@ -3231,7 +3231,7 @@ export function ProcessDetailPage() {
                   type="button"
                   aria-pressed={isActive}
                   onClick={() => setProcessTab(tab.key)}
-                  className={`relative min-h-11 rounded-[12px] border px-3 py-2.5 text-sm font-semibold transition-all duration-200 ${
+                  className={`relative min-h-11 rounded-[12px] border px-3 py-2.5 text-sm font-semibold ${
                     isActive
                       ? "border-[#0b5e93] bg-[linear-gradient(135deg,#0b4f7a_0%,#0b6fa8_100%)] !text-white shadow-[0_8px_18px_rgba(11,94,147,0.26)] [color:#fff] [-webkit-text-fill-color:#fff]"
                       : "border-transparent bg-transparent text-slate-600 hover:border-slate-200 hover:bg-white hover:text-slate-950 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-white"
@@ -3290,7 +3290,7 @@ export function ProcessDetailPage() {
                   onClick={() => void printGuide(displayGuide.kind, false, displayGuide.code)}
                 >
                   {guideBillingBusyKey ? (
-                                  <Clock3 className="mr-2 h-4 w-4 animate-pulse" />
+                                  <Clock3 className="mr-2 h-4 w-4 sig-static-skeleton" />
                                 ) : (
                                   <Eye className="mr-2 h-4 w-4" />
                                 )}
@@ -3304,7 +3304,7 @@ export function ProcessDetailPage() {
                   onClick={() => void printGuide(displayGuide.kind, true, displayGuide.code)}
                 >
                   {guideBillingBusyKey ? (
-                                  <Clock3 className="mr-2 h-4 w-4 animate-pulse" />
+                                  <Clock3 className="mr-2 h-4 w-4 sig-static-skeleton" />
                                 ) : (
                                   <Printer className="mr-2 h-4 w-4" />
                                 )}
@@ -3878,7 +3878,7 @@ export function ProcessDetailPage() {
                             : "missing"
                     }
                     data-surface="adaptive-card"
-                    className={`group relative overflow-hidden rounded-[22px] border bg-white p-4 shadow-[0_10px_28px_rgba(15,23,42,0.06)] transition-all duration-200 hover:-translate-y-[1px] hover:shadow-[0_18px_42px_rgba(15,23,42,0.12)] dark:bg-slate-900 dark:shadow-[0_14px_34px_rgba(0,0,0,0.28)] [contain:layout_style] ${reviewVisual.card}`}
+                    className={`group relative overflow-hidden rounded-[22px] border bg-white p-4 shadow-[0_10px_28px_rgba(15,23,42,0.06)] transition-colors duration-0 hover:shadow-[0_18px_42px_rgba(15,23,42,0.12)] dark:bg-slate-900 dark:shadow-[0_14px_34px_rgba(0,0,0,0.28)] [contain:layout_style] ${reviewVisual.card}`}
                   >
                     <div
                       className={`absolute inset-y-0 left-0 w-1 ${
@@ -4418,7 +4418,7 @@ export function ProcessDetailPage() {
                   onClick={() => void printGuide("iss_obra", false)}
                       >
                         {guideBillingBusyKey ? (
-                                  <Clock3 className="mr-2 h-4 w-4 animate-pulse" />
+                                  <Clock3 className="mr-2 h-4 w-4 sig-static-skeleton" />
                                 ) : (
                                   <Eye className="mr-2 h-4 w-4" />
                                 )}
@@ -4801,7 +4801,7 @@ export function ProcessDetailPage() {
                   onClick={() => void printGuide("aprovacao_final", false)}
                               >
                                 {guideBillingBusyKey ? (
-                                  <Clock3 className="mr-2 h-4 w-4 animate-pulse" />
+                                  <Clock3 className="mr-2 h-4 w-4 sig-static-skeleton" />
                                 ) : (
                                   <Eye className="mr-2 h-4 w-4" />
                                 )}
@@ -4815,7 +4815,7 @@ export function ProcessDetailPage() {
                   onClick={() => void printGuide("aprovacao_final", true)}
                               >
                                 {guideBillingBusyKey ? (
-                                  <Clock3 className="mr-2 h-4 w-4 animate-pulse" />
+                                  <Clock3 className="mr-2 h-4 w-4 sig-static-skeleton" />
                                 ) : (
                                   <Printer className="mr-2 h-4 w-4" />
                                 )}
@@ -5005,7 +5005,7 @@ export function ProcessDetailPage() {
                         <div className="flex flex-wrap gap-2">
                           <Button type="button" variant="outline" className="rounded-full" disabled={Boolean(guideBillingBusyKey)} onClick={() => void printGuide(guide.kind, false, guide.code)}>
                             {guideBillingBusyKey ? (
-                              <Clock3 className="mr-2 h-4 w-4 animate-pulse" />
+                              <Clock3 className="mr-2 h-4 w-4 sig-static-skeleton" />
                             ) : (
                               <Eye className="mr-2 h-4 w-4" />
                             )}
@@ -5013,7 +5013,7 @@ export function ProcessDetailPage() {
                           </Button>
                           <Button type="button" variant="outline" className="rounded-full" disabled={Boolean(guideBillingBusyKey)} onClick={() => void printGuide(guide.kind, true, guide.code)}>
                             {guideBillingBusyKey ? (
-                              <Clock3 className="mr-2 h-4 w-4 animate-pulse" />
+                              <Clock3 className="mr-2 h-4 w-4 sig-static-skeleton" />
                             ) : (
                               <Printer className="mr-2 h-4 w-4" />
                             )}
@@ -5151,7 +5151,7 @@ export function ProcessDetailPage() {
                   <div className="flex flex-wrap gap-2">
                     <Button type="button" variant="outline" className="rounded-full" disabled={Boolean(guideBillingBusyKey)} onClick={() => void printGuide("protocolo", false)}>
                       {guideBillingBusyKey ? (
-                        <Clock3 className="mr-2 h-4 w-4 animate-pulse" />
+                        <Clock3 className="mr-2 h-4 w-4 sig-static-skeleton" />
                       ) : (
                         <Eye className="mr-2 h-4 w-4" />
                       )}
@@ -5159,7 +5159,7 @@ export function ProcessDetailPage() {
                     </Button>
                     <Button type="button" variant="outline" className="rounded-full" disabled={Boolean(guideBillingBusyKey)} onClick={() => void printGuide("protocolo", true)}>
                       {guideBillingBusyKey ? (
-                        <Clock3 className="mr-2 h-4 w-4 animate-pulse" />
+                        <Clock3 className="mr-2 h-4 w-4 sig-static-skeleton" />
                       ) : (
                         <Printer className="mr-2 h-4 w-4" />
                       )}
@@ -5552,7 +5552,7 @@ export function ProcessDetailPage() {
                       <div className="flex flex-wrap justify-end gap-2">
                         <Button type="button" variant="outline" className="rounded-full" disabled={Boolean(guideBillingBusyKey)} onClick={() => void printGuide("iss_obra", false)}>
                           {guideBillingBusyKey ? (
-                                  <Clock3 className="mr-2 h-4 w-4 animate-pulse" />
+                                  <Clock3 className="mr-2 h-4 w-4 sig-static-skeleton" />
                                 ) : (
                                   <Eye className="mr-2 h-4 w-4" />
                                 )}
@@ -5560,7 +5560,7 @@ export function ProcessDetailPage() {
                         </Button>
                         <Button type="button" variant="outline" className="rounded-full" disabled={Boolean(guideBillingBusyKey)} onClick={() => void printGuide("iss_obra", true)}>
                           {guideBillingBusyKey ? (
-                                  <Clock3 className="mr-2 h-4 w-4 animate-pulse" />
+                                  <Clock3 className="mr-2 h-4 w-4 sig-static-skeleton" />
                                 ) : (
                                   <Printer className="mr-2 h-4 w-4" />
                                 )}
@@ -5730,7 +5730,7 @@ export function ProcessDetailPage() {
                           <>
                             <Button type="button" variant="outline" className="rounded-full" disabled={Boolean(guideBillingBusyKey)} onClick={() => void printGuide("aprovacao_final", false)}>
                               {guideBillingBusyKey ? (
-                                  <Clock3 className="mr-2 h-4 w-4 animate-pulse" />
+                                  <Clock3 className="mr-2 h-4 w-4 sig-static-skeleton" />
                                 ) : (
                                   <Eye className="mr-2 h-4 w-4" />
                                 )}
@@ -5738,7 +5738,7 @@ export function ProcessDetailPage() {
                             </Button>
                             <Button type="button" variant="outline" className="rounded-full" disabled={Boolean(guideBillingBusyKey)} onClick={() => void printGuide("aprovacao_final", true)}>
                               {guideBillingBusyKey ? (
-                                  <Clock3 className="mr-2 h-4 w-4 animate-pulse" />
+                                  <Clock3 className="mr-2 h-4 w-4 sig-static-skeleton" />
                                 ) : (
                                   <Printer className="mr-2 h-4 w-4" />
                                 )}

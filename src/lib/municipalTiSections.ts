@@ -5,7 +5,8 @@ export const TI_SECTIONS=[
  {key:"docs",path:"/prefeitura/ti/comunicacoes",label:"Comunicações Oficiais",description:"Memorandos, ofícios e despachos"},
  {key:"staff",path:"/prefeitura/ti/servidores",label:"Cadastro de Servidores",description:"Consulta e manutenção dos dados autorizados"},
  {key:"organization",path:"/prefeitura/ti/organograma",label:"Organograma Municipal",description:"Consulta e manutenção dos contatos das unidades"},
- {key:"team",path:"/prefeitura/ti/equipe",label:"Equipe de TI",description:"Integrantes e estrutura técnica"},
+ {key:"team",path:"/prefeitura/ti/equipe",label:"Equipe de TI",description:"Integrantes e delegações técnicas"},
+ {key:"team-org",path:"/prefeitura/ti/equipe/organograma",label:"Organograma do TI",description:"Hierarquia e lotações da equipe técnica"},
  {key:"history",path:"/prefeitura/ti/historico",label:"Histórico de Movimentações",description:"Auditoria em modo de consulta"},
  {key:"grants",path:"/prefeitura/ti/permissoes",label:"Gestão de Permissões",description:"Delegação exclusiva do administrador municipal"},
 ] as const;
@@ -18,7 +19,7 @@ export function canOpenTiSection(section:TiSection,c:TiCapabilities|null|undefin
  if(section==="docs")return !!(c.authority||c.support&&c.communicationsRead);
  if(!c.support)return false;
  if(section==="staff")return !!c.requestRead;
- if(section==="organization"||section==="team")return !!c.orgRead;
+ if(section==="organization"||section==="team"||section==="team-org")return !!c.orgRead;
  if(section==="history")return !!c.historyRead;
  return false;
 }
@@ -47,7 +48,10 @@ export function tiCanonicalLegacyPath(path:string,c:TiCapabilities|null|undefine
 }
 
 export const TI_SETTING_SECTIONS=[
+ {folder:"integracoes_cadastrais",section:"ti-cadastro-fontes",label:"Fontes cadastrais"},
+ {folder:"integracoes_cadastrais",section:"ti-cadastro-importacao",label:"Importação cadastral"},
  {folder:"diagnostico_integracoes",section:"ti-diagnostico",label:"Integrações e APIs"},
+ {folder:"diagnostico_integracoes",section:"ti-pagamentos",label:"Diagnóstico de pagamentos"},
  {folder:"diagnostico_integracoes",section:"ti-armazenamento",label:"Dados e armazenamento"},
  {folder:"diagnostico_integracoes",section:"ti-operacao",label:"Monitoramento de eventos"},
  {folder:"incidentes_tecnicos",section:"ti-incidentes",label:"Incidentes técnicos"},
@@ -57,8 +61,8 @@ export const TI_SETTING_SECTIONS=[
 export function tiSettingsAvailable(c:TiCapabilities|null|undefined){return TI_SETTING_SECTIONS.filter(s=>c?.admin||c?.support&&c.grants?.some(g=>g.folder===s.folder));}
 export function tiSettingsSection(section:string|null,c:TiCapabilities|null|undefined){return tiSettingsAvailable(c).find(s=>s.section===section);}
 export const TI_COMPETENCE_MODELS=[
- {code:"TI-INF",label:"Infraestrutura e Redes",description:"Integrações, armazenamento, eventos, incidentes e auditoria.",folders:["diagnostico_integracoes","incidentes_tecnicos","historico"]},
- {code:"TI-SIS",label:"Sistemas e Suporte",description:"Contatos, paleta institucional, comunicações e diagnóstico.",folders:["contatos_institucionais","identidade_visual","comunicacoes","diagnostico_integracoes","historico"]},
+ {code:"TI-INF",label:"Infraestrutura e Redes",description:"Integrações, armazenamento, eventos, incidentes e auditoria.",folders:["diagnostico_integracoes","incidentes_tecnicos","historico","integracoes_cadastrais"]},
+ {code:"TI-SIS",label:"Sistemas e Suporte",description:"Contatos, paleta institucional, comunicações e diagnóstico.",folders:["contatos_institucionais","identidade_visual","comunicacoes","diagnostico_integracoes","historico","integracoes_cadastrais"]},
  {code:"TI-ACE",label:"Usuários e Permissões",description:"Servidores, lotações, organograma, memorandos e auditoria.",folders:["servidores","organograma","comunicacoes","historico"]},
- {code:"TI",label:"Coordenação do TI",description:"Todas as competências técnicas delegáveis.",folders:["servidores","organograma","comunicacoes","historico","diagnostico_integracoes","contatos_institucionais","identidade_visual","incidentes_tecnicos"]},
+ {code:"TI",label:"Coordenação do TI",description:"Todas as competências técnicas delegáveis.",folders:["servidores","organograma","comunicacoes","historico","diagnostico_integracoes","contatos_institucionais","identidade_visual","incidentes_tecnicos","integracoes_cadastrais"]},
 ] as const;

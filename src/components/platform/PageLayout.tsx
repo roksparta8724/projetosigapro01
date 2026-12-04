@@ -75,7 +75,7 @@ export function PageHeader({
           </div>
         </div>
         {actions ? (
-          <div data-sigapro-header-actions="true" className="sig-header-actions flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto lg:shrink-0 lg:justify-end">
+          <div data-sigapro-header-actions="true" className="sig-header-actions flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto lg:max-w-[55%] lg:justify-end">
             {actions}
           </div>
         ) : null}
@@ -129,7 +129,7 @@ export function SectionCard({
       data-premium-surface="section"
       data-content-flow="card"
       className={cn(
-        "sig-section-card flex min-w-0 flex-col overflow-hidden [overflow-wrap:anywhere] rounded-[22px] border border-slate-200/80 bg-white p-4 shadow-[0_10px_22px_rgba(15,23,42,0.055)] transition-[transform,box-shadow,border-color] duration-200 md:p-5",
+        "sig-section-card flex min-w-0 flex-col overflow-hidden [overflow-wrap:anywhere] rounded-[22px] border border-slate-200/80 bg-white p-4 shadow-[0_10px_22px_rgba(15,23,42,0.055)] transition-colors duration-150 md:p-5",
         className,
       )}
     >
@@ -148,7 +148,7 @@ export function SectionCard({
           </div>
         </div>
         {actions ? (
-          <div className="sig-section-actions flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto lg:shrink-0 lg:justify-end [&>*]:min-w-0 [&>*]:w-full sm:[&>*]:w-auto">
+          <div className="sig-section-actions flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto lg:max-w-[55%] lg:justify-end [&>*]:min-w-0 [&>*]:w-full sm:[&>*]:w-auto">
             {actions}
           </div>
         ) : null}

@@ -47,3 +47,28 @@ it("abre assinatura pessoal no primeiro clique e lista servidores na primeira ab
  await screen.findByRole("button",{name:"Confirmar solicitação"});
  expect(workspace).toHaveBeenCalledWith("m","doc_request_signature",{folder:"comunicacoes",id:"d",signerId:"server"});
 });
+
+import {readFileSync} from "node:fs";
+it("V64 apresenta um único conjunto de ações e distingue PDF individual de expediente completo",async()=>{
+ rpc.mockResolvedValue({document:{id:"d",number:1,kind:"memorando",subject:"Teste",author_name:"Servidor"},process:null,messages:[],canReply:false});
+ const props={municipalityId:"m",documentId:"d",actor:"a",loadOfficialDetail:vi.fn().mockResolvedValue({document:{id:"d",status:"sent"},events:[]})};
+ const {rerender}=render(<MemoryRouter><MunicipalCommunicationThread {...props} statusLabel="Encaminhado" workflowActions={<button>Encaminhar</button>}/></MemoryRouter>);
+ const toolbar=screen.getByRole("group",{name:"Ações do expediente"});
+ expect(toolbar).toContainElement(screen.getByRole("button",{name:"Encaminhar"}));
+ expect(screen.getAllByRole("button",{name:"Baixar documento (PDF)"})).toHaveLength(1);
+ expect(screen.getAllByRole("button",{name:"Baixar expediente completo"})).toHaveLength(1);
+ expect(toolbar).not.toContainElement(screen.getByText("Encaminhado"));
+ rerender(<MemoryRouter><MunicipalCommunicationThread {...props} statusLabel="Rascunho"/></MemoryRouter>);
+ expect(screen.queryByRole("button",{name:"Baixar documento (PDF)"})).toBeNull();
+ expect(screen.queryByRole("button",{name:"Baixar expediente completo"})).toBeNull();
+ const parent=readFileSync("src/pages/saas/MunicipalTiAdministration.tsx","utf8");
+ expect(parent).not.toContain("PDF do documento");expect(parent).not.toContain("window.print()");expect(parent).toContain("workflowActions={canForward(doc)");
+});
+
+it("V65 mantém a sequência de anexos antes da assinatura e um único ponto de retorno do PDF",()=>{
+ const admin=readFileSync("src/pages/saas/MunicipalTiAdministration.tsx","utf8");const draft=admin.slice(admin.indexOf("const draftEditor="),admin.indexOf("return <section className=\"ti-panel ti-admin-workspace"));
+ expect(draft.indexOf("05 · Anexos")).toBeGreaterThan(draft.indexOf("04 · Redação institucional"));expect(draft.indexOf("06 · Assinatura eletrônica")).toBeGreaterThan(draft.indexOf("05 · Anexos"));
+ const detail=admin.slice(admin.indexOf('<MunicipalCommunicationThread key='),admin.indexOf('</MunicipalCommunicationThread>'));expect(detail.indexOf('<MunicipalCommunicationAttachments')).toBeLessThan(detail.indexOf('<MunicipalSignatureRequest'));
+ const thread=readFileSync("src/pages/saas/MunicipalCommunicationThread.tsx","utf8");expect(thread.match(/downloadReady\.url/g)).toHaveLength(1);expect(thread.indexOf('className="mc-export-feedback"')).toBeLessThan(thread.indexOf('className="mc-conversation-activity'));
+ expect(thread).toContain('!external&&data?.process&&<Link');
+});

@@ -477,6 +477,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     loading,
     dataError,
     dataReadyForCurrentUser,
+    storeIdentityConfirmed,
     refreshRemoteStore,
     institutions,
     sessionUsers,
@@ -780,7 +781,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
   const visibleNavItemsResolved = visibleNavItems.flatMap<AppSidebarItem>((item) => {
     if(activeTiDepartment&&item.to==="/dashboard")return [];
-    if(item.to==="/prefeitura/servicos"&&serviceDepartment)return serviceDepartment==="fiscal"?[{...item,to:"/prefeitura/fiscalizacao",label:"Fiscalização",children:[{to:"/prefeitura/fiscalizacao/atendimentos",label:"Manifestações do cidadão",icon:Mail},{to:"/prefeitura/fiscalizacao",label:"Vistorias e solicitações",icon:ListChecks}]}]:[{...item,to:"/prefeitura/cadastro-imobiliario",label:"Cadastro Imobiliário / IPTU"}];
+    if(item.to==="/prefeitura/servicos"&&serviceDepartment)return serviceDepartment==="fiscal"?[{...item,to:"/prefeitura/fiscalizacao",label:"Fiscalização",children:[{to:"/prefeitura/fiscalizacao/atendimentos",label:"Manifestações do cidadão",icon:Mail},{to:"/prefeitura/fiscalizacao",label:"Vistorias e solicitações",icon:ListChecks}]}]:[{...item,to:"/prefeitura/cadastro-imobiliario",label:"Cadastro Imobiliário / IPTU",children:[{to:"/prefeitura/cadastro-imobiliario?secao=inscricoes",label:"Inscrições municipais",icon:Layers},{to:"/prefeitura/cadastro-imobiliario?secao=solicitacoes",label:"Solicitações",icon:ListChecks}]}];
     if(item.to==="/prefeitura/servicos"&&session.role==="prefeitura_admin")return [item,{...item,to:"/prefeitura/fiscalizacao",label:"Fiscalização"},{...item,to:"/prefeitura/cadastro-imobiliario",label:"Cadastro Imobiliário / IPTU"}];
     if(session.role==="prefeitura_admin"&&item.to==="/prefeitura/organograma")return [];
     if(activeTiDepartment&&item.to==="/configuracoes"&&tiSettings.length)return [{...item,label:"Cadastro e Gestão",children:tiSettings.map(s=>({to:"/configuracoes?secao="+s.section,label:s.label,icon:s.section==="ti-armazenamento"?Layers:s.section==="ti-diagnostico"?Network:s.section==="ti-contatos"?Mail:s.section==="ti-incidentes"?ListChecks:s.section==="ti-operacao"?History:MonitorCog}))}];
@@ -2644,7 +2645,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
             }}
             inverseMain={inverseMainTheme}
             darkSurface={darkSidebar}
-            activeDepartment={isInternalRole(session.role) && dataReadyForCurrentUser ? session.department : undefined}
+            activeDepartment={isInternalRole(session.role) && storeIdentityConfirmed && signedInProfileId === session.id ? session.department : undefined}
           />
         ) : null}
 

@@ -12,7 +12,7 @@ const reads:Record<string,readonly string[]>={
  municipal_it_command_v1:["list","detail"],
  municipal_communication_thread_v1:["external_list","list","detail"],
  municipal_communication_attachment_v1:["list","read"],
- citizen_fiscal_channel_v46:["context","list","summary","detail","attachment_list","attachment_read"],
+ citizen_fiscal_channel_v46:["context","list","summary","detail","receipt","attachment_list","attachment_read"],
 };
 export function isMunicipalSchemaCacheError(error:MunicipalRpcError|null|undefined){
  return !!error&&(error.code==="PGRST202"||/could not find the function[\s\S]*schema cache/i.test(error.message??""));
@@ -21,7 +21,7 @@ function isCommunicationTransportError(error:MunicipalRpcError|null|undefined){
  return !!error&&!error.code&&/failed to fetch|networkerror when attempting to fetch resource|load failed|fetch failed/i.test(error.message??"");
 }
 function communicationReadRetry(fn:string,action:string){
- return (fn==="citizen_fiscal_channel_v46"&&["context","list","summary","detail","attachment_list","attachment_read"].includes(action))||(fn==="municipal_communication_thread_v1"&&action==="detail")||(fn==="municipal_communication_attachment_v1"&&(action==="list"||action==="read"))||(fn==="municipal_ti_workspace_v1"&&action==="doc_detail");
+ return (fn==="citizen_fiscal_channel_v46"&&["context","list","summary","detail","receipt","attachment_list","attachment_read"].includes(action))||(fn==="municipal_communication_thread_v1"&&action==="detail")||(fn==="municipal_communication_attachment_v1"&&(action==="list"||action==="read"))||(fn==="municipal_ti_workspace_v1"&&action==="doc_detail");
 }
 export function municipalRpcMessage(error:MunicipalRpcError|null|undefined,fallback:string){
  if(isCommunicationTransportError(error))return "Não foi possível conectar ao serviço municipal. Tente consultar novamente.";

@@ -46,7 +46,7 @@ import { resolveProfileAvatarDisplayUrl } from "@/lib/profileAvatarDisplay";
 import { accessLevelLabels, roleLabels, roleSuggestedTitles, type AccountStatus, type Institution, type InstitutionAdminContact, type SessionUser, type UserRole } from "@/lib/platform";
 
 type SignatureMode = "eletronica" | "manual" | "icp_brasil";
-type WorkspaceView = "visao-geral" | "carteira" | "cadastro" | "organograma" | "usuarios";
+type WorkspaceView = "visao-geral" | "carteira" | "capacidade" | "cadastro" | "organograma" | "usuarios";
 type AdminContactDraft = { id: string; email: string; fullName: string; title: string; accessLevel: 2 | 3 };
 const normalizeAdminContactsFromDrafts = (drafts: AdminContactDraft[]): InstitutionAdminContact[] =>
   drafts
@@ -163,7 +163,7 @@ export function MasterAdminPage() {
   const explicitTenantId = new URLSearchParams(location.search).get("municipio") || "";
   const isCreatingNewInstitution = resolveMasterFormMode(location.search) === "novo";
   const requestedSection = new URLSearchParams(location.search).get("secao");
-  const workspaceView: WorkspaceView = ["visao-geral","carteira","cadastro","organograma","usuarios"].includes(requestedSection || "") ? requestedSection as WorkspaceView : "carteira";
+  const workspaceView: WorkspaceView = ["visao-geral","carteira","capacidade","cadastro","organograma","usuarios"].includes(requestedSection || "") ? requestedSection as WorkspaceView : "carteira";
   const [visitedRegistries, setVisitedRegistries] = useState({ carteira: workspaceView === "carteira", usuarios: workspaceView === "usuarios" });
   useEffect(() => {
     if (workspaceView === "carteira" || workspaceView === "usuarios") {
@@ -192,6 +192,7 @@ export function MasterAdminPage() {
   const [assignmentUserId, setAssignmentUserId] = useState("");
   const [assignmentUserSearch, setAssignmentUserSearch] = useState("");
   const [contractCapacityPage, setContractCapacityPage] = useState(1);
+  const [capacitySearch,setCapacitySearch]=useState("");
   const [assignmentDepartmentId, setAssignmentDepartmentId] = useState("");
   const formRef = useRef<HTMLDivElement | null>(null);
   const hydratedEditTenantRef = useRef<string | null>(null);
@@ -232,7 +233,8 @@ export function MasterAdminPage() {
     planCapacity.rows.filter((row) => municipalIds.has(row.municipalityId)),
     [planCapacity.rows, municipalIds],
   );
-  const capacityPageData = paginateMunicipalItems(visibleCapacityRows, contractCapacityPage, 2);
+  const capacityFilteredRows=visibleCapacityRows.filter(row=>{const tenant=institutionCatalog.find(item=>item.id===row.municipalityId);return [tenant?.name,tenant?.city,tenant?.state,tenant?.plan].filter(Boolean).join(" ").toLocaleLowerCase("pt-BR").includes(capacitySearch.trim().toLocaleLowerCase("pt-BR"));});
+  const capacityPageData = paginateMunicipalItems(capacityFilteredRows, contractCapacityPage, 6);
   const selectedTenantId = resolveMasterWorkspaceScope(explicitTenantId, institutionCatalog);
   const activeTenant = institutionCatalog.find((item) => item.id === selectedTenantId) ?? null;
   useEffect(() => {
@@ -986,24 +988,25 @@ export function MasterAdminPage() {
           if (saving || savingPlanOnly) return;
           if (value === "cadastro" && (!isCreatingNewInstitution || formIdentityRef.current !== "novo")) resetForNewInstitution();
           else openMasterSection(value as WorkspaceView);
-        }} urlParam="secao" persistInUrl={false} items={[{ value: "visao-geral", label: "Visão geral", helper: "Resumo executivo" }, { value: "carteira", label: "Carteira", helper: "Prefeituras e contratos" }, { value: "cadastro", label: "Nova Prefeitura", helper: "Formulário limpo" }, { value: "organograma", label: "Organograma", helper: "Estrutura da Prefeitura" }, { value: "usuarios", label: "Acessos e equipe", helper: "Prefeituras e equipe SIGAPRO" }]} />
+        }} urlParam="secao" persistInUrl={false} items={[{ value: "visao-geral", label: "Visão geral", helper: "Resumo executivo" }, { value: "carteira", label: "Carteira", helper: "Prefeituras e contratos" }, {value:"capacidade",label:"Capacidade contratada",helper:"Consumo e limites"}, { value: "cadastro", label: "Nova Prefeitura", helper: "Formulário limpo" }, { value: "organograma", label: "Organograma", helper: "Estrutura da Prefeitura" }, { value: "usuarios", label: "Acessos e equipe", helper: "Prefeituras e equipe SIGAPRO" }]} />
 
-        {workspaceView === "visao-geral" || workspaceView === "carteira" ? (
-          <div data-master-contract-capacity="true" className={workspaceView === "carteira" ? "order-[80] min-w-0" : "contents"}>
+        {workspaceView === "capacidade" ? (
+          <div data-master-contract-capacity="true" className="min-w-0">
           <SectionCard title="Capacidade e cadastros por Prefeitura"
             description="Consumo por município: plano, usuários internos, processos, departamentos e documentos. Dados atualizados pelo núcleo SIGAPRO.">
+            <label className="mb-4 grid gap-2 text-sm font-medium">Pesquisar município ou plano<Input value={capacitySearch} onChange={e=>{setCapacitySearch(e.target.value);setContractCapacityPage(1);}} placeholder="Nome da prefeitura, cidade ou plano"/></label>
             {planCapacity.error ? <p role="alert" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{planCapacity.error}</p> : null}
             {!planCapacity.loaded ? (
               <p className="text-sm text-slate-600">Carregando consumo dos contratos...</p>
-            ) : visibleCapacityRows.length === 0 ? (
-              <p className="text-sm text-slate-600">Nenhuma prefeitura encontrada na consulta de planos.</p>
+            ) : capacityFilteredRows.length === 0 ? (
+              <p className="text-sm text-slate-600">Nenhuma prefeitura localizada com os filtros atuais.</p>
             ) : (
               <div className="grid gap-4 2xl:grid-cols-2">
-                {(workspaceView === "visao-geral" ? visibleCapacityRows.slice(0, 2) : capacityPageData.items).map((row) => (
+                {capacityPageData.items.map((row) => (
                   <PlanCapacityCard key={row.municipalityId} row={row}
                     municipalityName={institutionCatalog.find((item) => item.id === row.municipalityId)?.name ?? "Prefeitura"} />
                 ))}
-                {workspaceView === "carteira" && visibleCapacityRows.length > 2 ? (
+                {capacityPageData.totalPages > 1 ? (
                   <nav aria-label="Paginação de contratos municipais"
                     className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600 2xl:col-span-2">
                     <span>Contratos {capacityPageData.start + 1}–{capacityPageData.end} de {capacityPageData.total} · Página {capacityPageData.page} de {capacityPageData.totalPages}</span>
@@ -1015,13 +1018,7 @@ export function MasterAdminPage() {
                     </div>
                   </nav>
                 ) : null}
-                {workspaceView === "visao-geral" && visibleCapacityRows.length > 2 ? (
-                  <div className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 2xl:col-span-2">
-                    <span>Exibindo 2 de {visibleCapacityRows.length} prefeituras. Os demais contratos continuam disponíveis na Carteira.</span>
-                    <Button type="button" variant="outline" className="shrink-0 rounded-xl border-sky-300 bg-white text-sky-900"
-                      onClick={() => openMasterSection("carteira")}>Ver todas</Button>
-                  </div>
-                ) : null}
+
               </div>
             )}
           </SectionCard>
@@ -1068,7 +1065,7 @@ export function MasterAdminPage() {
             </div>
             <footer className="mt-5 flex min-w-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
               <p className="min-w-0 flex-1 text-xs leading-5 text-slate-600 dark:text-slate-300">
-                Limites e consumos estão na Visão geral; colaboradores e administradores estão em Acessos e equipe.
+                Limites e consumos estão em Capacidade contratada; colaboradores e administradores estão em Acessos e equipe.
               </p>
               <Button type="button" variant="outline"
                 className="h-10 w-full rounded-xl border-slate-300 bg-white text-slate-800 sm:w-auto dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"

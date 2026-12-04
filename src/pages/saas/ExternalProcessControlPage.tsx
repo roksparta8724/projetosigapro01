@@ -289,6 +289,7 @@ export function ExternalProcessControlPage() {
 
         <InternalTabs
           items={externalTabs.map(({ value, label, helper }) => ({ value, label, helper }))}
+          persistInUrl={false}
           value={activeTab.value}
           onChange={(value) => {
             const target = externalTabs.find((tab) => tab.value === value);
@@ -463,7 +464,7 @@ export function ExternalProcessControlPage() {
                   <article
                     key={process.id}
                     data-process-premium-card="true"
-                    className="group overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-[0_12px_32px_rgba(15,23,42,0.07)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_42px_rgba(15,23,42,0.11)] dark:border-slate-700 dark:bg-slate-900 dark:shadow-[0_18px_42px_rgba(0,0,0,0.24)]"
+                    className="group overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-[0_12px_32px_rgba(15,23,42,0.07)] transition-colors duration-0 hover:shadow-[0_18px_42px_rgba(15,23,42,0.11)] dark:border-slate-700 dark:bg-slate-900 dark:shadow-[0_18px_42px_rgba(0,0,0,0.24)]"
                   >
                     <div className="grid gap-0 2xl:grid-cols-[1.28fr_0.78fr_1.02fr_1.28fr_1.08fr] 2xl:items-stretch">
                       <div className="min-w-0 p-5 2xl:border-r 2xl:border-slate-200/80 dark:2xl:border-slate-700/80">

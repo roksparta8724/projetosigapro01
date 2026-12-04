@@ -278,12 +278,14 @@ function UserAvatarPresentation({
     >
       <span
         aria-hidden="true"
+        data-avatar-fallback="true"
+        data-contrast-surface="light"
         className={cn(
           "sig-user-avatar-fallback absolute inset-0 flex h-full w-full items-center justify-center rounded-full bg-[linear-gradient(180deg,#f8fbff_0%,#e8eef5_100%)] font-extrabold uppercase tracking-[-0.03em] text-[#17324a] select-none",
           fallbackClassName,
         )}
       >
-        {initials}
+        <strong className="sig-user-avatar-initials" data-avatar-initials="true">{initials}</strong>
       </span>
       {showImage ? (
         <span className="absolute inset-0 block overflow-hidden rounded-full" data-avatar-crop-surface={cropGeometry ? "matched" : "loading"}>

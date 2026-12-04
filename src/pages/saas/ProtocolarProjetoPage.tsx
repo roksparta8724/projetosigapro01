@@ -1646,7 +1646,7 @@ export function ProtocolarProjetoPage({
                       aria-pressed={selected}
                       disabled={!category.available || serviceSelectionLocked}
                       onClick={() => selectProtocolCategory(category.id)}
-                      className={`flex min-h-[122px] flex-col items-start gap-2 rounded-2xl border p-4 text-left transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:cursor-not-allowed ${selected
+                      className={`flex min-h-[122px] flex-col items-start gap-2 rounded-2xl border p-4 text-left transition-colors duration-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:cursor-not-allowed ${selected
                         ? "border-sky-500 bg-sky-50 shadow-[0_10px_24px_rgba(14,116,144,0.08)] dark:border-sky-400 dark:bg-sky-400/10"
                         : "border-slate-200 bg-white hover:border-sky-300 dark:border-white/15 dark:bg-slate-900/60 dark:hover:border-sky-400/40"
                       } ${!category.available ? "opacity-65" : "disabled:opacity-75"}`}

@@ -65,6 +65,7 @@ export function ExternalDraftsPage() {
 
         <InternalTabs
           items={externalTabs.map(({ value, label, helper }) => ({ value, label, helper }))}
+          persistInUrl={false}
           value={activeTab.value}
           onChange={(value) => {
             const target = externalTabs.find((tab) => tab.value === value);
@@ -106,12 +107,6 @@ export function ExternalDraftsPage() {
           </div>
         ) : null}
 
-        {platformLoading && provisionalProcesses.length === 0 && drafts.length === 0 ? (
-          <div className="rounded-[18px] border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600 shadow-sm dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300">
-            Atualizando seus processos em andamento...
-          </div>
-        ) : null}
-
         <SectionPanel
           title="Processos em andamento"
           description="Continue exatamente de onde parou. Rascunhos podem ser retomados; pré-protocolos enviados permanecem aqui até a compensação da guia inicial."
@@ -122,11 +117,11 @@ export function ExternalDraftsPage() {
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-500 shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                 <FilePenLine className="h-5 w-5" />
               </div>
-              <p className="mt-4 text-base font-semibold text-slate-900 dark:text-white">
-                Nenhum processo em andamento
+              <p role="status" className="mt-4 text-base font-semibold text-slate-900 dark:text-white">
+                {platformLoading ? "Consultando processos em andamento…" : dataError ? "Consulta indisponível" : "Nenhum processo em andamento"}
               </p>
               <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                Quando você salvar um protocolo antes de concluir, ele aparecerá aqui para continuar depois sem perder os dados.
+                {platformLoading ? "Aguardando os registros oficiais da sua conta." : dataError ? "Tente novamente antes de concluir que não há registros." : "Quando você salvar um protocolo antes de concluir, ele aparecerá aqui para continuar depois sem perder os dados."}
               </p>
               <Button asChild data-draft-dark-action="true" className="mt-5 rounded-full bg-slate-950 !text-white hover:bg-slate-900 [&_*]:!text-white">
                 <Link to="/externo/protocolar">Criar novo protocolo</Link>
