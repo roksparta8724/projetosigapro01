@@ -292,3 +292,9 @@ html body .mc-pdf-stage .mc-signature-unified .mc-signature-qr{margin:auto!impor
 .mc-attachment-row>div{min-width:0}.mc-attachment-row strong{overflow-wrap:anywhere;white-space:normal;word-break:normal}.mc-attachment-row .mc-actions{flex-wrap:wrap;justify-content:flex-end}
 .mc-external-inbox{min-width:0;gap:12px}.mc-external-inbox .mc-list-row>div{min-width:0;overflow-wrap:anywhere}.mc-external-pagination{justify-content:flex-end}.mc-external-pagination>span{margin-inline-end:auto}
 @media(max-width:600px){.mc-attachment-row{grid-template-columns:22px minmax(0,1fr)}.mc-attachment-row .mc-actions{grid-column:2;justify-content:flex-start}.mc-attachment-row button,.mc-draft-finish button,.mc-external-inbox .mc-heading button,.mc-external-inbox .mc-heading a{min-height:44px;max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere}.mc-draft-finish .mc-actions{justify-content:stretch}.mc-draft-finish .mc-actions>button{flex:1 1 130px}}
+
+/* V67 — number hierarchy on the institutional paper, also in the A4 capture. */
+html body .mc-paper[data-document-paper="true"] .mc-paper-number{font-weight:700!important;font-size:14px;line-height:1.45;overflow-wrap:anywhere;color:#193347!important;-webkit-text-fill-color:#193347!important}
+html body .mc-paper[data-document-paper="true"] .mc-paper-expedient{font-size:12px;line-height:1.45;overflow-wrap:anywhere;color:#344d60!important;-webkit-text-fill-color:#344d60!important;margin-top:3px}
+html body .mc-paper[data-document-paper="true"] .mc-paper-footer>span{min-width:0;overflow-wrap:anywhere;white-space:normal;line-height:1.4}
+html body .mc-paper[data-document-paper="true"] .mc-paper-footer>span:last-child{text-align:right}

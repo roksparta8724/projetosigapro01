@@ -1,3 +1,6 @@
 export type ExpedientNumber={expediente_number?:number|string|null;expediente_year?:number|null;expediente_sequence?:number|null};
 export function expedientReference(piece?:ExpedientNumber|null){const number=piece?.expediente_number,year=piece?.expediente_year;if(number==null||!year||!/^\d+$/.test(String(number)))return "";return String(number).padStart(6,"0")+"/"+year;}
 export function expedientPieceLabel(kind:string,piece:ExpedientNumber&{number?:number|string|null}){const title=({memorando:"Memorando",oficio:"Ofício",despacho:"Despacho"} as Record<string,string>)[kind]||"Documento";const reference=expedientReference(piece);if(!reference)return title+(piece.number!=null?" nº "+String(piece.number).padStart(6,"0"):"");return piece.expediente_sequence&&piece.expediente_sequence>0?title+" "+piece.expediente_sequence+" – "+reference:title+" nº "+reference;}
+
+/** The individual official number is distinct from the expediente sequence. */
+export function officialCommunicationNumber(number?:number|string|null,createdAt?:string|null){if(number==null||!/^\d+$/.test(String(number)))return "";const year=createdAt&&Number.isFinite(Date.parse(createdAt))?new Intl.DateTimeFormat("pt-BR",{year:"numeric",timeZone:"America/Sao_Paulo"}).format(new Date(createdAt)):"";return String(number).padStart(6,"0")+(year?"/"+year:"");}
