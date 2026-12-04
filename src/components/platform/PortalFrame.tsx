@@ -745,7 +745,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
       const citizenLicenseItem=item.to==="/externo/alvaras";
       if(citizenLicenseItem&&!["property_owner","proprietario_consulta"].includes(session.role))return null;
       if (item.to.startsWith("/externo") && !isExternalProfessional && !citizenLicenseItem) return null;
-      if(item.to==="/prefeitura/alvaras"&&session.role!=="prefeitura_admin"&&!(["prefeitura_supervisor","setor_intersetorial","fiscal"].includes(session.role)&&(/protocolo/i.test(session.department||"")||serviceDepartment==="fiscal")))return null;
+      if(item.to==="/prefeitura/alvaras"&&!["prefeitura_admin","prefeitura_supervisor","setor_intersetorial","fiscal","analista","financeiro"].includes(session.role))return null;
 
       // Cadastro institucional e organograma completo são exclusivos da administração.
       if (

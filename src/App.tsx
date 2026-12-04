@@ -461,7 +461,7 @@ const AppRoutes = () => {
         <Route path="/prefeitura/fiscalizacao" element={<PermissionRoute permission="manage_own_profile"><MunicipalServicesPage/></PermissionRoute>}/>
         <Route path="/prefeitura/cadastro-imobiliario" element={<PermissionRoute permission="manage_own_profile"><MunicipalServicesPage/></PermissionRoute>}/>
         <Route path="/externo/alvaras" element={<PermissionRoute permission="manage_own_profile" allowedRoles={["profissional_externo","property_owner","proprietario_consulta"]}><PlanModuleRoute module="Acesso externo"><MunicipalLicensesPage/></PlanModuleRoute></PermissionRoute>}/>
-        <Route path="/prefeitura/alvaras" element={<PermissionRoute permission="manage_own_profile" allowedRoles={["prefeitura_admin","prefeitura_supervisor","setor_intersetorial","fiscal"]}><MunicipalLicensesPage/></PermissionRoute>}/>
+        <Route path="/prefeitura/alvaras" element={<PermissionRoute permission="manage_own_profile" allowedRoles={["prefeitura_admin","prefeitura_supervisor","setor_intersetorial","fiscal","analista","financeiro"]}><MunicipalLicensesPage/></PermissionRoute>}/>
         <Route path="/externo/servicos" element={<PermissionRoute permission="view_own_processes"><MunicipalServicesPage/></PermissionRoute>}/>
         <Route
           path="/prefeitura/protocolos/novo"

@@ -22,6 +22,9 @@ export const licenseDocumentLabels:Record<string,string>={
   "seguro": "Seguro ou responsabilidade civil",
   "alvara_anterior": "Licença anterior, se renovação",
   "complementar": "Documentação complementar",
+  "iptu": "IPTU ou identificação cadastral do imóvel",
+  "inscricao_estadual": "Inscrição estadual, quando exigida",
+  "formacao": "Registro profissional ou habilitação da atividade",
   "licenca_assinada": "Licença oficial assinada"
 };
 export const licenseCatalogTemplates=[
@@ -113,7 +116,8 @@ export const licenseCatalogTemplates=[
       "layout",
       "sanitario",
       "representacao",
-      "complementar"
+      "complementar",
+      "inscricao_estadual"
     ],
     "suggested": [
       "identificacao",
@@ -188,7 +192,8 @@ export const licenseCatalogTemplates=[
       "seguranca",
       "sanitario",
       "representacao",
-      "complementar"
+      "complementar",
+      "iptu"
     ],
     "suggested": [
       "identificacao",
@@ -213,7 +218,9 @@ export const licenseCatalogTemplates=[
       "sanitario",
       "ambiental",
       "representacao",
-      "complementar"
+      "complementar",
+      "iptu",
+      "inscricao_estadual"
     ],
     "suggested": [
       "identificacao",
@@ -237,7 +244,9 @@ export const licenseCatalogTemplates=[
       "ambiental",
       "anuencia",
       "representacao",
-      "complementar"
+      "complementar",
+      "iptu",
+      "inscricao_estadual"
     ],
     "suggested": [
       "identificacao",
@@ -366,7 +375,8 @@ export const licenseCatalogTemplates=[
       "art_rrt",
       "bombeiros",
       "representacao",
-      "complementar"
+      "complementar",
+      "iptu"
     ],
     "suggested": [
       "identificacao",
@@ -388,7 +398,8 @@ export const licenseCatalogTemplates=[
       "art_rrt",
       "anuencia",
       "representacao",
-      "complementar"
+      "complementar",
+      "iptu"
     ],
     "suggested": [
       "identificacao",
@@ -453,6 +464,69 @@ export const licenseCatalogTemplates=[
     "suggested": [
       "identificacao",
       "veiculo"
+    ],
+    "period": false
+  },
+  {
+    "id": "autonomo",
+    "title": "Profissional autônomo sem estabelecimento",
+    "category": "Comércio e funcionamento",
+    "description": "Inscrição e licenciamento do profissional liberal ou autônomo.",
+    "documents": [
+      "identificacao",
+      "endereco",
+      "inscricao",
+      "formacao",
+      "representacao",
+      "complementar"
+    ],
+    "suggested": [
+      "identificacao",
+      "endereco"
+    ],
+    "period": false
+  },
+  {
+    "id": "banca",
+    "title": "Bancas, quiosques e equipamentos comerciais",
+    "category": "Uso do espaço público",
+    "description": "Permissão de uso para equipamentos em locais autorizados.",
+    "documents": [
+      "identificacao",
+      "empresa",
+      "inscricao",
+      "layout",
+      "anuencia",
+      "alvara_anterior",
+      "representacao",
+      "complementar"
+    ],
+    "suggested": [
+      "identificacao",
+      "layout"
+    ],
+    "period": false
+  },
+  {
+    "id": "valet",
+    "title": "Serviço de manobra e guarda de veículos",
+    "category": "Uso do espaço público",
+    "description": "Autorização para operação de valet e embarque/desembarque.",
+    "documents": [
+      "identificacao",
+      "empresa",
+      "inscricao",
+      "layout",
+      "transito",
+      "seguro",
+      "anuencia",
+      "representacao",
+      "complementar"
+    ],
+    "suggested": [
+      "identificacao",
+      "empresa",
+      "layout"
     ],
     "period": false
   }
