@@ -56,3 +56,5 @@ it("V93 reduz a poluição administrativa e preserva a folha oficial",()=>{
  expect(service).toContain("Salvar checklist municipal");
  expect(css).toContain("V93 — consultation chrome only");
 });
+
+it("V95 mantém o contrato de contraste na validação da homologação",()=>{const gate=readFileSync("scripts/qa-preview-build-gate.mjs","utf8");expect(gate).toContain("src/test/semanticContrastV95.test.ts");expect(readFileSync("src/components/platform/SectionPanel.tsx","utf8")).toContain('data-section-panel-title="true"');});

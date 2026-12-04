@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { Calendar, CreditCard, Eye, FilePenLine, Loader2, Search } from "lucide-react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Calendar, CreditCard, Eye, FilePenLine, Loader2, Search, ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { isValidPixPayload } from "@/lib/pix";
 import { Badge } from "@/components/ui/badge";
+import { paginateMunicipalItems } from "@/lib/municipalListPagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { MetricCard } from "@/components/platform/MetricCard";
 import { InternalTabs } from "@/components/platform/InternalTabs";
-import { MainContent, MainGrid, PageContainer, SideContent, StatsCards } from "@/components/platform/PageLayout";
+import { PageContainer, StatsCards } from "@/components/platform/PageLayout";
 import { PageIntro } from "@/components/platform/PageIntro";
 import { PortalFrame } from "@/components/platform/PortalFrame";
 import {
@@ -57,6 +58,19 @@ function getGuideStatus(guide: { status: string; dueDate: string }) {
   return "pendente";
 }
 
+type GuideListEntry = {process:ProcessRecord;guide:PaymentGuideEntry;status:ReturnType<typeof getGuideStatus>};
+const guideKey=(process:ProcessRecord,guide:PaymentGuideEntry)=>process.id+":"+guide.code;
+function guideProcessTarget(process:ProcessRecord){
+  const isHabiteSe=String(process.type||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").includes("habite");
+  return process.isOfficial===false
+    ? `${isHabiteSe?"/externo/habite-se":"/externo/protocolar"}?preprotocolo=${encodeURIComponent(process.preProtocol||process.protocol)}`
+    : buildProcessPath(process, "financeiro");
+}
+function GuideStatusBadge({guide,status}:{guide:PaymentGuideEntry;status:GuideListEntry["status"]}){
+  const tone=isFinancialTestGuide(guide)?"test":status==="compensada"?"paid":status==="vencida"?"overdue":"pending";
+  return <Badge variant="outline" data-payment-tone={tone} className="sig-payment-status">{tone==="test"?"Simulação QA — não pagar":tone==="paid"?"Compensada no sistema":tone==="overdue"?"Vencida":"Pendente"}</Badge>;
+}
+
 export function ExternalPaymentsPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -70,8 +84,11 @@ export function ExternalPaymentsPage() {
   const effectiveScopeId = municipality?.id ?? scopeId ?? session.tenantId ?? null;
   const tenantSettings = institutionSettingsCompat ?? getInstitutionSettings(effectiveScopeId);
 
-  const processes = getVisibleProcessesByScope(session, effectiveScopeId, allProcesses);
-  const [search, setSearch] = useState("");
+  const processes = useMemo(()=>getVisibleProcessesByScope(session, effectiveScopeId, allProcesses),[session,effectiveScopeId,allProcesses]);
+  const [params,setParams] = useSearchParams();
+  const [search, setSearch] = useState(()=>params.get("preprotocolo")??"");
+  const [page,setPage] = useState(1);
+  const [pageSize,setPageSize] = useState(25);
   const [statusFilter, setStatusFilter] = useState("todos");
   // Each operation has its own identity. Shared per-guide loading state made
   // "Emitir boleto" and "Gerar PIX" animate at the same time.
@@ -524,7 +541,7 @@ export function ExternalPaymentsPage() {
 
   const guides = useMemo(() => {
     const entries = processes.flatMap((process) =>
-      getExternallyVisibleProcessPaymentGuides(process, tenantSettings).map((guide) => ({
+      getExternallyVisibleProcessPaymentGuides(process, tenantSettings).map<GuideListEntry>((guide) => ({
         process,
         guide,
         status: getGuideStatus(guide),
@@ -567,179 +584,27 @@ export function ExternalPaymentsPage() {
     });
   }, [guides, search, statusFilter]);
 
-  const financialSnapshot=summarizeFinancialGuideEvidence(guides.map(item=>item.guide));
-  const pendingCount=guides.filter(item=>isPendingFinancialGuide(item.guide)).length;
-  const overdueCount=guides.filter(item=>item.status==="vencida"&&!isFinancialTestGuide(item.guide)).length;
+  const financialSnapshot=useMemo(()=>summarizeFinancialGuideEvidence(guides.map(item=>item.guide)),[guides]);
+  const pendingCount=useMemo(()=>guides.filter(item=>isPendingFinancialGuide(item.guide)).length,[guides]);
+  const overdueCount=useMemo(()=>guides.filter(item=>item.status==="vencida"&&!isFinancialTestGuide(item.guide)).length,[guides]);
   const paidCount=financialSnapshot.compensatedCount;
   const totalValue=financialSnapshot.issuedAmount;
 
-  return (
-    <>
-    <PortalFrame eyebrow="Acesso Externo" title="Pagamentos">
-      <PageContainer>
-        <PageIntro
-          eyebrow="Pagamentos"
-          title="Guias e pendências financeiras"
-          description="Acompanhe as guias emitidas, abra a cobrança oficial e ajuste o rascunho antes do pagamento quando a abertura ainda não possuir número municipal."
-          icon={CreditCard}
-          actions={
-            <Button asChild variant="outline" className="rounded-full">
-              <Link to="/externo/controle">Controle de processos</Link>
-            </Button>
-          }
-        />
-
-        {import.meta.env.VITE_SIGAPRO_NEON_ISOLATED === "true" ? (
-          <div role="status" data-qa-payment-preview="true" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm font-semibold leading-6 text-amber-950">
-            HOMOLOGAÇÃO SIGAPRO — Utilize "Emitir boleto de TESTE" e "Gerar PIX de TESTE" para obter exclusivamente dados de cobrança simulada do Mercado Pago; depois clique em "Visualizar guia".
-            NÃO PAGAR. Nenhum PIX estático da Prefeitura é usado. Arquivamento oficial, cobranças reais e baixas automáticas permanecem desativados.
-          </div>
-        ) : null}
-        <InternalTabs
-          items={externalTabs.map(({ value, label, helper }) => ({ value, label, helper }))}
-          persistInUrl={false}
-          value={activeTab.value}
-          onChange={(value) => {
-            const target = externalTabs.find((tab) => tab.value === value);
-            if (target) navigate(target.route);
-          }}
-        />
-
-        <StatsCards>
-          <MetricCard title="Pendentes" value={String(pendingCount)} helper="Guias aguardando" icon={Calendar} tone="amber" />
-          <MetricCard title="Vencidas" value={String(overdueCount)} helper="Requer atenção" icon={Calendar} tone="rose" />
-          <MetricCard title="Compensadas no sistema" value={String(paidCount)} helper={`${financialSnapshot.bankVerifiedCount} com baixa bancária verificada; demais aguardam comprovante`} icon={CreditCard} tone="emerald" />
-          <MetricCard title="Total emitido" value={formatCurrency(totalValue)} helper="Montante de guias não simuladas" icon={CreditCard} tone="blue" />
-        </StatsCards>
-
-        <MainGrid>
-          <MainContent>
-            <SectionPanel
-              title="Guias vinculadas aos protocolos"
-              description="Use a busca para localizar guias específicas por protocolo ou código."
-              actions={
-                <div className="mt-2 grid w-full gap-3 xl:grid-cols-[minmax(0,1fr)_220px]">
-                  <div className="relative min-w-0">
-                    <Search className="sig-search-icon pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
-                    <Input
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                      placeholder="Buscar protocolo, projeto ou guia"
-                      className="h-11 rounded-2xl pl-9 text-[14px]"
-                    />
-                  </div>
-                  <Select value={statusFilter} onValueChange={setStatusFilter}>
-                    <SelectTrigger className="h-11 rounded-2xl sig-dark-panel text-[14px]">
-                      <SelectValue placeholder="Todos os status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {paymentStatusOptions.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              }
-              contentClassName="space-y-4"
-            >
-
-              <div className="hidden rounded-[12px] border border-[#E5E7EB] bg-[#F8FAFC] px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500 2xl:grid 2xl:grid-cols-[1.15fr_1fr_0.85fr_0.75fr_0.7fr_1.25fr] 2xl:gap-3">
-                <span>Pré-protocolo / Processo</span>
-                <span>Projeto</span>
-                <span>Guia</span>
-                <span>Vencimento</span>
-                <span>Status</span>
-                <span className="text-right">Ações</span>
-              </div>
-
-              {filteredGuides.map(({ process, guide, status }) => {
-                const isHabiteSe = String(process.type || "")
-                  .normalize("NFD")
-                  .replace(/[\u0300-\u036f]/g, "")
-                  .toLocaleLowerCase("pt-BR")
-                  .includes("habite");
-                const processTarget =
-                  process.isOfficial === false
-                    ? `${isHabiteSe ? "/externo/habite-se" : "/externo/protocolar"}?preprotocolo=${encodeURIComponent(
-                        process.preProtocol || process.protocol,
-                      )}`
-                    : buildProcessPath(process, "financeiro");
-
-                return (
-                  <div
-                    key={`${process.id}-${guide.code}`}
-                    role="link"
-                    tabIndex={0}
-                    data-clickable-payment-process="true"
-                    aria-label={`Abrir ${process.title}`}
-                    className="sig-dark-panel group cursor-pointer rounded-[12px] border border-[#E5E7EB] p-4 shadow-sm transition duration-200 hover:-translate-y-[1px] hover:border-sky-300 hover:shadow-[0_12px_28px_rgba(15,23,42,0.10)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
-                    onClick={() => navigate(processTarget)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        navigate(processTarget);
-                      }
-                    }}
-                  >
-                    <div className="grid gap-4 2xl:grid-cols-[1.15fr_1fr_0.85fr_0.75fr_0.7fr_1.25fr] 2xl:items-center">
-                      <div className="min-w-0">
-                        <p className="truncate text-[15px] font-semibold text-slate-950">
-                          {process.isOfficial === false
-                            ? "Rascunho com guia emitida"
-                            : formatOfficialProcessNumber(process.protocol)}
-                        </p>
-                        <p className="mt-1 truncate text-[13px] text-slate-500">
-                          {process.isOfficial === false
-                            ? `Referência temporária: ${process.preProtocol || process.protocol} · sem número oficial até o pagamento`
-                            : formatOfficialProcessTitle({ title: process.title, type: process.type })}
-                        </p>
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-[14px] font-semibold text-slate-900">{formatOfficialProcessTitle({ title: process.title, type: process.type })}</p>
-                        <p className="mt-1 truncate text-[13px] text-slate-500">{process.type}</p>
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[14px] font-semibold text-slate-900">
-                          {getPaymentGuideDisplayReference(process, guide)}
-                        </p>
-                        {guide.officialProcessReference &&
-                        guide.officialProcessReference !== guide.code ? (
-                          <p className="mt-1 truncate text-[11px] font-medium text-slate-400" title={guide.code}>
-                            Guia original paga no pré-protocolo: {guide.code}
-                          </p>
-                        ) : null}
-                        <p className="mt-1 text-[13px] text-slate-500">{formatCurrency(guide.amount)}</p>
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[14px] font-medium text-slate-900">{guide.dueDate}</p>
-                        <p className="mt-1 text-[12px] uppercase tracking-[0.12em] text-slate-500">Vencimento</p>
-                      </div>
-                      <div className="min-w-0">
-                        <Badge
-                          variant="outline"
-                          className={`rounded-full px-3 py-1 text-[12px] ${
-                            isFinancialTestGuide(guide)
-                               ? "border-sky-200 bg-sky-50 text-sky-800"
-                               : status === "compensada"
-                                 ? "border-emerald-200 bg-emerald-50 text-emerald-600"
-                              : status === "vencida"
-                                ? "border-rose-200 bg-rose-50 text-rose-600"
-                                : "border-amber-200 bg-amber-50 text-amber-600"
-                          }`}
-                        >
-                          {isFinancialTestGuide(guide)
-                             ? "Simulação QA — sem pagamento bancário"
-                             : status === "compensada" ? "Compensada no sistema"
-                               : status === "vencida" ? "Vencida" : "Pendente"}
-                        </Badge>
-                      </div>
-                      <div
-                        className="flex flex-wrap justify-start gap-2 2xl:justify-end"
-                        onClick={(event) => event.stopPropagation()}
-                        onKeyDown={(event) => event.stopPropagation()}
-                      >
+  const paged=useMemo(()=>paginateMunicipalItems(filteredGuides,page,pageSize),[filteredGuides,page,pageSize]);
+  const selectedKey=params.get("guia");
+  const linkedPreprotocol=params.get("preprotocolo");
+  useEffect(()=>{if(linkedPreprotocol){setSearch(linkedPreprotocol);setPage(1);}},[linkedPreprotocol]);
+  const selected=selectedKey?guides.find(item=>guideKey(item.process,item.guide)===selectedKey):undefined;
+  const summary=params.get("visao")==="resumo"&&!selectedKey;
+  const showView=(view:"guias"|"resumo",key?:string)=>{
+    const next=new URLSearchParams(params);
+    next.delete("guia");next.delete("visao");
+    if(key)next.set("guia",key);else if(view==="resumo")next.set("visao","resumo");
+    setParams(next);
+  };
+  const renderGuideActions=({process,guide}:GuideListEntry)=>{
+    const processTarget=guideProcessTarget(process);
+    return <div className="sig-payment-detail-actions flex min-w-0 flex-wrap items-start gap-2">
                         {process.isOfficial === false ? (
                           <>
                             <Button
@@ -871,7 +736,7 @@ export function ExternalPaymentsPage() {
                         {isolatedQaMode && qaPixCharges[guide.code]?.ok &&
                           isValidPixPayload(qaPixCharges[guide.code]?.qrCode) ? (
                             <div data-qa-pix-preview="true"
-                              className="w-full rounded-xl border border-sky-200 bg-white p-3 text-center text-slate-900 shadow-sm">
+                              data-contrast-surface="light" data-surface="fixed-light" className="w-full rounded-xl border border-sky-200 bg-white p-3 text-center text-slate-900 shadow-sm">
                               <p className="mb-2 text-xs font-bold">PIX DE HOMOLOGAÇÃO — NÃO PAGAR</p>
                               <QRCodeSVG value={qaPixCharges[guide.code].qrCode!} size={124} level="M" />
                               <p className="mt-2 break-all font-mono text-[9px]">
@@ -880,56 +745,126 @@ export function ExternalPaymentsPage() {
                               <p className="mt-2 text-xs font-semibold">QR do Mercado Pago de TESTE. Visualize a guia para abrir o documento.</p>
                             </div>
                           ) : null}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-              {filteredGuides.length === 0 ? (
-                <div className="sig-dark-panel rounded-[12px] border border-dashed border-slate-300 p-8 text-center">
-                  <p className="text-[18px] font-semibold text-slate-900">Nenhuma guia encontrada</p>
-                  <p className="mt-2 text-[15px] text-slate-600">Não há guias compatíveis com os filtros selecionados.</p>
-                </div>
-              ) : null}
-            </SectionPanel>
-          </MainContent>
 
-          <SideContent>
-            <SectionPanel title="Pendências financeiras" description="Guias que exigem atenção imediata." contentClassName="space-y-3">
-              {overdueCount === 0 && pendingCount === 0 ? (
-                <div className="sig-dark-panel rounded-[10px] border border-dashed border-slate-300 p-4 text-sm text-slate-600">
-                  Nenhuma pendência financeira crítica no momento.
-                </div>
-              ) : (
-                guides
-                  .filter((item) => item.status !== "compensada")
-                  .slice(0, 3)
-                  .map((item) => (
-                    <div key={`side-${item.process.id}-${item.guide.code}`} className="sig-dark-panel rounded-[10px] border border-[#E5E7EB] p-4 text-sm">
-                      <p className="text-sm font-semibold text-slate-900">
-                        {item.process.isOfficial === false
-                          ? item.process.preProtocol || item.process.protocol
-                          : formatOfficialProcessNumber(item.process.protocol)}
-                      </p>
-                      <p className="mt-1 text-sm text-slate-600">{formatCurrency(item.guide.amount)}</p>
-                      <p className="mt-2 text-xs uppercase tracking-[0.14em] text-amber-600 dark:text-amber-400">
-                        {item.status === "vencida" ? "Vencida" : "Pendente"}
-                      </p>
-                    </div>
-                  ))
-              )}
-            </SectionPanel>
+    </div>;
+  };
 
-            <SectionPanel title="Ações rápidas" description="Atalhos para gestão financeira." contentClassName="space-y-3">
-              <Button asChild variant="outline" className="w-full justify-start rounded-2xl">
-                <Link to="/externo/controle">Controle de processos</Link>
-              </Button>
-              <Button asChild variant="outline" className="w-full justify-start rounded-2xl">
-                <Link to="/externo/historico">Histórico</Link>
-              </Button>
-            </SectionPanel>
-          </SideContent>
-        </MainGrid>
+  return (
+    <>
+    <PortalFrame eyebrow="Acesso Externo" title="Pagamentos">
+      <PageContainer>
+        <PageIntro
+          eyebrow="Pagamentos"
+          title="Guias e pendências financeiras"
+          description="Consulte as guias, pagamentos e cobranças dos seus protocolos."
+          icon={CreditCard}
+          actions={
+            <Button asChild variant="outline" className="rounded-full">
+              <Link to="/externo/controle">Controle de processos</Link>
+            </Button>
+          }
+        />
+
+        {import.meta.env.VITE_SIGAPRO_NEON_ISOLATED === "true" ? (
+          <div role="status" data-qa-payment-preview="true" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm font-semibold leading-6 text-amber-950">
+            HOMOLOGAÇÃO SIGAPRO — Utilize "Emitir boleto de TESTE" e "Gerar PIX de TESTE" para obter exclusivamente dados de cobrança simulada do Mercado Pago; depois clique em "Visualizar guia".
+            NÃO PAGAR. Nenhum PIX estático da Prefeitura é usado. Arquivamento oficial, cobranças reais e baixas automáticas permanecem desativados.
+          </div>
+        ) : null}
+        <InternalTabs
+          items={externalTabs.map(({ value, label, helper }) => ({ value, label, helper }))}
+          persistInUrl={false}
+          value={activeTab.value}
+          onChange={(value) => {
+            const target = externalTabs.find((tab) => tab.value === value);
+            if (target) navigate(target.route);
+          }}
+        />
+
+        <nav className="sig-payment-view-nav" aria-label="Seções de pagamentos">
+          <Button type="button" variant="outline" aria-pressed={!summary} onClick={()=>showView("guias")}>Guias</Button>
+          <Button type="button" variant="outline" aria-pressed={summary} onClick={()=>showView("resumo")}>Visão geral</Button>
+        </nav>
+        {summary ? (
+          <SectionPanel title="Visão geral financeira">
+        <StatsCards>
+          <MetricCard title="Pendentes" value={String(pendingCount)} helper="Guias aguardando" icon={Calendar} tone="amber" />
+          <MetricCard title="Vencidas" value={String(overdueCount)} helper="Requer atenção" icon={Calendar} tone="rose" />
+          <MetricCard title="Compensadas no sistema" value={String(paidCount)} helper={`${financialSnapshot.bankVerifiedCount} com baixa bancária verificada; demais aguardam comprovante`} icon={CreditCard} tone="emerald" />
+          <MetricCard title="Total emitido" value={formatCurrency(totalValue)} helper="Montante de guias não simuladas" icon={CreditCard} tone="blue" />
+        </StatsCards>
+            <div className="flex flex-wrap gap-2 mt-3">
+              <Button variant="outline" onClick={()=>{setStatusFilter("pendente");setPage(1);showView("guias");}}>Consultar pendentes</Button>
+              <Button variant="outline" onClick={()=>{setStatusFilter("vencida");setPage(1);showView("guias");}}>Consultar vencidas</Button>
+            </div>
+          </SectionPanel>
+        ) : selectedKey ? (
+          <SectionPanel title="Detalhes da guia" actions={<Button variant="outline" onClick={()=>showView("guias")}><ChevronLeft className="size-4"/>Voltar às guias</Button>}>
+            {selected ? (
+              <div className="sig-payment-detail">
+                <dl className="sig-payment-detail-facts">
+                  <div><dt>Processo / referência</dt><dd><Link to={guideProcessTarget(selected.process)}>{selected.process.isOfficial===false?(selected.process.preProtocol||selected.process.protocol):formatOfficialProcessNumber(selected.process.protocol)}</Link></dd></div>
+                  <div><dt>Projeto</dt><dd>{formatOfficialProcessTitle({title:selected.process.title,type:selected.process.type})}</dd></div>
+                  <div><dt>Guia</dt><dd>{getPaymentGuideDisplayReference(selected.process,selected.guide)}</dd></div>
+                  <div><dt>Valor</dt><dd>{formatCurrency(selected.guide.amount)}</dd></div>
+                  <div><dt>Vencimento</dt><dd>{selected.guide.dueDate||"Não informado"}</dd></div>
+                  <div><dt>Situação</dt><dd><GuideStatusBadge guide={selected.guide} status={selected.status}/></dd></div>
+                </dl>
+                {selected.guide.officialProcessReference&&selected.guide.officialProcessReference!==selected.guide.code?<p className="text-xs text-muted-foreground">Guia original paga no pré-protocolo: {selected.guide.code}</p>:null}
+                {renderGuideActions(selected)}
+              </div>
+            ):<p role="status" className="text-sm text-muted-foreground">Guia não disponível neste acesso. Volte à listagem para consultar os registros autorizados.</p>}
+          </SectionPanel>
+        ) : (
+          <SectionPanel title="Guias vinculadas aos protocolos" contentClassName="space-y-3" actions={
+            <div className="sig-payment-filters grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_200px]">
+              <div className="relative min-w-0">
+                <Search className="sig-search-icon pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"/>
+                <Input aria-label="Buscar protocolo, projeto ou guia" value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}} placeholder="Buscar protocolo, projeto ou guia" className="h-10 rounded-lg pl-9"/>
+              </div>
+              <Select value={statusFilter} onValueChange={value=>{setStatusFilter(value);setPage(1);}}>
+                <SelectTrigger aria-label="Filtrar por situação" className="h-10 rounded-lg"><SelectValue/></SelectTrigger>
+                <SelectContent>{paymentStatusOptions.map(option=><SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          }>
+            {guideActionStatus&&statusGuideKey?<div role="status" data-qa-guide-feedback="true" className="sig-payment-feedback">{guideActionStatus}</div>:null}
+            <div className="sig-payment-table-wrap" role="region" aria-label="Guias de pagamento" tabIndex={0}>
+              <table className="sig-payment-table" data-payment-registry="compact-v96">
+                <thead><tr><th scope="col">Processo</th><th scope="col">Projeto</th><th scope="col">Guia</th><th scope="col" className="sig-payment-amount">Valor</th><th scope="col">Vencimento</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>
+                <tbody>
+                  {paged.items.map(({process,guide,status})=>{
+                    const processTarget=guideProcessTarget(process);
+                    const key=guideKey(process,guide);
+                    return <tr key={key}>
+                      <td><Link data-clickable-payment-process="true" className="sig-payment-process-link" to={processTarget}>{process.isOfficial===false?(process.preProtocol||process.protocol):formatOfficialProcessNumber(process.protocol)}</Link>{process.isOfficial===false&&<small>Pré-protocolo</small>}</td>
+                      <td><span className="sig-payment-project-title">{formatOfficialProcessTitle({title:process.title,type:process.type})}</span><small>{process.type}</small></td>
+                      <td><span>{getPaymentGuideDisplayReference(process,guide)}</span>{guide.officialProcessReference&&guide.officialProcessReference!==guide.code&&<small title={guide.code}>{guide.code}</small>}</td>
+                      <td className="sig-payment-amount">{formatCurrency(guide.amount)}</td>
+                      <td className="sig-payment-date">{guide.dueDate||"—"}</td>
+                      <td><GuideStatusBadge guide={guide} status={status}/></td>
+                      <td><div className="sig-payment-row-actions">
+                        <Button type="button" variant="outline" size="sm" aria-label={"Visualizar guia "+guide.code} title="Visualizar guia" disabled={Boolean(busyGuideAction)} onClick={()=>void openExternalGuide(process,guide)}>{busyGuideAction?.key===key&&busyGuideAction.action==="guide"?<Loader2 className="size-4 animate-spin"/>:<Eye className="size-4"/>}<span>Guia</span></Button>
+                        <Button type="button" variant="outline" size="icon" aria-label={"Detalhes da guia "+guide.code} title="Detalhes e ações" onClick={()=>showView("guias",key)}><MoreHorizontal className="size-4"/></Button>
+                      </div></td>
+                    </tr>;
+                  })}
+                  {!paged.total&&<tr><td colSpan={7} className="sig-payment-empty">Nenhuma guia corresponde aos filtros selecionados.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+            <footer className="sig-payment-pagination">
+              <span aria-live="polite">{paged.total?paged.start+1:0}–{paged.end} de {paged.total.toLocaleString("pt-BR")} guias</span>
+              <label>Itens por página <select aria-label="Guias por página" value={pageSize} onChange={e=>{setPageSize(Number(e.target.value));setPage(1);}}>{[10,25,50].map(size=><option key={size} value={size}>{size}</option>)}</select></label>
+              <nav aria-label="Paginação de guias">
+                <Button variant="outline" size="icon" aria-label="Página anterior" disabled={paged.page<=1} onClick={()=>setPage(paged.page-1)}><ChevronLeft className="size-4"/></Button>
+                <span>{paged.page} / {paged.totalPages}</span>
+                <Button variant="outline" size="icon" aria-label="Próxima página" disabled={paged.page>=paged.totalPages} onClick={()=>setPage(paged.page+1)}><ChevronRight className="size-4"/></Button>
+              </nav>
+            </footer>
+          </SectionPanel>
+        )}
+
       </PageContainer>
     </PortalFrame>
     <RealBoletoPayerDialog

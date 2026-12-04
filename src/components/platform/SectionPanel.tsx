@@ -24,12 +24,14 @@ export function SectionPanel({
 }: SectionPanelProps) {
   return (
     <section
+      data-section-panel="v95"
       className={cn(
         "min-w-0 rounded-2xl border border-border bg-card p-4 text-card-foreground sm:p-5",
         className,
       )}
     >
       <div
+        data-section-panel-header="true"
         className={cn(
           "flex min-w-0 flex-col gap-3",
           headerClassName,
@@ -44,12 +46,12 @@ export function SectionPanel({
             ) : null}
 
             <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-semibold leading-snug tracking-tight text-foreground [overflow-wrap:anywhere]">
+              <h2 data-section-panel-title="true" className="text-lg font-semibold leading-snug tracking-tight text-foreground [overflow-wrap:anywhere]">
                 {title}
               </h2>
 
               {description ? (
-                <p className="mt-1 max-w-[82ch] text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+                <p data-section-panel-description="true" className="mt-1 max-w-[82ch] text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
                   {description}
                 </p>
               ) : null}
@@ -58,7 +60,7 @@ export function SectionPanel({
         </div>
 
         {actions ? (
-          <div className="w-full min-w-0 border-t border-border pt-3">
+          <div data-section-panel-actions="true" className="w-full min-w-0 border-t border-border pt-3">
             {actions}
           </div>
         ) : null}
