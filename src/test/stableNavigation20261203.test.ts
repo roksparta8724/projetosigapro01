@@ -26,7 +26,8 @@ describe("SIGAPRO — estabilidade da navegação global",()=>{
   expect(page).toContain("fisc-list-body");
   expect(page).toContain("const currentList=listConfirmed&&query.trim()===serverQuery&&!loading");
   expect(page).toContain("!currentList||busy");
-  expect(page).toContain("!currentList&&<p role=");
+  expect(page).toContain("notice={!currentList&&");
+  expect(read("src/components/platform/MunicipalRecordRegistry.tsx")).toContain('role="status">{notice}');
   expect(page).toContain("setListConfirmed(true)");
  });
 });
