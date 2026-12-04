@@ -1,0 +1,10 @@
+/* Scoped identity only: no changes to authentication or municipal branding. */
+.sig-access-brand-copy{container-type:inline-size;min-width:0}
+.sig-access-brand-title{white-space:nowrap;font-size:clamp(17px,8.2cqw,32px);line-height:1.15}
+.sig-access-brand-subtitle{white-space:nowrap;font-size:clamp(7px,3.55cqw,12px);line-height:1.4;letter-spacing:-.015em}
+.sig-access-brand-qualifier{color:#8ed5fa;font-weight:650}
+.sig-access-brand-mobile .sig-access-brand-qualifier{color:#075c8a}
+.sig-access-brand-mobile .sig-access-brand-title{font-size:clamp(16px,8.2cqw,23px)}
+.sig-access-mobile-icon .sigapro-logo-frame,.sig-access-mobile-icon .sigapro-logo-art{width:42px!important;height:42px!important}
+@media(max-width:1199px){.sig-access-brand-panel{grid-template-columns:64px minmax(0,1fr);gap:12px;padding:14px}.sig-access-brand-icon{width:64px;height:64px;padding:7px}.sig-access-brand-icon .sigapro-logo{transform:none}.sig-access-brand-icon .sigapro-logo-frame,.sig-access-brand-icon .sigapro-logo-art{width:50px;height:50px}}
+@media(max-width:380px){.sig-access-brand-panel{grid-template-columns:42px minmax(0,1fr);gap:8px;padding:10px}.sig-access-brand-icon{width:42px;height:42px;padding:3px}.sig-access-brand-icon .sigapro-logo-frame,.sig-access-brand-icon .sigapro-logo-art{width:35px;height:35px}.sig-access-brand-mobile{gap:6px;padding:9px}.sig-access-mobile-icon .sigapro-logo-frame,.sig-access-mobile-icon .sigapro-logo-art{width:34px!important;height:34px!important}}
