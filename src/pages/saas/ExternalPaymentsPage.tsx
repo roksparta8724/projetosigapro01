@@ -64,7 +64,7 @@ function guideProcessTarget(process:ProcessRecord){
   const isHabiteSe=String(process.type||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").includes("habite");
   return process.isOfficial===false
     ? `${isHabiteSe?"/externo/habite-se":"/externo/protocolar"}?preprotocolo=${encodeURIComponent(process.preProtocol||process.protocol)}`
-    : buildProcessPath(process,"financeiro");
+    : buildProcessPath(process, "financeiro");
 }
 function GuideStatusBadge({guide,status}:{guide:PaymentGuideEntry;status:GuideListEntry["status"]}){
   const tone=isFinancialTestGuide(guide)?"test":status==="compensada"?"paid":status==="vencida"?"overdue":"pending";
@@ -592,6 +592,8 @@ export function ExternalPaymentsPage() {
 
   const paged=useMemo(()=>paginateMunicipalItems(filteredGuides,page,pageSize),[filteredGuides,page,pageSize]);
   const selectedKey=params.get("guia");
+  const linkedPreprotocol=params.get("preprotocolo");
+  useEffect(()=>{if(linkedPreprotocol){setSearch(linkedPreprotocol);setPage(1);}},[linkedPreprotocol]);
   const selected=selectedKey?guides.find(item=>guideKey(item.process,item.guide)===selectedKey):undefined;
   const summary=params.get("visao")==="resumo"&&!selectedKey;
   const showView=(view:"guias"|"resumo",key?:string)=>{
@@ -790,7 +792,7 @@ export function ExternalPaymentsPage() {
           <MetricCard title="Vencidas" value={String(overdueCount)} helper="Requer atenção" icon={Calendar} tone="rose" />
           <MetricCard title="Compensadas no sistema" value={String(paidCount)} helper={`${financialSnapshot.bankVerifiedCount} com baixa bancária verificada; demais aguardam comprovante`} icon={CreditCard} tone="emerald" />
           <MetricCard title="Total emitido" value={formatCurrency(totalValue)} helper="Montante de guias não simuladas" icon={CreditCard} tone="blue" />
-        </StatsCards
+        </StatsCards>
             <div className="flex flex-wrap gap-2 mt-3">
               <Button variant="outline" onClick={()=>{setStatusFilter("pendente");setPage(1);showView("guias");}}>Consultar pendentes</Button>
               <Button variant="outline" onClick={()=>{setStatusFilter("vencida");setPage(1);showView("guias");}}>Consultar vencidas</Button>
