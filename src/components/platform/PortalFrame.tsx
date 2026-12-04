@@ -171,6 +171,8 @@ const navItems = [
       { to: "/prefeitura/servicos", label: "Numeração Predial", icon: FileText },
     ],
   },
+  { key: "municipal-licenses", to: "/prefeitura/alvaras", label: "Alvarás e Licenças", icon: FileText, permission: "manage_own_profile" as Permission, essential: true, internalOnly: true, module: undefined as PlanModuleName | undefined },
+  { key: "citizen-licenses", to: "/externo/alvaras", label: "Alvarás e Licenças", icon: FileText, permission: "manage_own_profile" as Permission, essential: true, module: "Acesso externo" as PlanModuleName },
   { key: "municipal-services", to: "/prefeitura/servicos", label: "Numeração Predial", icon: FileText, permission: "manage_own_profile" as Permission, essential: true, internalOnly: true, module: undefined as PlanModuleName | undefined },
   { key: "analysis", to: "/prefeitura/analise", label: "Análise", icon: Search, permission: "review_processes" as Permission, module: "Analise tecnica" as PlanModuleName },
   {
@@ -212,6 +214,7 @@ const navItems = [
         { to: "/externo/protocolar", label: "Novo protocolo", icon: ListChecks },
         { to: "/externo/habite-se", label: "Habite-se", icon: FileText },
         { to: "/externo/servicos", label: "Numeração predial", icon: FileText },
+        { to: "/externo/alvaras", label: "Alvarás e licenças", icon: FileText },
         { to: "/externo/pagamentos", label: "Pagamentos", icon: Wallet },
         { to: "/externo/historico", label: "Histórico", icon: History },
         { to: "/externo/mensagens", label: "Mensagens", icon: Mail },
@@ -240,6 +243,7 @@ const managementNavItems = ["/master", "/master/planos", "/prefeitura", "/prefei
 
 const operationalNavItems = [
   "/prefeitura/servicos",
+  "/prefeitura/alvaras",
   "/prefeitura/fiscalizacao",
   "/prefeitura/cadastro-imobiliario",
   "/dashboard",
@@ -738,7 +742,10 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
       if(activeTiDepartment&&item.to!=="/prefeitura/ti"&&item.to!=="/notificacoes"&&item.to!=="/dashboard"&&!(tiSharedAdmin&&["/prefeitura","/prefeitura/comunicacoes"].includes(item.to))&&!(item.to==="/configuracoes"&&tiSettings.length))return null;
       if(item.to==="/prefeitura/ti"&&!activeTiDepartment&&!(itScope&&session.role==="prefeitura_admin")&&!(itPermission.key===itIdentity&&itPermission.allowed))return null;
 
-      if (item.to.startsWith("/externo") && !isExternalProfessional) return null;
+      const citizenLicenseItem=item.to==="/externo/alvaras";
+      if(citizenLicenseItem&&!["property_owner","proprietario_consulta"].includes(session.role))return null;
+      if (item.to.startsWith("/externo") && !isExternalProfessional && !citizenLicenseItem) return null;
+      if(item.to==="/prefeitura/alvaras"&&session.role!=="prefeitura_admin"&&!(["prefeitura_supervisor","setor_intersetorial","fiscal"].includes(session.role)&&(/protocolo/i.test(session.department||"")||serviceDepartment==="fiscal")))return null;
 
       // Cadastro institucional e organograma completo são exclusivos da administração.
       if (

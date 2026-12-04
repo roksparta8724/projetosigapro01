@@ -8,6 +8,7 @@ const reads:Record<string,readonly string[]>={
  municipal_registry_sources_v42:["status"],
  municipal_exit_v41:["status"],
  municipal_service_v1:["context","list","detail","registry","registry_browse","read"],
+ municipal_license_v97:["context","list","detail","read"],
  municipal_ti_workspace_v1:["access","grant_list","list","doc_context","doc_processes","doc_professionals","doc_list","recipients","doc_detail"],
  municipal_it_command_v1:["list","detail"],
  municipal_communication_thread_v1:["external_list","list","detail"],
