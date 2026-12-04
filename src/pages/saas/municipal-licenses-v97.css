@@ -1,0 +1,48 @@
+/* V97 — catálogo e fila de licenças, sem cards individuais. */
+#root .sig-app-frame .sig-main-shell :is(.ml97-tabs,.ml97-actions,.ml97-detail-header){display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+#root .sig-app-frame .sig-main-shell .ml97-tabs button{padding:9px 13px;min-height:40px;border:1px solid var(--sig-shared-border,#a9bbc9);background:var(--sig-shared-item,#f6f9fc);color:var(--sig-shared-ink,#173650);border-radius:8px;font-size:13px;font-weight:600}
+#root .sig-app-frame .sig-main-shell .ml97-tabs button[aria-pressed=true]{background:#12567e!important;color:white!important;-webkit-text-fill-color:white!important;border-color:#397fa5}
+#root .sig-app-frame .sig-main-shell .ml97-stack{display:grid;gap:14px;min-width:0}
+#root .sig-app-frame .sig-main-shell .ml97-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,220px);gap:8px}
+#root .sig-app-frame .sig-main-shell .ml97-filters-queue{grid-template-columns:minmax(0,1fr) minmax(140px,180px) minmax(140px,180px) auto}
+#root .sig-app-frame .sig-main-shell :is(.ml97-filters,.ml97-pagination) select{min-width:0;max-width:100%;padding:8px;border:1px solid var(--sig-shared-border,#a9bbc9);border-radius:7px;background:var(--sig-shared-item,#f6f9fc);color:var(--sig-shared-ink,#173650)}
+#root .sig-app-frame .sig-main-shell .ml97-table-wrap{overflow-x:auto;border:1px solid var(--sig-shared-border,#a9bbc9);border-radius:10px;max-width:100%}
+#root .sig-app-frame .sig-main-shell .ml97-table{border-collapse:collapse;width:100%;min-width:720px;font-size:13px;table-layout:auto}
+#root .sig-app-frame .sig-main-shell .ml97-table :is(th,td){padding:9px 12px;text-align:left;vertical-align:middle;border-bottom:1px solid var(--sig-shared-border,#a9bbc9);overflow-wrap:anywhere;color:var(--sig-shared-ink,#173650)!important;-webkit-text-fill-color:var(--sig-shared-ink,#173650)!important}
+#root .sig-app-frame .sig-main-shell .ml97-table th{font-size:12px;background:var(--sig-shared-nav,#e5eef5);font-weight:650}
+#root .sig-app-frame .sig-main-shell .ml97-table td{background:var(--sig-shared-item,#f6f9fc)}
+#root .sig-app-frame .sig-main-shell .ml97-table tr:last-child td{border-bottom:0}
+#root .sig-app-frame .sig-main-shell :is(.ml97-table,.ml97-document) small{display:block;font-size:11px;margin-top:3px;color:var(--sig-shared-muted,#496379)!important;-webkit-text-fill-color:var(--sig-shared-muted,#496379)!important}
+#root .sig-app-frame .sig-main-shell .ml97-table button{min-height:32px;height:auto;box-shadow:none!important;white-space:normal}
+#root .sig-app-frame .sig-main-shell .ml97-status{display:inline-flex;max-width:100%;padding:4px 7px;border:1px solid #9baec0;border-radius:6px;font-size:11px;font-weight:600;line-height:1.35;white-space:normal;background:#e8f0f7!important;color:#174461!important;-webkit-text-fill-color:#174461!important}
+#root .sig-app-frame .sig-main-shell .ml97-status[data-status=emitido]{background:#def5e8!important;color:#15583a!important;-webkit-text-fill-color:#15583a!important;border-color:#88bca0}
+#root .sig-app-frame .sig-main-shell .ml97-status[data-status=pendencia]{background:#fff0ce!important;color:#744500!important;-webkit-text-fill-color:#744500!important;border-color:#c79b4e}
+#root .sig-app-frame .sig-main-shell .ml97-status[data-status=indeferido]{background:#ffebeb!important;color:#952626!important;-webkit-text-fill-color:#952626!important;border-color:#dca1a1}
+#root .sig-app-frame .sig-main-shell :is(.ml97-note,.ml97-alert,.ml97-review,.ml97-docs,.ml97-facts){border:1px solid var(--sig-shared-border,#a9bbc9);padding:12px;border-radius:9px;background:var(--sig-shared-item,#f6f9fc);color:var(--sig-shared-ink,#173650);overflow-wrap:anywhere;min-width:0}
+#root .sig-app-frame .sig-main-shell .ml97-alert{border-color:#c79b4e;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#root .sig-app-frame .sig-main-shell .ml97-doc-preview{margin:8px 0;display:grid;gap:4px;list-style:none;padding:0}
+#root .sig-app-frame .sig-main-shell .ml97-doc-preview li{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;border-bottom:1px solid var(--sig-shared-border,#a9bbc9);padding:5px 0;font-size:12px}
+#root .sig-app-frame .sig-main-shell .ml97-doc-preview small{color:var(--sig-shared-muted,#496379)}
+#root .sig-app-frame .sig-main-shell :is(.ml97-fields,.ml97-facts){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#root .sig-app-frame .sig-main-shell .ml97-full{grid-column:1/-1;min-width:0}
+#root .sig-app-frame .sig-main-shell .ml97-field{display:grid;gap:5px;font-size:13px;font-weight:600;min-width:0}
+#root .sig-app-frame .sig-main-shell :is(.ml97-flags,.ml97-checklist){display:flex;flex-wrap:wrap;gap:10px 16px;padding:8px 0;font-size:13px}
+#root .sig-app-frame .sig-main-shell .ml97-checklist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#root .sig-app-frame .sig-main-shell :is(.ml97-flags label,.ml97-checklist label,.ml97-check){display:flex;align-items:flex-start;gap:7px;min-width:0;font-size:13px}
+#root .sig-app-frame .sig-main-shell .ml97-facts dt{font-size:11px;color:var(--sig-shared-muted,#496379)}
+#root .sig-app-frame .sig-main-shell .ml97-facts dd{font-size:13px;font-weight:550;margin:3px 0 0;white-space:pre-wrap}
+#root .sig-app-frame .sig-main-shell .ml97-heading{font-size:15px;font-weight:650;color:var(--sig-shared-ink,#173650)!important}
+#root .sig-app-frame .sig-main-shell .ml97-detail-header{justify-content:space-between}
+#root .sig-app-frame .sig-main-shell .ml97-document{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;border-top:1px solid var(--sig-shared-border,#a9bbc9);padding:8px 0;font-size:13px}
+#root .sig-app-frame .sig-main-shell .ml97-document>div{flex:1;min-width:0}
+#root .sig-app-frame .sig-main-shell .ml97-document button{max-width:100%;white-space:normal;height:auto;overflow-wrap:anywhere}
+#root .sig-app-frame .sig-main-shell .ml97-upload{display:inline-flex;position:relative;cursor:pointer;border:1px solid var(--sig-shared-border,#a9bbc9);border-radius:7px;padding:7px 10px;min-height:36px;align-items:center}
+#root .sig-app-frame .sig-main-shell .ml97-upload input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+#root .sig-app-frame .sig-main-shell .ml97-upload:focus-within{outline:2px solid #38bdf8}
+#root .sig-app-frame .sig-main-shell .ml97-upload span{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600}
+#root .sig-app-frame .sig-main-shell .ml97-pagination{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;margin-top:10px}
+#root .sig-app-frame .sig-main-shell .ml97-pagination>div{display:flex;gap:5px}
+#root .sig-app-frame .sig-main-shell .ml97-event{margin-top:8px;border-top:1px solid var(--sig-shared-border,#a9bbc9);padding-top:7px;font-size:12px}
+#root .sig-app-frame .sig-main-shell .ml97-note summary{cursor:pointer;font-weight:600;font-size:13px}
+@media(max-width:850px){#root .sig-app-frame .sig-main-shell .ml97-filters-queue{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#root .sig-app-frame .sig-main-shell :is(.ml97-filters,.ml97-filters-queue,.ml97-fields,.ml97-facts,.ml97-checklist){grid-template-columns:1fr}}
