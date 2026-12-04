@@ -39,3 +39,20 @@ it("V91 mantém os componentes compartilhados compactos e os atalhos internos se
  expect(users).toContain('text-foreground [overflow-wrap:anywhere]" title={user.name}');
  expect(users).toContain('data-sigapro-user-details-row="true"');
 });
+
+it("V93 reduz a poluição administrativa e preserva a folha oficial",()=>{
+ const master=readFileSync("src/pages/saas/MasterAdminPage.tsx","utf8");
+ const tenant=readFileSync("src/pages/saas/TenantAdminPage.tsx","utf8");
+ const ti=readFileSync("src/pages/saas/MunicipalTiAdministration.tsx","utf8");
+ const thread=readFileSync("src/pages/saas/MunicipalCommunicationThread.tsx","utf8");
+ const service=readFileSync("src/pages/saas/MunicipalServicesPage.tsx","utf8");
+ const css=readFileSync("src/pages/saas/municipal-communications-premium.css","utf8");
+ expect(master).toContain("Gerencie prefeituras, contratos e acessos da plataforma.");
+ expect(tenant).toContain('overviewSubpage === "resumo" && session.role === "prefeitura_admin" && effectiveScopeId && <MunicipalExitPanel');
+ expect(ti).toContain("Como funcionam as competências");
+ expect(thread).toContain("communicationDate(item.createdAt)");
+ expect(thread).toContain("MunicipalCommunicationPaper");
+ expect(service).toContain('predialRoute&&mode==="admin"&&!create&&!detail');
+ expect(service).toContain("Salvar checklist municipal");
+ expect(css).toContain("V93 — consultation chrome only");
+});
