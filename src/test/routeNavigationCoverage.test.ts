@@ -24,8 +24,7 @@ describe("route and navigation coverage", () => {
     const missing = navigationTargets.filter(
       (href) => {
         const target = new URL(href, "https://sigapro.invalid").pathname;
-        return
-        !routePaths.includes(target) &&
+        return !routePaths.includes(target) &&
         !routePaths.some((route) => route.endsWith("/*") && (
           target === route.slice(0, -2) || target.startsWith(route.slice(0, -1))
         )) &&
