@@ -89,6 +89,10 @@ export async function captureCommunicationPaper(documentId:string):Promise<Captu
  const prose=paper.querySelector(".mc-paper-prose");
  if(prose){const walker=document.createTreeWalker(prose,NodeFilter.SHOW_TEXT);let node:Node|null;while((node=walker.nextNode())){const range=document.createRange();range.selectNodeContents(node);for(const r of range.getClientRects())ranges.push([r.top-bounds.top-2,r.bottom-bounds.top+2]);}}
  const pageHeight=Math.floor(width*841.89/595.28)-72;
+ // Keep the centered name and closing with the first signature when the
+ // combined block fits on a physical sheet. Further signatures remain intact.
+ const closing=paper.querySelector(".mc-paper-closing"),firstSignature=paper.querySelector(".mc-signature-unified");
+ if(closing&&firstSignature){const start=closing.getBoundingClientRect().top-bounds.top-3,end=firstSignature.getBoundingClientRect().bottom-bounds.top+3;if(end-start<pageHeight-4)ranges.push([start,end]);}
  const breaks=paperPageBreaks(height,pageHeight,ranges);
  const signatureRanges=Array.from(paper.querySelectorAll(".mc-signature-unified")).map(el=>{const r=el.getBoundingClientRect();return [r.top-bounds.top,r.bottom-bounds.top];});
  const signaturePageIndexes=breaks.slice(0,-1).flatMap((top,index)=>signatureRanges.some(([a,b])=>a>=top-1&&b<=breaks[index+1]+1)?[index]:[]);

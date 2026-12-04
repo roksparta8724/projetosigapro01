@@ -15,7 +15,9 @@ describe("Confirmações de operações institucionais",()=>{
   expect(ui).not.toContain('setNotice("Operação confirmada.")');
   expect(ui).toContain('async function run(action:()=>Promise<void>,success?:string)');
   expect(ui).toContain('await action();if(success)setNotice(success)');
-  expect(ui).toContain('run(()=>readDoc(d.id))');
+  expect(ui).toContain('run(()=>readDoc(primary.id))');
+  expect(ui).toContain('run(()=>readDoc(piece.id))');
+  expect(ui).toContain('const primary=root??d');
   expect(ui).toContain('setError(e instanceof Error?e.message:"Operação não confirmada.")');
  });
  it("exibe recibo acessível, dispensável, temporário e sem deslocar o conteúdo",()=>{
@@ -43,7 +45,7 @@ it("impede a saída do relatório antigo na exportação institucional",async()=
 
 it("sincroniza a primeira exportação, bloqueia cliques repetidos e mantém o PDF pronto",()=>{const thread=readFileSync("src/pages/saas/MunicipalCommunicationThread.tsx","utf8");expect(thread).toContain("if(exportLock.current||!loadOfficialDetail)return");expect(thread).toContain("flushSync(()=>setExportSheet");expect(thread).toContain("Consultando documentos oficiais");expect(thread).toContain("link.click()");expect(thread).toContain("downloadReady.url");expect(thread).not.toContain("disabled={exporting||actionsDisabled||loading} onClick={()=>void exportHistory");});
 
-it("agrupa expedientes antes de paginar e preserva leitura individual",()=>{const sql=readFileSync("neon/migrations/20261203_zzzzzzzzzz_expedient_inbox_v51.sql","utf8");expect(sql).toContain("FROM filtered GROUP BY expediente_number,expediente_year");expect(sql).toContain("FROM families ORDER BY activity_at DESC");expect(sql).toContain("PRIMARY KEY(municipality_id,profile_id,document_id)");expect(sql).toContain("expedient_unread_count");expect(ui).toContain("mc-expedient-group");expect(ui).toContain("selectableDocs.find");expect(ui).toContain('rpc("doc_mark_viewed"');expect(ui).toContain("Ver peças");});
+it("agrupa expedientes antes de paginar e preserva leitura individual",()=>{const sql=readFileSync("neon/migrations/20261203_zzzzzzzzzz_expedient_inbox_v51.sql","utf8");expect(sql).toContain("FROM filtered GROUP BY expediente_number,expediente_year");expect(sql).toContain("FROM families ORDER BY activity_at DESC");expect(sql).toContain("PRIMARY KEY(municipality_id,profile_id,document_id)");expect(sql).toContain("expedient_unread_count");expect(ui).toContain("<MunicipalRecordRegistry");expect(ui).toContain("const primary=root??d");expect(ui).toContain("expanded:expanded?");expect(ui).toContain("d.expedient_pieces");expect(ui).toContain("selectableDocs.find");expect(ui).toContain('rpc("doc_mark_viewed"');expect(ui).toContain("Ver peças");});
 
 it("reutiliza a imagem carregada e identifica a etapa da falha de exportação",()=>{const capture=readFileSync("src/lib/communicationPaperCapture.ts","utf8");const thread=readFileSync("src/pages/saas/MunicipalCommunicationThread.tsx","utf8");expect(capture).toContain('ctx.drawImage(img,0,0)');const fallback=capture.slice(capture.indexOf('async function imageData'));expect(fallback.indexOf('ctx.drawImage(img,0,0)')).toBeLessThan(fallback.indexOf('response=await fetch'));expect(thread).toContain('stage="renderização da folha institucional"');expect(thread).toContain('Não foi possível concluir o download');});
 
@@ -109,8 +111,29 @@ it("pagina histórico longo sem omitir a última manifestação",async()=>{
   expect(draw.mock.calls.some(([s])=>s==="Manifestação 99")).toBe(true);
  }finally{draw.mockRestore();}
 });
-it("não reserva área de edição na exportação",()=>{
+it("V68 usa a mesma geometria da folha e mantém a assinatura na parte inferior",()=>{
  const css=readFileSync("src/pages/saas/municipal-communications-premium.css","utf8");
- expect(css).toContain(".mc-pdf-stage .mc-paper-prose{min-height:0!important;height:auto!important}");
- expect(css).toContain(".mc-pdf-stage .mc-paper-crest{width:156px!important;height:86px!important");
+ expect(css).toContain("min-block-size:min(850px,107cqw)");
+ expect(css).toContain(">.mc-paper-content{flex:1 0 auto;min-block-size:110px}");expect(css).toContain('[data-paper-mode="editor"]>.mc-paper-content{min-block-size:240px}');
+ expect(css).not.toContain(".mc-pdf-stage .mc-paper-prose{min-height:0");
+ expect(css).not.toContain(".mc-pdf-stage .mc-paper-closing{margin-top:15px");
+ expect(css).not.toContain(".mc-pdf-stage .mc-paper-crest{width:156px");
+ expect(paperPageBreaks(1500,1000,[[800,1100],[900,1100]])).toEqual([0,800,1500]);
+});
+
+import {officialCommunicationNumber} from "@/lib/expedientNumbering";
+it("V67 preserva o número individual distinto do expediente e mantém o rodapé em cada folha",async()=>{
+ expect(officialCommunicationNumber(10,"2026-12-03T17:47:45Z")).toBe("000010/2026");expect(officialCommunicationNumber(2,"2027-01-01T01:00:00Z")).toBe("000002/2026");expect(officialCommunicationNumber(10,"inválida")).toBe("000010");
+ const png=new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK9sAAAAASUVORK5CYII=","base64"));const draw=vi.spyOn(PDFPage.prototype,"drawText");const lines=vi.spyOn(PDFPage.prototype,"drawLine");
+ try{const section:HistorySection={title:"Despacho 2",metadata:"Origem",body:"Texto",history:["Assinatura e emissão"],attachments:[],paperPages:[png],signaturePageIndexes:[0],reference:{documentNumber:"000010/2026",expedientNumber:"000002/2026",pieceLabel:"Despacho 2"}};const pdf=await PDFDocument.load(await createCommunicationHistoryPdf([section],{requireInstitutionalPaper:true}));expect(pdf.getPageCount()).toBe(1);expect(draw.mock.calls.some(([v])=>v==="Documento nº 000010/2026 | Expediente nº 000002/2026")).toBe(true);expect(draw.mock.calls.some(([v])=>v==="Documento nº 000010/2026")).toBe(true);const heading=draw.mock.calls.find(([v])=>v==="Registro complementar do expediente")?.[1];expect(heading?.y).toBeDefined();expect(lines.mock.calls.some(([opts])=>opts.start.y>(heading?.y??0)+8)).toBe(true);}
+ finally{draw.mockRestore();lines.mockRestore();}
+});
+
+it("V77 mantém dois documentos curtos em duas páginas A4 com proporção real e histórico abaixo da assinatura",async()=>{
+ const png=new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAGQAAABrCAIAAAAO1rDWAAAAqElEQVR42u3QQQ0AAAgEILV/57OCXzeIQCcpbkaBLFmyZMmSpUCWLFmyZMlSIEuWLFmyZCmQJUuWLFmyFMiSJUuWLFkKZMmSJUuWLAWyZMmSJUuWAlmyZMmSJUuBLFmyZMmSpUCWLFmyZMlSIEuWLFmyZCmQJUuWLFmyFMiSJUuWLFkKZMmSJUuWLAWyZMmSJUuWAlmyZMmSJUuBLFmyZMmSpUCWLFmPLBoQA9OCRJ1xAAAAAElFTkSuQmCC","base64"));
+ const signature={name:"Servidor de teste",signedAt:"2026-12-03T17:47:45Z",hash:"a".repeat(64)};
+ const section:HistorySection={title:"Memorando",metadata:"Origem",body:"Texto",history:["Assinatura e emissão · Servidor de teste · 03/12/2026, 14:47:45"],attachments:[],paperPages:[png],signaturePageIndexes:[0],signature,reference:{documentNumber:"000002/2026",expedientNumber:"000002/2026",pieceLabel:"Memorando"}};
+ const draw=vi.spyOn(PDFPage.prototype,"drawText");
+ try{const pdf=await PDFDocument.load(await createCommunicationHistoryPdf([section,{...section,title:"Despacho",reference:{...section.reference!,documentNumber:"000010/2026",pieceLabel:"Despacho"}}],{requireInstitutionalPaper:true}));expect(pdf.getPageCount()).toBe(2);expect(draw.mock.calls.filter(([v])=>v.startsWith("Assinatura e emissão"))).toHaveLength(2);expect(draw.mock.calls.filter(([v])=>v==="Registro complementar do expediente")).toHaveLength(2);expect(draw.mock.calls.filter(([v])=>v.startsWith("Assinatura e emissão")).every(([,opts])=>(opts?.y??0)>48)).toBe(true);expect(draw.mock.calls.some(([v])=>v.includes("Referência à assinatura da peça"))).toBe(false);}
+ finally{draw.mockRestore();}
 });

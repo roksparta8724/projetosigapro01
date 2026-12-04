@@ -1,4 +1,4 @@
-import {expedientReference,expedientPieceLabel,type ExpedientNumber} from "@/lib/expedientNumbering";
+import {expedientReference,expedientPieceLabel,officialCommunicationNumber,type ExpedientNumber} from "@/lib/expedientNumbering";
 import {useCallback,useEffect,useRef,useState,type ReactNode,type ComponentProps} from "react";
 import {Link} from "react-router-dom";
 import {createPortal,flushSync} from "react-dom";
@@ -81,10 +81,10 @@ function ThreadScope({municipalityId,documentId,actor,external=false,subject,kin
     flushSync(()=>setExportSheet({id:doc.id,props:{municipalityId,municipalityName,exportLogoData,kind:doc.kind,number:doc.number,expedient:{...doc,...detail.document},createdAt:doc.created_at,signedAt:doc.signed_at,signatureHash:doc.signature_sha256,authentication:doc.signed_snapshot?.authentication,subject:doc.subject,body:doc.body,author:doc.author_context||{name:doc.author_name},signer:doc.signed_snapshot?.signerContext,recipient:doc.recipient_context,recipientName:doc.external_recipient||"Identificação histórica não registrada",process:thread.process,hideSubject:Boolean(detail.document.expediente_sequence),children:detail.document.delivery_reference?<p>Expedição: {detail.document.delivery_reference}</p>:undefined}}));
     stage="renderização da folha institucional";const paperPages=await captureCommunicationPaper(doc.id);
     const signature=doc.signed_at&&doc.signature_sha256?{signedAt:doc.signed_at,hash:doc.signature_sha256,name:doc.signed_snapshot?.signerContext?.full_name||doc.signed_snapshot?.signerContext?.name}:undefined;
-    sections.push({title,metadata,body:doc.body,history:mode==="piece"?[]:history,attachments,paperPages,signaturePageIndexes:paperPages.signaturePageIndexes,signature});
+    sections.push({title,metadata,body:doc.body,history:mode==="piece"?[]:history,attachments,paperPages,signaturePageIndexes:paperPages.signaturePageIndexes,signature,reference:{documentNumber:officialCommunicationNumber(doc.number,doc.created_at)||"Não registrado",expedientNumber:expedientReference({...doc,...detail.document})||"Não registrado",pieceLabel:expedientPieceLabel(doc.kind,{...doc,...detail.document})}});
    }
    stage="montagem do PDF";setExportProgress("Finalizando arquivo PDF…");const {createCommunicationHistoryPdf}=await import("@/lib/communicationHistoryPdf");
-   const bytes=await createCommunicationHistoryPdf(sections,{requireInstitutionalPaper:true,title:mode==="piece"?sections[0].title:"SIGAPRO Municipal — Expediente integral"});
+   const bytes=await createCommunicationHistoryPdf(sections,{requireInstitutionalPaper:true,title:mode==="piece"?sections[0].title:"SIGAPRO Municipal — Expediente "+(expedientReference(first.document)||"integral")});
    const url=URL.createObjectURL(new Blob([new Uint8Array(bytes).buffer],{type:"application/pdf"}));
    const link=document.createElement("a");link.href=url;link.download=mode==="piece"?"SIGAPRO-"+sections[0].title.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").replace(/-+$/,"").slice(0,100)+".pdf":"SIGAPRO-expediente-"+(expedientReference(first.document).replace("/","-")||String(first.document.id))+".pdf";if(!exportMounted.current){URL.revokeObjectURL(url);return;}downloadUrl.current=url;setDownloadReady({url,filename:link.download});link.style.display="none";document.body.append(link);try{link.click();}finally{link.remove();}
   }catch(e){if(exportMounted.current){const message=e instanceof Error?e.message:"";setExportError("Não foi possível concluir o download ("+stage+"). "+(/failed to fetch|networkerror|load failed|fetch failed/i.test(message)?"Falha de conexão. Tente novamente.":message||"Operação não confirmada."));}}

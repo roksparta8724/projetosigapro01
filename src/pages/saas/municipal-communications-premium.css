@@ -26,7 +26,8 @@
 .mc-paper-closing{margin-top:35px;break-inside:avoid}.mc-paper-closing>p{text-align:right;font-size:12px;margin:0 0 30px;color:var(--paper-secondary)!important}
 .mc-paper-author{text-align:center;max-width:560px;margin:auto;padding:14px 0 10px;border-top:1px solid var(--paper-line)}.mc-paper-author>strong{display:block;font-size:15px;font-weight:750}.mc-paper-author>span{display:block;font-size:13px}.mc-paper-author>small{font-size:11px;color:var(--paper-secondary)!important}.mc-paper-author .mc-paper-sign-status{font-size:10px;font-weight:600;color:var(--paper-secondary)!important;margin-top:10px}
 .mc-paper-footer{border-top:1px solid var(--paper-line);padding-top:9px;margin-top:32px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:10px;color:var(--paper-secondary);break-inside:avoid}.mc-paper-footer span{color:var(--paper-secondary)!important}.mc-paper .mc-signature{margin-top:22px;background:transparent;border-color:var(--paper-line);border-left-color:#22844e;break-inside:avoid}
-@media(max-width:640px){.mc-paper-workspace{padding:6px;border-radius:9px}.mc-paper{padding:18px 14px}.mc-paper-meta>div{grid-template-columns:1fr;gap:2px}.mc-paper .mc-paper-type{font-size:17px}.mc-paper-closing>p{text-align:center}.mc-paper-toolbar{padding:4px}.mc-paper-footer{font-size:9px}}
+@media(max-width:640px){.mc-paper-workspace{padding:6px;border-radius:9px}.mc-paper-toolbar{padding:4px}}
+@container (max-width:640px){.mc-paper-meta>div{grid-template-columns:1fr;gap:2px}.mc-paper .mc-paper-type{font-size:17px}.mc-paper-closing>p{text-align:center}.mc-paper-footer{font-size:9px}}
 @media print{@page{size:A4;margin:16mm}body:has(#ti-print-document) #ti-print-document.mc-paper{position:absolute!important;inset:0 auto auto 0!important;max-width:none!important;width:100%!important;min-height:0!important;padding:0!important;box-shadow:none!important;border:0!important;border-radius:0!important;background:#fff!important;--paper-ink:#172b40;--paper-secondary:#506176;--paper-line:#d4dce5;--paper-accent:#155575}body:has(#ti-print-document) #ti-print-document.mc-paper *{color:#172b40!important;background:transparent!important}body:has(#ti-print-document) #ti-print-document.mc-paper .mc-paper-rule{background:#155575!important}.mc-paper-header,.mc-paper-meta,.mc-paper-closing,.mc-paper-footer{break-inside:avoid}.mc-paper-prose{min-height:0;orphans:3;widows:3}.mc-paper-content{min-height:0}.mc-paper-crest{width:42mm;height:26mm;margin-bottom:3mm}.mc-paper-crest img{width:100%;height:100%;max-height:100%;object-fit:contain}}
 
 .mc-draft-fields{display:grid;gap:14px;min-width:0;border:0;padding:0;margin:0}.mc-draft-fields:disabled{opacity:1}.mc-draft-fields:disabled .mc-card{cursor:default}
@@ -64,7 +65,7 @@ html body .mc-paper[data-document-paper="true"][data-surface="paper"] .mc-signat
 }
 html body .mc-paper[data-document-paper="true"][data-surface="paper"] .mc-signature svg{color:#17663b!important;stroke:currentColor!important;}
 html body .mc-paper[data-document-paper="true"][data-surface="paper"] .mc-paper-crest img{filter:none!important;opacity:1!important;mix-blend-mode:normal!important;}
-@media(max-width:640px){.mc-paper-crest{width:min(100%,156px);height:94px;}}
+@container (max-width:640px){.mc-paper-crest{width:min(100%,156px);height:94px;}}
 @media print{
   html body #ti-print-document.mc-paper[data-document-paper="true"]{background:#fff!important;border:0!important;box-shadow:none!important;color-scheme:light;print-color-adjust:exact;-webkit-print-color-adjust:exact;}
   html body #ti-print-document.mc-paper[data-document-paper="true"] .mc-paper-crest{width:42mm;height:26mm;margin-bottom:3mm;}
@@ -206,18 +207,13 @@ html body .mc-paper[data-document-paper="true"] :is(.mc-signature-identity span,
 .mc-signature-digest{display:grid;gap:0;font-size:10px;line-height:1.25;margin:2px 0 0;min-width:0}.mc-signature-digest code{font-size:10px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;word-break:break-all;background:transparent!important;color:#273e4f!important;-webkit-text-fill-color:#273e4f!important}
 html body .mc-paper[data-document-paper="true"] .mc-signature-verify-link{font-size:11px;font-weight:600;color:#155575!important;-webkit-text-fill-color:#155575!important;text-decoration:underline;overflow-wrap:anywhere;margin-top:2px;line-height:1.3}
 .mc-signature-qr{display:grid;gap:1px;justify-items:center;align-content:center;width:116px;max-width:100%;margin:auto;background:#fff!important;border-radius:3px;padding-bottom:2px;text-decoration:none}.mc-signature-qr canvas{display:block;width:116px!important;height:auto!important;max-width:100%;aspect-ratio:1;background:white!important;image-rendering:pixelated}.mc-signature-qr small{font-size:9px;line-height:1.2;text-align:center}
-@media screen and (max-width:480px){html body .mc-paper[data-document-paper="true"] .mc-signature-unified{grid-template-columns:1fr;padding:9px;gap:6px}.mc-signature-qr{justify-self:start}}
+@container (max-width:480px){html body .mc-paper[data-document-paper="true"] .mc-signature-unified{grid-template-columns:1fr;padding:9px;gap:6px}.mc-signature-qr{justify-self:start}}
 @media print{html body .mc-paper[data-document-paper="true"] .mc-signature-unified{grid-template-columns:minmax(0,1fr) 30mm;gap:2.5mm;padding:2mm;break-inside:avoid;page-break-inside:avoid}.mc-signature-qr,.mc-signature-qr canvas{width:30mm!important;max-width:30mm!important}.mc-signature-qr canvas{height:30mm!important}.mc-paper-signatures{gap:2mm!important}.mc-signature-digest code{font-size:8pt}}
 
 /* PDF uses the same institutional paper at a stable A4 layout width, independent of screen zoom. */
 .mc-pdf-stage{position:fixed!important;left:-10000px!important;top:0!important;width:794px!important;min-width:794px!important;max-width:794px!important;pointer-events:none!important;z-index:-1!important;background:#fff!important;color-scheme:light!important}
 html body .mc-pdf-stage .mc-paper-workspace{display:block!important;width:794px!important;padding:0!important;border:0!important;background:#fff!important}
-html body .mc-pdf-stage .mc-paper[data-document-paper="true"]{width:794px!important;max-width:794px!important;min-height:0!important;margin:0!important;padding:42px 50px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important}
-html body .mc-pdf-stage .mc-paper-crest{width:192px!important;height:116px!important}
-html body .mc-pdf-stage .mc-paper-meta>div{grid-template-columns:126px minmax(0,1fr)!important}
-html body .mc-pdf-stage .mc-signature-unified{grid-template-columns:minmax(0,1fr) 116px!important;padding:7px 11px!important;gap:10px!important}
-html body .mc-pdf-stage .mc-paper-content,html body .mc-pdf-stage .mc-paper-prose{min-height:190px!important}
-html body .mc-pdf-stage .mc-paper-footer{margin-top:24px!important}
+html body .mc-pdf-stage .mc-paper[data-document-paper="true"]{width:794px!important;max-width:794px!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important}
 @media print{.mc-pdf-stage{display:none!important}}
 
 .mc-download-status{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0;font-size:12px;line-height:1.5;min-width:0;color:var(--conversation-muted);overflow-wrap:anywhere}.mc-download-status a{color:inherit;text-decoration:underline;text-underline-offset:3px;font-weight:650}.mc-download-spinner{width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:mc-download-spin .8s linear infinite;flex-shrink:0}@keyframes mc-download-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.mc-download-spinner{animation:none}}
@@ -239,30 +235,10 @@ html body #root .sig-main-shell .mc-unread-indicator{font-weight:700;color:var(-
 .mc-expedient-child:last-child{border-bottom:0}.mc-expedient-child small{display:block;font-size:11px;line-height:1.5;color:var(--conversation-muted)}
 @media(max-width:700px){.mc-expedient-summary,.mc-expedient-child{flex-wrap:wrap}.mc-expedient-row-actions{width:100%;justify-content:flex-end}.mc-expedient-child>.mc-list-selection{flex:1 1 200px}.mc-expedient-row-actions button{white-space:normal;height:auto;min-height:34px}}
 
-/* Institutional PDF: natural document flow, no editor-sized blank space.
-   Only the detached export sheet is compacted; the interactive editor is unchanged. */
-html body .mc-pdf-stage .mc-paper[data-document-paper="true"]{padding:32px 50px 18px!important;font-size:14px!important;line-height:1.55!important}
-html body .mc-pdf-stage .mc-paper-header{margin-bottom:15px!important}
-html body .mc-pdf-stage .mc-paper-crest{width:156px!important;height:86px!important;margin-bottom:7px!important}
-html body .mc-pdf-stage .mc-paper-government{font-size:19px!important;margin-bottom:3px!important}
-html body .mc-pdf-stage .mc-paper-rule{margin:10px auto 12px!important}
-html body .mc-pdf-stage .mc-paper-type{font-size:19px!important;margin:0 0 2px!important}
-html body .mc-pdf-stage .mc-paper-meta{margin:0 0 12px!important;padding:8px 0!important;gap:5px!important}
-html body .mc-pdf-stage .mc-paper-content,html body .mc-pdf-stage .mc-paper-prose{min-height:0!important;height:auto!important}
-html body .mc-pdf-stage .mc-paper-prose{padding:7px 0!important;line-height:1.65!important;white-space:pre-wrap!important}
-html body .mc-pdf-stage .mc-paper-closing{margin-top:15px!important}
-html body .mc-pdf-stage .mc-paper-closing>p{margin:0 0 9px!important;text-align:right!important}
-html body .mc-pdf-stage .mc-paper-author{padding:8px 0 4px!important}
-html body .mc-pdf-stage .mc-paper-author .mc-paper-sign-status{margin-top:4px!important}
-html body .mc-pdf-stage .mc-paper[data-document-paper="true"] .mc-paper-signatures{margin-top:6px!important;gap:6px!important}
-html body .mc-pdf-stage .mc-paper[data-document-paper="true"] .mc-signature-unified{grid-template-columns:minmax(0,1fr) 116px!important;gap:10px!important;padding:7px 11px!important}
-html body .mc-pdf-stage .mc-paper-footer{margin-top:13px!important;padding-top:6px!important;flex-wrap:nowrap!important}
-
 /* Compact evidence must also fit when the viewer is narrow on a desktop. The PDF
    always uses its detached 794px A4 stage, and the four-module QR quiet zone. */
 .mc-paper-workspace{container-type:inline-size}
 @container (max-width:410px){html body .mc-paper[data-document-paper="true"] .mc-signature-unified{grid-template-columns:1fr;gap:6px;padding:9px}.mc-signature-qr{justify-self:start;margin-inline:0}}
-html body .mc-pdf-stage .mc-signature-unified .mc-signature-qr{margin:auto!important}
 
 /* V64 — one canonical action bar; document identity and status are independent
    of downloads. No duplicate browser-print action for the institutional PDF. */
@@ -292,3 +268,89 @@ html body .mc-pdf-stage .mc-signature-unified .mc-signature-qr{margin:auto!impor
 .mc-attachment-row>div{min-width:0}.mc-attachment-row strong{overflow-wrap:anywhere;white-space:normal;word-break:normal}.mc-attachment-row .mc-actions{flex-wrap:wrap;justify-content:flex-end}
 .mc-external-inbox{min-width:0;gap:12px}.mc-external-inbox .mc-list-row>div{min-width:0;overflow-wrap:anywhere}.mc-external-pagination{justify-content:flex-end}.mc-external-pagination>span{margin-inline-end:auto}
 @media(max-width:600px){.mc-attachment-row{grid-template-columns:22px minmax(0,1fr)}.mc-attachment-row .mc-actions{grid-column:2;justify-content:flex-start}.mc-attachment-row button,.mc-draft-finish button,.mc-external-inbox .mc-heading button,.mc-external-inbox .mc-heading a{min-height:44px;max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere}.mc-draft-finish .mc-actions{justify-content:stretch}.mc-draft-finish .mc-actions>button{flex:1 1 130px}}
+
+/* V67 — number hierarchy on the institutional paper, also in the A4 capture. */
+html body .mc-paper[data-document-paper="true"] .mc-paper-number{font-weight:700!important;font-size:14px;line-height:1.45;overflow-wrap:anywhere;color:#193347!important;-webkit-text-fill-color:#193347!important}
+html body .mc-paper[data-document-paper="true"] .mc-paper-expedient{font-size:12px;line-height:1.45;overflow-wrap:anywhere;color:#344d60!important;-webkit-text-fill-color:#344d60!important;margin-top:3px}
+html body .mc-paper[data-document-paper="true"] .mc-paper-footer>span{min-width:0;overflow-wrap:anywhere;white-space:normal;line-height:1.4}
+html body .mc-paper[data-document-paper="true"] .mc-paper-footer>span:last-child{text-align:right}
+
+/* V68 — one paper layout for the viewer and the A4 export. Only the canvas
+   width and outer chrome differ. The body grows, placing the closing,
+   signature evidence and footer at the lower part of a short official sheet. */
+html body .mc-paper[data-document-paper="true"]{display:flex;flex-direction:column;min-block-size:min(850px,107cqw);padding:clamp(18px,6.3cqw,50px);font-size:14px;line-height:1.65}
+html body .mc-paper[data-document-paper="true"]>.mc-paper-content{flex:1 0 auto;min-block-size:110px}
+html body .mc-paper[data-document-paper="true"]>.mc-paper-closing,html body .mc-paper[data-document-paper="true"]>.mc-paper-signatures,html body .mc-paper[data-document-paper="true"]>.mc-paper-footer{flex:0 0 auto}
+html body .mc-paper[data-document-paper="true"] .mc-paper-government{font-size:clamp(14px,2.4cqw,19px)}
+@container(max-width:480px){html body .mc-paper[data-document-paper="true"]{padding:18px 14px;min-block-size:auto}html body .mc-paper[data-document-paper="true"]>.mc-paper-content{min-block-size:240px}}
+@media print{html body #ti-print-document.mc-paper[data-document-paper="true"]{display:block!important;min-block-size:0!important;padding:0!important}}
+
+/* V69 — compact process-style expedient cards, readable in either theme. */
+html body #root .sig-main-shell .mc-expedient-group{border:1px solid var(--conversation-border)!important;border-radius:13px;overflow:hidden;background:var(--conversation-raised)!important;box-shadow:0 2px 8px #0f172a0a;min-width:0}
+html body #root .sig-main-shell .mc-expedient-group[data-unread=true]{border-inline-start:3px solid #2988af!important}
+html body #root .sig-main-shell .mc-expedient-group .mc-expedient-summary{display:flex;gap:16px;padding:16px!important;align-items:center;min-height:0!important}
+.mc-expedient-identity{display:grid;gap:5px;min-width:0;flex:1;overflow-wrap:anywhere}
+.mc-expedient-meta{display:flex;gap:7px 10px;flex-wrap:wrap;align-items:center;min-width:0}
+.mc-expedient-reference,.mc-expedient-primary{font-size:12px;font-weight:650;color:var(--conversation-muted);line-height:1.45}
+.mc-expedient-subject{font-size:15px!important;line-height:1.4;color:var(--conversation-ink)!important}
+.mc-expedient-state{border:1px solid var(--conversation-border);border-radius:5px;padding:3px 7px;font-size:11px;font-weight:650;color:var(--conversation-ink)}
+.mc-expedient-marker-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:9px 16px;border-top:1px solid var(--conversation-border);min-width:0}
+.mc-expedient-marker-items{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.mc-expedient-marker{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid var(--conversation-border);border-radius:6px;font-size:11px;font-weight:650;line-height:1.4;overflow-wrap:anywhere;color:var(--conversation-ink);max-width:100%}
+.mc-expedient-marker i{width:9px;height:9px;flex-shrink:0;border-radius:50%}.mc-expedient-marker svg{flex-shrink:0}.mc-expedient-marker-editor{display:grid;gap:12px}.mc-expedient-marker-editor label{display:grid;gap:5px;font-size:13px}.mc-expedient-marker-editor select{width:100%;border:1px solid hsl(var(--border));border-radius:8px;padding:8px;color:hsl(var(--foreground));background:hsl(var(--background))}
+.mc-external-document-card{border:1px solid var(--conversation-border)!important;border-radius:12px!important;padding:14px!important;gap:12px;min-width:0}.mc-external-document-card .mc-type{justify-self:start}
+@media(max-width:700px){html body #root .sig-main-shell .mc-expedient-group .mc-expedient-summary{padding:12px!important;gap:12px}.mc-expedient-row-actions{justify-content:stretch}.mc-expedient-row-actions button{flex:1;min-height:44px}.mc-expedient-marker-bar{padding:9px 12px}.mc-expedient-marker-bar button{min-height:44px}.mc-expedient-meta{gap:6px}}
+
+/* V71: compact registry list, one continuous surface and column alignment. */
+html body #root .sig-main-shell .sig-compact-record-list{display:grid!important;gap:0!important;min-width:0;overflow:hidden;border:1px solid hsl(var(--border));border-radius:10px;background:hsl(var(--card));container-type:inline-size;--record-cols:minmax(0,2fr) minmax(0,1.25fr) minmax(0,1fr) minmax(110px,auto);--record-gap:12px}
+.sig-compact-record-list[data-markers=false],.sig-external-communication-list{--record-cols:minmax(0,2fr) minmax(0,1.25fr) minmax(110px,auto)!important}
+html body #root .sig-main-shell .sig-compact-record-list .sig-record-list-header{display:grid;grid-template-columns:var(--record-cols);gap:var(--record-gap);align-items:center;padding:9px 12px;background:hsl(var(--muted));color:hsl(var(--muted-foreground));font-size:11px;font-weight:750;line-height:1.4;border-bottom:1px solid hsl(var(--border))}
+html body #root .sig-main-shell .sig-compact-record-list .sig-compact-record-row{border:0!important;border-radius:0!important;box-shadow:none!important;background:hsl(var(--card))!important;border-bottom:1px solid hsl(var(--border))!important;min-width:0;overflow:hidden;margin:0!important}
+html body #root .sig-main-shell .sig-compact-record-list .sig-compact-record-row:last-child{border-bottom:0!important}
+html body #root .sig-main-shell .sig-compact-record-list .sig-compact-record-row[data-unread=true]{box-shadow:inset 3px 0 #2988af!important}
+html body #root .sig-main-shell .sig-compact-record-list .sig-compact-record-row[data-selected=true]{background:hsl(var(--muted))!important;outline:2px solid #2988af;outline-offset:-2px}
+html body #root .sig-main-shell .sig-compact-record-list :is(.mc-expedient-summary,.fisc-process-main,.mc-external-document-card){display:grid!important;grid-template-columns:var(--record-cols);gap:var(--record-gap)!important;padding:10px 12px!important;align-items:center;min-height:0!important;min-width:0}
+.sig-compact-record-list :is(.mc-expedient-identity,.fisc-process-identity){gap:3px;min-width:0}.sig-compact-record-list :is(.mc-expedient-subject,.fisc-process-identity>strong){font-size:13px!important;line-height:1.4;overflow-wrap:anywhere}.sig-compact-record-list .mc-expedient-primary,.sig-compact-record-list .mc-expedient-reference{font-size:11px;line-height:1.4}.sig-compact-record-list .mc-list-selection{gap:7px}.sig-record-state{display:grid;gap:4px;min-width:0;justify-items:start;overflow-wrap:anywhere;font-size:12px;line-height:1.4}.sig-record-state small{display:block;color:hsl(var(--muted-foreground));font-size:11px;line-height:1.4}.sig-record-state :is(.ms-status,.mc-expedient-state){white-space:normal;max-width:100%;overflow-wrap:anywhere}.sig-compact-record-list .sig-record-markers{border:0!important;padding:0!important;display:grid;gap:4px;justify-items:start;min-width:0}.sig-compact-record-list .sig-record-markers .mc-expedient-marker{font-size:10px;padding:2px 5px;max-width:100%;overflow-wrap:anywhere}.sig-compact-record-list .sig-record-markers button{min-height:30px;height:auto;padding:3px 6px;max-width:100%;font-size:11px}.sig-compact-record-list .sig-record-actions{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;min-width:0;width:auto!important}.sig-compact-record-list :is(button.sig-record-actions,.sig-record-actions button){min-height:32px;height:auto;white-space:normal;max-width:100%;padding:5px 8px;font-size:11px;line-height:1.35}.sig-compact-record-list .mc-expedient-pieces{margin:0;padding:0 12px 6px 36px;background:hsl(var(--muted)/.45)}.sig-compact-record-list .mc-expedient-child{padding:8px 0}.sig-compact-record-list .fisc-list-notice,.sig-compact-record-list>p{padding:8px 12px;margin:0}.sig-compact-record-list .mc-expedient-marker-items{gap:3px}.sig-compact-record-list .fisc-kind{font-size:10px;padding:2px 5px}.sig-compact-record-list .fisc-process-identity p{font-size:11px}
+@container(max-width:760px){html body #root .sig-main-shell .sig-compact-record-list :is(.mc-expedient-summary,.fisc-process-main,.mc-external-document-card){grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px!important}html body #root .sig-main-shell .sig-compact-record-list .sig-record-list-header{display:none}.sig-compact-record-list .sig-record-actions{justify-content:flex-end}.sig-compact-record-list[data-markers=false] .sig-record-actions,.sig-external-communication-list .sig-record-actions{grid-column:1/-1}.sig-compact-record-list .sig-record-actions button,.sig-compact-record-list button.sig-record-actions{min-height:44px}.sig-compact-record-list .sig-record-markers button{min-height:36px}}
+@container(max-width:420px){html body #root .sig-main-shell .sig-compact-record-list :is(.mc-expedient-summary,.fisc-process-main,.mc-external-document-card){grid-template-columns:minmax(0,1fr)}.sig-compact-record-list .sig-record-actions{justify-content:flex-start}.sig-compact-record-list .sig-record-actions button{flex:1}.sig-compact-record-list .mc-expedient-pieces{padding-inline:12px}}
+
+/* Keep the fiscal marker column readable without conversation-specific tokens. */
+.sig-compact-record-list .sig-record-markers :is(.mc-expedient-marker,.mc-subtle){color:hsl(var(--foreground));border-color:hsl(var(--border))}
+.sig-compact-record-list .sig-record-markers .mc-expedient-marker-items{min-width:0;max-width:100%}
+
+/* V77 — compact institutional validation and one-sheet short communications.
+   Keep the same actual paper for reading and capture; the editor retains room
+   to write. Do not squeeze long text or crop evidence to meet a page count. */
+html body .mc-paper[data-document-paper="true"][data-paper-mode="document"] .mc-paper-prose{min-height:0;padding:5px 0;line-height:1.7}
+html body .mc-paper[data-document-paper="true"][data-paper-mode="editor"]>.mc-paper-content{min-block-size:240px}
+html body .mc-paper[data-document-paper="true"] .mc-paper-header{margin-bottom:14px}
+html body .mc-paper[data-document-paper="true"] .mc-paper-rule{margin:12px auto 14px}
+html body .mc-paper[data-document-paper="true"] .mc-paper-meta{margin-bottom:16px;padding:7px 0;gap:5px}
+html body .mc-paper[data-document-paper="true"] .mc-paper-closing{margin-top:14px}
+html body .mc-paper[data-document-paper="true"] .mc-paper-closing>p{margin-bottom:12px}
+html body .mc-paper[data-document-paper="true"] .mc-paper-author{padding:8px 0 4px;line-height:1.35}
+html body .mc-paper[data-document-paper="true"] .mc-paper-author .mc-paper-sign-status{margin-top:4px}
+html body .mc-paper[data-document-paper="true"] .mc-paper-footer{margin-top:12px;padding-top:6px;font-size:10px}
+html body .mc-paper[data-document-paper="true"] .mc-paper-signatures{margin-top:6px;gap:5px}
+html body .mc-paper[data-document-paper="true"] .mc-signature-unified{grid-template-columns:minmax(0,1fr) 100px;gap:9px;padding:6px 9px;border:1px solid #cbdcd5;border-left:2px solid #22844e;border-radius:4px;background:#f7faf8!important}
+html body .mc-paper[data-document-paper="true"] .mc-signature-information{gap:1px}
+html body .mc-paper[data-document-paper="true"] .mc-signature-heading{margin:0;gap:4px}
+html body .mc-paper[data-document-paper="true"] .mc-signature-heading strong{font-size:11px;line-height:1.25}
+html body .mc-paper[data-document-paper="true"] .mc-signature-identity{display:flex;align-items:baseline;flex-wrap:wrap;gap:1px 6px;line-height:1.25}
+html body .mc-paper[data-document-paper="true"] .mc-signature-identity strong{font-size:12px;line-height:1.25}
+html body .mc-paper[data-document-paper="true"] .mc-signature-identity span{font-size:10px}
+html body .mc-paper[data-document-paper="true"] .mc-signature-identity small{flex-basis:100%;font-size:10px}
+html body .mc-paper[data-document-paper="true"] .mc-signature-date{font-size:10px;line-height:1.25}
+html body .mc-paper[data-document-paper="true"] .mc-signature-digest{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 5px;margin:1px 0;line-height:1.25}
+html body .mc-paper[data-document-paper="true"] .mc-signature-digest span{font-size:10px;font-weight:650;flex-shrink:0}
+html body .mc-paper[data-document-paper="true"] .mc-signature-digest code{font-size:10px;line-height:1.25;overflow-wrap:anywhere;word-break:break-all;min-width:0}
+html body .mc-paper[data-document-paper="true"] .mc-signature-verify-link{font-size:10px;margin-top:1px;line-height:1.25}
+html body .mc-paper[data-document-paper="true"] .mc-signature-qr{width:100px;justify-self:center;margin:auto}
+html body .mc-paper[data-document-paper="true"] .mc-signature-qr canvas{width:100px!important;height:100px!important}
+html body .mc-paper[data-document-paper="true"] .mc-signature-qr small{font-size:9px}
+@container(max-width:410px){html body .mc-paper[data-document-paper="true"] .mc-signature-unified{grid-template-columns:1fr}html body .mc-paper[data-document-paper="true"] .mc-signature-qr{justify-self:start;margin:0}html body .mc-paper[data-document-paper="true"][data-paper-mode="document"]>.mc-paper-content{min-block-size:100px}}
+@media print{html body .mc-paper[data-document-paper="true"] .mc-signature-unified{grid-template-columns:minmax(0,1fr) 30mm}html body .mc-paper[data-document-paper="true"] .mc-signature-qr,html body .mc-paper[data-document-paper="true"] .mc-signature-qr canvas{width:30mm!important;height:30mm!important}}
+
+/* More usable vertical space without changing the document's horizontal margins. */
+html body .mc-paper[data-document-paper="true"][data-paper-mode="document"]{padding-block:clamp(18px,4.2cqw,34px)}
+@media print{html body #ti-print-document.mc-paper[data-document-paper="true"][data-paper-mode="document"]{padding:0!important}}
