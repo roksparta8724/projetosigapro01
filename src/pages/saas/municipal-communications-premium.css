@@ -354,3 +354,18 @@ html body .mc-paper[data-document-paper="true"] .mc-signature-qr small{font-size
 /* More usable vertical space without changing the document's horizontal margins. */
 html body .mc-paper[data-document-paper="true"][data-paper-mode="document"]{padding-block:clamp(18px,4.2cqw,34px)}
 @media print{html body #ti-print-document.mc-paper[data-document-paper="true"][data-paper-mode="document"]{padding:0!important}}
+
+/* V93 — consultation chrome only. Institutional document paper is untouched. */
+@media screen {
+ .mc-thread .mc-expedient-index{gap:9px;padding:12px 10px}
+ .mc-thread .mc-related-manifestations{gap:7px;padding:12px}
+ .mc-thread .mc-involved-units{gap:6px;padding:9px 10px}
+ html body #root .sig-main-shell .mc-thread .mc-unit-item{padding:7px 9px;gap:2px;border-radius:6px;box-shadow:none}
+ .mc-thread .mc-expedient-toolbar{min-width:0;flex-wrap:wrap;gap:6px}
+ .mc-thread .mc-expedient-toolbar button{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;height:auto;min-height:36px}
+ .mc-thread .mc-expedient-subject,.mc-thread .mc-unit-item span,.mc-thread .mc-related-entry small{overflow-wrap:anywhere}
+ .ti-permission-help{padding:10px;border:1px solid hsl(var(--border));border-radius:8px;font-size:12px;overflow-wrap:anywhere}
+ .ti-permission-help summary{cursor:pointer;font-weight:600}
+ .ti-permission-help p{margin-top:8px}
+}
+@media screen and (pointer:coarse){.mc-thread .mc-expedient-toolbar button{min-height:44px}}
