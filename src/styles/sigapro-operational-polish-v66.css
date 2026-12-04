@@ -33,3 +33,15 @@
 #root .sig-app-frame .sig-history-page [data-history-density="compact"] [data-history-metadata="true"]>.sig-dark-panel>p{margin-top:2px;line-height:1.35;overflow-wrap:anywhere}
 #root .sig-app-frame .sig-history-page .sig-history-queue-pagination{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;padding-top:10px}
 #root .sig-app-frame .sig-history-page .sig-history-queue-pagination>span{margin-inline-end:auto;font-size:12px;color:hsl(var(--muted-foreground))}
+
+/* V84 — notification feed: compact rows, explicit global actions, no clipped controls. */
+#root .sig-app-frame .sig-notifications-compact .sig-notifications-feed{border:1px solid hsl(var(--border));border-radius:12px;overflow:hidden}
+#root .sig-app-frame .sig-notifications-compact .sig-notifications-feed>.sig-ui-card{margin:0!important;border:0!important;border-radius:0!important;padding:10px 12px!important;box-shadow:none!important}
+#root .sig-app-frame .sig-notifications-compact .sig-notifications-feed>.sig-ui-card+.sig-ui-card{border-top:1px solid hsl(var(--border))!important}
+#root .sig-app-frame .sig-notifications-compact .sig-notifications-feed>.sig-ui-card>div{flex-wrap:wrap;gap:8px}
+#root .sig-app-frame .sig-notifications-compact .sig-notifications-feed .sig-section-icon{width:30px;height:30px;border-radius:8px}
+#root .sig-app-frame .sig-notifications-compact .sig-notifications-feed .sig-fit-copy{line-height:1.45;overflow-wrap:anywhere}
+#root .sig-app-frame .sig-notifications-compact .sig-notifications-feed .sig-fit-title{overflow-wrap:anywhere}
+#root .sig-app-frame .sig-notifications-compact .sig-notification-pagination{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;padding-top:10px}
+#root .sig-app-frame .sig-notifications-compact .sig-notification-pagination>span{margin-inline-end:auto;font-size:12px;color:hsl(var(--muted-foreground))}
+@media(max-width:700px){#root .sig-app-frame .sig-notifications-compact .sig-notifications-feed>.sig-ui-card>div>.shrink-0:last-child:not(.sig-section-icon){flex:1 0 100%;min-width:0}}

@@ -1,3 +1,4 @@
+import {paginateHistoryRows} from "@/lib/historyQueuePagination";
 import {MunicipalSignatureInbox} from "./MunicipalSignatureInbox";
 import { AlertCircle, BellRing, CheckCheck, MessageSquareMore, Send, Signature, Trash2, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -45,6 +46,7 @@ export function NotificationsPage() {
     deleteNotifications,
   } = useNotifications({ includeItems: true, limit: 150, pollMs: 10000 });
   const [view, setView] = useState<NotificationView>("visao-geral");
+  const [feedPage,setFeedPage]=useState(0);
   const [selectedNotificationIds, setSelectedNotificationIds] = useState<string[]>([]);
   const [notificationBulkBusy, setNotificationBulkBusy] = useState<"" | "read" | "delete">("");
   const [notificationBulkError, setNotificationBulkError] = useState("");
@@ -186,10 +188,9 @@ export function NotificationsPage() {
     [processes],
   );
 
-  const selectableNotificationIds = useMemo(
-    () => officialNotifications.map((item) => item.id),
-    [officialNotifications],
-  );
+  const officialPage=paginateHistoryRows(officialNotifications,feedPage);
+  const selectableNotificationIds=officialPage.rows.map(item=>item.id);
+  const selectedVisibleIds=selectedNotificationIds.filter(id=>selectableNotificationIds.includes(id));
   const allNotificationsSelected =
     selectableNotificationIds.length > 0 &&
     selectableNotificationIds.every((id) => selectedNotificationIds.includes(id));
@@ -209,11 +210,11 @@ export function NotificationsPage() {
   };
 
   const markSelectedNotificationsRead = async () => {
-    if (selectedNotificationIds.length === 0 || notificationBulkBusy) return;
+    if (selectedVisibleIds.length === 0 || notificationBulkBusy || view!=="notificacoes") return;
     setNotificationBulkBusy("read");
     try {
       await Promise.all(
-        selectedNotificationIds.map((id) => markRead(id, true)),
+        selectedVisibleIds.map((id) => markRead(id, true)),
       );
       setSelectedNotificationIds([]);
     } finally {
@@ -222,11 +223,12 @@ export function NotificationsPage() {
   };
 
   const deleteSelectedNotifications = async () => {
-    if (selectedNotificationIds.length === 0 || notificationBulkBusy) return;
+    if (selectedVisibleIds.length === 0 || notificationBulkBusy || view!=="notificacoes") return;
+    if(!window.confirm(`Apagar ${selectedVisibleIds.length} notificações selecionadas?`))return;
     setNotificationBulkBusy("delete");
     setNotificationBulkError("");
     try {
-      await deleteNotifications(selectedNotificationIds);
+      await deleteNotifications(selectedVisibleIds);
       setSelectedNotificationIds([]);
     } catch (error) {
       setNotificationBulkError(
@@ -241,6 +243,7 @@ export function NotificationsPage() {
 
   const deleteAllNotifications = async () => {
     if (officialNotifications.length === 0 || notificationBulkBusy) return;
+    if(!window.confirm("Apagar todas as notificações, inclusive as de outras páginas?"))return;
     setNotificationBulkBusy("delete");
     setNotificationBulkError("");
     try {
@@ -365,12 +368,12 @@ export function NotificationsPage() {
         }
       />
     ) : (
-      <ActivityList items={items} />
+      <><ActivityList className="sig-notifications-feed" items={paginateHistoryRows(items,view==="visao-geral"?0:feedPage).rows}/>{view!=="visao-geral"&&items.length>20&&(()=>{const page=paginateHistoryRows(items,feedPage);return <nav className="sig-notification-pagination" aria-label="Paginação das notificações"><span>{page.start+1}–{page.end} de {page.total.toLocaleString("pt-BR")}</span><Button type="button" size="sm" variant="outline" disabled={!!notificationBulkBusy||page.page===0} onClick={()=>{setSelectedNotificationIds([]);setFeedPage(page.page-1);}}>Anterior</Button><Button type="button" size="sm" variant="outline" disabled={!!notificationBulkBusy||page.page+1>=page.pageCount} onClick={()=>{setSelectedNotificationIds([]);setFeedPage(page.page+1);}}>Próxima</Button></nav>;})()}</>
     );
 
   return (
     <PortalFrame eyebrow="Notificações" title="Central de notificações">
-      <PageShell>
+      <PageShell className="sig-notifications-compact">
         <PageHeader
           eyebrow="Monitoramento institucional"
           title="Mensagens, trâmites e pendências do ambiente"
@@ -412,7 +415,7 @@ export function NotificationsPage() {
         <InternalTabs
           items={tabs as unknown as Array<{ value: string; label: string; helper?: string }>}
           value={view}
-          onChange={(value) => setView(value as NotificationView)}
+          onChange={(value) => {setFeedPage(0);setSelectedNotificationIds([]);setView(value as NotificationView);}}
         />
 
         {view==="assinaturas"&&signatureInboxAllowed&&effectiveScopeId&&<MunicipalSignatureInbox key={session.id+":"+effectiveScopeId+":"+session.role+":"+session.department} municipalityId={effectiveScopeId}/>}
@@ -561,7 +564,7 @@ export function NotificationsPage() {
                       className="mr-2 h-4 w-4 rounded border-slate-300"
                       aria-hidden="true"
                     />
-                    {allNotificationsSelected ? "Desmarcar todas" : "Selecionar todas"}
+                    {allNotificationsSelected ? "Desmarcar página" : "Selecionar página"}
                   </button>
 
                   {unreadCount > 0 ? (
@@ -576,7 +579,7 @@ export function NotificationsPage() {
                     </button>
                   ) : null}
 
-                  {selectedNotificationIds.length > 0 ? (
+                  {selectedVisibleIds.length > 0 ? (
                     <>
                       <button
                         type="button"
@@ -596,7 +599,7 @@ export function NotificationsPage() {
                         <Trash2 className="mr-2 h-4 w-4" />
                         {allNotificationsSelected
                           ? "Apagar todas selecionadas"
-                          : `Apagar selecionadas (${selectedNotificationIds.length})`}
+                          : `Apagar selecionadas (${selectedVisibleIds.length})`}
                       </button>
                     </>
                   ) : (
