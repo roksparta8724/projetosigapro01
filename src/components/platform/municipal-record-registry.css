@@ -47,7 +47,7 @@
  .sig-municipal-registry .sig-municipal-table .sig-municipal-number-col{width:100px}
  .sig-municipal-registry .sig-municipal-table .sig-municipal-stage-col{width:106px}
  .sig-municipal-registry .sig-municipal-table .sig-municipal-movement-col{width:112px}
- .sig-municipal-registry .sig-municipal-table .sig-municipal-action-col{width:116px}
+ .sig-municipal-registry .sig-municipal-table .sig-municipal-action-col{width:124px}
  .sig-municipal-registry .sig-municipal-table th,.sig-municipal-registry .sig-municipal-table tbody td{padding-inline:4px}
 }
 @container municipal-registry (max-width:709px){
@@ -63,3 +63,5 @@
  .sig-municipal-registry .sig-municipal-cell-label{display:block;font-size:10px;font-weight:700;color:hsl(var(--muted-foreground));margin-bottom:2px}
 }
 @media(pointer:coarse){.sig-municipal-registry .sig-municipal-actions button{min-height:44px;height:auto}.sig-municipal-registry .sig-municipal-actions :is(.sig-municipal-more,.sig-municipal-expand){min-width:44px;width:44px}.sig-municipal-registry .sig-record-markers button{min-width:32px;min-height:32px;width:32px;height:32px}.sig-municipal-registry .sig-record-markers .sig-municipal-marker-icon{flex-basis:32px}}
+
+@media(pointer:coarse){.sig-municipal-registry .sig-municipal-actions{flex-wrap:wrap}}
