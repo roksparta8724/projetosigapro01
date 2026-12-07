@@ -230,6 +230,7 @@ export function InternalSectionNav({
     <section
       data-premium-surface="navigation"
       data-shared-nav-contract="v1"
+      data-compact-navigation={orderedItems.length > 5 ? "select" : "tabs"}
       data-summary-first={summaryFirst ? "true" : "false"}
       data-summary-position={summaryFirst ? "first" : "last"}
       className={cn(
@@ -237,7 +238,17 @@ export function InternalSectionNav({
         className,
       )}
   >
-      <div className="flex min-w-0 snap-x snap-mandatory flex-nowrap gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
+      {orderedItems.length > 5 && (
+        <label className="sig-v129-mobile-navigation hidden">
+          <span>Seção atual</span>
+          <select aria-label="Selecionar seção" value={orderedItems.some(item => item.value === value) ? value : ""} disabled={disabled} onChange={event => { if (orderedItems.some(item => item.value === event.target.value)) onChange(event.target.value); }}>
+            {!orderedItems.some(item => item.value === value) && <option value="" disabled>Selecione uma seção</option>}
+            {orderedItems.map(item => <option key={item.value} value={item.value}>{institutionalMenuLabel(item.label)}</option>)}
+          </select>
+          {orderedItems.find(item => item.value === value)?.helper && <small>{orderedItems.find(item => item.value === value)?.helper}</small>}
+        </label>
+      )}
+      <div className="sig-v129-navigation-track flex min-w-0 snap-x snap-mandatory flex-nowrap gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
         {orderedItems.map((item) => {
           const active = item.value === value;
           return (

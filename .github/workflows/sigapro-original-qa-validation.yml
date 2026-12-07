@@ -48,6 +48,11 @@ jobs:
           src/components/platform/CompactProcessRegistry.test.tsx
           src/lib/recordActivity.test.ts
           src/test/municipalLicensePremiumWorkspaceV128.test.tsx
+          src/test/responsiveWorkspaceV129.test.tsx
+          src/test/premiumNavigationContrastQa.test.tsx
+          src/test/externalProfessionalDashboardRegression.test.ts
+          src/test/mobileIdentityMarkersV98.test.ts
+          src/test/stableNavigation20261203.test.ts
           src/test/municipalTiWorkspace20261128.test.ts
           src/test/municipalRecordRegistryV72.test.tsx
           src/test/municipalLicenseNavigationV126.test.tsx

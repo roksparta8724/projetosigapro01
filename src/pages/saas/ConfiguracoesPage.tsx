@@ -2951,19 +2951,6 @@ function InstitutionalSettingsPage({ legislationWorkspace = false }: { legislati
             </div>
         </div>
 
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
-            <p className="sig-label">Sessão e segurança</p>
-            <p className="mt-2 text-sm text-slate-900">Sessão atual protegida</p>
-            <p className="mt-1 text-sm leading-6 text-slate-500">Base pronta para futuras políticas de segurança e sessão.</p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
-            <p className="sig-label">Preferências operacionais</p>
-            <p className="mt-2 text-sm text-slate-900">Atalhos e painel inicial</p>
-            <p className="mt-1 text-sm leading-6 text-slate-500">Área preparada para refinamentos do painel e de atalhos.</p>
-          </div>
-        </div>
-
         {accountStatus ? <div className="mt-4 rounded-2xl bg-slate-50 p-4 text-sm text-slate-700">{accountStatus}</div> : null}
     </SectionCard>
   );

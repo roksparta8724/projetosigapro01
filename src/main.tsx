@@ -28,6 +28,7 @@ import "./styles/sigapro-operational-polish-v66.css";
 import "./styles/sigapro-semantic-contrast-v95.css";
 import "./styles/sigapro-external-payments-v96.css";
 import "./styles/sigapro-mobile-identity-v98.css";
+import "./styles/sigapro-responsive-workspace-v129.css";
 
 // Vite emits this event if a lazy screen points at a chunk removed by a
 // newer deployment. Recover ONCE without exposing session data or showing

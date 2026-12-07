@@ -17,6 +17,7 @@ import { MainContent, MainGrid, PageContainer, SideContent, StatsCards } from "@
 import { PageIntro } from "@/components/platform/PageIntro";
 import { PortalFrame } from "@/components/platform/PortalFrame";
 import { SectionPanel } from "@/components/platform/SectionPanel";
+import { MunicipalRecordRegistry, RegistryStatus } from "@/components/platform/MunicipalRecordRegistry";
 import {
   buildProcessPath,
   formatOfficialProcessNumber,
@@ -218,8 +219,8 @@ export function ExternalPortalPage() {
         <MainGrid>
           <MainContent>
             <SectionPanel
-              title="Prioridades agora"
-              description="Somente itens que merecem ação imediata."
+              title="Atividade recente"
+              description="Últimas movimentações dos seus processos."
               contentClassName="space-y-3"
             >
               {loading && allProcesses.length === 0 ? (
@@ -229,60 +230,29 @@ export function ExternalPortalPage() {
                   Nenhum processo em acompanhamento no momento.
                 </div>
               ) : (
-                recentActivity.map((process) => (
-                  <div key={process.id} className="flex flex-col gap-3 rounded-[12px] border border-[#E5E7EB] bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900">{formatOfficialProcessNumber(process.protocol)}</p>
-                      <p className="mt-1 line-clamp-1 text-sm text-slate-600">{formatOfficialProcessTitle({ title: process.title, type: process.type })}</p>
-                      <p className="mt-1 text-xs uppercase tracking-[0.14em] text-slate-500">{statusLabel(process.status)}</p>
-                    </div>
-                    <Button asChild variant="outline" className="shrink-0 rounded-full">
-                      <Link to={buildProcessPath(process)}>Abrir processo</Link>
-                    </Button>
-                  </div>
-                ))
+                <MunicipalRecordRegistry label="Atividade recente" numberHeading="Protocolo" subjectHeading="Processo" showCount={false} emptyMessage="Nenhum processo em acompanhamento." rows={recentActivity.map(process => ({
+                  id: process.id,
+                  number: <Link className="sig-municipal-number-link" to={buildProcessPath(process)}>{formatOfficialProcessNumber(process.protocol)}</Link>,
+                  subject: <strong>{formatOfficialProcessTitle({title:process.title,type:process.type})}</strong>,
+                  status: <RegistryStatus value={process.status} label={statusLabel(process.status)}/>,
+                  movement: process.auditTrail?.[0]?.at ?? process.timeline?.[0]?.at ?? "—",
+                  actions: <Button asChild size="sm" variant="outline"><Link to={buildProcessPath(process)}>Abrir</Link></Button>,
+                }))}/>
               )}
             </SectionPanel>
           </MainContent>
 
           <SideContent>
             <SectionPanel
-              title="Pendências"
-              description="O que ainda depende de você."
-              contentClassName="space-y-3"
-            >
-              <div className="sig-dark-panel rounded-[10px] border border-[#E5E7EB] p-4">
-                <p className="text-xs uppercase tracking-[0.14em] text-slate-500">Exigências abertas</p>
-                <p className="mt-2 text-xl font-semibold text-slate-950">{pendingRequirements}</p>
-              </div>
-              <div className="sig-dark-panel rounded-[10px] border border-[#E5E7EB] p-4">
-                <p className="text-xs uppercase tracking-[0.14em] text-slate-500">Guias pendentes</p>
-                <p className="mt-2 text-xl font-semibold text-slate-950">{pendingGuides.length}</p>
-              </div>
-            </SectionPanel>
-
-            <SectionPanel
               title="Ações rápidas"
               description="Acesse diretamente o que precisa fazer."
               contentClassName="space-y-2"
             >
-              <Button asChild className="sig-force-dark-action w-full justify-start rounded-2xl bg-slate-950 !text-white hover:bg-slate-900">
-                <Link to="/externo/protocolar">
-                  <FilePlus2 className="mr-2 h-4 w-4" />
-                  Novo protocolo
-                </Link>
+              <Button asChild variant="outline" className="w-full justify-start rounded-xl">
+                <Link to="/externo/alvaras"><FileCheck2 className="mr-2 h-4 w-4"/>Alvarás e licenças</Link>
               </Button>
-              <Button asChild variant="outline" className="w-full justify-start rounded-2xl border-sky-200 bg-sky-50 text-sky-900 hover:bg-sky-100">
-                <Link to="/externo/habite-se">
-                  <FileCheck2 className="mr-2 h-4 w-4" />
-                  Novo protocolo de Habite-se
-                </Link>
-              </Button>
-              <Button asChild variant="outline" className="w-full justify-start rounded-2xl">
-                <Link to="/externo/controle">
-                  <FolderKanban className="mr-2 h-4 w-4" />
-                  Controle de processos
-                </Link>
+              <Button asChild variant="outline" className="w-full justify-start rounded-xl">
+                <Link to="/externo/servicos"><FilePlus2 className="mr-2 h-4 w-4"/>Numeração predial</Link>
               </Button>
               <Button asChild variant="outline" className="w-full justify-start rounded-2xl">
                 <Link to="/externo/pagamentos">
