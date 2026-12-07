@@ -46,3 +46,11 @@
 #root .sig-app-frame .sig-main-shell .ml97-note summary{cursor:pointer;font-weight:600;font-size:13px}
 @media(max-width:850px){#root .sig-app-frame .sig-main-shell .ml97-filters-queue{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){#root .sig-app-frame .sig-main-shell :is(.ml97-filters,.ml97-filters-queue,.ml97-fields,.ml97-facts,.ml97-checklist){grid-template-columns:1fr}}
+
+/* V99: explicit polarity for the new configuration and lifecycle controls. */
+#root .sig-app-frame .sig-main-shell .ml97-field select{min-width:0;max-width:100%;min-height:40px;padding:8px;border:1px solid var(--sig-shared-border,#a9bbc9);border-radius:8px;background:var(--sig-shared-item,#f6f9fc);color:var(--sig-shared-ink,#173650);}
+#root .sig-app-frame .sig-main-shell .ml97-note>summary{padding:5px 0;color:var(--sig-shared-ink,#173650)}
+#root .sig-app-frame .sig-main-shell .ml97-note[open]>summary{margin-bottom:10px}
+#root .sig-app-frame .sig-main-shell .ml97-status[data-status="cassado"],#root .sig-app-frame .sig-main-shell .ml97-status[data-status="vencido"]{background:#ffebeb!important;color:#952626!important;-webkit-text-fill-color:#952626!important}
+#root .sig-app-frame .sig-main-shell .ml97-status[data-status="suspenso"]{background:#fff0ce!important;color:#744500!important;-webkit-text-fill-color:#744500!important}
+@media(max-width:560px){#root .sig-app-frame .sig-main-shell .ml97-actions button{width:100%;min-height:44px;white-space:normal;height:auto}#root .sig-app-frame .sig-main-shell .ml97-field :is(input,select,textarea){font-size:16px;min-height:44px}#root .sig-app-frame .sig-main-shell .ml97-document{align-items:stretch}#root .sig-app-frame .sig-main-shell .ml97-upload{min-height:44px;justify-content:center}}

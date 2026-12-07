@@ -48,7 +48,7 @@ BEGIN
   SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.updated_at DESC,x.id),'[]') INTO rows FROM (
    SELECT r.id,r.kind,r.protocol_number,r.status,r.title,r.applicant,r.address,r.updated_at,r.valid_until,r.lifecycle_v99 FROM public.municipal_license_requests_v97 r
    WHERE r.municipality_id=m AND (mode='admin' OR (mode='externo' AND r.author_id=p.id) OR (mode='protocolo' AND (r.status<>'rascunho' OR r.author_id=p.id)) OR (mode='fiscal' AND ((r.review_department_id=p.department_id AND r.status IN('fiscalizacao','retorno','deferido','emitido','indeferido')) OR r.reviewer_id=p.id OR (r.authority_id=p.id AND r.status IN('retorno','deferido','emitido','indeferido')))))
-   AND (coalesce(payload->>'kind','')='' OR r.kind=payload->>'kind') AND (coalesce(payload->>'status','')='' OR r.status=payload->>'status')
+   AND (coalesce(payload->>'kind','')='' OR r.kind=payload->>'kind') AND (coalesce(payload->>'status','')='' OR (CASE WHEN r.status='emitido' AND r.lifecycle_v99='revoked' THEN 'cassado' WHEN r.status='emitido' AND r.lifecycle_v99='suspended' THEN 'suspenso' WHEN r.status='emitido' AND r.valid_until<(now() AT TIME ZONE 'America/Sao_Paulo')::date THEN 'vencido' ELSE r.status END)=payload->>'status')
    AND (q='' OR position(lower(q) IN lower(concat_ws(' ',r.protocol_number,r.title,r.applicant,r.address)))>0)
    ORDER BY r.updated_at DESC,r.id LIMIT lim+1 OFFSET off
   ) x;
@@ -83,7 +83,7 @@ BEGIN
   END IF;
   req:=coalesce(d.base_required_v99,d.required_kinds);
   FOR cond IN SELECT * FROM jsonb_each(coalesce(d.options_v99->'conditional','{}'::jsonb)) LOOP
-   IF CASE cond.key WHEN 'publicArea' THEN d.public_area WHEN 'food' THEN d.food WHEN 'structures' THEN d.structures WHEN 'sound' THEN d.sound ELSE false END THEN req:=req||ARRAY(SELECT jsonb_array_elements_text(cond.value));END IF;
+   IF (CASE cond.key WHEN 'publicArea' THEN d.public_area WHEN 'food' THEN d.food WHEN 'structures' THEN d.structures WHEN 'sound' THEN d.sound ELSE false END) THEN req:=req||ARRAY(SELECT jsonb_array_elements_text(cond.value));END IF;
   END LOOP;
   UPDATE public.municipal_license_requests_v97 SET required_kinds=ARRAY(SELECT DISTINCT unnest(req) ORDER BY 1) WHERE id=d.id RETURNING * INTO d;
   INSERT INTO public.municipal_license_events_v97(request_id,municipality_id,actor_id,actor_name,action,detail) VALUES(d.id,m,p.id,p.full_name,a,CASE WHEN a='create' THEN 'Solicitação criada.' ELSE 'Dados retificados.' END);
@@ -153,7 +153,7 @@ BEGIN
   IF d.fiscal_report IS NULL THEN RAISE EXCEPTION 'Parecer obrigatório ausente.';END IF;
   IF a='approve' AND d.tax_required AND length(btrim(coalesce(payload->>'feeEvidence',''))) NOT BETWEEN 5 AND 2000 THEN RAISE EXCEPTION 'Registre comprovação da taxa ou fundamento da dispensa.';END IF;
   d.fee_evidence:=CASE WHEN a='approve' AND d.tax_required THEN btrim(payload->>'feeEvidence') ELSE NULL END;
-  d.decision:=note;d.approved_by:=p.id;st:=CASE WHEN a='approve' THEN 'deferido' ELSE 'indeferido' END;
+  d.decision:=note;d.approved_by:=p.id;IF a='approve' THEN d.verification_v99:=coalesce(d.verification_v99,gen_random_uuid());END IF;st:=CASE WHEN a='approve' THEN 'deferido' ELSE 'indeferido' END;
  ELSIF a='issue' AND can_issue THEN
   IF NOT EXISTS(SELECT 1 FROM public.municipal_license_pdfs_v97 WHERE request_id=d.id AND municipality_id=m AND document_kind='licenca_assinada' AND author_id=p.id) THEN RAISE EXCEPTION 'Anexe a licença assinada pela autoridade competente.';END IF;
   expires:=nullif(payload->>'validUntil','')::date;
@@ -166,9 +166,21 @@ BEGIN
  RETURN jsonb_build_object('request',to_jsonb(d));
 END $f$;
 CREATE OR REPLACE FUNCTION public.verify_municipal_license_v99(code uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO pg_catalog,public SET row_security TO off AS $verify$
- SELECT coalesce((SELECT jsonb_build_object('found',true,'status',CASE WHEN r.lifecycle_v99='revoked' THEN 'revoked' WHEN r.lifecycle_v99='suspended' THEN 'suspended' WHEN r.valid_until<current_date THEN 'expired' ELSE 'valid' END,'protocol',r.protocol_number,'kind',c.title,'validUntil',r.valid_until,'issuedAt',r.issued_at,'documentHash',f.sha256) FROM public.municipal_license_requests_v97 r JOIN public.municipal_license_catalog_v97 c ON c.id=r.kind JOIN public.municipal_license_pdfs_v97 f ON f.request_id=r.id AND f.municipality_id=r.municipality_id AND f.document_kind='licenca_assinada' WHERE r.verification_v99=code AND r.status='emitido' LIMIT 1),jsonb_build_object('found',false));
+ SELECT coalesce((SELECT jsonb_build_object('found',true,'status',CASE WHEN r.lifecycle_v99='revoked' THEN 'revoked' WHEN r.lifecycle_v99='suspended' THEN 'suspended' WHEN r.valid_until<(now() AT TIME ZONE 'America/Sao_Paulo')::date THEN 'expired' ELSE 'valid' END,'protocol',r.protocol_number,'kind',c.title,'municipality',(SELECT z.name FROM public.municipalities z WHERE z.id=r.municipality_id),'validUntil',r.valid_until,'issuedAt',r.issued_at,'documentHash',f.sha256) FROM public.municipal_license_requests_v97 r JOIN public.municipal_license_catalog_v97 c ON c.id=r.kind JOIN public.municipal_license_pdfs_v97 f ON f.request_id=r.id AND f.municipality_id=r.municipality_id AND f.document_kind='licenca_assinada' WHERE r.verification_v99=code AND r.status='emitido' LIMIT 1),jsonb_build_object('found',false));
 $verify$;
 REVOKE ALL ON FUNCTION public.verify_municipal_license_v99(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.verify_municipal_license_v99(uuid) TO authenticated,anonymous;
+CREATE OR REPLACE FUNCTION private.municipal_license_notify_v99() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO pg_catalog,public,private SET row_security TO off AS $notify$
+DECLARE label text; url text;
+BEGIN
+ IF NEW.status IS NOT DISTINCT FROM OLD.status AND NEW.lifecycle_v99 IS NOT DISTINCT FROM OLD.lifecycle_v99 THEN RETURN NEW;END IF;
+ label:=CASE WHEN NEW.lifecycle_v99 IS DISTINCT FROM OLD.lifecycle_v99 THEN CASE NEW.lifecycle_v99 WHEN 'revoked' THEN 'Licença cassada' WHEN 'suspended' THEN 'Licença suspensa' ELSE 'Vigência restabelecida' END ELSE CASE NEW.status WHEN 'triagem' THEN 'Solicitação protocolada' WHEN 'pendencia' THEN 'Complementação solicitada' WHEN 'fiscalizacao' THEN 'Solicitação em análise' WHEN 'retorno' THEN 'Parecer encaminhado' WHEN 'deferido' THEN 'Solicitação deferida' WHEN 'indeferido' THEN 'Solicitação indeferida' WHEN 'emitido' THEN 'Licença disponibilizada' ELSE NULL END END;
+ IF label IS NULL THEN RETURN NEW;END IF;
+ SELECT CASE WHEN p.role IN('profissional_externo','property_owner','proprietario_consulta') THEN '/externo/alvaras' ELSE '/prefeitura/alvaras' END INTO url FROM public.profiles p WHERE p.id=NEW.author_id AND p.municipality_id=NEW.municipality_id;
+ IF url IS NOT NULL THEN PERFORM public.enqueue_notification_v1(NEW.author_id,label,'Protocolo '||coalesce(NEW.protocol_number,'em elaboração')||'. Consulte os detalhes no SIGAPRO.','info',NULL,url||'?secao=detalhe&id='||NEW.id::text,'licenciamento','normal',public.current_profile_id(),'license:'||NEW.id::text||':'||NEW.updated_at::text,jsonb_build_object('license_id',NEW.id));END IF;
+ RETURN NEW;
+END $notify$;
+REVOKE ALL ON FUNCTION private.municipal_license_notify_v99() FROM PUBLIC,authenticated,anonymous;
+CREATE TRIGGER municipal_license_notify_v99 AFTER UPDATE OF status,lifecycle_v99 ON public.municipal_license_requests_v97 FOR EACH ROW EXECUTE FUNCTION private.municipal_license_notify_v99();
 NOTIFY pgrst,'reload schema';
 COMMIT;
