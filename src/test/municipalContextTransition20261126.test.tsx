@@ -1,5 +1,5 @@
-import {act,render,screen} from "@testing-library/react";
-import {MemoryRouter,Route,Routes} from "react-router-dom";
+import {act,render,screen,fireEvent} from "@testing-library/react";
+import {MemoryRouter,Route,Routes,useNavigate} from "react-router-dom";
 import {describe,it,expect,vi,afterEach} from "vitest";
 import {beginMunicipalContextTransition,finishMunicipalContextTransition,isCurrentMunicipalContextTransition,contextEpoch} from "@/lib/municipalContextTransition";
 import {PermissionRoute} from "@/components/platform/PermissionRoute";
@@ -19,8 +19,10 @@ vi.mock("@/hooks/useTenant",()=>({useTenant:()=>({mode:"root",loading:false,inac
 const assignment:MunicipalStaffAssignment={id:"finance",profileId:"profile",municipalityId:"city",departmentId:"fin",departmentName:"Financeiro",departmentCode:"FIN",role:"financeiro",isActive:true,isCurrent:false};
 let operation:ReturnType<typeof beginMunicipalContextTransition>=null;
 afterEach(()=>{vi.useRealTimers();if(operation)finishMunicipalContextTransition(operation);operation=null;mock.session.role="analista";mock.session.department="Análise Urbanística";mock.bootstrap.profile.accountStatus="active";});
+function LandingEntry(){const navigate=useNavigate();return <button onClick={()=>navigate("/prefeitura/analise",{replace:true,state:{sigaproContextLanding:true}})}>Entrar na análise</button>;}
 function App({landing=false}:{landing?:boolean}){
- return <MemoryRouter initialEntries={[{pathname:"/prefeitura/analise",state:landing?{sigaproContextLanding:true}:null}]}><Routes>
+ return <MemoryRouter initialEntries={[landing?"/start":"/prefeitura/analise"]}><Routes>
+ <Route path="/start" element={<LandingEntry/>}/>
  <Route path="/prefeitura/analise" element={<PermissionRoute permission="review_processes"><p>Área técnica</p></PermissionRoute>}/>
  <Route path="/prefeitura/financeiro" element={<PermissionRoute permission="manage_financial"><p>Área financeira</p></PermissionRoute>}/>
  <Route path="/dashboard" element={<p>Dashboard</p>}/>
@@ -35,6 +37,7 @@ describe("Troca de departamento — autorização sem falso bloqueio",()=>{
  });
  it("protege conteúdo durante a transição e redireciona somente a entrada autorizada",()=>{
   const {rerender}=render(<App landing/>);
+  fireEvent.click(screen.getByRole("button",{name:"Entrar na análise"}));
   expect(screen.getByText("Área técnica")).toBeInTheDocument();
   act(()=>{operation=beginMunicipalContextTransition(assignment);});
   expect(screen.queryByText("Área técnica")).not.toBeInTheDocument();
