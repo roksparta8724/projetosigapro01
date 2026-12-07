@@ -16,13 +16,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Produce reviewable lockfile changes
+      - name: Verify targeted patches against the registry
         shell: bash
         run: |
-          cp package-lock.json /tmp/sigapro-lock-original.json
-          cp package.json /tmp/sigapro-package-original.json
-          npm audit --json > /tmp/sigapro-audit-before.json || true
-          node --input-type=module -e 'import fs from "node:fs";const a=JSON.parse(fs.readFileSync("/tmp/sigapro-audit-before.json","utf8"));for(const [name,v] of Object.entries(a.vulnerabilities||{}))console.log("ADVISORY",JSON.stringify({name,range:v.range,via:v.via,fixAvailable:v.fixAvailable,nodes:v.nodes}));if(a.error)throw Error("audit unavailable");'
-          npm audit fix --package-lock-only --ignore-scripts --no-fund || true
-          npm audit --json > /tmp/sigapro-audit-after.json || true
-          node --input-type=module -e 'import fs from "node:fs";const a=JSON.parse(fs.readFileSync("/tmp/sigapro-audit-after.json","utf8"));console.log("AFTER_AUDIT",JSON.stringify(a.metadata?.vulnerabilities));const old=JSON.parse(fs.readFileSync("/tmp/sigapro-lock-original.json","utf8"));const next=JSON.parse(fs.readFileSync("package-lock.json","utf8"));for(const k of new Set([...Object.keys(old.packages),...Object.keys(next.packages)])){if(JSON.stringify(old.packages[k])!==JSON.stringify(next.packages[k]))console.log("LOCK_CHANGE",JSON.stringify([k,next.packages[k]??null]));}console.log("PACKAGE_CHANGED",fs.readFileSync("package.json","utf8")!==fs.readFileSync("/tmp/sigapro-package-original.json","utf8"));if(a.error)throw Error("audit unavailable");'
+          for spec in cross-spawn@7.1.2 dompurify@3.5.1 ws@8.23.1 minimatch@11.0.8; do
+            echo "METADATA $spec"
+            npm view "$spec" version dist.integrity dist.tarball dependencies optionalDependencies peerDependencies peerDependenciesMeta engines license funding --json
+          done
+          npm pkg set overrides.minimatch=11.0.8
+          node --input-type=module -e 'import fs from "node:fs";import {execFileSync} from "node:child_process";const lock=JSON.parse(fs.readFileSync("package-lock.json","utf8"));for(const [name,version] of Object.entries({"cross-spawn":"7.1.2",dompurify:"3.5.1",ws:"8.23.1",minimatch:"11.0.8"})){const metadata=JSON.parse(execFileSync("npm",["view",name+"@"+version,"--json"],{encoding:"utf8"}));const entry=lock.packages["node_modules/"+name];if(metadata.version!==version||!metadata.dist?.integrity||!entry)throw Error("Missing verified metadata");for(const field of ["dependencies","optionalDependencies","peerDependencies","peerDependenciesMeta","engines","license","funding"]){if(metadata[field]===undefined)delete entry[field];else entry[field]=metadata[field];}Object.assign(entry,{version,resolved:metadata.dist.tarball,integrity:metadata.dist.integrity});console.log("TARGET_LOCK",JSON.stringify(["node_modules/"+name,entry]));}fs.writeFileSync("package-lock.json",JSON.stringify(lock,null,2)+"\n");'
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm audit --json > /tmp/sigapro-target-audit.json || true
+          npm audit --omit=dev --json > /tmp/sigapro-target-runtime.json || true
+          node --input-type=module -e 'import fs from "node:fs";for(const p of ["/tmp/sigapro-target-audit.json","/tmp/sigapro-target-runtime.json"]){const a=JSON.parse(fs.readFileSync(p,"utf8"));console.log("TARGET_AUDIT",JSON.stringify({report:p,counts:a.metadata?.vulnerabilities,packages:Object.keys(a.vulnerabilities||{})}));if(a.error||a.metadata?.vulnerabilities?.total!==0)throw Error("Security gate not satisfied");}'
