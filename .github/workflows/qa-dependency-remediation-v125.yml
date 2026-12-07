@@ -19,12 +19,12 @@ jobs:
       - name: Verify targeted patches against the registry
         shell: bash
         run: |
-          for spec in cross-spawn@7.1.2 dompurify@3.5.1 ws@8.23.1 minimatch@11.0.8; do
+          for spec in cross-spawn@7.1.2 dompurify@3.5.1 ws@8.23.1 minimatch@11.0.8 @isaacs/nonrecursive-glob-match@1.1.0; do
             echo "METADATA $spec"
             npm view "$spec" version dist.integrity dist.tarball dependencies optionalDependencies peerDependencies peerDependenciesMeta engines license funding --json
           done
           npm pkg set overrides.minimatch=11.0.8
-          node --input-type=module -e 'import fs from "node:fs";import {execFileSync} from "node:child_process";const lock=JSON.parse(fs.readFileSync("package-lock.json","utf8"));for(const [name,version] of Object.entries({"cross-spawn":"7.1.2",dompurify:"3.5.1",ws:"8.23.1",minimatch:"11.0.8"})){const metadata=JSON.parse(execFileSync("npm",["view",name+"@"+version,"--json"],{encoding:"utf8"}));const entry=lock.packages["node_modules/"+name];if(metadata.version!==version||!metadata.dist?.integrity||!entry)throw Error("Missing verified metadata");for(const field of ["dependencies","optionalDependencies","peerDependencies","peerDependenciesMeta","engines","license","funding"]){if(metadata[field]===undefined)delete entry[field];else entry[field]=metadata[field];}Object.assign(entry,{version,resolved:metadata.dist.tarball,integrity:metadata.dist.integrity});console.log("TARGET_LOCK",JSON.stringify(["node_modules/"+name,entry]));}fs.writeFileSync("package-lock.json",JSON.stringify(lock,null,2)+"\n");'
+          node --input-type=module -e 'import fs from "node:fs";import {execFileSync} from "node:child_process";const lock=JSON.parse(fs.readFileSync("package-lock.json","utf8"));for(const [name,version] of Object.entries({"cross-spawn":"7.1.2",dompurify:"3.5.1",ws:"8.23.1",minimatch:"11.0.8","@isaacs/nonrecursive-glob-match":"1.1.0"})){const metadata=JSON.parse(execFileSync("npm",["view",name+"@"+version,"--json"],{encoding:"utf8"}));const entry=lock.packages["node_modules/"+name];if(metadata.version!==version||!metadata.dist?.integrity||!entry)throw Error("Missing verified metadata");for(const field of ["dependencies","optionalDependencies","peerDependencies","peerDependenciesMeta","engines","license","funding"]){if(metadata[field]===undefined)delete entry[field];else entry[field]=metadata[field];}Object.assign(entry,{version,resolved:metadata.dist.tarball,integrity:metadata.dist.integrity});console.log("TARGET_LOCK",JSON.stringify(["node_modules/"+name,entry]));}fs.writeFileSync("package-lock.json",JSON.stringify(lock,null,2)+"\n");'
           npm ci --ignore-scripts --no-audit --no-fund
           npm audit --json > /tmp/sigapro-target-audit.json || true
           npm audit --omit=dev --json > /tmp/sigapro-target-runtime.json || true
