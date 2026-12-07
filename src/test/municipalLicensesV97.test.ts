@@ -73,3 +73,29 @@ describe("V119–V123 anexos técnicos múltiplos",()=>{
    expect(read("src/pages/saas/ProcessDetailPage.tsx")).toContain("canAppendTechnicalDocuments");
  });
 });
+
+describe("V126 — estabilidade das páginas e isolamento das consultas",()=>{
+ it("atualiza catálogo sem reiniciar o expediente ou perder campos de edição",()=>{
+   expect(ui).toContain("const contextMode=ctx?.mode;");
+   expect(ui).toContain("[contextMode,section,requestId,rpc,detailRetry]");
+   expect(ui).not.toContain("[ctx,section,requestId,rpc]");
+   expect(ui).toContain('loadedDetail?.request.id===requestId');
+   expect(ui).toContain('requestedSection==="config"&&ctx&&ctx.mode!=="admin"');
+   expect(ui).toContain('setDetailRetry(x=>x+1)');
+ });
+ it("mantém somente a fila confirmada para o mesmo filtro",()=>{
+   const fiscal=read("src/pages/saas/CitizenFiscalChannelPage.tsx");
+   expect(fiscal).toContain("JSON.stringify([offset,serverQuery,filter,archiveView])");
+   expect(fiscal).toContain("confirmedScope===listScope");
+   expect(fiscal).toContain("rows={(currentList?rows:[]).slice");
+   expect(fiscal).toContain("disabled={!currentList||loading||busy");
+ });
+ it("preserva geometria sem remover estados acessíveis de carregamento",()=>{
+   const css=read("src/styles/sigapro-stable-navigation-20261203.css");
+   expect(css).toContain(".ml97-queue,.fisc-list-body,.registry-list-body");
+   expect(css).toContain("transition-duration:0ms!important;");
+   expect(css).toContain("min-inline-size:0;max-inline-size:100%");
+   expect(ui).toContain('aria-busy={loading}');
+   expect(ui).toContain('role="alert"');
+ });
+});
