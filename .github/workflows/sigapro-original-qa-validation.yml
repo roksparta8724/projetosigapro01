@@ -47,6 +47,12 @@ jobs:
           src/components/platform/CompactPortfolioRegistry.test.tsx
           src/components/platform/CompactProcessRegistry.test.tsx
           src/lib/recordActivity.test.ts
+          src/test/municipalLicensePremiumWorkspaceV128.test.tsx
+          src/test/municipalLicenseNavigationV126.test.tsx
+          src/test/municipalLicensesV97.test.ts
+          src/test/municipalLicenseLifecycleV99.test.ts
+          src/test/municipalLicensePublicationV100.test.ts
+          src/test/municipalLicenseOriginalGuideV102.test.ts
           src/test/mobileLegibilityAcrossDepartments20261121.test.ts
           src/test/layoutIntegrityRegression.test.ts
           src/test/premiumCardHierarchy20261117.test.tsx

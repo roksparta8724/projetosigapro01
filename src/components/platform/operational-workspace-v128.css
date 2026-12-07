@@ -1,0 +1,35 @@
+/* Neutral, compact working surfaces; keep institutional theme tokens and access controls. */
+#root .sig-app-frame .sig-main-shell :is(.sig-v128-catalog,.sig-v128-detail-nav,.sig-v128-queue-nav){min-width:0;max-width:100%;display:grid;gap:12px}
+#root .sig-app-frame .sig-main-shell .sig-v128-catalog-search{display:flex;gap:10px;align-items:center;border:1px solid var(--sig-shared-border,hsl(var(--border)));border-radius:10px;padding:6px 10px;background:var(--sig-shared-item,hsl(var(--card)));color:var(--sig-shared-ink,hsl(var(--foreground)));min-width:0}
+#root .sig-app-frame .sig-main-shell .sig-v128-catalog-search input{flex:1;min-width:0;border:0;background:transparent;box-shadow:none}
+#root .sig-app-frame .sig-main-shell .sig-v128-catalog-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;color:var(--sig-shared-ink,hsl(var(--foreground)));font-size:13px}
+#root .sig-app-frame .sig-main-shell .sig-v128-catalog-heading>span{font-size:12px;color:var(--sig-shared-muted,hsl(var(--muted-foreground)))}
+#root .sig-app-frame .sig-main-shell .sig-v128-category-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;min-width:0}
+#root .sig-app-frame .sig-main-shell :is(.sig-v128-category,.sig-v128-service-row){display:flex;align-items:center;gap:12px;min-width:0;max-width:100%;text-align:left;border:1px solid var(--sig-shared-border,hsl(var(--border)));border-radius:12px;padding:15px;background:var(--sig-shared-item,hsl(var(--card)));color:var(--sig-shared-ink,hsl(var(--foreground)))!important;-webkit-text-fill-color:currentColor!important;box-shadow:none!important;transform:none!important;transition:none!important;cursor:pointer}
+#root .sig-app-frame .sig-main-shell :is(.sig-v128-category,.sig-v128-service-row):hover:not(:disabled){border-color:var(--sig-shared-ink,hsl(var(--foreground)));background:var(--sig-shared-nav,hsl(var(--muted)))}
+#root .sig-app-frame .sig-main-shell :is(.sig-v128-category,.sig-v128-service-row):focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#root .sig-app-frame .sig-main-shell :is(.sig-v128-category,.sig-v128-service-row):disabled{opacity:.55;cursor:not-allowed}
+#root .sig-app-frame .sig-main-shell .sig-v128-category-icon{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--sig-shared-border,hsl(var(--border)));background:var(--sig-shared-nav,hsl(var(--muted)))}
+#root .sig-app-frame .sig-main-shell :is(.sig-v128-category-content,.sig-v128-service-copy){display:grid;gap:4px;min-width:0;flex:1;overflow-wrap:anywhere}
+#root .sig-app-frame .sig-main-shell :is(.sig-v128-category-content,.sig-v128-service-copy) strong{font-size:14px;font-weight:650;line-height:1.4;color:var(--sig-shared-ink,hsl(var(--foreground)))!important;-webkit-text-fill-color:currentColor!important}
+#root .sig-app-frame .sig-main-shell :is(.sig-v128-category-content,.sig-v128-service-copy) small{font-size:12px;line-height:1.45;color:var(--sig-shared-muted,hsl(var(--muted-foreground)))!important;-webkit-text-fill-color:currentColor!important}
+#root .sig-app-frame .sig-main-shell .sig-v128-service-note{font-size:11px;font-weight:600;color:var(--sig-shared-muted,hsl(var(--muted-foreground)));overflow-wrap:anywhere}
+#root .sig-app-frame .sig-main-shell .sig-v128-service-list{display:grid;gap:6px;min-width:0}
+#root .sig-app-frame .sig-main-shell .sig-v128-service-row{padding:12px 14px;border-radius:9px}
+#root .sig-app-frame .sig-main-shell .sig-v128-service-action{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:650;max-width:42%;overflow-wrap:anywhere}
+#root .sig-app-frame .sig-main-shell :is(.sig-v128-service-action,.sig-v128-category) svg{flex-shrink:0}
+#root .sig-app-frame .sig-main-shell .sig-v128-empty{display:grid;justify-items:center;text-align:center;gap:6px;padding:28px 16px;color:var(--sig-shared-muted,hsl(var(--muted-foreground)))}
+#root .sig-app-frame .sig-main-shell .sig-v128-empty strong{color:var(--sig-shared-ink,hsl(var(--foreground)))}
+#root .sig-app-frame .sig-main-shell :is(.sig-v128-queue-nav,.sig-v128-detail-nav){display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--sig-shared-border,hsl(var(--border)));padding-bottom:10px}
+#root .sig-app-frame .sig-main-shell :is(.sig-v128-queue-nav,.sig-v128-detail-nav) button{display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:40px;max-width:100%;white-space:normal;overflow-wrap:anywhere;padding:7px 10px;border:1px solid transparent;border-radius:7px;color:var(--sig-shared-ink,hsl(var(--foreground)))!important;-webkit-text-fill-color:currentColor!important;background:transparent!important;font-size:12px;font-weight:600;transform:none!important}
+#root .sig-app-frame .sig-main-shell :is(.sig-v128-queue-nav,.sig-v128-detail-nav) button[aria-pressed=true]{border-color:var(--sig-shared-border,hsl(var(--border)));background:var(--sig-shared-nav,hsl(var(--muted)))!important;box-shadow:inset 0 -2px currentColor!important}
+#root .sig-app-frame .sig-main-shell :is(.sig-v128-queue-nav,.sig-v128-detail-nav) button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#root .sig-app-frame .sig-main-shell .sig-v128-detail-panel{min-width:0;display:grid;gap:12px}
+#root .sig-app-frame .sig-main-shell .sig-v128-detail-panel[hidden]{display:none!important}
+#root .sig-app-frame .sig-main-shell .sig-v128-queue-surface{min-width:0;display:grid;gap:10px}
+#root .sig-app-frame .sig-main-shell .sig-v128-header{background:var(--sig-shared-item,hsl(var(--card)))!important;border:1px solid var(--sig-shared-border,hsl(var(--border)));color:var(--sig-shared-ink,hsl(var(--foreground)))!important;box-shadow:none!important;padding:16px;min-width:0}
+#root .sig-app-frame .sig-main-shell .sig-v128-header :is(h1,h2,p,span):not(button span):not(a span){color:var(--sig-shared-ink,hsl(var(--foreground)))!important;-webkit-text-fill-color:currentColor!important;overflow-wrap:anywhere}
+#root .sig-app-frame .sig-main-shell .sig-v128-header>div{min-width:0}
+#root .sig-app-frame .sig-main-shell .sig-v128-header>svg{flex-shrink:0}
+#root .sig-app-frame .sig-main-shell .sig-v128-header :is(button,a){max-width:100%;white-space:normal}
+@media(max-width:600px){#root .sig-app-frame .sig-main-shell .sig-v128-category-grid{grid-template-columns:1fr}#root .sig-app-frame .sig-main-shell :is(.sig-v128-category,.sig-v128-service-row){min-height:64px;padding:12px;gap:8px}#root .sig-app-frame .sig-main-shell .sig-v128-service-row{align-items:flex-start;flex-wrap:wrap}#root .sig-app-frame .sig-main-shell .sig-v128-service-copy{flex-basis:100%}#root .sig-app-frame .sig-main-shell .sig-v128-service-action{max-width:100%;margin-left:auto}#root .sig-app-frame .sig-main-shell :is(.sig-v128-queue-nav,.sig-v128-detail-nav) button{min-height:44px}#root .sig-app-frame .sig-main-shell .sig-v128-catalog-search input{font-size:16px;min-height:40px}}
