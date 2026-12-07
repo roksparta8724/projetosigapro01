@@ -1,5 +1,22 @@
 // Catálogo referencial, não uma norma municipal. Habilitação e checklist são confirmados no servidor.
+export const licenseTechnicalDocumentLabels:Record<string,string>={
+  "art_estrutural": "ART/RRT/TRT — Estruturas",
+  "art_eletrica": "ART/RRT/TRT — Instalações elétricas",
+  "art_hidrossanitaria": "ART/RRT/TRT — Instalações hidrossanitárias",
+  "art_incendio": "ART/RRT/TRT — Segurança contra incêndio",
+  "art_execucao": "ART/RRT/TRT — Execução ou montagem",
+  "art_infraestrutura": "ART/RRT/TRT — Infraestrutura e terraplenagem",
+  "art_outros": "ART/RRT/TRT — Outras disciplinas",
+  "projeto_estrutural": "Projeto estrutural",
+  "projeto_eletrico": "Projeto elétrico",
+  "projeto_hidrossanitario": "Projeto hidrossanitário",
+  "projeto_incendio": "Projeto de prevenção de incêndio",
+  "projeto_infraestrutura": "Projeto de infraestrutura",
+  "projeto_outros": "Outras plantas e projetos técnicos",
+  "memorial_tecnico": "Memorial técnico ou de cálculo"
+};
 export const licenseDocumentLabels:Record<string,string>={
+  ...licenseTechnicalDocumentLabels,
   "identificacao": "Identificação pessoal ou CNPJ",
   "representacao": "Procuração ou representação legal",
   "endereco": "Comprovante de endereço",
