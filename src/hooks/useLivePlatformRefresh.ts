@@ -26,16 +26,19 @@ export function useLivePlatformRefresh(
     if (!enabled || typeof window === "undefined") return;
 
     let disposed = false;
+    let lastCompletedAt = 0;
+    let mutationPending = false;
 
-    const refresh = async () => {
+    const refresh = async (urgent = false) => {
       if (
         disposed ||
-        inFlightRef.current ||
         (typeof document !== "undefined" && document.visibilityState !== "visible")
       ) {
         return;
       }
 
+      if (inFlightRef.current) { if (urgent) mutationPending = true; return; }
+      if (!urgent && Date.now() - lastCompletedAt < 2500) return;
       inFlightRef.current = true;
       try {
         await refreshRef.current();
@@ -43,6 +46,8 @@ export function useLivePlatformRefresh(
         console.warn("[SIGAPRO][LiveRefresh] Revalidação silenciosa indisponível.", error);
       } finally {
         inFlightRef.current = false;
+        lastCompletedAt = Date.now();
+        if (mutationPending && !disposed) { mutationPending = false; void refresh(true); }
       }
     };
 
@@ -52,13 +57,14 @@ export function useLivePlatformRefresh(
       }
     };
 
+    const refreshAfterMutation = () => { void refresh(true); };
     if (refreshOnMount) void refresh();
 
     const timer = window.setInterval(refreshWhenVisible, intervalMs);
     window.addEventListener("focus", refreshWhenVisible);
     window.addEventListener("pageshow", refreshWhenVisible);
     window.addEventListener("online", refreshWhenVisible);
-    window.addEventListener("sigapro:data-changed", refreshWhenVisible as EventListener);
+    window.addEventListener("sigapro:data-changed", refreshAfterMutation);
     document.addEventListener("visibilitychange", refreshWhenVisible);
 
     return () => {
@@ -67,7 +73,7 @@ export function useLivePlatformRefresh(
       window.removeEventListener("focus", refreshWhenVisible);
       window.removeEventListener("pageshow", refreshWhenVisible);
       window.removeEventListener("online", refreshWhenVisible);
-      window.removeEventListener("sigapro:data-changed", refreshWhenVisible as EventListener);
+      window.removeEventListener("sigapro:data-changed", refreshAfterMutation);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [enabled, intervalMs, refreshOnMount]);

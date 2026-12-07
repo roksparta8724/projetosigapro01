@@ -74,7 +74,8 @@ export function PlatformSessionProvider({ children }: { children: React.ReactNod
     loading: authLoading,
   } = useAuthGateway();
   const { sessionUsers, storeIdentityConfirmed, remoteSyncedForCurrentUser } = usePlatformData();
-  const cachedSessionRef = useRef<SessionUser | null>(readCachedSession());
+  const [initialCachedSession] = useState(readCachedSession);
+  const cachedSessionRef = useRef<SessionUser | null>(initialCachedSession);
   const [sessionVersion, setSessionVersion] = useState(0);
   const businessUserId = authenticatedProfileId || authenticatedUserId;
   const currentBusinessUserRef=useRef(businessUserId);

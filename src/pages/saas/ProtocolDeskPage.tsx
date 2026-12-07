@@ -1353,7 +1353,7 @@ export function ProtocolDeskPage() {
                                   </Badge>
                                 ) : null}
                               </div>
-                              <p className="mt-1 line-clamp-1 text-sm text-slate-600">
+                              <p className="mt-1 break-words [overflow-wrap:anywhere] text-sm text-slate-600">
                                 {formatOfficialProcessTitle({ title: process.title, type: process.type })}
                               </p>
                             </div>

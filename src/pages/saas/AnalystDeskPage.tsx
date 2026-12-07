@@ -770,13 +770,13 @@ export function AnalystDeskPage() {
                   </div>
 
                   <p
-                    className="mt-2 line-clamp-1 text-[13px] font-bold tracking-[-0.005em] text-slate-900 dark:text-slate-100"
+                    className="mt-2 break-words [overflow-wrap:anywhere] text-[13px] font-bold tracking-[-0.005em] text-slate-900 dark:text-slate-100"
                     title={formatOfficialProcessTitle({ title: process.title, type: process.type })}
                   >
                     {formatOfficialProcessTitle({ title: process.title, type: process.type })}
                   </p>
                   <p
-                    className="sig-fit-copy mt-1 line-clamp-1 text-[11px] leading-5 text-slate-500 dark:text-slate-400"
+                    className="sig-fit-copy mt-1 break-words [overflow-wrap:anywhere] text-[11px] leading-5 text-slate-500 dark:text-slate-400"
                     title={`${process.address} • IPTU ${process.property.iptu} • Matrícula ${process.property.registration}`}
                   >
                     {process.address} • IPTU {process.property.iptu} • Matrícula {process.property.registration}
@@ -1410,7 +1410,7 @@ export function AnalystDeskPage() {
                                 {statusLabel(process.status)}
                               </Badge>
                             </div>
-                            <p className="mt-1 line-clamp-1 text-sm text-slate-600 dark:text-slate-400">
+                            <p className="mt-1 break-words [overflow-wrap:anywhere] text-sm text-slate-600 dark:text-slate-400">
                               {formatOfficialProcessTitle({ title: process.title, type: process.type })}
                             </p>
                           </div>

@@ -22,6 +22,7 @@ import { TenantNotFoundPage } from "@/pages/saas/TenantNotFoundPage";
 import { captureOwnerPreviewAccess } from "@/lib/ownerInvitation";
 import { shouldShowPublicLanding } from "@/lib/tenant";
 import { normalizeRoutePreloadPath } from "@/lib/routePreloadPath";
+import { scheduleIdleWorkspacePreload } from "@/lib/idleWorkspacePreload";
 
 
 
@@ -279,19 +280,21 @@ const AppRoutes = () => {
     document.addEventListener("focusin", prefetchLink);
     // Topbar buttons navigate programmatically, without a corresponding <a> href.
     // Warm utility route chunks after the first paint, never protected data.
-    const warmUtilityRoutes = window.setTimeout(() => {
-      void Promise.allSettled([
-        import("@/pages/saas/NotificationsPage"),
-        import("@/pages/saas/MovementHistoryPage"),
-        import("@/pages/saas/GlobalSearchPage"),
-      ]);
-      if (isWorkspaceBootPath(window.location.pathname)) {
-        // Warm only code for the new municipal workspaces, never records or permissions.
-        void Promise.allSettled([import("@/pages/saas/MunicipalServicesPage"),import("@/pages/saas/CitizenFiscalChannelPage"),import("@/pages/saas/MunicipalCommunicationsPage"),import("@/pages/saas/MunicipalItPage"),import("@/pages/saas/MunicipalLicensesPage")]);
-      }
-    }, 1800);
+    const stopWarmup = scheduleIdleWorkspacePreload([
+      () => import("@/pages/saas/NotificationsPage"),
+      () => import("@/pages/saas/MovementHistoryPage"),
+      () => import("@/pages/saas/GlobalSearchPage"),
+      () => import("@/pages/saas/MunicipalServicesPage"),
+      () => import("@/pages/saas/CitizenFiscalChannelPage"),
+      () => import("@/pages/saas/MunicipalCommunicationsPage"),
+      () => import("@/pages/saas/MunicipalItPage"),
+      () => import("@/pages/saas/MunicipalLicensesPage"),
+    ], () => isWorkspaceBootPath(window.location.pathname)&&
+      !document.documentElement.hasAttribute("data-sigapro-initial-render")&&
+      Boolean(document.querySelector(".sig-app-frame .sig-main-shell"))&&
+      !document.querySelector("[data-sigapro-route-pending]"));
     return () => {
-      window.clearTimeout(warmUtilityRoutes);
+      stopWarmup();
       document.removeEventListener("pointerover", prefetchLink);
       document.removeEventListener("touchstart", prefetchLink);
       document.removeEventListener("pointerdown", prefetchLink);
