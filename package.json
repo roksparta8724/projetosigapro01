@@ -109,6 +109,6 @@
     "zod": "4.6.7",
     "postcss-selector-parser": "6.1.5",
     "html-to-text": "10.0.1",
-    "minimatch": "11.0.1"
+    "minimatch": "11.0.10"
   }
 }
