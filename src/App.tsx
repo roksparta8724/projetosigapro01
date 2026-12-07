@@ -287,7 +287,7 @@ const AppRoutes = () => {
       ]);
       if (isWorkspaceBootPath(window.location.pathname)) {
         // Warm only code for the new municipal workspaces, never records or permissions.
-        void Promise.allSettled([import("@/pages/saas/MunicipalServicesPage"),import("@/pages/saas/CitizenFiscalChannelPage"),import("@/pages/saas/MunicipalCommunicationsPage"),import("@/pages/saas/MunicipalItPage")]);
+        void Promise.allSettled([import("@/pages/saas/MunicipalServicesPage"),import("@/pages/saas/CitizenFiscalChannelPage"),import("@/pages/saas/MunicipalCommunicationsPage"),import("@/pages/saas/MunicipalItPage"),import("@/pages/saas/MunicipalLicensesPage")]);
       }
     }, 1800);
     return () => {
