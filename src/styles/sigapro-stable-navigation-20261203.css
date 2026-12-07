@@ -31,3 +31,16 @@ html body #root .sig-app-frame :is(.municipal-static-line,.sig-static-skeleton,.
 #root .sig-app-frame :is(.sig-section-card,.sig-stat-card,.sig-dark-panel,[data-process-list-header],.mc-list-row,.ms-row):not([role="dialog"]){transition-property:color,background-color,border-color,box-shadow!important;transition-duration:0ms!important;animation:none!important;}
 #root .sig-app-frame :is(.sig-section-card,.sig-stat-card,.sig-dark-panel,.mc-list-row,.ms-row):hover{transform:none!important;}
 #root .sig-app-frame .mc-list.municipal-list-body{min-block-size:164px;}
+
+/* V126: no animated geometry on operational controls; preserve native focus,
+   accessible progress indicators, dialogs and confirmed authorization. */
+html body #root .sig-app-frame .sig-main-shell :is(input,textarea,select,button[data-state],button[aria-pressed],button[aria-expanded],.ml97-tabs,.ml97-table-wrap,.ml97-detail-header,.ml97-stack,.ml116-thread,.ml116-entry,.ml116-model,.ml116-attach,.ti-admin-workspace,.mc-shell,.mc-document-detail,.ms-request-fields){
+ animation:none!important;
+ transition-property:color,background-color,border-color,box-shadow!important;
+ transition-duration:0ms!important;
+}
+html body #root .sig-app-frame .sig-main-shell :is(input,textarea,select){min-inline-size:0;max-inline-size:100%;scroll-margin-block:12px;}
+html body #root .sig-app-frame .sig-main-shell :is(.ml97-queue,.fisc-list-body,.registry-list-body){min-block-size:200px;overflow-anchor:none;}
+html body #root .sig-app-frame .sig-main-shell :is(.ml97-tabs,.mc-tabs,.ms-tabs){min-block-size:48px;}
+html body #root .sig-app-frame .sig-main-shell :is(.ml97-detail-header,.ml116-entry-meta){min-inline-size:0;overflow-wrap:anywhere;}
+html body #root .sig-app-frame .sig-main-shell :is(.ml97-stack,.ml116-thread,.mc-document-detail,.ti-admin-workspace){overflow-anchor:none;min-inline-size:0;}
