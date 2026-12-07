@@ -33,7 +33,7 @@ BEGIN
    IF EXISTS(SELECT 1 FROM jsonb_array_elements_text(cond.value) v WHERE NOT(v=ANY(c.documents))) THEN RAISE EXCEPTION 'Documento condicional fora da modalidade.';END IF;
   END LOOP;
   fee_cents:=nullif(config->>'feeCents','')::bigint;
-  IF coalesce((payload->>'active')::boolean,false) AND coalesce((payload->>'taxRequired')::boolean,false) AND NOT EXISTS(SELECT 1 FROM public.profiles u JOIN public.departments z ON z.id=u.department_id AND z.municipality_id=m AND z.is_active AND upper(z.code) IN('FIN','TRIB') WHERE u.municipality_id=m AND u.account_status='active' AND u.deleted_at IS NULL AND u.role IN('financeiro','setor_intersetorial','prefeitura_supervisor') AND u.id IS DISTINCT FROM target_authority) THEN RAISE EXCEPTION 'Cadastre um responsável financeiro ativo e distinto da autoridade para habilitar esta modalidade com taxa.';END IF;
+  IF coalesce((payload->>'active')::boolean,false) AND coalesce((payload->>'taxRequired')::boolean,false) AND NOT EXISTS(SELECT 1 FROM public.profiles u JOIN public.departments z ON z.id=u.department_id AND z.municipality_id=m AND z.is_active AND upper(z.code) IN('FIN','TRIB') WHERE u.municipality_id=m AND u.account_status='active' AND u.deleted_at IS NULL AND u.role IN('financeiro','setor_intersetorial','prefeitura_supervisor') AND u.id IS DISTINCT FROM target_authority AND u.department_id IS DISTINCT FROM target_dept) THEN RAISE EXCEPTION 'Cadastre um responsável financeiro ativo e distinto da autoridade para habilitar esta modalidade com taxa.';END IF;
   IF fee_cents IS NOT NULL AND fee_cents NOT BETWEEN 0 AND 10000000000 THEN RAISE EXCEPTION 'Valor de referência inválido.';END IF;
   IF length(coalesce(config->>'exemptions',''))>2000 OR length(coalesce(config->>'templateTitle',''))>150 OR length(coalesce(config->>'templateText',''))>4000 THEN RAISE EXCEPTION 'Texto de configuração muito longo.';END IF;
   checklist:=coalesce(config->'inspection','[]'::jsonb);
@@ -47,7 +47,7 @@ BEGIN
   q:=left(btrim(coalesce(payload->>'search','')),120);off:=greatest(0,least(1000000,coalesce((payload->>'offset')::int,0)));lim:=greatest(1,least(50,coalesce((payload->>'limit')::int,25)));
   SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.updated_at DESC,x.id),'[]') INTO rows FROM (
    SELECT r.id,r.kind,r.protocol_number,r.status,r.title,r.applicant,r.address,r.updated_at,r.valid_until,r.lifecycle_v99,r.fee_review_v100->>'status' AS fee_review_status FROM public.municipal_license_requests_v97 r
-   WHERE r.municipality_id=m AND (mode='admin' OR (mode='finance' AND r.tax_required AND r.status IN('retorno','deferido','emitido','indeferido')) OR (mode='externo' AND r.author_id=p.id) OR (mode='protocolo' AND (r.status<>'rascunho' OR r.author_id=p.id)) OR (mode='fiscal' AND ((r.review_department_id=p.department_id AND r.status IN('fiscalizacao','retorno','deferido','emitido','indeferido')) OR r.reviewer_id=p.id OR (r.authority_id=p.id AND r.status IN('retorno','deferido','emitido','indeferido')))))
+   WHERE r.municipality_id=m AND (mode='admin' OR (mode='finance' AND r.tax_required AND r.status IN('retorno','deferido','emitido','indeferido')) OR (mode='externo' AND r.author_id=p.id) OR (mode='protocolo' AND (r.status<>'rascunho' OR r.author_id=p.id)) OR (mode IN('fiscal','finance') AND ((r.review_department_id=p.department_id AND r.status IN('fiscalizacao','retorno','deferido','emitido','indeferido')) OR r.reviewer_id=p.id OR (r.authority_id=p.id AND r.status IN('retorno','deferido','emitido','indeferido')))))
    AND (coalesce(payload->>'kind','')='' OR r.kind=payload->>'kind') AND (coalesce(payload->>'status','')='' OR (CASE WHEN r.status='emitido' AND r.lifecycle_v99='revoked' THEN 'cassado' WHEN r.status='emitido' AND r.lifecycle_v99='suspended' THEN 'suspenso' WHEN r.status='emitido' AND r.valid_until<(now() AT TIME ZONE 'America/Sao_Paulo')::date THEN 'vencido' ELSE r.status END)=payload->>'status')
    AND (q='' OR position(lower(q) IN lower(concat_ws(' ',r.protocol_number,r.title,r.applicant,r.address)))>0)
    ORDER BY r.updated_at DESC,r.id LIMIT lim+1 OFFSET off
@@ -89,14 +89,14 @@ BEGIN
   INSERT INTO public.municipal_license_events_v97(request_id,municipality_id,actor_id,actor_name,action,detail) VALUES(d.id,m,p.id,p.full_name,a,CASE WHEN a='create' THEN 'Solicitação criada.' ELSE 'Dados retificados.' END);
   RETURN jsonb_build_object('request',to_jsonb(d));
  END IF;
- SELECT * INTO d FROM public.municipal_license_requests_v97 r WHERE r.id=(payload->>'id')::uuid AND r.municipality_id=m AND (mode='admin' OR (mode='finance' AND r.tax_required AND r.status IN('retorno','deferido','emitido','indeferido')) OR(mode='externo' AND r.author_id=p.id) OR(mode='protocolo' AND(r.status<>'rascunho' OR r.author_id=p.id)) OR(mode='fiscal' AND ((r.review_department_id=p.department_id AND r.status IN('fiscalizacao','retorno','deferido','emitido','indeferido')) OR r.reviewer_id=p.id OR (r.authority_id=p.id AND r.status IN('retorno','deferido','emitido','indeferido'))))) FOR UPDATE;
+ SELECT * INTO d FROM public.municipal_license_requests_v97 r WHERE r.id=(payload->>'id')::uuid AND r.municipality_id=m AND (mode='admin' OR (mode='finance' AND r.tax_required AND r.status IN('retorno','deferido','emitido','indeferido')) OR(mode='externo' AND r.author_id=p.id) OR(mode='protocolo' AND(r.status<>'rascunho' OR r.author_id=p.id)) OR(mode IN('fiscal','finance') AND ((r.review_department_id=p.department_id AND r.status IN('fiscalizacao','retorno','deferido','emitido','indeferido')) OR r.reviewer_id=p.id OR (r.authority_id=p.id AND r.status IN('retorno','deferido','emitido','indeferido'))))) FOR UPDATE;
  IF d.id IS NULL THEN RAISE EXCEPTION 'Solicitação fora do escopo.' USING ERRCODE='42501';END IF;
  SELECT * INTO c FROM public.municipal_license_catalog_v97 WHERE id=d.kind;
  can_edit:=d.author_id=p.id AND mode IN('externo','protocolo') AND d.status IN('rascunho','pendencia');
  can_triage:=mode='protocolo' AND d.status='triagem';
- can_review:=mode='fiscal' AND d.review_department_id=p.department_id AND d.authority_id IS DISTINCT FROM p.id AND d.status='fiscalizacao';
+ can_review:=mode IN('fiscal','finance') AND d.review_department_id=p.department_id AND d.authority_id IS DISTINCT FROM p.id AND d.status='fiscalizacao';
  can_decide:=d.authority_id=p.id AND p.role IN('prefeitura_admin','prefeitura_supervisor') AND d.status='retorno' AND d.reviewer_id IS DISTINCT FROM p.id;
- can_finance:=mode='finance' AND d.tax_required AND d.status='retorno' AND d.authority_id IS DISTINCT FROM p.id AND d.author_id IS DISTINCT FROM p.id AND d.reviewer_id IS DISTINCT FROM p.id;
+ can_finance:=mode='finance' AND d.tax_required AND d.status='retorno' AND d.authority_id IS DISTINCT FROM p.id AND d.author_id IS DISTINCT FROM p.id AND d.reviewer_id IS DISTINCT FROM p.id AND d.review_department_id IS DISTINCT FROM p.department_id;
  can_issue:=d.authority_id=p.id AND p.role IN('prefeitura_admin','prefeitura_supervisor') AND d.status='deferido' AND d.approved_by=p.id;
  IF a='finance_review' AND can_finance THEN
   finance_status:=payload->>'feeStatus';note:=btrim(coalesce(payload->>'note',''));ref:=btrim(coalesce(payload->>'feeReference',''));paid_cents:=nullif(payload->>'paidCents','')::bigint;
@@ -166,7 +166,11 @@ BEGIN
   d.fee_evidence:=CASE WHEN a='approve' AND d.tax_required THEN d.fee_review_v100->>'reference' ELSE NULL END;
   d.decision:=note;d.approved_by:=p.id;IF a='approve' THEN d.verification_v99:=coalesce(d.verification_v99,gen_random_uuid());END IF;st:=CASE WHEN a='approve' THEN 'deferido' ELSE 'indeferido' END;
  ELSIF a='issue' AND can_issue THEN
-  IF payload->>'consent' IS DISTINCT FROM 'true' OR public.current_auth_subject() IS NULL OR payload->>'authSubject' IS DISTINCT FROM public.current_auth_subject() OR coalesce(length(payload->>'serverSecret'),0)<32 OR encode(sha256(convert_to(coalesce(payload->>'serverSecret',''),'UTF8')),'hex') IS DISTINCT FROM 'b90c8fd07d7b6232b4043961d8b9cb65e289628ce7b6b759fc7997d93c0533cd' OR coalesce(payload->>'reauthEpoch','')!~'^[0-9]{10,11}
+  IF payload->>'consent' IS DISTINCT FROM 'true' OR public.current_auth_subject() IS NULL OR payload->>'authSubject' IS DISTINCT FROM public.current_auth_subject() OR coalesce(length(payload->>'serverSecret'),0)<32 OR encode(sha256(convert_to(coalesce(payload->>'serverSecret',''),'UTF8')),'hex') IS DISTINCT FROM 'b90c8fd07d7b6232b4043961d8b9cb65e289628ce7b6b759fc7997d93c0533cd' OR coalesce(payload->>'reauthEpoch','')!~'^[0-9]{10,11}$' THEN RAISE EXCEPTION 'Confirmação institucional de identidade obrigatória.' USING ERRCODE='42501';END IF;
+  IF abs(extract(epoch from clock_timestamp())-(payload->>'reauthEpoch')::bigint)>120 THEN RAISE EXCEPTION 'Confirmação de identidade expirada.' USING ERRCODE='42501';END IF;
+  SELECT * INTO att FROM public.municipal_license_pdfs_v97 WHERE request_id=d.id AND municipality_id=m AND document_kind='licenca_assinada' AND author_id=p.id;
+  IF att.id IS NULL OR att.sha256 IS DISTINCT FROM payload->>'documentHash' THEN RAISE EXCEPTION 'Confira o PDF final antes de confirmar a emissão.';END IF;
+  IF d.tax_required AND coalesce(d.fee_review_v100->>'status','') NOT IN('documented_payment','exempt') THEN RAISE EXCEPTION 'Conferência financeira pendente.';END IF;
   expires:=nullif(payload->>'validUntil','')::date;
   IF expires IS NULL OR expires<current_date OR(d.end_date IS NOT NULL AND expires>d.end_date) THEN RAISE EXCEPTION 'Informe a validade autorizada, respeitando o período da solicitação.';END IF;
   d.verification_v99:=coalesce(d.verification_v99,gen_random_uuid());d.valid_until:=expires;d.issued_at:=clock_timestamp();d.issued_by:=p.id;st:='emitido';
@@ -175,19 +179,6 @@ BEGIN
  ELSE RAISE EXCEPTION 'Movimentação não autorizada para esta etapa.' USING ERRCODE='42501';END IF;
  IF length(note) NOT BETWEEN 5 AND 5000 THEN RAISE EXCEPTION 'Registre a justificativa ou parecer.';END IF;
  UPDATE public.municipal_license_requests_v97 SET status=st,publication_v100=d.publication_v100,fee_review_v100=d.fee_review_v100,verification_v99=d.verification_v99,inspection_v99=d.inspection_v99,protocol_number=d.protocol_number,year=d.year,fiscal_report=d.fiscal_report,reviewer_id=d.reviewer_id,decision=d.decision,approved_by=d.approved_by,fee_evidence=d.fee_evidence,valid_until=d.valid_until,issued_at=d.issued_at,issued_by=d.issued_by,updated_at=clock_timestamp() WHERE id=d.id RETURNING * INTO d;
- INSERT INTO public.municipal_license_events_v97(request_id,municipality_id,actor_id,actor_name,action,detail) VALUES(d.id,m,p.id,p.full_name,a,note);
- RETURN jsonb_build_object('request',to_jsonb(d));
-END $f$; THEN RAISE EXCEPTION 'Confirmação institucional de identidade obrigatória.' USING ERRCODE='42501';END IF;
-  IF abs(extract(epoch from clock_timestamp())-(payload->>'reauthEpoch')::bigint)>120 THEN RAISE EXCEPTION 'Confirmação de identidade expirada.' USING ERRCODE='42501';END IF;
-  SELECT * INTO att FROM public.municipal_license_pdfs_v97 WHERE request_id=d.id AND municipality_id=m AND document_kind='licenca_assinada' AND author_id=p.id;
-  IF att.id IS NULL OR att.sha256 IS DISTINCT FROM payload->>'documentHash' THEN RAISE EXCEPTION 'Confira o PDF final antes de confirmar a emissão.';END IF;
-  IF d.tax_required AND coalesce(d.fee_review_v100->>'status','') NOT IN('documented_payment','exempt') THEN RAISE EXCEPTION 'Conferência financeira pendente.';END IF;
-  expires:=nullif(payload->>'validUntil','')::date;
-  IF expires IS NULL OR expires<current_date OR(d.end_date IS NOT NULL AND expires>d.end_date) THEN RAISE EXCEPTION 'Informe a validade autorizada, respeitando o período da solicitação.';END IF;
-  d.verification_v99:=coalesce(d.verification_v99,gen_random_uuid());d.valid_until:=expires;d.issued_at:=clock_timestamp();d.issued_by:=p.id;st:='emitido';
- ELSE RAISE EXCEPTION 'Movimentação não autorizada para esta etapa.' USING ERRCODE='42501';END IF;
- IF length(note) NOT BETWEEN 5 AND 5000 THEN RAISE EXCEPTION 'Registre a justificativa ou parecer.';END IF;
- UPDATE public.municipal_license_requests_v97 SET status=st,verification_v99=d.verification_v99,inspection_v99=d.inspection_v99,protocol_number=d.protocol_number,year=d.year,fiscal_report=d.fiscal_report,reviewer_id=d.reviewer_id,decision=d.decision,approved_by=d.approved_by,fee_evidence=d.fee_evidence,valid_until=d.valid_until,issued_at=d.issued_at,issued_by=d.issued_by,updated_at=clock_timestamp() WHERE id=d.id RETURNING * INTO d;
  INSERT INTO public.municipal_license_events_v97(request_id,municipality_id,actor_id,actor_name,action,detail) VALUES(d.id,m,p.id,p.full_name,a,note);
  RETURN jsonb_build_object('request',to_jsonb(d));
 END $f$;
