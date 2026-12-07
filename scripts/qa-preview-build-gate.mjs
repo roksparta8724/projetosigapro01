@@ -124,6 +124,7 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
     "src/test/semanticContrastV95.test.ts",
     "src/test/externalPaymentsCompactV96.test.ts",
     "src/test/municipalLicensesV97.test.ts",
+    "src/test/municipalLicenseNavigationV126.test.tsx",
     "src/test/mobileIdentityMarkersV98.test.ts",
     "src/test/municipalLicenseLifecycleV99.test.ts",
     "src/test/municipalLicensePublicationV100.test.ts",
