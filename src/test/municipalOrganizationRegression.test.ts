@@ -16,7 +16,8 @@ const migration = readFileSync(
 
 describe("municipal organization chart", () => {
   it("lets the municipality build its own hierarchy", () => {
-    expect(tenantAdmin).toContain('value: "organograma"');
+    expect(readFileSync(resolve(root,"src/lib/municipalAdminNavigation.ts"),"utf8")).toContain('value:"organograma"');
+    expect(tenantAdmin).toContain("municipalAdminSection(location.pathname,location.search)");
     expect(tenantAdmin).toContain("Organograma municipal");
     expect(tenantAdmin).toContain("Unidade superior");
     expect(tenantAdmin).toContain("Secretaria");
