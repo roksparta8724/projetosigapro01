@@ -33,3 +33,11 @@
 #root .sig-app-frame .sig-main-shell .sig-v128-header>svg{flex-shrink:0}
 #root .sig-app-frame .sig-main-shell .sig-v128-header :is(button,a){max-width:100%;white-space:normal}
 @media(max-width:600px){#root .sig-app-frame .sig-main-shell .sig-v128-category-grid{grid-template-columns:1fr}#root .sig-app-frame .sig-main-shell :is(.sig-v128-category,.sig-v128-service-row){min-height:64px;padding:12px;gap:8px}#root .sig-app-frame .sig-main-shell .sig-v128-service-row{align-items:flex-start;flex-wrap:wrap}#root .sig-app-frame .sig-main-shell .sig-v128-service-copy{flex-basis:100%}#root .sig-app-frame .sig-main-shell .sig-v128-service-action{max-width:100%;margin-left:auto}#root .sig-app-frame .sig-main-shell :is(.sig-v128-queue-nav,.sig-v128-detail-nav) button{min-height:44px}#root .sig-app-frame .sig-main-shell .sig-v128-catalog-search input{font-size:16px;min-height:40px}}
+
+#root .sig-app-frame .sig-main-shell .sig-v128-ti-queue-links{display:grid;border:1px solid hsl(var(--border));border-radius:10px;overflow:hidden;min-width:0}
+#root .sig-app-frame .sig-main-shell .sig-v128-ti-queue-links a{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:12px 14px;min-height:44px;min-width:0;background:var(--sig-shared-item,hsl(var(--card)));color:var(--sig-shared-ink,hsl(var(--foreground)));border-bottom:1px solid hsl(var(--border));overflow-wrap:anywhere}
+#root .sig-app-frame .sig-main-shell .sig-v128-ti-queue-links a:last-child{border-bottom:0}
+#root .sig-app-frame .sig-main-shell .sig-v128-ti-queue-links a:hover{background:var(--sig-shared-nav,hsl(var(--muted)))}
+#root .sig-app-frame .sig-main-shell .sig-v128-ti-queue-links strong{font-variant-numeric:tabular-nums}
+#root .sig-app-frame .sig-main-shell .ti-hero.sig-v128-header h1{font-size:clamp(20px,3vw,26px);margin:3px 0}
+#root .sig-app-frame .sig-main-shell .ti-hero.sig-v128-header .ti-hero-action{background:#145477!important;color:#fff!important;-webkit-text-fill-color:#fff!important}

@@ -8,3 +8,11 @@ html body #root .mic-center :is(.mic-card h3,.mic-detail-head h3){color:var(--mi
 html body #root .mic-center :is(.mic-card p,.mic-note,.mic-footer p,.mic-restriction){color:var(--mic-muted)!important;-webkit-text-fill-color:var(--mic-muted)!important}
 html body #root .mic-center :is(.mic-card>a,.mic-footer>a,.mic-detail-head>a){background:#145477!important;color:white!important;-webkit-text-fill-color:white!important;border-color:var(--mic-line)!important;white-space:normal;min-height:44px;height:auto;max-width:100%;text-align:center}
 .mic-center a:focus-visible{outline:2px solid var(--mic-accent);outline-offset:3px}@media(max-width:600px){.mic-hero{padding:14px;gap:10px}.mic-hero>svg{width:22px}.mic-card{padding:13px}.mic-card>a,.mic-footer>a,.mic-detail-head>a{width:100%}.mic-detail-head h3{width:100%}}
+
+/* V128 — integration settings as one concise directory, not a wall of large cards. */
+.mic-grid.mic-service-list{grid-template-columns:minmax(0,1fr);gap:0;border:1px solid var(--mic-line);border-radius:14px;overflow:hidden;background:var(--mic-surface)}
+.mic-service-list .mic-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(126px,auto);gap:12px;align-items:center;border:0;border-bottom:1px solid var(--mic-line);border-radius:0;padding:14px}
+.mic-service-list .mic-card:last-child{border-bottom:0}.mic-service-copy{min-width:0}.mic-service-copy p{margin-top:4px}.mic-service-list .mic-card>a{align-self:center;margin:0}.mic-service-list .mic-restriction{max-width:210px;text-align:right;font-size:12px}
+html body #root .mic-center .mic-hero{background:var(--mic-surface)!important;border:1px solid var(--mic-line);padding:16px;color:var(--mic-ink)!important}
+html body #root .mic-center .mic-hero :is(h2,p,span,svg){color:var(--mic-ink)!important;-webkit-text-fill-color:currentColor!important}
+@media(max-width:650px){.mic-service-list .mic-card{grid-template-columns:minmax(0,1fr)}.mic-service-list .mic-restriction{text-align:left;max-width:100%}}
