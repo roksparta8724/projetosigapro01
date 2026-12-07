@@ -63,6 +63,7 @@ export interface StoredUploadedFileItem {
   previewUrl?: string;
   storagePath?: string;
   fileSizeBytes?: number;
+  fileHash?: string;
 }
 
 export type ProtocolDraftEntryMode = "projeto" | "habite-se";
@@ -388,6 +389,7 @@ export function toStoredUploadedFiles(files: Record<string, UploadedFileItem[]>)
             : undefined,
         storagePath: item.storagePath,
         fileSizeBytes: item.fileSizeBytes ?? item.file?.size,
+        fileHash: item.fileHash,
       })),
     ]),
   ) as Record<string, StoredUploadedFileItem[]>;
