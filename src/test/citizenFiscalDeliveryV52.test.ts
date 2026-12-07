@@ -25,7 +25,7 @@ describe("Atendimento fiscal protocolado V52",()=>{
   expect(page).toContain('rpc<FiscalReceiptData>("receipt",{id})');
   expect(page).toContain('downloadFiscalReceipt(data,m)');
   expect(page).toContain('data.institution?.municipalityId!==m');
-  expect(page).toContain('rpc<Counts>("summary")');
+  expect(page).toContain('rpc<Counts>("summary",{archived:archiveView})');
   expect(nav).toContain('to:"/prefeitura/fiscalizacao/atendimentos",label:"Manifestações do cidadão"');
  });
 });
