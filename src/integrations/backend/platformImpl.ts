@@ -5195,6 +5195,10 @@ export async function setRemoteMunicipalStaffIdentityPrimary(municipalityId:stri
 
 export async function municipalTiWorkspace<T=unknown>(municipalityId:string,action:string,payload:Record<string,unknown>={}):Promise<T>{if(!db||!isNeonBackend)throw Error("Gestão TI exige o Neon.");const {data,error}=await callMunicipalRpc("municipal_ti_workspace_v1",action,()=>db.rpc("municipal_ti_workspace_v1",{m:municipalityId,a:action,payload}));if(error)throw Object.assign(Error(municipalRpcMessage(error,"Operação não autorizada.")),{code:error.code});if(!data||typeof data!=="object")throw Error("Operação não confirmada.");return data as T;}
 
+export async function confirmMunicipalLicensePublication(municipalityId:string,documentId:string,password:string,documentHash:string,note:string,validUntil:string){
+ const session=(await db?.auth?.getSession?.())?.data?.session;const token=session?.access_token||session?.accessToken||session?.token;if(!token)throw Error("Sessão expirada. Entre novamente.");
+ const response=await fetch("/api/e-sign-artifact?action=municipal-license",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},cache:"no-store",body:JSON.stringify({municipalityId,documentId,password,documentHash,note,validUntil,consent:true})});const result=await response.json().catch(()=>null);if(!response.ok||result?.ok!==true)throw Error(result?.error||"Publicação não confirmada. Consulte a licença.");return result.result;
+}
 export async function signMunicipalCommunication(municipalityId:string,documentId:string,password:string){
  const sessionResult=await db?.auth?.getSession?.();const session=sessionResult?.data?.session;
  const token=session?.access_token||session?.accessToken||session?.token;
