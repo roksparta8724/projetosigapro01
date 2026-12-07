@@ -1,6 +1,7 @@
 import {readFileSync} from "node:fs";
 import {describe,it,expect} from "vitest";
-import {licenseCatalogTemplates,licenseDocumentLabels,missingLicenseDocuments,licenseDate} from "@/lib/municipalLicenses";
+import {licenseCatalogTemplates,licenseDocumentLabels,licenseTechnicalDocumentLabels,missingLicenseDocuments,licenseDate} from "@/lib/municipalLicenses";
+import {additionalTechnicalLabels,technicalAttachmentLabels} from "@/lib/technicalAttachmentCatalog";
 const read=(p:string)=>readFileSync(p,"utf8");
 const base=read("neon/migrations/20261204_zz_municipal_licenses_v97.sql");
 const sql=read("neon/migrations/20261204_zzz_municipal_licenses_v97_routing.sql");
@@ -41,5 +42,34 @@ describe("V97 licenciamento municipal",()=>{
  expect(ui).toContain("transferMunicipalServicePdf");
  expect(read("server/api/r2-service-pdf.ts")).toContain('license?"municipal_license_v97":"municipal_service_v1"');
  expect(read("src/App.tsx")).toContain('path="/externo/alvaras"');
+ });
+});
+
+describe("V119–V123 anexos técnicos múltiplos",()=>{
+ it("preserva as categorias originais e exclui duplicidade de disciplinas por nome normalizado",()=>{
+   expect(new Set(technicalAttachmentLabels).size).toBe(26);
+   expect(additionalTechnicalLabels(["  projeto eletrico  "])).not.toContain("Projeto Elétrico");
+   expect(additionalTechnicalLabels([])).toContain("Projeto de Drenagem Pluvial");
+   expect(Object.keys(licenseTechnicalDocumentLabels)).toHaveLength(14);
+   expect(licenseDocumentLabels.art_estrutural).toContain("Estruturas");
+   expect(licenseDocumentLabels.art_eletrica).toContain("elétricas");
+   expect(missingLicenseDocuments(["art_estrutural","art_eletrica"],[{document_kind:"art_estrutural"},{document_kind:"art_estrutural"}])).toEqual(["art_eletrica"]);
+ });
+ it("mantém seleção múltipla separada de guia e licença final",()=>{
+   expect(ui).toContain('multiple={!["licenca_assinada","guia_taxa"].includes(id)}');
+   expect(ui).toContain("await validateMunicipalPdfContents(files)");
+   expect(ui).toContain("for(const file of files)");
+   expect(ui).toContain("finally{await read(id);}");
+   const sql=read("neon/migrations/20261207_zzzzzzzzzzzz_license_technical_attachments_v121.sql");
+   expect(sql).toContain("SET documents=");
+   expect(sql).not.toContain("SET suggested=");
+ });
+ it("vincula arquivos com nomes iguais pelo identificador, mantendo hash e rascunho",()=>{
+   const protocol=read("src/pages/saas/ProtocolarProjetoPage.tsx");
+   expect(protocol).toContain("item.id === document.uploadItemId");
+   expect(protocol).toContain("fileHash: uploaded.fileHash");
+   expect(protocol).toContain("previewInitiallyCollapsed");
+   expect(read("src/lib/protocolDraft.ts")).toContain("fileHash: item.fileHash");
+   expect(read("src/pages/saas/ProcessDetailPage.tsx")).toContain("canAppendTechnicalDocuments");
  });
 });
