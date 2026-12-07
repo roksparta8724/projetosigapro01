@@ -65,8 +65,8 @@ export function buildPlanCapacityMetrics(row: PlanUsageSnapshot): PlanCapacityMe
   const gbBytes = 1024 ** 3;
   const values: Array<[PlanCapacityMetric["key"], string, number, number | null, boolean]> = [
     ["users", "Cadastros internos", row.usage.users, row.limits.users, false],
-    ["processes", "Processos não arquivados", row.usage.processes, row.limits.processes, false],
-    ["departments", "Setores cadastrados", row.usage.departments, row.limits.departments, false],
+    ["processes", "Processos oficiais ativos", row.usage.processes, row.limits.processes, false],
+    ["departments", "Departamentos ativos", row.usage.departments, row.limits.departments, false],
     ["storage", "Documentos armazenados", row.usage.storageBytes, row.limits.storageGb === null ? null : row.limits.storageGb * gbBytes, true],
   ];
   return values.map(([key, label, count, rawLimit, isStorage]) => {
