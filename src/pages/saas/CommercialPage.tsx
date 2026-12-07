@@ -8,7 +8,7 @@ import "@/styles/sigapro-commercial.css";
 
 type Mode = "sales" | "quote" | "portals";
 const states = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
-const modules = ["Protocolo e aprovação de projetos", "Habite-se e numeração predial", "Comunicações oficiais", "Gestão documental", "Financeiro e arrecadação", "Gestão de usuários e organograma"];
+const modules = ["Protocolo e aprovação de projetos", "Habite-se e numeração predial", "Alvarás e licenças municipais", "Fiscalização e atendimento ao cidadão", "Cadastro imobiliário / IPTU", "Comunicações oficiais", "Gestão documental", "Financeiro e arrecadação", "Gestão de usuários e organograma", "Tecnologia da Informação"];
 const initial = { fullName:"", email:"", phone:"", organization:"", roleTitle:"", city:"", uf:"", users:"", departments:"", volume:"", message:"", consent:false };
 export function CommercialPage({mode}: {mode:Mode}) {
  const [params] = useSearchParams();
