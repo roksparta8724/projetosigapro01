@@ -13,7 +13,7 @@ describe("SIGAPRO — cadastro municipal independente, escalável e sem formulá
     expect(route).toContain('module="Configurações"');
     expect(route).toContain("<MunicipalStaffCreationPage />");
     expect(app).toContain('pathname.startsWith("/prefeitura/usuarios/novo")');
-    expect(admin).toContain('navigate("/prefeitura/usuarios/novo")');
+    expect(admin).toContain('navigate(delegatedTi?"/prefeitura/ti/memorandos":"/prefeitura/usuarios/novo")');
   });
 
   it("não carrega nem filtra 1500 servidores na tela de criação", () => {
