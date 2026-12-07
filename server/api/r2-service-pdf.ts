@@ -1,15 +1,15 @@
 import {createHash} from "node:crypto";
 import {servicePdfObjectId,isConditionalObjectExists} from "../municipal-service-upload-id.js";
-import {S3Client,PutObjectCommand,GetObjectCommand} from "@aws-sdk/client-s3";
-import {callDataApiRpc,readBearer,readEnv,resolveMunicipalDocumentTarget,type ApiReq} from "../municipal-storage.js";
-import {resolveR2Endpoint} from "../r2-runtime.js";
+import {PutObjectCommand,GetObjectCommand} from "@aws-sdk/client-s3";
+import {callDataApiRpc,readBearer,readEnv,type ApiReq} from "../municipal-storage.js";
+import {resolveServicePdfTarget as target} from "../municipal-license-storage.js";
 import {assertStoredDocumentBytes} from "../document-storage-integrity.js";
 type Res=import("http").ServerResponse;
 const MAX=3000000;
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 function json(res:Res,status:number,data:unknown){res.statusCode=status;res.setHeader("Content-Type","application/json; charset=utf-8");res.setHeader("Cache-Control","no-store");res.end(JSON.stringify(data));}
 async function body(req:ApiReq){if(req.body&&typeof req.body==="object")return req.body as Record<string,unknown>;const chunks:Buffer[]=[];let size=0;if(typeof req.body==="string"){if(Buffer.byteLength(req.body)>4100000)throw Error("Limite excedido");return JSON.parse(req.body) as Record<string,unknown>;}for await(const part of req){const b=Buffer.from(part);size+=b.length;if(size>4100000)throw Error("Limite excedido");chunks.push(b);}return JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string,unknown>;}
-async function target(req:ApiReq,m:string,key:string){const bucket=readEnv("R2_BUCKET_DOCUMENTOS")||"sigapro-documentos";const own=await resolveMunicipalDocumentTarget(req,m,bucket,key);if(own)return own;const endpoint=resolveR2Endpoint();if(!endpoint||!readEnv("R2_ACCESS_KEY_ID")||!readEnv("R2_SECRET_ACCESS_KEY"))throw Error("Armazenamento indisponível");return {bucket,objectKey:key,client:new S3Client({region:"auto",endpoint,credentials:{accessKeyId:readEnv("R2_ACCESS_KEY_ID"),secretAccessKey:readEnv("R2_SECRET_ACCESS_KEY")}})};}
+
 export default async function handler(req:ApiReq,res:Res){
  if(req.method!=="POST"){json(res,405,{error:"Método inválido."});return;}
  if(!readBearer(req)){json(res,401,{error:"Autenticação necessária."});return;}

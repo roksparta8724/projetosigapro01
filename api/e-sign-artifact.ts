@@ -351,10 +351,18 @@ export default async function handler(req: ApiReq, res: Res) {
       const identity=await callDataApiRpc<{auth_subject?:string;email?:string;profile_id?:string;municipality_id?:string}>(bearer,"get_current_profile_context",{});
       const c=identity.payload;
       if(!identity.ok||!c?.auth_subject||!c.email||c.municipality_id!==municipalityId){json(res,identity.status>=500?503:403,{ok:false,code:"LICENSE_IDENTITY",error:"Não foi possível confirmar sua identidade municipal."});return;}
-      const detail=await callDataApiRpc<{canIssue?:boolean;request?:{status?:string};attachments?:{document_kind:string;sha256:string}[]}>(bearer,"municipal_license_v97",{m:municipalityId,a:"detail",payload:{id:documentId}});
+      const detail=await callDataApiRpc<{canIssue?:boolean;request?:{status?:string};attachments?:{id:string;document_kind:string;sha256:string;size_bytes:number}[]}>(bearer,"municipal_license_v97",{m:municipalityId,a:"detail",payload:{id:documentId}});
       if(!detail.ok||detail.payload?.canIssue!==true||detail.payload?.request?.status!=="deferido"||!detail.payload?.attachments?.some(x=>x.document_kind==="licenca_assinada"&&x.sha256===documentHash)){json(res,detail.status>=500?503:403,{ok:false,code:"LICENSE_AUTHORIZATION",error:"Documento não autorizado para assinatura ou consulta indisponível. Confira o signatário e a situação."});return;}
       const confirmed=await reauthenticateWithPassword(c.email,password);
       if(!confirmed.ok||confirmed.identity.id!==c.auth_subject){const unavailable=confirmed.status>=500||confirmed.status===429;json(res,unavailable?503:401,{ok:false,code:unavailable?"LICENSE_AUTH_UNAVAILABLE":"LICENSE_PASSWORD",error:unavailable?"Autenticação temporariamente indisponível.":"Senha incorreta ou identidade divergente. Nada foi assinado."});return;}
+      const attachment=detail.payload.attachments?.find(x=>x.document_kind==="licenca_assinada"&&x.sha256===documentHash);
+      if(!attachment){json(res,409,{ok:false,code:"LICENSE_PDF_MISSING",error:"PDF final não localizado."});return;}
+      const stored=await callDataApiRpc<{id:string;object_key:string;sha256:string;size_bytes:number;document_kind:string}>(bearer,"municipal_license_v97",{m:municipalityId,a:"read",payload:{id:documentId,attachmentId:attachment.id}});
+      if(!stored.ok||!stored.payload||stored.payload.id!==attachment.id){json(res,409,{ok:false,code:"LICENSE_PDF_ACCESS",error:"Não foi possível confirmar o acesso ao PDF final."});return;}
+      try{
+        const {verifyLicensePublicationObject}=await import("../server/municipal-license-storage.js");
+        await verifyLicensePublicationObject(req,{municipalityId,requestId:documentId,attachmentId:attachment.id,objectKey:stored.payload.object_key,sha256:stored.payload.sha256,expectedHash:documentHash,sizeBytes:Number(stored.payload.size_bytes),documentKind:stored.payload.document_kind});
+      }catch{json(res,503,{ok:false,code:"LICENSE_PDF_INTEGRITY",error:"Publicação bloqueada: não foi possível confirmar a integridade do PDF no armazenamento."});return;}
       const signed=await callDataApiRpc<Record<string,unknown>>(bearer,"municipal_license_v97",{m:municipalityId,a:"issue",payload:{id:documentId,documentHash,note,validUntil,consent:true,serverSecret:key.secret,reauthEpoch:String(Math.floor(Date.now()/1000)),authSubject:c.auth_subject}});
       if(!signed.ok||!signed.payload){json(res,signed.status>=500?503:409,{ok:false,code:"LICENSE_RECORD",error:"Gravação da assinatura não confirmada. Consulte a licença antes de repetir."});return;}
       json(res,200,{ok:true,result:signed.payload});
