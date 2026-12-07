@@ -131,6 +131,7 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
     "src/test/livePlatformRefreshV130.test.tsx",
     "src/test/municipalTechnicalSeparationV131.test.tsx",
     "src/test/municipalOperationalContinuityV132.test.ts",
+    "src/test/sidebarNavigationV133.test.tsx",
     "src/test/premiumNavigationContrastQa.test.tsx",
     "src/test/externalProfessionalDashboardRegression.test.ts",
     "src/test/municipalCommercialReadinessQa.test.tsx",

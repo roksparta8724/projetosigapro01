@@ -210,7 +210,7 @@ const navItems = [
       permission: "submit_processes" as Permission,
       module: "Acesso externo" as PlanModuleName,
       children: [
-        { to: "/externo/controle", label: "Processos", icon: FileBarChart2 },
+        { to: "/externo/controle", label: "Meus processos", icon: FileBarChart2 },
         { to: "/externo/protocolar", label: "Novo protocolo", icon: ListChecks },
         { to: "/externo/habite-se", label: "Habite-se", icon: FileText },
         { to: "/externo/servicos", label: "Numeração predial", icon: FileText },
@@ -799,7 +799,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     if(session.role==="prefeitura_admin"&&item.to==="/configuracoes")return [{...item,children:[...(item.children??[]),...tiSettingsAvailable({admin:true}).map(s=>({to:"/configuracoes?secao="+s.section,label:s.label,icon:MonitorCog}))]}];
     if(tiSharedAdmin&&item.to==="/prefeitura"&&!itPermission.requestRead&&!itPermission.orgRead&&!itPermission.historyRead)return [];
     if(tiSharedAdmin&&item.to==="/prefeitura")return [{...item,label:"Administração municipal",children:MUNICIPAL_ADMIN_SECTIONS.filter(s=>s.value==="usuarios"?itPermission.requestRead:s.value==="organograma"?itPermission.orgRead:s.value==="historico"?itPermission.historyRead:false).map(s=>({to:s.to,label:s.label,icon:s.value==="usuarios"?UserRound:s.value==="historico"?History:Network}))}];
-    if(tiSharedAdmin&&item.to==="/prefeitura/ti")return item.children?.length?[{...item,to:item.children[0].to,label:"Atendimento de TI"}]:[];
+    if(tiSharedAdmin&&item.to==="/prefeitura/ti")return item.children?.length===1?[{...item,to:item.children[0].to,label:item.children[0].label,children:undefined}]:item.children?.length?[{...item,label:"Atendimento de TI"}]:[];
     if(session.role==="prefeitura_admin"&&item.to==="/prefeitura")return [{...item,label:"Administração municipal",children:MUNICIPAL_ADMIN_SECTIONS.map(section=>({to:section.to,label:section.label,icon:section.value==="usuarios"?UserRound:section.value==="organograma"?Network:section.value==="historico"?History:section.value==="fila"?ListChecks:LayoutDashboard}))}];
     if ((session.role === "master_admin" || session.role === "master_ops") && item.to === "/master") {
       return [{ ...item, label: "Cadastro e Gestão" }];
