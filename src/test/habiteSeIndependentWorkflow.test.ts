@@ -61,9 +61,9 @@ describe("Habite-se independent workflow", () => {
 
   it("resumes each draft from the correct external service", () => {
     expect(externalDrafts).toContain("inferProtocolDraftEntryMode(draft)");
-    expect(externalDrafts).toContain('isHabiteSeDraft ? "/externo/habite-se"');
-    expect(externalDrafts).toContain('"Continuar Habite-se"');
-    expect(externalDrafts).toContain('"Continuar projeto"');
+    expect(externalDrafts).toContain('isHabiteSeDraft?"/externo/habite-se":"/externo/protocolar"');
+    expect(externalDrafts).toContain('?rascunho=${encodeURIComponent(draft.draftNumber)}');
+    expect(externalDrafts).toContain('<Link to={row.route}>');
     expect(externalDrafts).toContain("Habite-se independente");
   });
 
