@@ -2747,7 +2747,8 @@ export function municipalAdministrativeServiceDepartment(value:string|null|undef
 export type MunicipalOperationalArea = "protocolos" | "analise" | "financeiro";
 
 export function municipalCultureHealthArea(value:string|null|undefined):"cultura"|"vigilancia"|null {
- const name=normalizeDepartmentAccessLabel(value);
+ // Resolve the selected leaf, not its parent secretariat, when a hierarchy is shown.
+ const name=normalizeDepartmentAccessLabel(String(value??"").split(/\s*\/\s*|\s*>\s*/).pop());
  if(/\bvigilancia sanitaria\b|\bvisa\b/.test(name))return "vigilancia";
  if(/\bcultura\b|\bcult evt\b|\bcult\b|\beventos e espacos culturais\b/.test(name))return "cultura";
  return null;
@@ -2756,7 +2757,7 @@ export function municipalSpecialistWorkspace(value:string|null|undefined):"licen
  if(municipalCultureHealthArea(value))return "licencas";
  const name=normalizeDepartmentAccessLabel(String(value??"").split(/\s*\/\s*|\s*>\s*/).pop());
  if(/^(?:mamb|mob|deco)(?: |$)|\bmeio ambiente\b|\bmobilidade urbana e transito\b|\bdesenvolvimento economico e trabalho\b/.test(name))return "licencas";
- if(/^(?:obr|serv|ilum|hab|edu|sads|esp|gab|gov|jus|rh|lic|seg|dciv|ouv|cont|pgm|comp|pat|conv|plan|com|vigepi|zoon|pcd|tur|dren|frot|arq)(?: |$)|\b(?:obras e servicos publicos|gestao de servicos publicos|iluminacao publica|habitacao e regularizacao fundiaria|educacao|assistencia e desenvolvimento social|esportes e lazer|gabinete do prefeito|modernizacao e governanca|justica e cidadania|gestao de pessoas|licitacoes e contratos|seguranca publica|defesa civil|ouvidoria|controle interno|procuradoria geral do municipio|compras e suprimentos|patrimonio e almoxarifado|convenios e parcerias|planejamento e orcamento|comunicacao institucional|vigilancia epidemiologica|zoonoses e bem estar animal|inclusao e pessoa com deficiencia|drenagem e manutencao viaria|frotas e transportes|arquivo municipal)\b/.test(name)||/^(?:sau |saude$)/.test(name))return "comunicacoes";
+ if(/^(?:obr|serv|ilum|hab|edu|sads|esp|gab|gov|jus|rh|lic|seg|dciv|ouv|cont|pgm|comp|pat|conv|plan|com|vigepi|zoon|pcd|tur|dren|frot|arq)(?: |$)|\b(?:obras e servicos publicos|gestao de servicos publicos|iluminacao publica|habitacao e regularizacao fundiaria|educacao|assistencia e desenvolvimento social|esportes e lazer|gabinete do prefeito|modernizacao e governanca|justica e cidadania|gestao de pessoas|licitacoes e contratos|seguranca publica|defesa civil|ouvidoria|controle interno|procuradoria geral do municipio|compras e suprimentos|patrimonio e almoxarifado|convenios e parcerias|planejamento e orcamento|comunicacao institucional|vigilancia epidemiologica|zoonoses e bem estar animal|inclusao e pessoa com deficiencia|turismo|drenagem e manutencao viaria|frotas e transportes|arquivo municipal)\b/.test(name)||/^(?:sau(?: |$)|saude$)/.test(name))return "comunicacoes";
  return null;
 }
 export function resolveSessionOperationalArea(
