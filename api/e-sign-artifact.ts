@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import {getDataApiUrl as getScopedDataApiUrl} from "../server/municipal-storage.js";
 
 type ApiReq = import("http").IncomingMessage & { method?: string; body?: unknown };
 type Res = import("http").ServerResponse;
@@ -39,19 +40,23 @@ function readBearer(req: ApiReq) {
 }
 
 function getDataApiUrl() {
-  return (
-    readEnv("R2_AUTH_DATA_API_URL") ||
-    readEnv("VITE_NEON_DATA_API_URL") ||
-    VALIDATED_NEON_DATA_API_URL
-  ).replace(/\/+$/, "");
+  if(process.env.VERCEL_ENV==="production")return VALIDATED_NEON_DATA_API_URL;
+  return getScopedDataApiUrl();
 }
 
 function getNeonAuthUrl() {
-  return (
-    readEnv("NEON_AUTH_URL") ||
-    readEnv("VITE_NEON_AUTH_URL") ||
-    VALIDATED_NEON_AUTH_URL
-  ).replace(/\/+$/, "");
+  if(process.env.VERCEL_ENV==="production")return VALIDATED_NEON_AUTH_URL;
+  const data=new URL(getDataApiUrl());
+  const configured=process.env.VERCEL_ENV==="preview"||readEnv("VITE_SIGAPRO_NEON_ISOLATED")==="true"
+   ?readEnv("VITE_NEON_AUTH_URL"):data.href===VALIDATED_NEON_DATA_API_URL
+     ?VALIDATED_NEON_AUTH_URL:readEnv("NEON_AUTH_URL")||readEnv("VITE_NEON_AUTH_URL");
+  const auth=new URL(configured);
+  const expectedHost=data.hostname.replace(".apirest.",".neonauth.");
+  const expectedPath=data.pathname.replace(/\/rest\/v1\/?$/,"/auth");
+  if(!data.hostname.includes(".apirest.")||expectedPath===data.pathname||auth.protocol!=="https:"||auth.hostname!==expectedHost||
+     auth.pathname.replace(/\/$/,"")!==expectedPath||auth.username||auth.password||auth.port||auth.search||auth.hash||
+     data.username||data.password||data.port||data.search||data.hash||data.protocol!=="https:")throw Error("Ambiente de assinatura não corresponde à conexão autenticada.");
+  return auth.href.replace(/\/$/,"");
 }
 
 function normalizeErrorMessage(value: unknown): string {
@@ -294,16 +299,87 @@ function validateServerSecret() {
 }
 
 export default async function handler(req: ApiReq, res: Res) {
+  // Keep the Vercel Hobby function budget; sandbox is a separate, guarded handler.
+  const route = new URL(req.url || "/", "https://sigapro.invalid");
+  if (route.searchParams.get("action") === "certified-icp-configuration") {
+    const { default: setup } = await import("../server/municipal-iti-config-http.js");
+    return setup(req, res);
+  }
+  if (route.pathname === "/api/certified-icp-sandbox" || route.searchParams.get("action") === "certified-icp-sandbox") {
+    const { default: certifiedSandbox } = await import("../server/certified-icp-sandbox-http.js");
+    return certifiedSandbox(req, res);
+  }
+  if (route.searchParams.get("action")==="municipal-communication") {
+    if(req.method!=="POST"){json(res,405,{ok:false,error:"Método não permitido."});return;}
+    try{
+      const bearer=readBearer(req), key=validateServerSecret();
+      if(!bearer||!normalizeOrigin(req)){json(res,401,{ok:false,code:"COMM_SESSION",error:"Sessão não autorizada. Entre novamente."});return;}
+      if(!key.ok){json(res,503,{ok:false,code:"COMM_CONFIGURATION",error:"Serviço de assinatura indisponível. A configuração segura precisa ser verificada."});return;}
+      getNeonAuthUrl();
+      const body=await readJsonBody(req);
+      const municipalityId=typeof body.municipalityId==="string"?body.municipalityId:"";
+      const documentId=typeof body.documentId==="string"?body.documentId:"";
+      const password=typeof body.password==="string"?body.password:"";
+      if(!/^[0-9a-f-]{36}$/i.test(municipalityId)||!/^[0-9a-f-]{36}$/i.test(documentId)||!password||password.length>512){json(res,400,{ok:false,error:"Informe a senha da sua conta e o documento."});return;}
+      const identity=await callDataApiRpc<{auth_subject?:string;email?:string;profile_id?:string;municipality_id?:string}>(bearer,"get_current_profile_context",{});
+      const c=identity.payload;
+      if(!identity.ok||!c?.auth_subject||!c.email||c.municipality_id!==municipalityId){json(res,identity.status>=500?503:403,{ok:false,code:"COMM_IDENTITY",error:"Não foi possível confirmar sua identidade municipal."});return;}
+      const detail=await callDataApiRpc<{canSign?:boolean;document?:{status?:string}}>(bearer,"municipal_ti_workspace_v1",{m:municipalityId,a:"doc_detail",payload:{id:documentId,folder:"comunicacoes"}});
+      if(!detail.ok||detail.payload?.canSign!==true||detail.payload?.document?.status!=="draft"){json(res,detail.status>=500?503:403,{ok:false,code:"COMM_AUTHORIZATION",error:"Documento não autorizado para assinatura ou consulta indisponível. Confira o signatário e a situação."});return;}
+      const confirmed=await reauthenticateWithPassword(c.email,password);
+      if(!confirmed.ok||confirmed.identity.id!==c.auth_subject){const unavailable=confirmed.status>=500||confirmed.status===429;json(res,unavailable?503:401,{ok:false,code:unavailable?"COMM_AUTH_UNAVAILABLE":"COMM_PASSWORD",error:unavailable?"Autenticação temporariamente indisponível.":"Senha incorreta ou identidade divergente. Nada foi assinado."});return;}
+      const signed=await callDataApiRpc<Record<string,unknown>>(bearer,"municipal_ti_workspace_v1",{m:municipalityId,a:"doc_sign",payload:{id:documentId,folder:"comunicacoes",consent:true,serverSecret:key.secret,reauthEpoch:String(Math.floor(Date.now()/1000)),authSubject:c.auth_subject}});
+      if(!signed.ok||!signed.payload){json(res,signed.status>=500?503:409,{ok:false,code:"COMM_RECORD",error:"Gravação da assinatura não confirmada. Consulte o expediente antes de repetir."});return;}
+      json(res,200,{ok:true,result:signed.payload});
+    }catch{json(res,503,{ok:false,code:"COMM_UNAVAILABLE",error:"Serviço de assinatura temporariamente indisponível."});}
+    return;
+  }
+  if (route.searchParams.get("action")==="municipal-license") {
+    if(req.method!=="POST"){json(res,405,{ok:false,error:"Método não permitido."});return;}
+    try{
+      const bearer=readBearer(req), key=validateServerSecret();
+      if(!bearer||!normalizeOrigin(req)){json(res,401,{ok:false,code:"LICENSE_SESSION",error:"Sessão não autorizada. Entre novamente."});return;}
+      if(!key.ok){json(res,503,{ok:false,code:"LICENSE_CONFIGURATION",error:"Serviço de assinatura indisponível. A configuração segura precisa ser verificada."});return;}
+      getNeonAuthUrl();
+      const body=await readJsonBody(req);
+      const municipalityId=typeof body.municipalityId==="string"?body.municipalityId:"";
+      const documentId=typeof body.documentId==="string"?body.documentId:"";
+      const password=typeof body.password==="string"?body.password:"";
+      const documentHash=typeof body.documentHash==="string"?body.documentHash:"";const note=typeof body.note==="string"?body.note.trim():"";const validUntil=typeof body.validUntil==="string"?body.validUntil:"";
+      if(body.consent!==true||!/^[a-f0-9]{64}$/.test(documentHash)||note.length<5||note.length>5000||!/^\d{4}-\d{2}-\d{2}$/.test(validUntil)){json(res,400,{ok:false,error:"Confirme os dados, o PDF e a validade."});return;}
+      if(!/^[0-9a-f-]{36}$/i.test(municipalityId)||!/^[0-9a-f-]{36}$/i.test(documentId)||!password||password.length>512){json(res,400,{ok:false,error:"Informe a senha da sua conta e o documento."});return;}
+      const identity=await callDataApiRpc<{auth_subject?:string;email?:string;profile_id?:string;municipality_id?:string}>(bearer,"get_current_profile_context",{});
+      const c=identity.payload;
+      if(!identity.ok||!c?.auth_subject||!c.email||c.municipality_id!==municipalityId){json(res,identity.status>=500?503:403,{ok:false,code:"LICENSE_IDENTITY",error:"Não foi possível confirmar sua identidade municipal."});return;}
+      const detail=await callDataApiRpc<{canIssue?:boolean;request?:{status?:string};attachments?:{id:string;document_kind:string;sha256:string;size_bytes:number}[]}>(bearer,"municipal_license_v97",{m:municipalityId,a:"detail",payload:{id:documentId}});
+      if(!detail.ok||detail.payload?.canIssue!==true||detail.payload?.request?.status!=="deferido"||!detail.payload?.attachments?.some(x=>x.document_kind==="licenca_assinada"&&x.sha256===documentHash)){json(res,detail.status>=500?503:403,{ok:false,code:"LICENSE_AUTHORIZATION",error:"Documento não autorizado para assinatura ou consulta indisponível. Confira o signatário e a situação."});return;}
+      const confirmed=await reauthenticateWithPassword(c.email,password);
+      if(!confirmed.ok||confirmed.identity.id!==c.auth_subject){const unavailable=confirmed.status>=500||confirmed.status===429;json(res,unavailable?503:401,{ok:false,code:unavailable?"LICENSE_AUTH_UNAVAILABLE":"LICENSE_PASSWORD",error:unavailable?"Autenticação temporariamente indisponível.":"Senha incorreta ou identidade divergente. Nada foi assinado."});return;}
+      const attachment=detail.payload.attachments?.find(x=>x.document_kind==="licenca_assinada"&&x.sha256===documentHash);
+      if(!attachment){json(res,409,{ok:false,code:"LICENSE_PDF_MISSING",error:"PDF final não localizado."});return;}
+      const stored=await callDataApiRpc<{id:string;object_key:string;sha256:string;size_bytes:number;document_kind:string}>(bearer,"municipal_license_v97",{m:municipalityId,a:"read",payload:{id:documentId,attachmentId:attachment.id}});
+      if(!stored.ok||!stored.payload||stored.payload.id!==attachment.id){json(res,409,{ok:false,code:"LICENSE_PDF_ACCESS",error:"Não foi possível confirmar o acesso ao PDF final."});return;}
+      try{
+        const {verifyLicensePublicationObject}=await import("../server/municipal-license-storage.js");
+        await verifyLicensePublicationObject(req,{municipalityId,requestId:documentId,attachmentId:attachment.id,objectKey:stored.payload.object_key,sha256:stored.payload.sha256,expectedHash:documentHash,sizeBytes:Number(stored.payload.size_bytes),documentKind:stored.payload.document_kind});
+      }catch{json(res,503,{ok:false,code:"LICENSE_PDF_INTEGRITY",error:"Publicação bloqueada: não foi possível confirmar a integridade do PDF no armazenamento."});return;}
+      const signed=await callDataApiRpc<Record<string,unknown>>(bearer,"municipal_license_v97",{m:municipalityId,a:"issue",payload:{id:documentId,documentHash,note,validUntil,consent:true,serverSecret:key.secret,reauthEpoch:String(Math.floor(Date.now()/1000)),authSubject:c.auth_subject}});
+      if(!signed.ok||!signed.payload){json(res,signed.status>=500?503:409,{ok:false,code:"LICENSE_RECORD",error:"Gravação da assinatura não confirmada. Consulte a licença antes de repetir."});return;}
+      json(res,200,{ok:true,result:signed.payload});
+    }catch{json(res,503,{ok:false,code:"LICENSE_UNAVAILABLE",error:"Serviço de assinatura temporariamente indisponível."});}
+    return;
+  }
   if (req.method === "GET") {
     const serverSecret = validateServerSecret();
-    json(res, serverSecret.ok ? 200 : 503, {
-      ok: serverSecret.ok,
+    let scopeReady=false;try{scopeReady=Boolean(getNeonAuthUrl()&&getDataApiUrl());}catch{/* fail closed */}
+    json(res, serverSecret.ok&&scopeReady ? 200 : 503, {
+      ok: serverSecret.ok&&scopeReady,
       service: "sigapro-electronic-signature",
       version: 2,
       checks: {
         serverKey: serverSecret.ok,
-        neonAuth: Boolean(getNeonAuthUrl()),
-        neonDataApi: Boolean(getDataApiUrl()),
+        neonAuth: scopeReady,
+        neonDataApi: scopeReady,
       },
     });
     return;
@@ -332,6 +408,10 @@ export default async function handler(req: ApiReq, res: Res) {
     if (!serverSecret.ok) {
       fail(res, 503, "configuration", "SIGNATURE_KEY_MISMATCH", serverSecret.error, "Serviço de assinatura não configurado.");
       return;
+    }
+
+    try{getNeonAuthUrl();getDataApiUrl();}catch{
+      fail(res,503,"configuration","SIGNATURE_ENVIRONMENT_INVALID",null,"Ambiente de assinatura não configurado corretamente.");return;
     }
 
     const body = await readJsonBody(req);
@@ -425,6 +505,39 @@ export default async function handler(req: ApiReq, res: Res) {
           "ANALYSIS_ASSIGNEE_REQUIRED",
           ownershipResult.error,
           "Somente o Analista Técnico atualmente responsável pode assinar esta versão da análise.",
+        );
+        return;
+      }
+    }
+
+    if (artifactType === "urban_analysis_checklist") {
+      // A client UI check is not an authorization boundary. Require a real
+      // municipal DB readback before accepting ANY analyst/director signature.
+      const officialSheet = await callDataApiRpc<{
+        found?: boolean;
+        revision?: number;
+        payload?: Record<string, unknown> | null;
+      }>(
+        bearer,
+        "get_process_analysis_sheet_v2",
+        { _process_id: processId },
+      );
+
+      const official = officialSheet.payload;
+      if (!officialSheet.ok || !official || official.found !== true ||
+          !Number.isSafeInteger(official.revision) || Number(official.revision) <= 0 ||
+          !official.payload || typeof official.payload !== "object" ||
+          Array.isArray(official.payload) ||
+          official.payload.schema !== "sigapro.urban-analysis-checklist.v2" ||
+          official.payload.processId !== processId ||
+          stableStringify(official.payload) !== stableStringify(payload)) {
+        fail(
+          res,
+          409,
+          "integrity",
+          "ANALYSIS_SHEET_NOT_SAVED",
+          officialSheet.error,
+          "A ficha enviada não corresponde à versão salva no banco. Salve e valide a ficha antes de assinar.",
         );
         return;
       }

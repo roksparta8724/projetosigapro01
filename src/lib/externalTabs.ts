@@ -2,6 +2,8 @@ export const externalTabs = [
   { value: "controle", label: "Processos", helper: "Seus processos protocolados", route: "/externo/controle" },
   { value: "protocolar", label: "Protocolar", helper: "Novo protocolo", route: "/externo/protocolar" },
   { value: "habite-se", label: "Habite-se", helper: "Novo protocolo independente", route: "/externo/habite-se" },
+  { value: "numeracao", label: "Numeração predial", helper: "Solicitações administrativas", route: "/externo/servicos" },
+  { value: "alvaras", label: "Alvarás e licenças", helper: "Eventos, comércio e autorizações", route: "/externo/alvaras" },
   { value: "pagamentos", label: "Pagamentos", helper: "Guias e pendências", route: "/externo/pagamentos" },
   { value: "historico", label: "Histórico", helper: "Movimentações", route: "/externo/historico" },
   { value: "mensagens", label: "Mensagens", helper: "Proprietários vinculados", route: "/externo/mensagens" },

@@ -25,7 +25,7 @@ const neonMock = vi.hoisted(() => {
       }],
       error: null,
     };
-    const builder: any = {
+    const builder: {is: ReturnType<typeof vi.fn>; eq: ReturnType<typeof vi.fn>; then: (resolve: (value: typeof result) => unknown, reject?: (reason: unknown) => unknown) => Promise<unknown>} = {
       is: vi.fn(() => builder),
       eq: vi.fn(() => builder),
       then: (resolve: (value: typeof result) => unknown, reject?: (reason: unknown) => unknown) =>
@@ -34,7 +34,7 @@ const neonMock = vi.hoisted(() => {
     return builder;
   };
 
-  const client: any = {
+  const client = {
     auth: {
       getSession: vi.fn(async () => ({ data: { session: null } })),
       getUser: vi.fn(async () => ({ data: { user: null }, error: null })),
@@ -48,8 +48,8 @@ const neonMock = vi.hoisted(() => {
         return { data: { subscription: { unsubscribe: vi.fn() } } };
       }),
     },
-    rpc: vi.fn(async (name: string) => {
-      if (name === "get_current_profile_context") return { data: { profile_id: profileId, role: "prefeitura_admin", municipality_id: municipalityId, account_status: "active", email: authUser.email, full_name: "Prefeitura Admin", access_level: 3 }, error: null };
+    rpc: vi.fn(async (name: string): Promise<{ data: unknown; error: null }> => {
+      if (name === "get_current_profile_context") return { data: { auth_subject: authUser.id, profile_id: profileId, role: "prefeitura_admin", municipality_id: municipalityId, account_status: "active", email: authUser.email, full_name: "Prefeitura Admin", access_level: 3 }, error: null };
       if (name === "mark_current_profile_access") return { data: true, error: null };
       throw new Error(`Unexpected RPC: ${name}`);
     }),
@@ -172,6 +172,13 @@ describe("AppBootstrapProvider Neon-first login", () => {
     window.sessionStorage.clear();
     document.cookie = "sigapro_browser_session_v1=; Path=/; Max-Age=0; SameSite=Lax";
     vi.clearAllMocks();
+    neonMock.client.rpc.mockImplementation(async (name: string) => {
+      if(name === "mark_current_profile_access") return {data:true,error:null};
+      if(name === "get_current_profile_context") return {data:{auth_subject:neonMock.authUser.id,profile_id:neonMock.profileId,role:"prefeitura_admin",municipality_id:neonMock.municipalityId,account_status:"active",email:neonMock.authUser.email,access_level:3},error:null};
+      throw new Error(`Unexpected RPC: ${name}`);
+    });
+    neonMock.client.auth.getSession.mockResolvedValue({data:{session:null}});
+    neonMock.client.auth.signOut.mockResolvedValue({error:null});
   });
 
   it("resolves the authenticated Neon subject through get_current_profile_context", async () => {
@@ -190,6 +197,17 @@ describe("AppBootstrapProvider Neon-first login", () => {
     expect(screen.getByTestId("profile-id")).toHaveTextContent(neonMock.profileId);
     expect(neonMock.client.rpc).toHaveBeenCalledWith("get_current_profile_context");
   });
+  it("rejects an authenticated context belonging to another account",async()=>{
+    neonMock.client.rpc.mockImplementation(async(name:string)=>{
+      if(name==="get_current_profile_context")return {data:{auth_subject:"different-auth-subject",profile_id:neonMock.profileId,role:"prefeitura_admin",municipality_id:neonMock.municipalityId,account_status:"active"},error:null};
+      return {data:true,error:null};
+    });
+    render(<AppBootstrapProvider><Probe/></AppBootstrapProvider>);
+    fireEvent.click(screen.getByRole("button",{name:"Sign in Neon"}));
+    expect(await screen.findByText("failed",{},{timeout:3000})).toBeInTheDocument();
+    expect(screen.getByTestId("auth-id")).toHaveTextContent("none");
+    expect(screen.getByTestId("profile-id")).toHaveTextContent("none");
+  });
   it("retries get_current_profile_context when Neon auth propagation is transient", async () => {
     let profileRpcAttempt = 0;
     neonMock.client.rpc.mockImplementation(async (name: string) => {
@@ -199,7 +217,7 @@ describe("AppBootstrapProvider Neon-first login", () => {
       if (profileRpcAttempt === 1) {
         return { data: null, error: null };
       }
-      return { data: { profile_id: neonMock.profileId, role: "prefeitura_admin", municipality_id: neonMock.municipalityId, account_status: "active", email: neonMock.authUser.email, access_level: 3 }, error: null };
+      return { data: { auth_subject: neonMock.authUser.id, profile_id: neonMock.profileId, role: "prefeitura_admin", municipality_id: neonMock.municipalityId, account_status: "active", email: neonMock.authUser.email, access_level: 3 }, error: null };
     });
 
     render(

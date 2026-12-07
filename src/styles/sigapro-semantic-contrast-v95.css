@@ -1,0 +1,85 @@
+/* V95: actual semantic utility tokens for the authenticated workspace.
+   The theme's institutional chrome stays unchanged. Document, logo, QR and
+   explicitly light islands retain their original polarity. No global repaint. */
+html body #root .sig-app-frame[data-layout-mode="inverse-main"]:not([data-focus-mode="true"]) .sig-main-shell {
+  --background: 210 42% 13%;
+  --foreground: 210 45% 97%;
+  --card: 210 40% 19%;
+  --card-foreground: 210 45% 97%;
+  --muted: 210 34% 23%;
+  --muted-foreground: 210 30% 84%;
+  --border: 210 22% 42%;
+  --input: 210 22% 42%;
+  --ring: 199 85% 73%;
+}
+html body #root .sig-app-frame[data-layout-mode="inverse-main"] .sig-main-shell :is(
+  [data-contrast-surface="light"],[data-surface="fixed-light"],[data-surface="paper"],
+  [data-document-paper],[data-print-document],[data-pdf-page],[data-sigapro-pdf-synced-page],
+  [data-pdf-annotation-toolbar],[data-institutional-header-preview],[data-institutional-footer-preview],
+  [data-municipal-logo-live-preview],.react-pdf__Page,.sig-image-frame-stage,
+  .sig-institution-logo-surface,.sig-user-avatar-root,.sig-finance-pix-surface
+) {
+  --background: 0 0% 100%;
+  --foreground: 0 0% 10%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 10%;
+  --muted: 210 40% 96%;
+  --muted-foreground: 215 17% 35%;
+  --border: 220 14% 91%;
+  --input: 220 14% 91%;
+  --ring: 209 64% 16%;
+}
+
+/* The SectionPanel was outside the shared SectionCard contract; its title
+   rendered with the root light token on a dark theme-dependent surface.
+   Pair its own surface with its own title and subtitle, only on the header. */
+html body #root .sig-app-frame[data-layout-mode] .sig-main-shell [data-section-panel="v95"] {
+  --panel-v95-bg:#f7fafc;
+  --panel-v95-ink:#173650;
+  --panel-v95-muted:#496379;
+  --panel-v95-border:#b9cddd;
+  background:var(--panel-v95-bg)!important;
+  background-image:none!important;
+  border-color:var(--panel-v95-border)!important;
+  color:var(--panel-v95-ink);
+}
+html body #root .sig-app-frame[data-layout-mode="inverse-main"] .sig-main-shell [data-section-panel="v95"]:not(:is(
+  [data-contrast-surface="light"],[data-surface="fixed-light"],[data-surface="paper"],
+  [data-document-paper],[data-print-document],[data-pdf-page],
+  [data-contrast-surface="light"] *,[data-surface="fixed-light"] *,[data-surface="paper"] *,
+  [data-document-paper] *,[data-print-document] *,[data-pdf-page] *
+)) {
+  --panel-v95-bg:#17344b;
+  --panel-v95-ink:#f4f9ff;
+  --panel-v95-muted:#c7dceb;
+  --panel-v95-border:#597c96;
+}
+html body #root .sig-app-frame[data-layout-mode] .sig-main-shell [data-section-panel="v95"] > [data-section-panel-header] [data-section-panel-title] {
+  color:var(--panel-v95-ink)!important;
+  -webkit-text-fill-color:var(--panel-v95-ink)!important;
+  opacity:1!important;
+}
+html body #root .sig-app-frame[data-layout-mode] .sig-main-shell [data-section-panel="v95"] > [data-section-panel-header] [data-section-panel-description] {
+  color:var(--panel-v95-muted)!important;
+  -webkit-text-fill-color:var(--panel-v95-muted)!important;
+  opacity:1!important;
+}
+html body #root .sig-app-frame[data-layout-mode] .sig-main-shell [data-section-panel="v95"] > [data-section-panel-header] > [data-section-panel-actions] {
+  border-color:var(--panel-v95-border)!important;
+}
+
+/* Semantic text utilities must not inherit a stale WebKit fill from a
+   differently painted parent. Respect explicit colors and special surfaces. */
+html body #root .sig-app-frame[data-layout-mode="inverse-main"]:not([data-focus-mode="true"]) .sig-main-shell
+:is(.text-foreground,.text-card-foreground,.text-muted-foreground):not(:is(
+  button,button *,[data-ui="button"],[data-ui="button"] *,[data-ui="badge"],[data-ui="badge"] *,
+  [data-contrast-surface="light"],[data-contrast-surface="light"] *,
+  [data-surface="fixed-light"],[data-surface="fixed-light"] *,[data-surface="paper"],[data-surface="paper"] *,
+  [data-document-paper],[data-document-paper] *,[data-print-document],[data-print-document] *,
+  [data-pdf-page],[data-pdf-page] *,[data-sigapro-pdf-synced-page] *,[data-pdf-annotation-toolbar] *,
+  .react-pdf__Page *,.sig-image-frame-stage *,.sig-institution-logo-surface *,
+  .sig-user-avatar-root *,.sig-finance-pix-surface *,[data-municipal-logo-live-preview] *,
+  [data-institutional-header-preview] *,[data-institutional-footer-preview] *
+)) {
+  -webkit-text-fill-color:currentColor;
+}
