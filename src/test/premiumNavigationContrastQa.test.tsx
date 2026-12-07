@@ -37,7 +37,7 @@ describe("SIGAPRO Premium — letras claras nas máscaras azuis dos dois temas",
     );
     const active = container.querySelector('button[data-nav-active="true"]');
     expect(active).toHaveAttribute("aria-current", "page");
-    expect(active?.querySelector(".sig-nav-item-label")).toHaveTextContent("Visão geral");
+    expect(active?.querySelector(".sig-nav-item-label")).toHaveTextContent(/^Visão geral$/i);
     expect(active?.querySelector(".sig-nav-item-helper")).toHaveTextContent("Resumo executivo");
     expect(container.querySelectorAll('button[data-nav-active="false"]')).toHaveLength(1);
   });
