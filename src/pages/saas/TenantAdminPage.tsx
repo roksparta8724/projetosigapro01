@@ -738,6 +738,15 @@ export function TenantAdminPage() {
     return normalizeTemplateCode(department.code) === template.code ||
       [template.name, "Secretaria de " + template.name, "Departamento de " + template.name, "Diretoria de " + template.name].some(candidate => normalizeTemplateName(candidate) === name);
   });
+  const catalogCapacity = planCapacity.loaded && !planCapacity.error
+    ? planCapacity.rows.find(row => row.municipalityId === effectiveScopeId)
+    : undefined;
+  const catalogUsed = Math.max(activeDepartments.length, catalogCapacity?.usage.departments ?? 0);
+  const catalogLimit = catalogCapacity ? catalogCapacity.limits.departments : planEntitlements.isResolving ? null : planEntitlements.maxDepartments ?? null;
+  const catalogRemaining = catalogLimit === null ? null : Math.max(0, catalogLimit - catalogUsed);
+  const catalogNewCount = municipalUnitTemplatesV105.filter(t => templateSelection.includes(t.code) && !findTemplateDepartment(t)).length;
+  const catalogCapacityBlocked = (catalogCapacity !== undefined && !catalogCapacity.contractActive) ||
+    (catalogRemaining !== null && catalogNewCount > catalogRemaining);
   const templateIssues = catalogReady ? municipalUnitTemplatesV105.flatMap(template => {
     if (!templateSelection.includes(template.code) || !template.parent || findTemplateDepartment(template)) return [];
     const parentCode = template.parent;
@@ -751,7 +760,7 @@ export function TenantAdminPage() {
       : template.name + ": selecione ou cadastre antes " + parentName + " (" + parentCode + ")."];
   }) : [];
   const applyTemplates = async () => {
-    if (!effectiveScopeId || !catalogReady || orgBusy || session.role !== "prefeitura_admin" || !templateSelection.length || templateIssues.length) return;
+    if (!effectiveScopeId || !catalogReady || orgBusy || session.role !== "prefeitura_admin" || !templateSelection.length || templateIssues.length || catalogCapacityBlocked) return;
     setOrgBusy(true);
     setOrgError(false);
     try {
@@ -760,6 +769,7 @@ export function TenantAdminPage() {
       setTemplateSelection([]);
       setStatusMessage(result.created + " unidade(s) criada(s); " + result.existing + " já existente(s). Nenhuma lotação foi alterada.");
       window.dispatchEvent(new CustomEvent("sigapro:municipal-organogram-updated", {detail:{municipalityId:effectiveScopeId}}));
+      window.dispatchEvent(new CustomEvent("sigapro:data-changed"));
     } catch (error) {
       setOrgError(true);
       setStatusMessage(error instanceof Error ? error.message : "Não foi possível aplicar os modelos.");
@@ -1694,6 +1704,11 @@ export function TenantAdminPage() {
                         <Button type="button" variant="ghost" size="sm" disabled={orgBusy || !templateSelection.length} onClick={() => setTemplateSelection([])}>Limpar seleção</Button>
                         <span className="text-xs text-muted-foreground" aria-live="polite">{templateSelection.length} selecionada(s)</span>
                       </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-xs text-foreground" aria-live="polite">
+                        <span><strong>Capacidade do organograma:</strong> {catalogUsed}{catalogLimit === null ? " unidades ativas" : " / " + catalogLimit + " unidades ativas"}</span>
+                        <span className="text-muted-foreground">{catalogRemaining === null ? (catalogCapacity ? "Sem limite contratado" : "Capacidade sujeita à validação do servidor") : catalogRemaining + " vaga(s) disponível(is)"}</span>
+                      </div>
+                      {catalogCapacityBlocked && <p role="status" className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-foreground">{catalogCapacity && !catalogCapacity.contractActive ? "Contrato municipal não ativo. Consulte o administrador da plataforma." : "A seleção excede o limite contratado. Reduza a seleção ou solicite a ampliação ao administrador da plataforma. Nenhuma unidade será alterada."}</p>}
                       {[...new Set(municipalUnitTemplatesV105.map(t => t.group))].map(group => (
                         <details key={group} className="rounded-lg border border-border p-2">
                           <summary className="cursor-pointer text-sm font-medium text-foreground">{group}</summary>
@@ -1721,7 +1736,7 @@ export function TenantAdminPage() {
                           </ul>
                         </div>
                       )}
-                      <Button type="button" className="w-full sm:w-auto" disabled={orgBusy || !templateSelection.length || templateIssues.length > 0} onClick={() => void applyTemplates()}>{orgBusy ? "Processando..." : "Criar unidades selecionadas"}</Button>
+                      <Button type="button" className="w-full sm:w-auto" disabled={orgBusy || !templateSelection.length || templateIssues.length > 0 || catalogCapacityBlocked} onClick={() => void applyTemplates()}>{orgBusy ? "Processando..." : "Criar unidades selecionadas"}</Button>
                     </div>
                   </details>
                 )}
