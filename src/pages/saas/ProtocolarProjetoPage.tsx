@@ -2250,6 +2250,7 @@ export function ProtocolarProjetoPage({
                             description="Selecione um ou vários PDFs ou imagens. Adicione mais arquivos ou remova individualmente antes do protocolo final."
                             accept=".pdf,image/*"
                             multiple
+                            appendMode
                             allowPreview
                             previewInitiallyCollapsed
                             busy={Boolean(uploadingLabels[item.label])}
