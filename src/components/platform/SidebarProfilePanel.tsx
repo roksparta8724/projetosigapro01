@@ -54,9 +54,9 @@ export function SidebarProfilePanel({
           <p className={cn("text-[10px] font-semibold uppercase tracking-[0.18em]", darkSurface ? "text-white/55" : "text-slate-500")}>Conta</p>
           <p
             className={cn("mt-1 truncate sig-fit-title text-[15px] font-semibold leading-[1.2]", darkSurface ? "text-white" : "text-slate-950")}
-            title={name}
+            data-sidebar-personal-name="true" title={name}
           >
-            {shortName}
+            {compact ? shortName : (name.trim() || shortName)}
           </p>
           <p className={cn("mt-1 truncate sig-fit-copy text-[11px] font-medium", darkSurface ? "text-slate-200" : "text-slate-700")} title={roleTooltip}>
             {roleLabel}
@@ -79,6 +79,7 @@ export function SidebarProfilePanel({
     return (
       <button
         type="button"
+        data-sidebar-personal-surface={darkSurface ? "dark" : "light"}
         onClick={onClick}
         title={compact ? name : undefined}
         className={cn(
@@ -97,6 +98,7 @@ export function SidebarProfilePanel({
 
   return (
     <div
+      data-sidebar-personal-surface={darkSurface ? "dark" : "light"}
       className={cn(
         darkSurface
           ? "rounded-[22px] border border-white/12 bg-[linear-gradient(180deg,rgba(255,255,255,0.08)_0%,rgba(255,255,255,0.05)_100%)] shadow-[0_16px_36px_rgba(2,6,23,0.18)]"

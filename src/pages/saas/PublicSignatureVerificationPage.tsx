@@ -25,6 +25,8 @@ type PublicSigner = {
 
 type VerificationResult = {
   valid?: boolean;
+  communication_kind?: string;
+  authentication?: string;
   verification_code?: string;
   artifact_type?: string;
   artifact_key?: string;
@@ -37,7 +39,8 @@ type VerificationResult = {
   signers?: PublicSigner[];
 };
 
-function artifactLabel(type?: string) {
+function artifactLabel(type?: string,kind?:string) {
+  if(type==="municipal_communication")return ({memorando:"Memorando",oficio:"Ofício",despacho:"Despacho"} as Record<string,string>)[kind??""]??"Comunicação oficial";
   if (type === "construction_permit") return "Alvará de Construção";
   if (type === "urban_analysis_checklist") return "Ficha de Análise Técnica";
   if (type === "process_document") return "Documento do Processo";
@@ -223,10 +226,10 @@ export function PublicSignatureVerificationPage() {
                     <BadgeCheck className="mt-0.5 h-6 w-6 shrink-0 text-emerald-700" />
                     <div>
                       <p className="text-lg font-black text-emerald-950">
-                        Assinatura eletrônica válida
+                        {result?.artifact_type==="municipal_communication"?"Registro eletrônico localizado e íntegro":"Assinatura eletrônica válida"}
                       </p>
                       <p className="mt-1 text-sm leading-6 text-emerald-800">
-                        A evidência apresentada corresponde a um documento assinado e registrado no SIGAPRO Municipal.
+                        {result?.artifact_type==="municipal_communication"?("A evidência interna armazenada corresponde ao registro do expediente. "+(result.authentication==="password_reauth"?"Confirmação de identidade por senha registrada.":"Registro histórico, sem comprovação de reautenticação neste registro.")+" Modalidade: assinatura eletrônica interna do SIGAPRO (sem certificação ICP-Brasil). Esta consulta verifica o registro armazenado, não o arquivo PDF apresentado fora do sistema."): "A evidência apresentada corresponde a um documento assinado e registrado no SIGAPRO Municipal."}
                       </p>
                     </div>
                   </div>
@@ -238,7 +241,7 @@ export function PublicSignatureVerificationPage() {
                       <FileCheck2 className="h-4 w-4" />
                       <span className="text-[10px] font-black uppercase tracking-[0.12em]">Documento</span>
                     </div>
-                    <p className="mt-2 font-bold">{artifactLabel(result?.artifact_type)}</p>
+                    <p className="mt-2 font-bold">{artifactLabel(result?.artifact_type,result?.communication_kind)}</p>
                     <p className="mt-1 text-sm text-slate-600">
                       {result?.permit_number || result?.protocol || "Documento municipal"}
                     </p>
