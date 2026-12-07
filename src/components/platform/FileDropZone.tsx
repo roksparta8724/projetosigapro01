@@ -13,6 +13,7 @@ export interface UploadedFileItem {
   storagePath?: string;
   persistentRef?: string;
   fileSizeBytes?: number;
+  fileHash?: string;
 }
 
 interface FileDropZoneProps {
@@ -190,7 +191,7 @@ export function FileDropZone({
               disabled={interactionLocked}
             >
               <UploadCloud className="mr-2 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-200" />
-              <span className="whitespace-normal text-center sm:whitespace-nowrap">Selecionar arquivo</span>
+              <span className="whitespace-normal text-center sm:whitespace-nowrap">{multiple ? "Adicionar arquivos" : "Selecionar arquivo"}</span>
             </Button>
           </div>
           )}
@@ -267,7 +268,7 @@ export function FileDropZone({
                       <span className="whitespace-normal text-center sm:whitespace-nowrap">Download</span>
                     </Button>
                   )}
-                  {!readOnly ? <Button
+                  {!readOnly && !multiple ? <Button
                     type="button"
                     variant="outline"
                     className="min-h-[42px] w-full rounded-full text-slate-700 transition-colors duration-150 dark:border-white/12 dark:text-slate-100 dark:hover:bg-white/[0.06] sm:w-auto"
