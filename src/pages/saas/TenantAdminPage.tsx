@@ -502,7 +502,9 @@ export function TenantAdminPage() {
 
   useEffect(() => {
     let active = true;
+    setTemplateSelection([]);
     if (!effectiveScopeId) {
+      setDepartmentLoaded(false);
       setDepartments([]);
       return () => { active = false; };
     }
@@ -727,7 +729,44 @@ export function TenantAdminPage() {
   const suggestedOrgCode = suggestMunicipalUnitCode(orgForm.name, orgForm.unitType, departments, editingDepartmentId);
   const orgNameConflict = findMunicipalUnitNameConflict(orgForm.name,departments,editingDepartmentId);
   const distinctOrgName = orgNameConflict ? suggestDistinctMunicipalUnitName(orgForm.name,orgForm.unitType,departments,editingDepartmentId,orgForm.parentDepartmentId,orgForm.code) : "";
-  const applyTemplates=async()=>{if(!effectiveScopeId||orgBusy||session.role!=="prefeitura_admin"||!templateSelection.length)return;setOrgBusy(true);setOrgError(false);try{const result=await applyMunicipalUnitTemplates(effectiveScopeId,templateSelection);setDepartments(await listRemoteInternalMunicipalDepartments(effectiveScopeId));setTemplateSelection([]);setStatusMessage(result.created+" unidade(s) criada(s); "+result.existing+" já existente(s). Nenhuma lotação foi alterada.");window.dispatchEvent(new CustomEvent("sigapro:municipal-organogram-updated",{detail:{municipalityId:effectiveScopeId}}));}catch(error){setOrgError(true);setStatusMessage(error instanceof Error?error.message:"Não foi possível aplicar os modelos.");}finally{setOrgBusy(false);}};
+  // The catalog must never use the department list from a previous account or municipality.
+  const catalogReady = departmentLoaded && departmentScope === session.id + ":" + effectiveScopeId;
+  const normalizeTemplateCode = (value: string) => value.trim().toUpperCase();
+  const normalizeTemplateName = (value: string) => value.trim().toLocaleLowerCase("pt-BR");
+  const findTemplateDepartment = (template: typeof municipalUnitTemplatesV105[number]) => departments.find(department => {
+    const name = normalizeTemplateName(department.name);
+    return normalizeTemplateCode(department.code) === template.code ||
+      [template.name, "Secretaria de " + template.name, "Departamento de " + template.name, "Diretoria de " + template.name].some(candidate => normalizeTemplateName(candidate) === name);
+  });
+  const templateIssues = catalogReady ? municipalUnitTemplatesV105.flatMap(template => {
+    if (!templateSelection.includes(template.code) || !template.parent || findTemplateDepartment(template)) return [];
+    const parentCode = template.parent;
+    const parents = departments.filter(department => normalizeTemplateCode(department.code) === parentCode);
+    if (parents.length === 1 && parents[0].isActive) return [];
+    const parentTemplate = municipalUnitTemplatesV105.find(candidate => candidate.code === parentCode);
+    if (parents.length === 0 && parentTemplate && !findTemplateDepartment(parentTemplate) && templateSelection.includes(parentCode)) return [];
+    const parentName = parentTemplate?.name ?? parentCode;
+    return [parents.length > 0 || (parentTemplate && findTemplateDepartment(parentTemplate))
+      ? template.name + ": confira a unidade superior ativa e sua sigla " + parentCode + " no organograma."
+      : template.name + ": selecione ou cadastre antes " + parentName + " (" + parentCode + ")."];
+  }) : [];
+  const applyTemplates = async () => {
+    if (!effectiveScopeId || !catalogReady || orgBusy || session.role !== "prefeitura_admin" || !templateSelection.length || templateIssues.length) return;
+    setOrgBusy(true);
+    setOrgError(false);
+    try {
+      const result = await applyMunicipalUnitTemplates(effectiveScopeId, templateSelection);
+      setDepartments(await listRemoteInternalMunicipalDepartments(effectiveScopeId));
+      setTemplateSelection([]);
+      setStatusMessage(result.created + " unidade(s) criada(s); " + result.existing + " já existente(s). Nenhuma lotação foi alterada.");
+      window.dispatchEvent(new CustomEvent("sigapro:municipal-organogram-updated", {detail:{municipalityId:effectiveScopeId}}));
+    } catch (error) {
+      setOrgError(true);
+      setStatusMessage(error instanceof Error ? error.message : "Não foi possível aplicar os modelos.");
+    } finally {
+      setOrgBusy(false);
+    }
+  };
   const handleCreateDepartment = async (event: FormEvent) => {
     event.preventDefault();
     if (!effectiveScopeId || !orgForm.name.trim() || orgBusy || !canEditOrg) return;
@@ -1645,7 +1684,47 @@ export function TenantAdminPage() {
                 icon={Network}
               >
                 <div data-municipal-org-quick-actions="true" className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3"><span className="text-xs font-semibold text-muted-foreground">Unidades de atendimento</span>{[{code:"FISC",name:"Fiscalização",unitType:"departamento",description:"Vistorias e fiscalização municipal"},{code:"IPTU",name:"Cadastro Imobiliário / IPTU",unitType:"setor",description:"Inscrições municipais e receitas imobiliárias"}].map(unit=><Button key={unit.code} type="button" size="sm" variant="outline" disabled={!departmentLoaded||!canEditOrg||orgBusy||activeDepartments.some(d=>d.code===unit.code)} onClick={()=>{setEditingDepartmentId(null);setOrgForm({...unit,parentDepartmentId:"",email:"",phone:""});setTimeout(()=>document.getElementById("municipal-org-editor")?.scrollIntoView({behavior:"smooth"}),0);}}>{activeDepartments.some(d=>d.code===unit.code)?unit.name+" · cadastrada":"Criar "+unit.name}</Button>)}</div>
-                {session.role==="prefeitura_admin"&&departmentLoaded&&<details className="min-w-0 rounded-xl border border-border bg-card p-3"><summary className="cursor-pointer text-sm font-semibold text-foreground">Catálogo de secretarias e departamentos</summary><div className="mt-3 space-y-3"><p className="text-xs text-muted-foreground">Modelos opcionais. Confirme a estrutura legal local. Unidades existentes e lotações são preservadas. A criação respeita o limite do plano.</p><div className="flex flex-wrap items-center gap-2"><Button variant="outline" size="sm" disabled={orgBusy} onClick={()=>setTemplateSelection(municipalUnitTemplatesV105.filter(t=>t.priority&&!departments.some(d=>d.code===t.code)).map(t=>t.code))}>Selecionar prioritárias</Button><Button variant="ghost" size="sm" disabled={orgBusy} onClick={()=>setTemplateSelection([])}>Limpar seleção</Button><span className="text-xs text-muted-foreground">{templateSelection.length} selecionada(s)</span></div>{[...new Set(municipalUnitTemplatesV105.map(t=>t.group))].map(group=><details key={group} className="rounded-lg border border-border p-2"><summary className="cursor-pointer text-sm font-medium text-foreground">{group}</summary><div className="mt-2 divide-y divide-border">{municipalUnitTemplatesV105.filter(t=>t.group===group).map(t=>{const existing=departments.find(d=>d.code===t.code||d.name.toLocaleLowerCase("pt-BR")===t.name.toLocaleLowerCase("pt-BR"));return <label key={t.code} className="flex min-w-0 items-start gap-3 py-2.5 text-sm text-foreground"><input type="checkbox" className="mt-1 shrink-0" disabled={orgBusy||!!existing} checked={!!existing||templateSelection.includes(t.code)} onChange={e=>setTemplateSelection(old=>e.target.checked?[...old,t.code]:old.filter(code=>code!==t.code))}/><span className="min-w-0 break-words"><strong>{t.name}</strong><span className="block text-xs text-muted-foreground">{t.code}{existing?(existing.isActive?" · Cadastrada":" · Inativa"):(t.parent?" · Unidade superior: "+t.parent:"")}</span></span></label>;})}</div></details>)}<Button type="button" disabled={orgBusy||!templateSelection.length} onClick={()=>void applyTemplates()}>Criar unidades selecionadas</Button></div></details>}
+                {session.role === "prefeitura_admin" && catalogReady && (
+                  <details className="min-w-0 rounded-xl border border-border bg-card p-3">
+                    <summary className="cursor-pointer text-sm font-semibold text-foreground">Catálogo de secretarias e departamentos</summary>
+                    <div className="mt-3 space-y-3">
+                      <p className="text-xs leading-relaxed text-muted-foreground">Modelos opcionais. Confirme a estrutura legal local. Unidades existentes e lotações são preservadas. A criação respeita o limite do plano.</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button type="button" variant="outline" size="sm" disabled={orgBusy} onClick={() => setTemplateSelection(municipalUnitTemplatesV105.filter(t => t.priority && !findTemplateDepartment(t)).map(t => t.code))}>Selecionar prioritárias</Button>
+                        <Button type="button" variant="ghost" size="sm" disabled={orgBusy || !templateSelection.length} onClick={() => setTemplateSelection([])}>Limpar seleção</Button>
+                        <span className="text-xs text-muted-foreground" aria-live="polite">{templateSelection.length} selecionada(s)</span>
+                      </div>
+                      {[...new Set(municipalUnitTemplatesV105.map(t => t.group))].map(group => (
+                        <details key={group} className="rounded-lg border border-border p-2">
+                          <summary className="cursor-pointer text-sm font-medium text-foreground">{group}</summary>
+                          <div className="mt-2 divide-y divide-border">
+                            {municipalUnitTemplatesV105.filter(t => t.group === group).map(t => {
+                              const existing = findTemplateDepartment(t);
+                              return (
+                                <label key={t.code} className="flex min-w-0 items-start gap-3 py-2.5 text-sm text-foreground">
+                                  <input type="checkbox" className="mt-1 shrink-0" disabled={orgBusy || !!existing} checked={!!existing || templateSelection.includes(t.code)} onChange={e => setTemplateSelection(old => e.target.checked ? [...new Set([...old, t.code])] : old.filter(code => code !== t.code))} />
+                                  <span className="min-w-0 break-words">
+                                    <strong>{t.name}</strong>
+                                    <span className="block text-xs text-muted-foreground">{t.code}{existing ? (existing.isActive ? " · Cadastrada" : " · Inativa") : (t.parent ? " · Unidade superior: " + t.parent : "")}</span>
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </details>
+                      ))}
+                      {templateIssues.length > 0 && (
+                        <div role="status" className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-foreground">
+                          <p className="font-medium">Confira a hierarquia antes de criar</p>
+                          <ul className="mt-1 space-y-1 text-xs leading-relaxed text-muted-foreground">
+                            {templateIssues.map(issue => <li key={issue} className="break-words">{issue}</li>)}
+                          </ul>
+                        </div>
+                      )}
+                      <Button type="button" className="w-full sm:w-auto" disabled={orgBusy || !templateSelection.length || templateIssues.length > 0} onClick={() => void applyTemplates()}>{orgBusy ? "Processando..." : "Criar unidades selecionadas"}</Button>
+                    </div>
+                  </details>
+                )}
                 {!departmentLoaded&&departmentScope!==session.id+":"+effectiveScopeId?<div data-municipal-org-pending="true" className="min-h-40 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground" role="status">Consultando as unidades oficiais da Prefeitura.</div>:<MunicipalOrganizationChart
                   departments={activeDepartments}
                   emptyMessage="Nenhuma unidade cadastrada. Crie a primeira estrutura ao lado para disponibilizar o organograma institucional."
