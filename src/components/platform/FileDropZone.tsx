@@ -21,6 +21,8 @@ interface FileDropZoneProps {
   description: string;
   accept?: string;
   multiple?: boolean;
+  /** Opt-in to additive document wording without altering legacy upload surfaces. */
+  appendMode?: boolean;
   allowPreview?: boolean;
   preparePreviewUrl?: boolean;
   busy?: boolean;
@@ -65,6 +67,7 @@ export function FileDropZone({
   description,
   accept,
   multiple = true,
+  appendMode = false,
   allowPreview = false,
   preparePreviewUrl = false,
   busy = false,
@@ -191,7 +194,7 @@ export function FileDropZone({
               disabled={interactionLocked}
             >
               <UploadCloud className="mr-2 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-200" />
-              <span className="whitespace-normal text-center sm:whitespace-nowrap">{multiple ? "Adicionar arquivos" : "Selecionar arquivo"}</span>
+              <span className="whitespace-normal text-center sm:whitespace-nowrap">{appendMode && multiple ? "Adicionar arquivos" : "Selecionar arquivo"}</span>
             </Button>
           </div>
           )}
@@ -268,7 +271,7 @@ export function FileDropZone({
                       <span className="whitespace-normal text-center sm:whitespace-nowrap">Download</span>
                     </Button>
                   )}
-                  {!readOnly && !multiple ? <Button
+                  {!readOnly && !(appendMode && multiple) ? <Button
                     type="button"
                     variant="outline"
                     className="min-h-[42px] w-full rounded-full text-slate-700 transition-colors duration-150 dark:border-white/12 dark:text-slate-100 dark:hover:bg-white/[0.06] sm:w-auto"
