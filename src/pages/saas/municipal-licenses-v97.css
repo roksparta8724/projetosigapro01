@@ -54,3 +54,5 @@
 #root .sig-app-frame .sig-main-shell .ml97-status[data-status="cassado"],#root .sig-app-frame .sig-main-shell .ml97-status[data-status="vencido"]{background:#ffebeb!important;color:#952626!important;-webkit-text-fill-color:#952626!important}
 #root .sig-app-frame .sig-main-shell .ml97-status[data-status="suspenso"]{background:#fff0ce!important;color:#744500!important;-webkit-text-fill-color:#744500!important}
 @media(max-width:560px){#root .sig-app-frame .sig-main-shell .ml97-actions button{width:100%;min-height:44px;white-space:normal;height:auto}#root .sig-app-frame .sig-main-shell .ml97-field :is(input,select,textarea){font-size:16px;min-height:44px}#root .sig-app-frame .sig-main-shell .ml97-document{align-items:stretch}#root .sig-app-frame .sig-main-shell .ml97-upload{min-height:44px;justify-content:center}}
+
+#root .sig-app-frame .sig-main-shell .ml97-upload:has(input:disabled){opacity:.55;cursor:not-allowed}
