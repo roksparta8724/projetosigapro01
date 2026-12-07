@@ -14,6 +14,9 @@ describe("V98 identidade e marcadores mobile",()=>{
   expect(registry).toContain("markers.slice(0, MAX_PERSONAL_PROCESS_MARKERS)");
   expect(registry).not.toContain('data-marker-origin="automatic"');
   expect(css).toContain("grid-template-columns:max-content minmax(0,1fr)");
+  const legacy=read("src/styles/sigapro-responsive-process-workspace-20261124.css");
+  expect(legacy).toContain("grid-template-columns: max-content minmax(0,1fr) !important;");
+  expect(legacy).not.toContain("grid-template-columns: 38px minmax(0,1fr) !important;");
   expect(css).toContain("flex-wrap:nowrap!important");
   expect(css).toContain('> .sig-reference-marker[data-marker-origin="saved"]');
   expect(css).toContain("display:inline-flex!important;flex:0 0 23px!important");

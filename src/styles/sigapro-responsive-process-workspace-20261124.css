@@ -160,7 +160,7 @@
   html body #root .sig-main-shell .sig-workspace-shell
   .sig-process-registry[data-sigapro-table-legibility="v2"] .sig-process-row {
     display: grid !important;
-    grid-template-columns: 38px minmax(0,1fr) !important;
+    grid-template-columns: max-content minmax(0,1fr) !important;
     grid-template-areas:
       "marker number"
       "subject subject"
@@ -180,9 +180,11 @@
     grid-area: marker !important;
     min-width: 0;
     overflow: visible !important;
-    flex-wrap: wrap !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    width: max-content;
     justify-content: flex-start !important;
-    gap: 4px !important;
+    gap: 3px !important;
   }
   html body #root .sig-main-shell .sig-workspace-shell
   .sig-process-registry .sig-process-number { grid-area: number !important; min-width: 0; }

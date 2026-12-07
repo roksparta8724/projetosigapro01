@@ -1853,7 +1853,7 @@ export function PerfilPage() {
         ) : null}
 
         {section === "dados-profissionais" ? (
-          <SectionCard title="Dados profissionais" description="Registro, atuação e apresentação profissional do usuário." icon={IdCard}>
+          <SectionCard title="Dados profissionais" description="Registro, atuação e apresentação profissional do usuário." icon={IdCard} className="sig-personal-form-v98">
             <form className="space-y-5" onSubmit={handleSubmit}>
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
