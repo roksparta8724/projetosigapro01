@@ -43,3 +43,12 @@ html body #root :is([data-layout-mode="inverse-main"],.dark) .sig-main-shell [da
 html body #root :is([data-layout-mode="inverse-main"],.dark) .sig-main-shell [data-municipal-organogram="true"][data-premium-organogram="true"] [data-organogram-unit-header] button svg{color:var(--org-ink)!important;stroke:currentColor!important;opacity:1!important;}
 html body #root :is([data-layout-mode="inverse-main"],.dark) .sig-main-shell [data-municipal-organogram="true"][data-premium-organogram="true"] [data-organogram-unit-header] button:focus-visible{outline:2px solid #93d9ff;outline-offset:2px;}
 @media(max-width:480px){[data-municipal-organogram] [data-organogram-unit-header]{padding-inline-start:clamp(4px,var(--org-indent,8px),48px)!important;}[data-municipal-organogram] [data-organogram-unit-actions]{gap:2px;}[data-municipal-organogram] [data-organogram-unit-copy]{min-width:0;overflow-wrap:anywhere;}}
+
+/* V124.5: actions must never consume the name column on compact screens. */
+@media(max-width:560px){
+ [data-municipal-organogram] [data-organogram-unit-header]{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:start;column-gap:6px;row-gap:4px;}
+ [data-municipal-organogram] [data-organogram-unit-copy]{grid-column:2;min-width:0;overflow-wrap:anywhere;}
+ [data-municipal-organogram] [data-organogram-unit-actions]{grid-column:2;justify-self:end;flex-wrap:wrap;}
+ [data-municipal-organogram] [data-organogram-unit-actions] button{width:36px;height:36px;}
+ [data-municipal-organogram] [data-organogram-name]{white-space:normal;overflow-wrap:anywhere;}
+}
