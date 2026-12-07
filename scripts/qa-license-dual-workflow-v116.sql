@@ -39,6 +39,20 @@ BEGIN
   step:='authorize_identification';PERFORM public.municipal_license_v97(t,'authorize_upload',jsonb_build_object('id',req,'documentKind','identificacao','filename','qa.pdf','sizeBytes',128));checks:=checks+1;
   -- Synthetic metadata only, no physical upload. No signing or issuing a real license.
   EXECUTE 'RESET ROLE';doc:=gen_random_uuid();INSERT INTO public.municipal_license_pdfs_v97(id,request_id,municipality_id,author_id,document_kind,filename,object_key,sha256,size_bytes) VALUES(doc,req,t,ext,'identificacao','qa.pdf','municipalities/'||t||'/service-pdfs/'||req||'/'||doc||'.pdf',repeat('a',64),128);EXECUTE 'SET LOCAL ROLE authenticated';
+  step:='technical_multiple_authorization';
+  PERFORM public.municipal_license_v97(t,'authorize_upload',jsonb_build_object('id',req,'documentKind','art_estrutural','filename','estrutura.pdf','sizeBytes',128));
+  PERFORM public.municipal_license_v97(t,'authorize_upload',jsonb_build_object('id',req,'documentKind','art_eletrica','filename','instalacao.pdf','sizeBytes',128));
+  PERFORM public.municipal_license_v97(t,'authorize_upload',jsonb_build_object('id',req,'documentKind','projeto_estrutural','filename','prancha.pdf','sizeBytes',128));checks:=checks+3;
+  EXECUTE 'RESET ROLE';
+  -- Only synthetic attachment metadata, never a purported physical PDF or official ART.
+  FOR i IN 1..4 LOOP
+   doc:=gen_random_uuid();
+   INSERT INTO public.municipal_license_pdfs_v97(id,request_id,municipality_id,author_id,document_kind,filename,object_key,sha256,size_bytes)
+   VALUES(doc,req,t,ext,CASE i WHEN 1 THEN 'art_estrutural' WHEN 2 THEN 'art_eletrica' ELSE 'projeto_estrutural' END,CASE WHEN i>2 THEN 'prancha.pdf' ELSE 'responsabilidade.pdf' END,'municipalities/'||t||'/service-pdfs/'||req||'/'||doc||'.pdf',lpad(i::text,64,'c'),128);
+  END LOOP;
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  r:=public.municipal_license_v97(t,'detail',jsonb_build_object('id',req));
+  IF (SELECT count(*) FROM jsonb_array_elements(r->'attachments') x WHERE x->>'document_kind'='projeto_estrutural')<>2 OR (SELECT count(*) FROM jsonb_array_elements(r->'attachments') x WHERE x->>'document_kind' IN('art_estrutural','art_eletrica'))<>2 THEN RAISE EXCEPTION 'Distinct technical files were lost';END IF;checks:=checks+1;
   step:='submit';r:=public.municipal_license_v97(t,'submit',jsonb_build_object('id',req));IF r#>>'{request,status}'<>'triagem' OR r#>>'{request,protocol_number}' IS NULL THEN RAISE EXCEPTION 'Submit mismatch';END IF;checks:=checks+1;
   step:='message';mk:=gen_random_uuid();PERFORM public.municipal_license_v97(t,'message',jsonb_build_object('id',req,'note','Manifestação fictícia de teste','messageKey',mk));PERFORM public.municipal_license_v97(t,'message',jsonb_build_object('id',req,'note','Manifestação fictícia de teste','messageKey',mk));r:=public.municipal_license_v97(t,'detail',jsonb_build_object('id',req));IF (SELECT count(*) FROM jsonb_array_elements(r->'events') x WHERE x->>'action'='message')<>1 THEN RAISE EXCEPTION 'Message duplication';END IF;checks:=checks+1;
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub','qa-fixture-'||ext2::text,'role','authenticated')::text,true);
