@@ -5,7 +5,9 @@ import { activeMunicipalServices, getMunicipalService,
 
 describe("SIGAPRO municipal service selector", () => {
   it("classifies all existing non-Habite-se process types and preserves their original names", () => {
-    const existing=processTypeCatalog.filter((type)=>!isOccupancyPermitProcessType(type));
+    const existing=processTypeCatalog.filter((type)=>!isOccupancyPermitProcessType(type)&&type!=="Certidao de Numeracao Predial");
+    expect(getMunicipalService("Certidao de Numeracao Predial")?.id).toBe("certidao_numeracao");
+    expect(activeMunicipalServices().some(s=>s.id==="certidao_numeracao")).toBe(false);
     const services=activeMunicipalServices();
     expect(services.map(s=>s.type).sort()).toEqual([...existing].sort());
     expect(new Set(services.map(s=>s.id)).size).toBe(services.length);
