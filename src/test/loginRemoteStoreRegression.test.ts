@@ -15,7 +15,7 @@ describe("login remote-store regression", () => {
 
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);
-    expect(retryBlock).toContain("return await loadRemotePlatformStore(focusProcessRouteKey, expectedAssignment);");
+    expect(retryBlock).toContain("return await loadRemotePlatformStore(focusProcessRouteKey, expectedAssignment, markerIdentity);");
     expect(retryBlock).not.toContain("return await loadRemotePlatformStoreWithRetry();");
   });
 
