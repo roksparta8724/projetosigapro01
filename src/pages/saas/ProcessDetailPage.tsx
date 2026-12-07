@@ -16,6 +16,7 @@ import {
   reserveGuiaRecolhimentoOficialWindow,
 } from "@/components/GuiaRecolhimentoOficial";
 import { FileDropZone, type UploadedFileItem } from "@/components/platform/FileDropZone";
+import {technicalAttachmentLabels} from "@/lib/technicalAttachmentCatalog";
 import { ProcessDetailHero } from "@/components/platform/ProcessDetailHero";
 import { PageShell, PageStatsRow } from "@/components/platform/PageShell";
 import { formatProcessSlaDeadline } from "@/lib/processSlaPresentation";
@@ -744,6 +745,8 @@ export function ProcessDetailPage() {
     });
   }, []);
   const [documentUploads, setDocumentUploads] = useState<Record<string, UploadedFileItem[]>>({});
+  const [additionalDocumentLabel,setAdditionalDocumentLabel]=useState<string>(technicalAttachmentLabels[0]);
+  const [additionalDocumentFiles,setAdditionalDocumentFiles]=useState<Record<string,UploadedFileItem[]>>({});
   const [requirementUploads, setRequirementUploads] = useState<Record<string, UploadedFileItem[]>>({});
   const [recoverableFiles, setRecoverableFiles] = useState<RecoverableProcessFile[]>([]);
   const [recoverableSelection, setRecoverableSelection] = useState<Record<string, string>>({});
@@ -1025,6 +1028,7 @@ export function ProcessDetailPage() {
     processBelongsToExternalProfessional(session, process) &&
     matchesOperationalScope(effectiveScopeId, process) &&
     (process.status === "rascunho" || process.status === "pendencia_documental");
+  const canAppendTechnicalDocuments= session.role==="profissional_externo" && !!process && processBelongsToExternalProfessional(session,process) && matchesOperationalScope(effectiveScopeId,process) && ["rascunho","pendencia_documental","exigencia","reapresentacao"].includes(process.status);
   const canImportQa04Fixture = isQa04ArchitecturalImportAllowed({
     isolatedQa: import.meta.env.VITE_SIGAPRO_NEON_ISOLATED === "true",
     role: session.role,
@@ -2916,6 +2920,25 @@ export function ProcessDetailPage() {
     if (ok) await refreshCurrentProcessStore();
   };
 
+  const handleAppendTechnicalDocuments=async()=>{
+    if(!canAppendTechnicalDocuments||!technicalAttachmentLabels.some(label=>label===additionalDocumentLabel))return;
+    const queue=additionalDocumentFiles[process.id]??[];
+    if(!queue.length)return;
+    await runProcessAction("additional-technical-documents",async()=>{
+      let confirmed=0;
+      try{
+        for(const item of queue){
+          if(!item.file)throw new Error("Selecione novamente o PDF.");
+          const uploaded=await uploadFileToStorage({bucket:"process-documents",tenantId:effectiveScopeId,userId:session.id,file:item.file,folder:"protocolos"});
+          const result=await appendProcessDocuments(process.id,[{id:`doc-${crypto.randomUUID()}`,label:additionalDocumentLabel,required:false,uploaded:true,signed:false,reviewStatus:"pendente",annotations:[],version:1,source:"profissional",fileName:item.fileName,filePath:uploaded.path,fileHash:uploaded.fileHash,mimeType:item.mimeType,sizeLabel:item.sizeLabel,fileSizeBytes:item.file.size,previewUrl:uploaded.publicUrl||undefined}],session.name);
+          if(Number(result.synced||0)!==1)throw new Error("O banco não confirmou este documento.");
+          confirmed++;
+          setAdditionalDocumentFiles(old=>({...old,[process.id]:(old[process.id]??[]).filter(file=>file.id!==item.id)}));
+        }
+      }catch(e){throw new Error(`${confirmed} de ${queue.length} arquivo(s) confirmados. ${e instanceof Error?e.message:"Falha no envio."}`);}
+    },"Documentos técnicos adicionais vinculados ao processo.");
+  };
+
   const handleUploadMissingDocument = async (document: typeof process.documents[number]) => {
     if (!canUploadProcessDocuments) {
       setProcessActionStatus("Somente o profissional responsável, em rascunho ou correção documental, pode enviar documentos.");
@@ -3828,6 +3851,7 @@ export function ProcessDetailPage() {
                 />
               )}
 
+              {canAppendTechnicalDocuments&&<details className="rounded-2xl border border-slate-200 p-4 dark:border-white/12"><summary className="cursor-pointer font-semibold text-slate-900 dark:text-white">Adicionar projetos e documentos técnicos</summary><div className="mt-3 space-y-3"><p className="text-sm text-muted-foreground">Envie pranchas, projetos e responsabilidades técnicas adicionais. Os arquivos anteriores permanecem no histórico e os novos aguardam avaliação.</p><label className="block text-sm font-medium">Disciplina técnica<select className="mt-1 block w-full rounded-lg border bg-background px-3 py-2 text-foreground" value={additionalDocumentLabel} disabled={Boolean(processActionBusy)} onChange={e=>setAdditionalDocumentLabel(e.target.value)}>{technicalAttachmentLabels.map(label=><option key={label} value={label}>{label}</option>)}</select></label><FileDropZone title="Arquivos adicionais" description="Selecione um ou vários PDFs." accept=".pdf,application/pdf" multiple files={additionalDocumentFiles[process.id]??[]} disabled={Boolean(processActionBusy)} onFilesSelected={selected=>setAdditionalDocumentFiles(old=>({...old,[process.id]:selected}))}/><Button type="button" disabled={Boolean(processActionBusy)||!(additionalDocumentFiles[process.id]?.length)} onClick={()=>void handleAppendTechnicalDocuments()}>Vincular documentos ao processo</Button></div></details>}
               {!canUploadProcessDocuments && visibleDocumentRows.length === 0 ? (
                 <div
                   data-process-document-empty="true"
