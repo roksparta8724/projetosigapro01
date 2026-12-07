@@ -269,3 +269,58 @@ html body #root [data-premium-design="institutional-v3"][data-layout-mode] .sig-
 html body #root [data-premium-design="institutional-v3"][data-layout-mode] .sig-main-shell button[data-ui="button"]:is([data-shared-action="success"],[data-shared-action="warning"]):focus-visible {
   outline:2px solid var(--sig-shared-focus,#176e98)!important;outline-offset:2px!important;
 }
+
+/* V109 — clickable record identifiers share the same accessible link contract.
+   Actual surface polarity, not only Tailwind dark, determines the link color.
+   Limit the override to existing actionable identifiers in operational lists. */
+html body #root .sig-app-frame[data-layout-mode] .sig-main-shell {
+  --sig-record-link:#075985;
+  --sig-record-link-hover:#03456a;
+  --sig-record-link-disabled:#496379;
+}
+html body #root .sig-app-frame[data-layout-mode="inverse-main"] .sig-main-shell,
+html.dark body #root .sig-app-frame[data-layout-mode="default"] .sig-main-shell {
+  --sig-record-link:#8fd3ff;
+  --sig-record-link-hover:#c5eaff;
+  --sig-record-link-disabled:#b5c9d9;
+}
+html body #root .sig-app-frame[data-layout-mode] .sig-main-shell :is([data-contrast-surface="light"],[data-surface="fixed-light"],[data-surface="paper"],[data-document-paper],[data-print-document],[data-pdf-page]) {
+  --sig-record-link:#075985;
+  --sig-record-link-hover:#03456a;
+  --sig-record-link-disabled:#496379;
+}
+html body #root .sig-app-frame[data-layout-mode] .sig-main-shell
+:is(.sig-process-registry[data-sigapro-table-legibility="v2"] .sig-process-number > a.sig-process-number-link,
+    .sig-municipal-registry[data-sigapro-process-control="municipal-table"] .sig-municipal-number-col > button.sig-municipal-number-link) {
+  color:var(--sig-record-link)!important;
+  -webkit-text-fill-color:var(--sig-record-link)!important;
+  text-decoration-line:underline!important;
+  text-decoration-color:currentColor!important;
+  text-decoration-thickness:1px!important;
+  text-underline-offset:3px!important;
+  font-weight:750!important;
+  font-variant-numeric:tabular-nums;
+  cursor:pointer;
+}
+html body #root .sig-app-frame[data-layout-mode] .sig-main-shell
+:is(.sig-process-registry[data-sigapro-table-legibility="v2"] .sig-process-number > a.sig-process-number-link,
+    .sig-municipal-registry[data-sigapro-process-control="municipal-table"] .sig-municipal-number-col > button.sig-municipal-number-link):hover:not(:disabled) {
+  color:var(--sig-record-link-hover)!important;
+  -webkit-text-fill-color:var(--sig-record-link-hover)!important;
+  text-decoration-thickness:2px!important;
+}
+html body #root .sig-app-frame[data-layout-mode] .sig-main-shell
+:is(.sig-process-registry[data-sigapro-table-legibility="v2"] .sig-process-number > a.sig-process-number-link,
+    .sig-municipal-registry[data-sigapro-process-control="municipal-table"] .sig-municipal-number-col > button.sig-municipal-number-link):focus-visible {
+  outline:2px solid var(--sig-record-link)!important;
+  outline-offset:3px;
+  border-radius:3px;
+}
+html body #root .sig-app-frame[data-layout-mode] .sig-main-shell
+.sig-municipal-registry[data-sigapro-process-control="municipal-table"] .sig-municipal-number-col > button.sig-municipal-number-link:disabled {
+  color:var(--sig-record-link-disabled)!important;
+  -webkit-text-fill-color:var(--sig-record-link-disabled)!important;
+  opacity:1!important;
+  cursor:not-allowed;
+  text-decoration-line:none!important;
+}
