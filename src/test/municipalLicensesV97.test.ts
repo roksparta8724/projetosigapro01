@@ -34,7 +34,7 @@ describe("V97 licenciamento municipal",()=>{
  });
  it("não fabrica pagamento ou assinatura e separa as telas",()=>{
  expect(sql).toContain("comprovação da taxa ou fundamento da dispensa");
- expect(ui).toContain("não gera uma assinatura fictícia");
+ expect(ui).toContain("não substitui a assinatura criptográfica do PDF");
  expect(ui).toContain("Catálogo de serviços");
  expect(ui).toContain("Fila de licenciamento");
  expect(ui).toContain("Configuração municipal");
