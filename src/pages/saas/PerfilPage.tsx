@@ -1216,7 +1216,7 @@ export function PerfilPage() {
   const profileSummary = [
     {
       label: "Nome",
-      value: displayFullName,
+      value: form.fullName.trim() || session.name || displayFullName,
       helper: "Identificação principal da conta.",
     },
     {
@@ -1330,7 +1330,7 @@ export function PerfilPage() {
           visibility: visible !important;
         }
       `}</style>
-      <PageShell>
+      <PageShell className="sig-personal-profile-v98">
         <PageHero
           eyebrow="Conta do usuário"
           title="Gerencie seus dados pessoais, profissionais e de acesso"
@@ -1427,7 +1427,7 @@ export function PerfilPage() {
                 <SectionCard title="Resumo do perfil" description="Identidade, vínculo institucional e dados mais usados na rotina.">
                   <div className="grid gap-4 md:grid-cols-2">
                     {profileSummary.map((item) => (
-                      <div key={item.label} className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+                      <div key={item.label} data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
                         <p className="sig-label">{item.label}</p>
                         <p className="sig-fit-title mt-2 line-clamp-2 text-base font-semibold leading-6 text-slate-950" title={item.value}>
                           {item.value}
@@ -1444,7 +1444,7 @@ export function PerfilPage() {
               <PageSideContent>
                 <SectionCard title="Painel da conta" description="Identidade visual, atalhos e status institucional em uma leitura curta.">
                   <div className="space-y-4">
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+                    <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
                       <p className="sig-label">Foto no cabeçalho</p>
                       <p className="mt-2 text-base font-semibold text-slate-950">{form.avatarUrl ? "Foto exibida automaticamente" : "Aguardando foto cadastrada"}</p>
                       <p className="mt-1 text-sm text-slate-500">A foto salva é exibida no cabeçalho e nos cartões institucionais.</p>
@@ -1465,7 +1465,7 @@ export function PerfilPage() {
                     </div>
 
                     <div className="grid gap-3">
-                      <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                      <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-white p-4">
                         <div className="flex items-start justify-between gap-3">
                           <p className="sig-label">Conta verificada</p>
                           <Button type="button" variant="ghost" className="h-8 rounded-xl px-3 text-[11px] font-semibold text-slate-500 hover:text-slate-900" onClick={() => setSection("conta-seguranca")}>
@@ -1477,7 +1477,7 @@ export function PerfilPage() {
                         </p>
                         <p className="mt-1 text-sm text-slate-500">E-mail protegido exibido de forma resumida.</p>
                       </div>
-                      <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                      <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-white p-4">
                         <div className="flex items-start justify-between gap-3">
                           <p className="sig-label">Prefeitura</p>
                           <Button type="button" variant="ghost" className="h-8 rounded-xl px-3 text-[11px] font-semibold text-slate-500 hover:text-slate-900" onClick={() => setSection("vinculos")}>
@@ -1499,16 +1499,16 @@ export function PerfilPage() {
         ) : null}
 
         {section === "dados-pessoais" ? (
-          <SectionCard title="Dados pessoais" description="Identificação, contato e endereço do usuário." icon={UserRound}>
+          <SectionCard title="Dados pessoais" description="Identificação, contato e endereço do usuário." icon={UserRound} className="sig-personal-form-v98">
             <form className="space-y-5" onSubmit={handleSubmit}>
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label>Nome completo</Label>
-                  <Input value={form.fullName} onChange={(event) => setField("fullName", event.target.value)} />
+                  <Label htmlFor="profile-full-name">Nome completo</Label>
+                  <Input id="profile-full-name" autoComplete="name" value={form.fullName} onChange={(event) => setField("fullName", event.target.value)} />
                 </div>
                 <div className="space-y-2">
-                  <Label>E-mail</Label>
-                  <Input value={form.email} onChange={(event) => setField("email", event.target.value)} />
+                  <Label htmlFor="profile-personal-email">E-mail</Label>
+                  <Input id="profile-personal-email" autoComplete="email" value={form.email} onChange={(event) => setField("email", event.target.value)} />
                 </div>
               </div>
               <div className="grid gap-4 md:grid-cols-2">
@@ -1600,7 +1600,7 @@ export function PerfilPage() {
               />
 
               {avatarFiles[0]?.previewUrl ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-white p-4">
                   <div className="mb-4">
                     <p className="text-base font-semibold text-slate-950">Enquadramento</p>
                     <p className="mt-1 text-sm text-slate-500">O preview final é circular e 1:1. A imagem preenche todo o círculo, como em foto de perfil de rede social, sem faixas vazias nem deformação.</p>
@@ -1885,7 +1885,7 @@ export function PerfilPage() {
           <div className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
             <SectionCard title="Situação da conta" description="Resumo do acesso e das credenciais principais." icon={ShieldPlus}>
               <div className="grid gap-4">
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+                <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <p className="sig-label">Conta do usuário</p>
                     <Button type="button" variant="ghost" className="h-8 rounded-xl px-3 text-[11px] font-semibold text-slate-500 hover:text-slate-900" onClick={() => setSection("conta-seguranca")}>
@@ -1897,7 +1897,7 @@ export function PerfilPage() {
                   </p>
                   <p className="mt-1 text-sm text-slate-500">Canal principal para autenticação e notificações.</p>
                 </div>
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+                <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <p className="sig-label">Nome vinculado</p>
                     <Button type="button" variant="ghost" className="h-8 rounded-xl px-3 text-[11px] font-semibold text-slate-500 hover:text-slate-900" onClick={() => setSection("dados-pessoais")}>
@@ -1905,7 +1905,7 @@ export function PerfilPage() {
                     </Button>
                   </div>
                   <p className="sig-fit-title mt-2 line-clamp-1 text-base font-semibold leading-6 text-slate-950" title={form.fullName || session.name}>
-                    {displayFullName}
+                    {form.fullName.trim() || session.name || displayFullName}
                   </p>
                   <p className="mt-1 truncate text-sm text-slate-500" title={displayProfessionalRole}>
                     {displayProfessionalRole}
@@ -1984,7 +1984,7 @@ export function PerfilPage() {
         {section === "vinculos" ? (
           <SectionCard title="Vínculos institucionais" description="Prefeitura vinculada, secretaria, perfil e relacionamento institucional." icon={Building2}>
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+              <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-white p-4">
                 <div className="flex items-start justify-between gap-3">
                   <p className="sig-label">Prefeitura vinculada</p>
                   <Button type="button" variant="ghost" className="h-8 rounded-xl px-3 text-[11px] font-semibold text-slate-500 hover:text-slate-900" onClick={() => setSection("vinculos")}>
@@ -2000,7 +2000,7 @@ export function PerfilPage() {
                     : "Sem vínculo institucional ativo"}
                 </p>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+              <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-white p-4">
                 <div className="flex items-start justify-between gap-3">
                   <p className="sig-label">Secretaria</p>
                   <Button type="button" variant="ghost" className="h-8 rounded-xl px-3 text-[11px] font-semibold text-slate-500 hover:text-slate-900" onClick={() => setSection("vinculos")}>
@@ -2012,7 +2012,7 @@ export function PerfilPage() {
                 </p>
                 <p className="mt-1 text-sm text-slate-500">Área institucional associada a este acesso.</p>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+              <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-white p-4">
                 <p className="sig-label">Perfil de acesso</p>
                 <span
                   className="mt-2 inline-flex max-w-full items-center rounded-full border border-sky-100 bg-sky-50 px-3 py-1.5 text-sm font-semibold text-sky-800"
@@ -2022,7 +2022,7 @@ export function PerfilPage() {
                 </span>
                 <p className="mt-1 text-sm text-slate-500">Permissão ativa na plataforma.</p>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+              <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-white p-4">
                 <p className="sig-label">Contato institucional</p>
                 <p className="sig-fit-copy mt-2 text-base font-semibold leading-6 text-slate-950" title={tenantSettings?.email || "Não informado"}>
                   {displayInstitutionEmail}
@@ -2037,7 +2037,7 @@ export function PerfilPage() {
           <SectionCard title="Histórico da conta" description="Referências recentes da conta e do vínculo institucional." icon={ShieldPlus}>
             <div className="space-y-3">
               {historyItems.map((item) => (
-                <div key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4">
+                <div key={item.id} data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-white p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="line-clamp-1 text-sm font-semibold text-slate-950" title={item.title}>{item.title}</p>

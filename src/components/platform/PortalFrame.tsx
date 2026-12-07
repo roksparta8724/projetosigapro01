@@ -1687,11 +1687,11 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
                 className="sig-topbar-account-dropdown border border-white/12 bg-[var(--sig-primary-deep)] p-2 text-white"
                 style={{ "--sig-primary-deep": darken(primaryColor, 10) } as React.CSSProperties}
               >
-                <DropdownMenuLabel className="min-w-0 rounded-xl border border-white/10 bg-white/5 px-3 py-3">
-                  <div className="flex min-w-0 items-center gap-1.5"><MunicipalIdentityPrefix badge={authorityIdentity} dark/><p className="min-w-0 break-words text-sm font-semibold [overflow-wrap:anywhere]" title={fullUserName}>{fullUserName.toLocaleUpperCase("pt-BR")}</p></div>
-                  <p className="mt-1 break-words text-xs text-white/85">{roleLabel}</p>
-                  {session.department ? <p className="mt-1 break-words text-xs text-white/75">{session.department}</p> : null}
-                  {session.email ? <p className="mt-1 break-words text-xs text-white/75 [overflow-wrap:anywhere]" title={session.email}>{displaySessionEmail}</p> : null}
+                <DropdownMenuLabel data-personal-identity="mobile" className="min-w-0 rounded-xl border border-white/10 bg-white/5 px-3 py-3">
+                  <div className="flex min-w-0 items-center gap-1.5"><MunicipalIdentityPrefix badge={authorityIdentity} dark/><p data-personal-name="true" className="min-w-0 flex-1 break-words text-sm font-semibold [overflow-wrap:anywhere]" title={fullUserName}>{fullUserName.toLocaleUpperCase("pt-BR")}</p></div>
+                  <p data-personal-meta="true" className="mt-1 break-words text-xs text-white/85">{roleLabel}</p>
+                  {session.department ? <p data-personal-meta="true" className="mt-1 break-words text-xs text-white/75">{session.department}</p> : null}
+                  {session.email ? <p data-personal-meta="true" className="mt-1 break-words text-xs text-white/75 [overflow-wrap:anywhere]" title={session.email}>{displaySessionEmail}</p> : null}
                 </DropdownMenuLabel>
                 <MunicipalDepartmentSwitcher dark={true} />
                 <DropdownMenuSeparator className="bg-white/10" />

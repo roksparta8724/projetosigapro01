@@ -209,7 +209,7 @@ export function CompactProcessRegistry({
                     archived && "opacity-75",
                     selected && "bg-sky-100/70 dark:bg-sky-950/40",
                   )}>
-                  <div className="sig-process-marker flex min-w-0 flex-wrap items-center justify-center gap-1" aria-label="Meus marcadores individuais do processo">
+                  <div data-mobile-marker-strip="v98" className="sig-process-marker flex min-w-0 flex-wrap items-center justify-center gap-1" aria-label="Meus marcadores individuais do processo">
                     {selectable ? (
                       <input type="checkbox" checked={selected}
                         onChange={(event) => onToggleSelection?.(process.id, event.target.checked)}
