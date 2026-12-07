@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { FileDropZone, type UploadedFileItem } from "@/components/platform/FileDropZone";
+import {additionalTechnicalLabels,technicalAttachmentLabels} from "@/lib/technicalAttachmentCatalog";
 import "@/styles/sigapro-protocol-intro.css";
 import { PortalFrame } from "@/components/platform/PortalFrame";
 import { SectionCard } from "@/components/platform/SectionCard";
@@ -278,6 +279,8 @@ export function ProtocolarProjetoPage({
   const [submitting, setSubmitting] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
   const [files, setFiles] = useState<Record<string, UploadedFileItem[]>>({});
+  const [technicalChoice,setTechnicalChoice]=useState("");
+  const [addedTechnicalLabels,setAddedTechnicalLabels]=useState<string[]>([]);
   const filesRef = useRef<Record<string, UploadedFileItem[]>>({});
   const uploadBusyRef = useRef(false);
   const [uploadingLabels, setUploadingLabels] = useState<Record<string, boolean>>({});
@@ -464,6 +467,7 @@ export function ProtocolarProjetoPage({
               sizeLabel: string;
               storagePath?: string;
               fileSizeBytes?: number;
+              fileHash?: string;
             }>>
           >((acc, rawDocument, index) => {
             const document = rawDocument as Record<string, unknown>;
@@ -480,6 +484,7 @@ export function ProtocolarProjetoPage({
                 ? String(document.filePath)
                 : undefined,
               fileSizeBytes: Number(document.fileSizeBytes || 0) || undefined,
+              fileHash: typeof document.fileHash==="string"?document.fileHash:undefined,
             };
             (acc[label] ||= []).push(item);
             return acc;
@@ -670,7 +675,7 @@ export function ProtocolarProjetoPage({
     [effectiveProcessType, effectiveScopeId],
   );
 
-  const documentItems = useMemo<UploadDocumentItem[]>(
+  const checklistDocumentItems = useMemo<UploadDocumentItem[]>(
     () =>
       checklistTemplate?.items.map((item) => ({
         label: item.label,
@@ -694,6 +699,13 @@ export function ProtocolarProjetoPage({
       ],
     [checklistTemplate],
   );
+
+  const availableTechnicalLabels=additionalTechnicalLabels(checklistDocumentItems.map(item=>item.label));
+  const documentItems=useMemo<UploadDocumentItem[]>(()=>{
+    const known=new Set(checklistDocumentItems.map(item=>normalizeLabel(item.label)));
+    const additional=Array.from(new Set([...addedTechnicalLabels,...Object.keys(files).filter(label=>files[label].length>0)]));
+    return [...checklistDocumentItems,...additional.filter(label=>!known.has(normalizeLabel(label))).map(label=>({label,required:false,category:"tecnicos" as const,description:"Documento técnico adicional, quando aplicável ao projeto."}))];
+  },[checklistDocumentItems,addedTechnicalLabels,files]);
 
   const groupedDocuments = useMemo(
     () =>
@@ -901,6 +913,7 @@ export function ProtocolarProjetoPage({
             return {
               ...item,
               storagePath: uploaded.path,
+              fileHash: uploaded.fileHash,
               fileSizeBytes: item.file.size,
               // Mantém o preview local já carregado. Trocar o src pelo URL remoto
               // logo após o upload fazia imagem/iframe recarregar e o card "piscar".
@@ -991,6 +1004,7 @@ export function ProtocolarProjetoPage({
           return {
             ...item,
             storagePath: uploaded.path,
+            fileHash: uploaded.fileHash,
             fileSizeBytes: item.file.size,
             // Não troca o preview já renderizado por outro URL durante a
             // persistência: isso eliminou reload visual e mudança de altura.
@@ -1051,9 +1065,7 @@ export function ProtocolarProjetoPage({
         );
       } else if (persistedSelected.length > 0) {
         setStatus(
-          previous.length > 0
-            ? `Documento substituído com sucesso por "${persistedSelected[0].fileName}". O rascunho já foi atualizado.`
-            : `Documento "${persistedSelected[0].fileName}" anexado e salvo no rascunho.`,
+          `${persistedSelected.length} arquivo(s) nesta categoria. Rascunho atualizado com sucesso.`,
         );
       } else {
         setStatus("Documento excluído do rascunho com sucesso.");
@@ -1297,6 +1309,7 @@ export function ProtocolarProjetoPage({
 
     let documents = documentItems.flatMap((item) =>
       findFilesForLabel(item.label).map((file) => ({
+        uploadItemId: file.id,
         id: `doc-${crypto.randomUUID()}`,
         label: item.label,
         required: item.required,
@@ -1309,6 +1322,7 @@ export function ProtocolarProjetoPage({
         sizeLabel: file.sizeLabel,
         fileSizeBytes: file.file?.size ?? file.fileSizeBytes,
         filePath: file.storagePath,
+        fileHash: file.fileHash,
         previewUrl: file.storagePath ? undefined : file.previewUrl,
       })),
     );
@@ -1336,7 +1350,7 @@ export function ProtocolarProjetoPage({
             if (document.filePath) return document;
 
             const originalFile = findFilesForLabel(document.label).find(
-              (item) => item.fileName === document.fileName && item.file,
+              (item) => item.id === document.uploadItemId && item.file,
             )?.file;
 
             if (!originalFile) return document;
@@ -1353,6 +1367,7 @@ export function ProtocolarProjetoPage({
             return {
               ...document,
               filePath: uploaded.path,
+              fileHash: uploaded.fileHash,
               fileSizeBytes: originalFile.size,
               previewUrl: uploaded.publicUrl,
             };
@@ -2154,10 +2169,11 @@ export function ProtocolarProjetoPage({
 
           <SectionCard
             title="Upload de documentos"
-            description="Envie os documentos por grupo, confira o status de cada item e substitua arquivos antes da confirmação final."
+            description="Adicione um ou vários arquivos por categoria. Cada documento mantém sua identificação individual."
             icon={UploadCloud}
             contentClassName="space-y-8"
           >
+            <div className="rounded-2xl border border-slate-200 p-4 dark:border-white/12"><Label htmlFor="additional-technical-document">Adicionar categoria de projeto ou responsabilidade técnica</Label><div className="mt-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"><select id="additional-technical-document" className="min-w-0 w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground" value={technicalChoice} disabled={submitting||savingDraft||Boolean(remotePreProtocolNumber)&&!remoteDraftWritable} onChange={e=>setTechnicalChoice(e.target.value)}><option value="">Selecione uma disciplina técnica</option>{availableTechnicalLabels.filter(label=>!documentItems.some(item=>normalizeLabel(item.label)===normalizeLabel(label))).map(label=><option key={label} value={label}>{label}</option>)}</select><Button type="button" variant="outline" disabled={!technicalChoice||!technicalAttachmentLabels.some(label=>label===technicalChoice)||submitting||savingDraft||Boolean(remotePreProtocolNumber)&&!remoteDraftWritable} onClick={()=>{setAddedTechnicalLabels(old=>Array.from(new Set([...old,technicalChoice])));setTechnicalChoice("");}}>Adicionar categoria</Button></div><p className="mt-2 text-xs text-muted-foreground">Opcional: pranchas, projetos complementares de loteamento, ART/RRT/TRT e memoriais. Os requisitos municipais existentes não mudam.</p></div>
             {(Object.keys(groupedDocuments) as Array<keyof typeof groupedDocuments>).map((groupKey) => {
               const documents = groupedDocuments[groupKey];
               const meta = groupMeta[groupKey];
@@ -2231,10 +2247,11 @@ export function ProtocolarProjetoPage({
 
                           <FileDropZone
                             title={compatibleTechnicalDocumentLabel(item.label)}
-                            description="Arraste PDF ou uma imagem. O arquivo pode ser substituído ou removido antes do protocolo final."
+                            description="Selecione um ou vários PDFs ou imagens. Adicione mais arquivos ou remova individualmente antes do protocolo final."
                             accept=".pdf,image/*"
-                            multiple={false}
+                            multiple
                             allowPreview
+                            previewInitiallyCollapsed
                             busy={Boolean(uploadingLabels[item.label])}
                             disabled={
                               !effectiveScopeId ||
