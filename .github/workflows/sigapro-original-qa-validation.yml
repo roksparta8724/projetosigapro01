@@ -46,6 +46,7 @@ jobs:
           src/pages/saas/ExternalProcessControlPage.test.tsx
           src/components/platform/CompactPortfolioRegistry.test.tsx
           src/components/platform/CompactProcessRegistry.test.tsx
+          src/lib/recordActivity.test.ts
           src/test/mobileLegibilityAcrossDepartments20261121.test.ts
           src/test/layoutIntegrityRegression.test.ts
           src/test/premiumCardHierarchy20261117.test.tsx

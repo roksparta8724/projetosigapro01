@@ -192,6 +192,7 @@ export function PremiumProcessRegistry({
       <CompactProcessRegistry
         {...rest}
         processes={filtered}
+        activityOperator={operator}
         selectedProcessIds={selectedIds}
         onToggleSelection={showSensitiveDetails ? toggleSelection : undefined}
         canDispatchProcess={canDispatchProcess}

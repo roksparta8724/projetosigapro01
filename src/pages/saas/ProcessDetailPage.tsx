@@ -1,3 +1,5 @@
+import { activityScope, processActivityRevision } from "@/lib/recordActivity";
+import { markRecordActivity } from "@/hooks/useRecordActivity";
 import { archiveAndOpenGuide, openLegacyGuideOriginal, openStoredGuide, readGuideOriginal, isGuideSettled } from "@/lib/guideOriginal";
 import { completeHabiteSeProcess } from "@/integrations/permits/habiteSePermitClient";
 import { isSyntheticQaProtocolGuideCode, isFinancialTestGuide } from "@/lib/qaPaymentEvidence";
@@ -366,6 +368,13 @@ export function ProcessDetailPage() {
   useLivePlatformRefresh(refreshCurrentProcessStore, { intervalMs: 30000, refreshOnMount: false });
 
   const liveProcess = resolveProcessRoute(processes, processId);
+  const liveActivityRevision=liveProcess?processActivityRevision(liveProcess):undefined;
+  useEffect(()=>{
+    if(!liveProcess||!dataReadyForCurrentUser||platformDataLoading||!canTrackProcess(session,liveProcess,liveProcess.municipalityId??liveProcess.tenantId??null))return;
+    const scope=activityScope(session,"process");if(!scope)return;
+    const viewed=()=>{if(!document.hidden)void markRecordActivity(scope,liveProcess.id,liveActivityRevision);};
+    viewed();document.addEventListener("visibilitychange",viewed);return()=>document.removeEventListener("visibilitychange",viewed);
+  },[liveProcess?.id,liveActivityRevision,session.id,session.municipalityId,session.tenantId,session.role,session.department,dataReadyForCurrentUser,platformDataLoading]);
   const [cachedProcessVisual, setCachedProcessVisual] = useState<ProcessRecord | undefined>(() =>
     readCachedProcessVisual(session.id, processId),
   );

@@ -1597,6 +1597,7 @@ export async function loadRemotePlatformStore(focusProcessRouteKey?: string | nu
 
     return {
       id: process.id,
+      activityUpdatedAt: process.updated_at ?? process.created_at ?? undefined,
       tenantId: process.tenant_id,
       municipalityId: process.municipality_id ?? process.tenant_id,
       protocol: process.protocol_number,

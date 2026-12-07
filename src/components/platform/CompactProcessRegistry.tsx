@@ -19,9 +19,14 @@ import {
 import { cn } from "@/lib/utils";
 import { MAX_PERSONAL_PROCESS_MARKERS, parseProfessionalMarkerSymbol } from "@/lib/processMarkerLimits";
 import "@/styles/compact-process-registry.css";
+import { RecordActivityAlert } from "./RecordActivityAlert";
+import { useRecordActivity } from "@/hooks/useRecordActivity";
+import { activityScope, processActivityRevision } from "@/lib/recordActivity";
+import type { SessionUser } from "@/lib/platform";
 
 type CompactProcessRegistryProps = {
   processes: ProcessRecord[];
+  activityOperator?: SessionUser;
   archivedProcessIds?: string[];
   onToggleArchive?: (processId: string, archived: boolean) => void;
   emptyMessage?: string;
@@ -84,6 +89,7 @@ function visibleProcessMarkers(process: ProcessRecord) {
  */
 export function CompactProcessRegistry({
   processes,
+  activityOperator,
   archivedProcessIds = [],
   onToggleArchive,
   emptyMessage = "Nenhum processo encontrado.",
@@ -125,6 +131,7 @@ export function CompactProcessRegistry({
   useEffect(() => {
     if (page !== pageData.page) setPage(pageData.page);
   }, [page, pageData.page]);
+  const activity = useRecordActivity(showSensitiveDetails ? activityScope(activityOperator,"process") : undefined,pageData.items.map(process=>process.id));
   const visiblePageSignature = pageData.items.map(process => process.id).join("|");
   useEffect(() => {
     onVisiblePageChange?.(visiblePageSignature ? visiblePageSignature.split("|") : []);
@@ -243,6 +250,7 @@ export function CompactProcessRegistry({
                         </DropdownMenuContent>
                       </DropdownMenu>
                     ))}
+                    {activity.isUnread(process.id,processActivityRevision(process)) && <RecordActivityAlert to={detailPath}/>}
                   </div>
 
                   <div className="sig-process-number min-w-0">

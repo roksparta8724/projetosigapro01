@@ -832,6 +832,8 @@ export interface ProcessMessage {
 
 export interface ProcessRecord {
   id: string;
+  /** Confirmed backend update timestamp for the personal activity indicator. */
+  activityUpdatedAt?: string;
   tenantId: string;
   municipalityId?: string | null;
   protocol: string;
