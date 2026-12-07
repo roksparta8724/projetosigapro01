@@ -83,7 +83,7 @@ import { formatDisplayText, humanizeRoleLabel } from "@/lib/displayText";
 import { formatInstitutionPhone, hasInstitutionEmail, formatInstitutionAddress, splitInstitutionTitle } from "@/lib/institutionFooterPresentation";
 import { resolveTopbarProcessDestination } from "@/lib/topbarProcessDestination";
 import { buildProcessPath, can, canAccessMunicipalArea,
-  getSessionLandingPath, isMunicipalTiDepartmentLabel, municipalCultureHealthArea, municipalAdministrativeServiceDepartment, desktopThemePresets, getVisibleProcessesByScope, isExternalProfessionalRole, isInternalRole, mobileThemePresets, parseMarker, roleLabels, type Permission } from "@/lib/platform";
+  getSessionLandingPath, isMunicipalTiDepartmentLabel, municipalCultureHealthArea, municipalSpecialistWorkspace, municipalAdministrativeServiceDepartment, desktopThemePresets, getVisibleProcessesByScope, isExternalProfessionalRole, isInternalRole, mobileThemePresets, parseMarker, roleLabels, type Permission } from "@/lib/platform";
 import type { PlanModuleName } from "@/lib/planEntitlements";
 import { AppSidebar, type AppSidebarItem } from "@/components/platform/AppSidebar";
 import { isCommunicationReadingRoute, communicationSidebarExpanded } from "@/lib/communicationRouteContinuity";
@@ -713,6 +713,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
 
   const itScope=session.municipalityId??session.tenantId??"";
   const activeTiDepartment=isInternalRole(session.role)&&session.role!=="prefeitura_admin"&&isMunicipalTiDepartmentLabel(session.department);
+  const specialistWorkspace=session.role!=="prefeitura_admin"&&isInternalRole(session.role)?municipalSpecialistWorkspace(session.department):null;
   const cultureHealthArea=session.role!=="prefeitura_admin"&&isInternalRole(session.role)?municipalCultureHealthArea(session.department):null;
   const serviceDepartment=session.role!=="prefeitura_admin"&&isInternalRole(session.role)?municipalAdministrativeServiceDepartment(session.department):null;
   const itIdentity=String(session.id)+":"+itScope+":"+session.role+":"+(session.department??"");
@@ -1150,8 +1151,8 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     };
   }, [loading, session.id, location.pathname, activeInstitutionId, inverseMainTheme]);
 
-  const processShortcutPath = cultureHealthArea?"/prefeitura/alvaras":activeTiDepartment ? (tiSharedHome??"/prefeitura/ti") : serviceDepartment?(serviceDepartment==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario"):resolveTopbarProcessDestination(session.role);
-  const processShortcutLabel = cultureHealthArea?"Licenciamento da unidade":activeTiDepartment ? (tiSharedHome?"Administração Municipal":"Atendimento de TI") : serviceDepartment?"Serviços da unidade":"Processos";
+  const processShortcutPath = specialistWorkspace?(specialistWorkspace==="licencas"?"/prefeitura/alvaras":"/prefeitura/comunicacoes"):activeTiDepartment ? (tiSharedHome??"/prefeitura/ti") : serviceDepartment?(serviceDepartment==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario"):resolveTopbarProcessDestination(session.role);
+  const processShortcutLabel = specialistWorkspace?(specialistWorkspace==="licencas"?"Licenciamento da unidade":"Comunicações da unidade"):activeTiDepartment ? (tiSharedHome?"Administração Municipal":"Atendimento de TI") : serviceDepartment?"Serviços da unidade":"Processos";
 
   const resetMarkerEditor = () => {
     setEditingMarkerId(null);

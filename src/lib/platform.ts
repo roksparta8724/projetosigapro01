@@ -2752,10 +2752,17 @@ export function municipalCultureHealthArea(value:string|null|undefined):"cultura
  if(/\bcultura\b|\bcult evt\b|\bcult\b|\beventos e espacos culturais\b/.test(name))return "cultura";
  return null;
 }
+export function municipalSpecialistWorkspace(value:string|null|undefined):"licencas"|"comunicacoes"|null{
+ if(municipalCultureHealthArea(value))return "licencas";
+ const name=normalizeDepartmentAccessLabel(String(value??"").split(/\s*\/\s*|\s*>\s*/).pop());
+ if(/^(?:mamb|mob|deco)(?: |$)|\bmeio ambiente\b|\bmobilidade urbana e transito\b|\bdesenvolvimento economico e trabalho\b/.test(name))return "licencas";
+ if(/^(?:obr|serv|ilum|hab|edu|sads|esp|gab|gov|jus|rh|lic|seg|dciv|ouv|cont|pgm|comp|pat|conv|plan|com|vigepi|zoon|pcd|tur|dren|frot|arq)(?: |$)|\b(?:obras e servicos publicos|gestao de servicos publicos|iluminacao publica|habitacao e regularizacao fundiaria|educacao|assistencia e desenvolvimento social|esportes e lazer|gabinete do prefeito|modernizacao e governanca|justica e cidadania|gestao de pessoas|licitacoes e contratos|seguranca publica|defesa civil|ouvidoria|controle interno|procuradoria geral do municipio|compras e suprimentos|patrimonio e almoxarifado|convenios e parcerias|planejamento e orcamento|comunicacao institucional|vigilancia epidemiologica|zoonoses e bem estar animal|inclusao e pessoa com deficiencia|drenagem e manutencao viaria|frotas e transportes|arquivo municipal)\b/.test(name)||/^(?:sau |saude$)/.test(name))return "comunicacoes";
+ return null;
+}
 export function resolveSessionOperationalArea(
   session: Pick<SessionUser, "role" | "department" | "title">,
 ): MunicipalOperationalArea | "" {
-  if(isMunicipalTiDepartmentLabel(session.department)||municipalCultureHealthArea(session.department)||municipalAdministrativeServiceDepartment(session.department)==="cadastro")return "";
+  if(isMunicipalTiDepartmentLabel(session.department)||municipalSpecialistWorkspace(session.department)||municipalAdministrativeServiceDepartment(session.department)==="cadastro")return "";
   const explicitDepartment = resolveDepartmentAccessBucket(session.department || "");
   if (
     explicitDepartment === "protocolos" ||
@@ -2817,7 +2824,7 @@ export function getRoleLandingPath(role: UserRole | string | null | undefined) {
 }
 
 export function getSessionLandingPath(session: SessionUser) {
-  if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)&&municipalCultureHealthArea(session.department))return "/prefeitura/alvaras";
+  if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)){const specialist=municipalSpecialistWorkspace(session.department);if(specialist)return specialist==="licencas"?"/prefeitura/alvaras":"/prefeitura/comunicacoes";}
   if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)&&isMunicipalTiDepartmentLabel(session.department))return "/prefeitura";
   if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)&&municipalAdministrativeServiceDepartment(session.department))return municipalAdministrativeServiceDepartment(session.department)==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario";
   if (isInternalRole(session.role) && session.role !== "prefeitura_admin") {
