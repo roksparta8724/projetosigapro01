@@ -50,11 +50,14 @@ describe("premium institutional visual contract", () => {
   });
 
   it("keeps the public product mock navigation bright on the blue institutional sidebar", () => {
-    expect(landing).toContain('data-landing-module={module.label}');
-    expect(landing).toContain('!text-[#f7fbff]');
-    expect(landing).toContain('!text-[#d8ecf9]');
-    expect(landing).toContain('bg-white/[0.025]');
-    expect(landing).not.toContain('? "font-medium text-slate-200"');
+    expect(landing).toContain("<CommercialProductTour/>");
+    const tour=read("src/components/landing/LandingCommercialShowcase.tsx");
+    const styles=read("src/styles/sigapro-commercial-showcase.css");
+    expect(tour).toContain('aria-label="Explorar demonstração"');
+    expect(tour).toContain('aria-pressed={i===index}');
+    expect(styles).toContain(".sig-pro-tour-shell>aside{background:#11324b;color:#fff");
+    expect(styles).toMatch(/\.sig-pro-tour-shell nav button\{[^}]*color:#dbeaf5/);
+    expect(styles).toContain(".sig-pro-tour-shell nav button[aria-pressed=true]{color:#fff;background:#245c7d");
     expect(sidebar).toContain('!text-[#f7fbff]');
     expect(sidebar).toContain('!text-[#e7f3fb]');
   });

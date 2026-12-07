@@ -1,0 +1,67 @@
+import type {ReactNode} from "react";
+import {act,fireEvent,render,screen,waitFor} from "@testing-library/react";
+import {MemoryRouter,useNavigate} from "react-router-dom";
+import {beforeEach,describe,expect,it,vi} from "vitest";
+import {MunicipalLicensesPage} from "@/pages/saas/MunicipalLicensesPage";
+import {licenseCatalogTemplates} from "@/lib/municipalLicenses";
+
+const mock=vi.hoisted(()=>({
+ session:{id:"professional",municipalityId:"city",tenantId:"city",role:"profissional_externo",department:"",name:"Profissional de teste"},
+ rpc:vi.fn(),
+}));
+vi.mock("@/components/platform/PortalFrame",()=>({PortalFrame:({children}:{children:ReactNode})=><>{children}</>}));
+vi.mock("@/hooks/usePlatformSession",()=>({usePlatformSession:()=>({session:mock.session})}));
+vi.mock("@/hooks/usePlanEntitlements",()=>({usePlanEntitlements:()=>({canUseModule:()=>true,isResolving:false,isDenialConfirmed:false})}));
+vi.mock("@/integrations/backend/platform",()=>({
+ municipalLicense:(...args:unknown[])=>mock.rpc(...args),
+ transferMunicipalServicePdf:vi.fn(),confirmMunicipalLicensePublication:vi.fn(),municipalLicenseSandboxBank:vi.fn(),
+}));
+const catalog=licenseCatalogTemplates.map(x=>({...x,active:true,requiredKinds:["identificacao"],taxRequired:false}));
+const makeDetail=(id:string,title:string)=>({
+ request:{id,kind:"evento",status:"rascunho",title,applicant:"Profissional de teste",address:"Rua de teste",activity:"Descrição original",updated_at:"2026-12-07",required_kinds:["identificacao"],policy_source:"Referência de teste",tax_required:false,options_v99:{workflow:"simplified"}},
+ attachments:[],events:[],canEdit:true,canMessage:false,canAddDocuments:true,canTriage:false,canReview:false,canDecide:false,canIssue:false,
+});
+function Harness(){const navigate=useNavigate();return <><button onClick={()=>navigate("/externo/alvaras?secao=detalhe&id=second")}>Abrir segundo teste</button><MunicipalLicensesPage/></>}
+beforeEach(()=>{
+ mock.session.name="Profissional de teste";
+ mock.rpc.mockReset();
+ mock.rpc.mockImplementation(async(_m:string,a:string,p:{id?:string})=>{
+  if(a==="context")return {mode:"externo",workflow:"simplified",catalog,departments:[],authorities:[]};
+  if(a==="detail")return makeDetail(p.id!,p.id==="second"?"Segundo expediente":"Primeiro expediente");
+  throw Error("RPC inesperada: "+a);
+ });
+});
+describe("V126 — continuidade real de formulário e isolamento de expediente",()=>{
+ it("mantém a mesma caixa de texto e seu valor quando o nome do perfil é atualizado",async()=>{
+  const view=()=> <MemoryRouter initialEntries={["/externo/alvaras?secao=novo&tipo=evento"]}><Harness/></MemoryRouter>;
+  const {rerender}=render(view());
+  const input=await screen.findByLabelText("Nome do evento ou atividade");
+  input.focus();fireEvent.change(input,{target:{value:"Solicitação digitada pelo profissional"}});
+  mock.session.name="Nome atualizado pelo servidor";
+  rerender(view());
+  expect(screen.getByLabelText("Nome do evento ou atividade")).toBe(input);
+  expect(input).toHaveValue("Solicitação digitada pelo profissional");
+  expect(input).toHaveFocus();
+  expect(mock.rpc.mock.calls.filter(x=>x[1]==="context")).toHaveLength(1);
+ });
+ it("não apresenta dados ou campos do primeiro expediente enquanto o segundo é consultado",async()=>{
+  let resolveSecond:(v:ReturnType<typeof makeDetail>)=>void=()=>{};
+  const pending=new Promise<ReturnType<typeof makeDetail>>(resolve=>{resolveSecond=resolve;});
+  mock.rpc.mockImplementation(async(_m:string,a:string,p:{id?:string})=>{
+   if(a==="context")return {mode:"externo",workflow:"simplified",catalog,departments:[],authorities:[]};
+   if(a==="detail")return p.id==="second"?pending:makeDetail("first","Primeiro expediente");
+   throw Error("RPC inesperada: "+a);
+  });
+  render(<MemoryRouter initialEntries={["/externo/alvaras?secao=detalhe&id=first"]}><Harness/></MemoryRouter>);
+  await screen.findByRole("heading",{name:"Primeiro expediente"});
+  fireEvent.click(screen.getByRole("button",{name:"Editar dados"}));
+  fireEvent.change(screen.getByLabelText("Nome do evento ou atividade"),{target:{value:"Edição do primeiro"}});
+  fireEvent.click(screen.getByRole("button",{name:"Abrir segundo teste"}));
+  expect(screen.queryByDisplayValue("Edição do primeiro")).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading",{name:"Primeiro expediente"})).not.toBeInTheDocument();
+  await act(async()=>resolveSecond(makeDetail("second","Segundo expediente")));
+  await screen.findByRole("heading",{name:"Segundo expediente"});
+  await waitFor(()=>expect(mock.rpc.mock.calls.filter(x=>x[1]==="detail")).toHaveLength(2));
+  expect(screen.queryByDisplayValue("Edição do primeiro")).not.toBeInTheDocument();
+ });
+});
