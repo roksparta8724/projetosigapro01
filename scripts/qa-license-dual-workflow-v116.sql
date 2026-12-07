@@ -20,6 +20,10 @@ BEGIN
   step:='activate_simple';r:=public.municipal_license_v97(t,'workflow_save',jsonb_build_object('workflow','simplified','reviewDepartmentId',dep,'authorityId',adm));IF r->>'ok'<>'true' THEN RAISE EXCEPTION 'Workflow not saved';END IF;checks:=checks+1;
   step:='catalog';r:=public.municipal_license_v97(t,'context','{}');IF jsonb_array_length(r->'catalog')<>22 OR EXISTS(SELECT 1 FROM jsonb_array_elements(r->'catalog') x WHERE x->>'active'<>'true') THEN RAISE EXCEPTION 'Catalog not available';END IF;checks:=checks+1;
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub','qa-fixture-'||ext::text,'role','authenticated')::text,true);
+  step:='catalog_after_lotation_loss';EXECUTE 'RESET ROLE';UPDATE public.departments SET is_active=false WHERE id=dep;EXECUTE 'SET LOCAL ROLE authenticated';
+  r:=public.municipal_license_v97(t,'context','{}');IF r->>'workflowReady'<>'false' OR EXISTS(SELECT 1 FROM jsonb_array_elements(r->'catalog') x WHERE x->>'active'<>'false') THEN RAISE EXCEPTION 'Unavailable service advertised';END IF;checks:=checks+1;
+  denied:=false;BEGIN PERFORM public.municipal_license_v97(t,'create',jsonb_build_object('kind','evento','clientKey',gen_random_uuid()));EXCEPTION WHEN OTHERS THEN IF SQLERRM LIKE '%precisa de revisão%' THEN denied:=true;ELSE RAISE;END IF;END;IF NOT denied THEN RAISE EXCEPTION 'Creation without responsible unit allowed';END IF;checks:=checks+1;
+  EXECUTE 'RESET ROLE';UPDATE public.departments SET is_active=true WHERE id=dep;EXECUTE 'SET LOCAL ROLE authenticated';
   step:='unauthorized_mode';denied:=false;BEGIN PERFORM public.municipal_license_v97(t,'workflow_save',jsonb_build_object('workflow','regulated'));EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;IF NOT denied THEN RAISE EXCEPTION 'External configuration allowed';END IF;checks:=checks+1;
   -- Every modality must accept a draft without a per-modality rule.
   step:='all_catalog_creates';
@@ -40,6 +44,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub','qa-fixture-'||ext2::text,'role','authenticated')::text,true);
   step:='isolation';denied:=false;BEGIN PERFORM public.municipal_license_v97(t,'detail',jsonb_build_object('id',req));EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;IF NOT denied THEN RAISE EXCEPTION 'Other applicant allowed';END IF;checks:=checks+1;
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub','qa-fixture-'||prot::text,'role','authenticated')::text,true);
+  step:='pending_requires_reason';denied:=false;BEGIN PERFORM public.municipal_license_v97(t,'pending',jsonb_build_object('id',req,'note','','requestedKinds',jsonb_build_array('art_rrt')));EXCEPTION WHEN OTHERS THEN IF SQLERRM LIKE '%justificativa%' THEN denied:=true;ELSE RAISE;END IF;END;IF NOT denied THEN RAISE EXCEPTION 'Pending without reason allowed';END IF;checks:=checks+1;
   step:='pending';r:=public.municipal_license_v97(t,'pending',jsonb_build_object('id',req,'note','Solicitamos ART/RRT para o teste','requestedKinds',jsonb_build_array('art_rrt')));IF r#>>'{request,status}'<>'pendencia' OR NOT (r#>'{request,required_kinds}' ? 'art_rrt') THEN RAISE EXCEPTION 'Requirement missing';END IF;checks:=checks+1;
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub','qa-fixture-'||adm::text,'role','authenticated')::text,true);
   step:='switch_model';PERFORM public.municipal_license_v97(t,'workflow_save',jsonb_build_object('workflow','regulated'));checks:=checks+1;
@@ -51,6 +56,10 @@ BEGIN
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub','qa-fixture-'||prot::text,'role','authenticated')::text,true);
   step:='forward';r:=public.municipal_license_v97(t,'forward',jsonb_build_object('id',req,'note','Encaminhamento QA','reviewDepartmentId',dep,'authorityId',adm));IF r#>>'{request,status}'<>'fiscalizacao' THEN RAISE EXCEPTION 'Forward mismatch';END IF;checks:=checks+1;
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub','qa-fixture-'||rev::text,'role','authenticated')::text,true);
+  step:='inactive_reviewer_denied';EXECUTE 'RESET ROLE';UPDATE public.departments SET is_active=false WHERE id=dep;EXECUTE 'SET LOCAL ROLE authenticated';
+  denied:=false;BEGIN PERFORM public.municipal_license_v97(t,'report',jsonb_build_object('id',req,'note','Parecer de teste','legalBasis','Norma fictícia','feeChoice','not_applicable'));EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;IF NOT denied THEN RAISE EXCEPTION 'Inactive unit allowed to decide';END IF;checks:=checks+1;
+  EXECUTE 'RESET ROLE';UPDATE public.departments SET is_active=true WHERE id=dep;EXECUTE 'SET LOCAL ROLE authenticated';
+  step:='report_requires_note';denied:=false;BEGIN PERFORM public.municipal_license_v97(t,'report',jsonb_build_object('id',req,'note','','legalBasis','Norma fictícia','feeChoice','not_applicable'));EXCEPTION WHEN OTHERS THEN IF SQLERRM LIKE '%parecer técnico%' THEN denied:=true;ELSE RAISE;END IF;END;IF NOT denied THEN RAISE EXCEPTION 'Blank report allowed';END IF;checks:=checks+1;
   step:='report_requires_basis';denied:=false;BEGIN PERFORM public.municipal_license_v97(t,'report',jsonb_build_object('id',req,'note','Parecer fictício QA'));EXCEPTION WHEN OTHERS THEN IF SQLERRM LIKE '%base legal%' THEN denied:=true;ELSE RAISE;END IF;END;IF NOT denied THEN RAISE EXCEPTION 'Missing basis allowed';END IF;checks:=checks+1;
   step:='report';r:=public.municipal_license_v97(t,'report',jsonb_build_object('id',req,'note','Parecer fictício QA','legalBasis','NORMA FICTÍCIA EXCLUSIVA DE TESTE','feeChoice','not_applicable'));IF r#>>'{request,status}'<>'retorno' THEN RAISE EXCEPTION 'Report mismatch';END IF;checks:=checks+1;
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub','qa-fixture-'||adm::text,'role','authenticated')::text,true);
