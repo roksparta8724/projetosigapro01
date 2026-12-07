@@ -1,0 +1,28 @@
+name: QA dependency remediation V125
+on:
+  push:
+    branches: ['fix/homologacao-geral-sei-dashboard-bank-20261113']
+    paths: ['.github/workflows/qa-dependency-remediation-v125.yml']
+permissions:
+  contents: read
+jobs:
+  inspect-and-patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Produce reviewable lockfile changes
+        shell: bash
+        run: |
+          cp package-lock.json /tmp/sigapro-lock-original.json
+          cp package.json /tmp/sigapro-package-original.json
+          npm audit --json > /tmp/sigapro-audit-before.json || true
+          node --input-type=module -e 'import fs from "node:fs";const a=JSON.parse(fs.readFileSync("/tmp/sigapro-audit-before.json","utf8"));for(const [name,v] of Object.entries(a.vulnerabilities||{}))console.log("ADVISORY",JSON.stringify({name,range:v.range,via:v.via,fixAvailable:v.fixAvailable,nodes:v.nodes}));if(a.error)throw Error("audit unavailable");'
+          npm audit fix --package-lock-only --ignore-scripts --no-fund || true
+          npm audit --json > /tmp/sigapro-audit-after.json || true
+          node --input-type=module -e 'import fs from "node:fs";const a=JSON.parse(fs.readFileSync("/tmp/sigapro-audit-after.json","utf8"));console.log("AFTER_AUDIT",JSON.stringify(a.metadata?.vulnerabilities));const old=JSON.parse(fs.readFileSync("/tmp/sigapro-lock-original.json","utf8"));const next=JSON.parse(fs.readFileSync("package-lock.json","utf8"));for(const k of new Set([...Object.keys(old.packages),...Object.keys(next.packages)])){if(JSON.stringify(old.packages[k])!==JSON.stringify(next.packages[k]))console.log("LOCK_CHANGE",JSON.stringify([k,next.packages[k]??null]));}console.log("PACKAGE_CHANGED",fs.readFileSync("package.json","utf8")!==fs.readFileSync("/tmp/sigapro-package-original.json","utf8"));if(a.error)throw Error("audit unavailable");'
