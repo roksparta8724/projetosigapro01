@@ -1,0 +1,5 @@
+import {describe,it,expect} from "vitest";
+import {readFileSync} from "node:fs";
+import {licenseDisplayStatus} from "@/lib/municipalLicenses";
+const sql=readFileSync("neon/migrations/20261207_municipal_license_lifecycle_v99.sql","utf8");
+describe("V99 licenças",()=>{it("distingue vigência de emissão",()=>{expect(licenseDisplayStatus({status:"emitido",lifecycle_v99:"revoked"})).toBe("cassado");expect(licenseDisplayStatus({status:"emitido",lifecycle_v99:"suspended"})).toBe("suspenso");expect(licenseDisplayStatus({status:"emitido",valid_until:"2000-01-01"})).toBe("vencido");expect(licenseDisplayStatus({status:"triagem"})).toBe("triagem");});it("valida documentos condicionais, autoridade, vistoria e consulta mínima no servidor",()=>{for(const token of ["base_required_v99","jsonb_each","d.authority_id IS DISTINCT FROM p.id","inspection_save","Registre a vistoria","renewal_of_v99","verification_v99","verify_municipal_license_v99","documentHash"])expect(sql).toContain(token);expect(sql.split("CREATE OR REPLACE FUNCTION public.verify_municipal_license_v99")[1]).not.toContain("r.applicant");});});
