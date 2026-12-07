@@ -22,13 +22,13 @@ export function sidebarRouteActive(pathname:string,search:string,to:string){
  const requested=new URLSearchParams(query).get("secao");
  if(target==="/prefeitura"&&requested)return municipalAdminSection(current,search)===requested;
  if(isMunicipalOverviewSubpagePath(target))return municipalAdminSection(current,search)==="visao-geral";
- if(target==="/prefeitura")return municipalAdminSection(current,search)!==null;
+ if(target==="/prefeitura")return current!=="/prefeitura/organograma"&&municipalAdminSection(current,search)!==null;
  if(target==="/dashboard")return current===target||current.startsWith(target+"/");
  return current===target&&(!query||[...new URLSearchParams(query)].every(([k,v])=>new URLSearchParams(search).get(k)===v));
 }
 export function sidebarParentActive(pathname:string,search:string,item:{to:string;children?:ReadonlyArray<{to:string}>}){
  if(item.children?.some(child=>sidebarRouteActive(pathname,search,child.to)))return true;
- if(item.to==="/prefeitura")return municipalAdminSection(pathname,search)!==null;
+ if(item.to==="/prefeitura")return normalize(pathname)!=="/prefeitura/organograma"&&municipalAdminSection(pathname,search)!==null;
  const current=normalize(pathname),target=normalize(item.to.split("?")[0]);
  return sidebarRouteActive(pathname,search,item.to)||current.startsWith(target+"/");
 }
