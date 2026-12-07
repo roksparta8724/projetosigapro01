@@ -130,6 +130,7 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
     "server/municipal-license-storage.test.ts",
     "src/test/municipalLicenseOriginalGuideV102.test.ts",
     "server/municipal-license-sandbox-bank.test.ts",
+    "src/test/cultureHealthUnitsV104.test.ts",
     "src/test/premiumInstitutionFooter20261118.test.ts",
     "src/test/protocolPremiumTabs20261118.test.tsx",
     "src/test/processTableLegibility20261118.test.tsx",

@@ -2746,10 +2746,16 @@ export function municipalAdministrativeServiceDepartment(value:string|null|undef
 }
 export type MunicipalOperationalArea = "protocolos" | "analise" | "financeiro";
 
+export function municipalCultureHealthArea(value:string|null|undefined):"cultura"|"vigilancia"|null {
+ const name=normalizeDepartmentAccessLabel(value);
+ if(/\bvigilancia sanitaria\b|\bvisa\b/.test(name))return "vigilancia";
+ if(/\bcultura\b|\bcult evt\b|\bcult\b|\beventos e espacos culturais\b/.test(name))return "cultura";
+ return null;
+}
 export function resolveSessionOperationalArea(
   session: Pick<SessionUser, "role" | "department" | "title">,
 ): MunicipalOperationalArea | "" {
-  if(isMunicipalTiDepartmentLabel(session.department)||municipalAdministrativeServiceDepartment(session.department)==="cadastro")return "";
+  if(isMunicipalTiDepartmentLabel(session.department)||municipalCultureHealthArea(session.department)||municipalAdministrativeServiceDepartment(session.department)==="cadastro")return "";
   const explicitDepartment = resolveDepartmentAccessBucket(session.department || "");
   if (
     explicitDepartment === "protocolos" ||
@@ -2811,6 +2817,7 @@ export function getRoleLandingPath(role: UserRole | string | null | undefined) {
 }
 
 export function getSessionLandingPath(session: SessionUser) {
+  if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)&&municipalCultureHealthArea(session.department))return "/prefeitura/alvaras";
   if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)&&isMunicipalTiDepartmentLabel(session.department))return "/prefeitura";
   if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)&&municipalAdministrativeServiceDepartment(session.department))return municipalAdministrativeServiceDepartment(session.department)==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario";
   if (isInternalRole(session.role) && session.role !== "prefeitura_admin") {
