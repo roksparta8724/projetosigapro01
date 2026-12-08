@@ -61,3 +61,12 @@ html body #root .sig-app-frame .sig-main-shell :is(.sig-v128-category,.sig-v128-
  html body #root .sig-app-frame .sig-main-shell .sig-v134-licenses .ml97-tabs button{flex:0 0 auto;white-space:nowrap;min-block-size:44px}
  html body #root .sig-app-frame .sig-main-shell .sig-v134-context-reserve{min-block-size:220px}
 }
+
+/* V135 — one operational surface, not a temporary card followed by another page. */
+html body #root .sig-app-frame .sig-main-shell .sig-v135-primary-panel{min-block-size:320px;overflow-anchor:none;animation:none!important;transition:none!important}
+html body #root .sig-app-frame .sig-main-shell .sig-v135-primary-body{min-block-size:240px;min-inline-size:0;display:grid;align-content:start;gap:12px;overflow-anchor:none}
+html body #root .sig-app-frame .sig-main-shell .sig-v135-inline-status{font-size:13px;color:var(--sig-shared-muted,hsl(var(--muted-foreground)));line-height:1.5;margin:0;padding:10px 0}
+html body #root .sig-app-frame .sig-main-shell .sig-v135-queue-controls{min-inline-size:0;border-top:1px solid var(--sig-shared-border,hsl(var(--border)));padding-top:12px}
+html body #root .sig-app-frame .sig-main-shell .sig-v135-license-workspace .ml97-tabs{min-block-size:48px;align-items:center;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+html body #root .sig-app-frame .sig-main-shell .sig-v135-license-workspace .ml97-tabs button{flex:0 0 auto;white-space:nowrap}
+@media(max-width:767px){html body #root .sig-app-frame .sig-main-shell .sig-v135-primary-panel{min-block-size:280px}html body #root .sig-app-frame .sig-main-shell .sig-v135-primary-body{min-block-size:200px}}
