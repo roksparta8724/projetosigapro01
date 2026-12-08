@@ -220,7 +220,7 @@ export function ProcessWorkspaceHeader({
               className="sig-workspace-action sig-workspace-action-operational"
               disabled={selectedCount !== 1 || bulkBusy || !showSensitiveDetails}
               onClick={() => onToolbarAction("reabrir")}
-              title="Reabrir um processo concluído para nova avaliação técnica">
+              title="Reabrir processo — nova avaliação técnica de expediente concluído">
               <FolderOpen className="h-4 w-4" aria-hidden="true" /><span data-toolbar-label="true" className="sr-only">Reabrir processo</span>
             </Button>
           ) : null}
