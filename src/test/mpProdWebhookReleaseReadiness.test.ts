@@ -149,7 +149,7 @@ describe("V148 — verificação de infraestrutura antes da ativação real",()=
  });
 });
 
-import {standaloneProtocolFeeReference} from "../../server/mp-prod-webhook";
+import {standaloneProtocolFeeReference,assertStandaloneFeeWorker} from "../../server/mp-prod-webhook";
 import {protocolFeeBankReference,confirmedFeeQuote,feeAllowsSubmit} from "@/lib/protocolFee";
 describe("V154 — conciliação bancária independente para guia avulsa",()=>{
  it("reconhece somente referência exclusiva e não intercepta guias de engenharia",()=>{
@@ -182,5 +182,15 @@ describe("V154 — recibo obrigatório no estado bancário",()=>{
   expect(sql).toContain("b.guide_sha256=NEW.guide_sha256");
   expect(sql).toContain("NEW.settlement_reference='MP:'||b.payment_id");
   expect(sql).toContain("OLD.status='bank_confirmed'");
+ });
+});
+
+describe("V154 — privilégio mínimo do novo worker",()=>{
+ it("recusa acesso direto aos recibos ou às taxas",async()=>{
+  const ready={can_settle:true,direct_receipt:false,direct_receipt_delete:false,direct_fee_write:false,direct_fee_delete:false};
+  await expect(assertStandaloneFeeWorker({query:vi.fn().mockResolvedValue({rows:[ready]})})).resolves.toBeUndefined();
+  for(const changed of [{can_settle:false},{direct_receipt:true},{direct_receipt_delete:true},{direct_fee_write:true},{direct_fee_delete:true}]){
+   await expect(assertStandaloneFeeWorker({query:vi.fn().mockResolvedValue({rows:[{...ready,...changed}]})})).rejects.toThrow("STANDALONE_WORKER_CONTRACT_NOT_READY");
+  }
  });
 });

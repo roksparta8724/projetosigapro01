@@ -124,7 +124,18 @@ async function credit(client:Db,input:{
  return {status:String(x.status),settled:x.settled===true};
 }
 export function standaloneProtocolFeeReference(reference:string){return /^SIGAPRO-AVULSO-V154-(servicos|licencas)-[a-f0-9]{32}$/.test(reference);}
+export async function assertStandaloneFeeWorker(db:Pick<Db,"query">){
+ const r=await db.query(`SELECT
+ COALESCE(has_function_privilege(current_user,to_regprocedure('public.protocol_fee_signed_settlement_v154(uuid,text,text,text,text,text,jsonb)'),'EXECUTE'),false) AS can_settle,
+ COALESCE(has_any_column_privilege(current_user,to_regclass('public.protocol_fee_bank_receipts_v154'),'SELECT,INSERT,UPDATE'),true) AS direct_receipt,
+ COALESCE(has_table_privilege(current_user,to_regclass('public.protocol_fee_bank_receipts_v154'),'DELETE,TRUNCATE'),true) AS direct_receipt_delete,
+ COALESCE(has_any_column_privilege(current_user,to_regclass('public.municipal_protocol_fee_v141'),'INSERT,UPDATE'),true) AS direct_fee_write,
+ COALESCE(has_table_privilege(current_user,to_regclass('public.municipal_protocol_fee_v141'),'DELETE,TRUNCATE'),true) AS direct_fee_delete`,[]);
+ const row=r.rows[0];
+ if(r.rows.length!==1||row?.can_settle!==true||row.direct_receipt!==false||row.direct_receipt_delete!==false||row.direct_fee_write!==false||row.direct_fee_delete!==false)throw Error("STANDALONE_WORKER_CONTRACT_NOT_READY");
+}
 async function creditStandaloneFee(db:Db,input:{municipalityId:string;orderId:string;requestId:string;notificationId:string;payloadHash:string;observation:Awaited<ReturnType<typeof fetchMunicipalMpOrder>>}){
+ await assertStandaloneFeeWorker(db);
  const o=input.observation;
  const result=await db.query("SELECT public.protocol_fee_signed_settlement_v154($1::uuid,$2::text,$3::text,$4::text,$5::text,$6::text,$7::jsonb) AS outcome",[input.municipalityId,input.orderId,o.paymentId||"",input.requestId,input.notificationId,input.payloadHash,JSON.stringify(o)]);
  const x=result.rows[0]?.outcome as Record<string,unknown>|undefined;
