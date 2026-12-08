@@ -108,3 +108,11 @@ describe("V153 — encaminhamento da reserva e preparação administrativa",()=>
  expect(ui).toContain("não comprova baixa automática");
  });
 });
+
+describe("V155 — lotações adicionais e encaminhamento financeiro",()=>{
+ it("considera a equipe habilitada sem ampliar permissões de execução",()=>{
+  const sql=readFileSync("neon/migrations/20261208_zzzzzzzzzzz_protocol_fee_staff_assignments_v155.sql","utf8");
+  for(const rule of ["a.profile_id=p.id","a.municipality_id=m","a.is_active","d.is_active","upper(d.code) IN ('FIN','TRIB')","p.role IN ('analista','financeiro','fiscal','setor_intersetorial')","tm.tenant_id=m","r.profile_id<>actor","FROM private.protocol_fee_finance_recipients_v155(m)","FROM PUBLIC,anonymous,authenticated"])expect(sql).toContain(rule);
+  expect(sql).not.toMatch(/UPDATE\\s+public\\.profiles|INSERT\\s+INTO\\s+public\\.municipal_staff_assignments|GRANT\\s+EXECUTE/i);
+ });
+});

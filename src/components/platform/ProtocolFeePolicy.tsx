@@ -19,7 +19,7 @@ function FinanceSetupStatus({m}:{m:string}){
  return <section className="grid gap-2 rounded-lg border border-border p-3" aria-label="Preparação operacional da taxa">
  <div className="flex flex-wrap items-center justify-between gap-2"><strong>Preparação operacional</strong><Button type="button" variant="ghost" size="sm" onClick={()=>setRevision(n=>n+1)}>Conferir novamente</Button></div>
  {error?<p role="alert" className="text-destructive">{error}</p>:!result?<p role="status" className="text-muted-foreground">Consultando equipe financeira…</p>:<>
- <p>Equipe FIN/TRIB: <strong>{result.financeStaff?result.financeStaff+" servidor(es) ativo(s)":"Nenhum servidor ativo com perfil financeiro"}</strong></p>
+ <p>Equipe FIN/TRIB: <strong>{result.financeStaff?result.financeStaff+" servidor(es) habilitado(s), incluindo lotações adicionais":"Nenhum servidor habilitado no Financeiro"}</strong></p>
  {!result.financeStaff&&<Link className="underline underline-offset-2" to="/prefeitura?secao=usuarios">Abrir cadastro de servidores e conferir lotação</Link>}
  <p>Arrecadador: {result.bankState==="production_configured"?"Credencial de produção ativa e testada; não comprova baixa automática.":result.bankState==="sandbox_configured"?"Conta de teste ativa; sem arrecadação real.":"Conexão não confirmada."}</p>
  <Link className="underline underline-offset-2" to="/prefeitura/arrecadacao">Abrir Guias e arrecadação</Link>
