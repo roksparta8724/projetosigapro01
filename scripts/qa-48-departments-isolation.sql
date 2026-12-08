@@ -6,7 +6,7 @@
 BEGIN;
 CREATE TEMP TABLE qa_department_results(code text,checks int,failed_step text,error text) ON COMMIT DROP;
 DO $qa$
-DECLARE source_m uuid; tm uuid:=gen_random_uuid(); x record; pid uuid; role_code text; idmap jsonb:='{}'; pmap jsonb:='{}'; r jsonb; a jsonb; n int; denied boolean; step text:='setup'; checks int; outcomes jsonb:='[]'; msg text; expected_ti boolean; target_pid uuid; docid uuid; request_key uuid; payload jsonb; adminpid uuid:=gen_random_uuid(); expected_grants jsonb;
+DECLARE source_m uuid; tm uuid:=gen_random_uuid(); x record; pid uuid; role_code text; idmap jsonb:='{}'; pmap jsonb:='{}'; r jsonb; a jsonb; n int; denied boolean; step text:='setup'; checks int; outcomes jsonb:='[]'; msg text; expected_ti boolean; target_pid uuid; docid uuid; request_key uuid; payload jsonb; adminpid uuid:=gen_random_uuid(); expected_grants jsonb; service_expected text; service_id uuid; service_key uuid; svc_payload jsonb;
 BEGIN
  IF current_setting('sigapro.qa_fixture_allowed',true) IS DISTINCT FROM 'yes' THEN RAISE EXCEPTION 'Explicit QA fixture authorization required'; END IF;
  source_m:=nullif(current_setting('sigapro.qa_source_tenant',true),'')::uuid;
@@ -41,6 +41,24 @@ BEGIN
     step:='service_context';IF x.code='FISC' AND r->>'serviceMode' IS DISTINCT FROM 'fiscal' OR x.code='IPTU' AND r->>'serviceMode' IS DISTINCT FROM 'cadastro' THEN RAISE EXCEPTION 'Service context mismatch';END IF;checks:=checks+1;
     step:='communication_access';a:=public.municipal_ti_workspace_v1(tm,'access','{}');IF a->>'admin'<>'false' OR a->>'support'<>'false' THEN RAISE EXCEPTION 'Excess privilege';END IF;checks:=checks+1;
     step:='admin_grant_denied';denied:=false;BEGIN PERFORM public.municipal_ti_workspace_v1(tm,'grant_list','{}');EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;IF NOT denied THEN RAISE EXCEPTION 'Grant list leaked';END IF;checks:=checks+1;
+    step:='service_scope';service_expected:=CASE x.code WHEN 'ADM' THEN 'protocolo' WHEN 'PROT' THEN 'protocolo' WHEN 'FIN' THEN 'finance' WHEN 'TRIB' THEN 'finance' WHEN 'FISC' THEN 'fiscal' WHEN 'IPTU' THEN 'cadastro' ELSE NULL END;
+    IF service_expected IS NULL THEN denied:=false;BEGIN PERFORM public.municipal_service_v1(tm,'context','{}');EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;IF NOT denied THEN RAISE EXCEPTION 'Unauthorized municipal service';END IF;checks:=checks+1;
+    ELSE
+     r:=public.municipal_service_v1(tm,'context','{}');IF r->>'mode' IS DISTINCT FROM service_expected THEN RAISE EXCEPTION 'Service mode mismatch %',r->>'mode';END IF;checks:=checks+1;
+     step:='service_list';r:=public.municipal_service_v1(tm,'list',jsonb_build_object('kind','numeracao'));IF jsonb_typeof(r->'rows') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'Service list invalid';END IF;checks:=checks+1;
+     step:='service_admin_denied';denied:=false;BEGIN PERFORM public.municipal_service_v1(tm,'set_predial_fee_policy',jsonb_build_object('required',false,'source','QA synthetic'));EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;IF NOT denied THEN RAISE EXCEPTION 'Nonadmin changed fee policy';END IF;checks:=checks+1;
+     IF x.code='PROT' THEN
+      step:='predial_create';service_key:=gen_random_uuid();svc_payload:=jsonb_build_object('kind','numeracao','applicant','QA fictício','address','Rua fictícia QA','inscription','QA-01','clientRequestKey',service_key);
+      r:=public.municipal_service_v1(tm,'create',svc_payload);service_id:=(r#>>'{request,id}')::uuid;IF service_id IS NULL OR r#>>'{request,status}'<>'rascunho' OR r#>>'{request,intake_channel}'<>'balcao' THEN RAISE EXCEPTION 'Predial draft failed';END IF;checks:=checks+1;
+      step:='predial_idempotence';r:=public.municipal_service_v1(tm,'create',svc_payload);IF r#>>'{request,id}'<>service_id::text OR r->>'replayed'<>'true' THEN RAISE EXCEPTION 'Predial duplicate';END IF;checks:=checks+1;
+      step:='predial_list_draft';r:=public.municipal_service_v1(tm,'list',jsonb_build_object('kind','numeracao'));IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'rows') e WHERE e->>'id'=service_id::text) THEN RAISE EXCEPTION 'Predial draft missing';END IF;checks:=checks+1;
+     ELSIF x.code='IPTU' THEN
+      step:='registry_import';svc_payload:=jsonb_build_object('source','QA FICTICIO','rows',jsonb_build_array(jsonb_build_object('inscription','QA-01','address','Rua fictícia QA')));
+      r:=public.municipal_service_v1(tm,'registry_import',svc_payload);IF (r->>'inserted')::int<>1 THEN RAISE EXCEPTION 'Import failed';END IF;checks:=checks+1;
+      step:='registry_idempotence';r:=public.municipal_service_v1(tm,'registry_import',svc_payload);IF (r->>'existing')::int<>1 OR (r->>'inserted')::int<>0 THEN RAISE EXCEPTION 'Import duplicate';END IF;checks:=checks+1;
+      step:='registry_query';r:=public.municipal_service_v1(tm,'registry_browse',jsonb_build_object('search','QA-01'));IF (r->>'total')::int<>1 THEN RAISE EXCEPTION 'Registry query failed';END IF;checks:=checks+1;
+     END IF;
+    END IF;
     step:='communication_draft';request_key:=gen_random_uuid();payload:=jsonb_build_object('folder','comunicacoes','kind','memorando','subject','QA sintético '||x.code,'body','Documento fictício descartável sem valor oficial','recipientId',target_pid,'clientRequestKey',request_key);
     IF expected_ti THEN denied:=false;BEGIN PERFORM public.municipal_ti_workspace_v1(tm,'doc_create',payload);EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;IF NOT denied THEN RAISE EXCEPTION 'Undelegated TI compose allowed';END IF;checks:=checks+1;
      step:='ti_delegation_fixture';EXECUTE 'RESET ROLE';INSERT INTO public.municipal_it_delegations(municipality_id,profile_id,granted_by,active) VALUES(tm,pid,adminpid,true);
