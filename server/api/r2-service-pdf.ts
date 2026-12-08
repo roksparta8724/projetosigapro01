@@ -20,7 +20,7 @@ export default async function handler(req:ApiReq,res:Res){
  const rpc=<T,>(a:string,payload:Record<string,unknown>)=>callDataApiRpc<T>(req,license?"municipal_license_v97":"municipal_service_v1",{m,a,payload:{id:documentId,...payload}});
  if(b.operation==="upload"){
  const filename=String(b.filename||"").trim(),encoded=String(b.base64||""),documentKind=String(b.documentKind||"complementar");
- if(license?!/^[a-z_]{2,40}$/.test(documentKind):!["identificacao","iptu","matricula","propriedade","cnd","projeto_habite","procuracao","complementar"].includes(documentKind)){json(res,400,{error:"Categoria documental inválida."});return;}
+ if(license?!/^[a-z_]{2,40}$/.test(documentKind):!["identificacao","iptu","matricula","propriedade","cnd","projeto_habite","procuracao","complementar","guia_taxa","comprovante_taxa"].includes(documentKind)){json(res,400,{error:"Categoria documental inválida."});return;}
  if(!filename||filename.length>180||!filename.toLowerCase().endsWith(".pdf")||/[\r\n/\\]/.test(filename)||encoded.length>4000000||!encoded){json(res,400,{error:"Selecione um PDF de até 3 MB."});return;}
  const bytes=Buffer.from(encoded,"base64");
  if(bytes.length<6||bytes.length>MAX||bytes.subarray(0,5).toString("ascii")!=="%PDF-"||!bytes.subarray(Math.max(0,bytes.length-2048)).includes(Buffer.from("%%EOF"))){json(res,415,{error:"O arquivo não é um PDF válido de até 3 MB."});return;}

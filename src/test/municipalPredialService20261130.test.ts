@@ -38,3 +38,24 @@ describe("Atendimento presencial autorizado",()=>{const sql=readFileSync("neon/m
 
 import {parseMunicipalRegistryCsv} from "@/lib/municipalRegistryImport";
 describe("Cadastro imobiliário independente",()=>{it("preserva zeros e campos CSV delimitados",()=>{expect(parseMunicipalRegistryCsv('inscricao;endereco;matricula;lote;quadra\r\n000123;"Rua A; 123";001;2;3')[0]).toEqual({inscription:"000123",address:"Rua A; 123",registryCode:"001",lot:"2",block:"3"});});it("rejeita duplicatas e arquivos incompletos",()=>{expect(()=>parseMunicipalRegistryCsv("inscricao;endereco;matricula;lote;quadra\n001;Rua ABC;;;\n001;Rua XYZ;;;")).toThrow(/duplicada/);expect(()=>parseMunicipalRegistryCsv("a;b\n1;2")).toThrow(/cabeçalho/);});it("restringe importação à lotação cadastral e preserva imóveis existentes",()=>{const sql=readFileSync("neon/migrations/20261201_zz_municipal_registry_workspace_v7.sql","utf8");expect(sql).toContain("a IN ('register_property','registry_import') AND mode<>'cadastro'");expect(sql).toContain("t.municipality_id=m AND t.tenant_id=m");expect(sql).toContain("existing_count:=existing_count+1;CONTINUE");expect(sql).toContain("municipal_registry_audit");expect(sql).toContain("wanted_kind='' OR r.kind=wanted_kind");});});
+
+import {predialCompletionAllowed,predialFeeLabel} from "@/lib/predialFinance";
+describe("V140 — taxa predial sem cobrança fictícia",()=>{
+ it("não bloqueia serviços sem cobrança e exige conferência quando devida",()=>{
+  expect(predialCompletionAllowed({})).toBe(true);
+  const policy={required:true,amountCents:1200,source:"Norma de teste"};
+  expect(predialCompletionAllowed({fee_snapshot_v140:policy})).toBe(false);
+  expect(predialCompletionAllowed({fee_snapshot_v140:policy,fee_review_v140:{status:"documented_payment",reference:"TESTE",note:"Teste",reviewerName:"QA"}})).toBe(true);
+  expect(predialFeeLabel({fee_snapshot_v140:policy})).toBe("Aguardando guia oficial");
+ });
+ it("preserva o protocolo e exige valor, guia, evidência e competência no servidor",()=>{
+  const sql=readFileSync("neon/migrations/20261208_zz_municipal_predial_finance_v140.sql","utf8");
+  expect(sql).toContain("public.next_tenant_protocol_number");
+  expect(sql).toContain("d.author_id=p.id");
+  expect(sql).toContain("Aguarde a conferência financeira");
+  expect(sql).toContain("Pagamento divergente da guia original");
+  expect(sql).toContain("predial_original_guide_reference_v140");
+  expect(sql).toContain("ENABLE ROW LEVEL SECURITY");
+  expect(sql).not.toContain("INSERT INTO public.payment_guides");
+ });
+});
