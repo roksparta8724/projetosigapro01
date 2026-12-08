@@ -241,7 +241,7 @@ export function formatProfessionalProcessType(type?: string | null) {
 
   return labels[normalized] ?? normalized
     .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (letter) => letter.toLocaleUpperCase("pt-BR"));
+    .replace(/(^|[^\p{L}\p{N}])(\p{L})/gu, (_match, boundary: string, letter: string) => boundary + letter.toLocaleUpperCase("pt-BR"));
 }
 
 export function formatOfficialProcessTitle(input: { title: string; type?: string | null }) {
