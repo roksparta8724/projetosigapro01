@@ -46,3 +46,23 @@ export async function callMunicipalRpc(fn:string,action:string,invoke:()=>Promis
  }
  return result;
 }
+
+/** A schema-cache miss on the new read-only endpoint must not block licensing.
+ * Both legacy reads independently enforce the original tenant and role checks.
+ * No fallback on permission, transport, malformed success or mutation errors. */
+export async function readLicenseWorkspace(
+ combined:()=>PromiseLike<Result>,
+ legacyContext:()=>PromiseLike<Result>,
+ legacyList:()=>PromiseLike<Result>,
+):Promise<Result>{
+ const result=await combined();
+ if(result.data!=null||!isMunicipalSchemaCacheError(result.error))return result;
+ const context=await legacyContext();
+ if(context.error||context.data==null)return context;
+ const value=context.data as {mode?:unknown};
+ if(value.mode==="consulta")return {data:{context:context.data,list:null},error:null};
+ if(!["admin","externo","protocolo","fiscal","finance"].includes(String(value.mode)))return {data:null,error:{message:"Acesso ao licenciamento não confirmado."}};
+ const list=await legacyList();
+ if(list.error||list.data==null)return list;
+ return {data:{context:context.data,list:list.data},error:null};
+}
