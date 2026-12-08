@@ -1,7 +1,7 @@
 import type {ReactNode} from "react";
 import {act,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {MemoryRouter,useNavigate} from "react-router-dom";
-import {beforeEach,describe,expect,it,vi} from "vitest";
+import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import {MunicipalLicensesPage} from "@/pages/saas/MunicipalLicensesPage";
 import {licenseCatalogTemplates} from "@/lib/municipalLicenses";
 
@@ -23,6 +23,7 @@ const makeDetail=(id:string,title:string)=>({
 });
 function Harness(){const navigate=useNavigate();return <><button onClick={()=>navigate("/externo/alvaras?secao=detalhe&id=second")}>Abrir segundo teste</button><MunicipalLicensesPage/></>}
 beforeEach(()=>{
+ vi.spyOn(window,"scrollTo").mockImplementation(()=>{});
  mock.session.name="Profissional de teste";
  mock.rpc.mockReset();
  mock.rpc.mockImplementation(async(_m:string,a:string,p:{id?:string})=>{
@@ -31,7 +32,18 @@ beforeEach(()=>{
   throw Error("RPC inesperada: "+a);
  });
 });
+afterEach(()=>{vi.restoreAllMocks();});
 describe("V126 — continuidade real de formulário e isolamento de expediente",()=>{
+ it("V134: resolver competência de consulta não reposiciona a página nem exibe fila provisória",async()=>{
+  let resolve:(value:unknown)=>void=()=>{};const pending=new Promise(r=>{resolve=r;});mock.rpc.mockImplementation(()=>pending);
+  render(<MemoryRouter initialEntries={["/prefeitura/alvaras"]}><Harness/></MemoryRouter>);
+  const nav=screen.getByRole("navigation",{name:"Seções de alvarás"});
+  expect(nav).toHaveAttribute("aria-busy","true");expect(screen.queryByRole("button",{name:"Fila de licenciamento"})).not.toBeInTheDocument();
+  await act(async()=>resolve({mode:"consulta",workflow:"simplified",catalog,departments:[],authorities:[]}));
+  await screen.findByRole("button",{name:"Catálogo de serviços"});
+  expect(screen.getByRole("navigation",{name:"Seções de alvarás"})).toBe(nav);expect(window.scrollTo).not.toHaveBeenCalled();
+  expect(mock.rpc.mock.calls.filter(x=>x[1]==="context")).toHaveLength(1);expect(mock.rpc.mock.calls.filter(x=>x[1]==="list")).toHaveLength(0);
+ });
  it("mantém a mesma caixa de texto e seu valor quando o nome do perfil é atualizado",async()=>{
   const view=()=> <MemoryRouter initialEntries={["/externo/alvaras?secao=novo&tipo=evento"]}><Harness/></MemoryRouter>;
   const {rerender}=render(view());

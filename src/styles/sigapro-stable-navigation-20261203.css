@@ -44,3 +44,20 @@ html body #root .sig-app-frame .sig-main-shell :is(.ml97-queue,.fisc-list-body,.
 html body #root .sig-app-frame .sig-main-shell :is(.ml97-tabs,.mc-tabs,.ms-tabs){min-block-size:48px;}
 html body #root .sig-app-frame .sig-main-shell :is(.ml97-detail-header,.ml116-entry-meta){min-inline-size:0;overflow-wrap:anywhere;}
 html body #root .sig-app-frame .sig-main-shell :is(.ml97-stack,.ml116-thread,.mc-document-detail,.ti-admin-workspace){overflow-anchor:none;min-inline-size:0;}
+
+/* V134 — no scroll jump when authorization or route data resolves.
+   No blanket transform suppression: dialogs, popovers and focus remain intact. */
+html:has(#root .sig-app-frame[data-focus-mode="false"]){overflow-anchor:none}
+html body #root .sig-app-frame .sig-main-shell [data-sigapro-route-reserve]{min-block-size:calc(100dvh - var(--sig-topbar-height,60px) - 180px);overflow-anchor:none}
+html body #root .sig-app-frame .sig-main-shell :is(.sig-v134-stable-workspace,.sig-v134-context-reserve,.sig-v128-queue-surface,.sig-v128-catalog,.sig-v128-detail-panel,.sig-municipal-registry,.sig-municipal-table-scroll,.municipal-initial-services){min-inline-size:0;overflow-anchor:none;animation:none!important;transition:none!important}
+html body #root .sig-app-frame .sig-main-shell .sig-v134-context-reserve{min-block-size:260px;align-content:start}
+html body #root .sig-app-frame .sig-main-shell .sig-v134-licenses{align-content:start;min-block-size:calc(100dvh - var(--sig-topbar-height,60px) - 180px)}
+html body #root .sig-app-frame .sig-main-shell .sig-v134-nav-pending{display:block;min-block-size:40px;min-inline-size:0;pointer-events:none}
+html body #root .sig-app-frame .sig-main-shell .sig-v134-static-status{display:flex;align-items:center;justify-content:center;min-block-size:116px;max-inline-size:100%;text-align:center;font-size:13px;color:var(--sig-shared-muted,hsl(var(--muted-foreground)));overflow-wrap:anywhere}
+html body #root .sig-app-frame .sig-main-shell .sig-v134-registry-pending .sig-municipal-empty{min-block-size:100px;height:100px;vertical-align:middle}
+html body #root .sig-app-frame .sig-main-shell :is(.sig-v128-category,.sig-v128-service-row,.sig-v128-detail-nav button,.sig-v128-queue-nav button,.ti-main-nav button,.ms-tabs button){animation:none!important;transition-property:color,background-color,border-color!important;transition-duration:0ms!important;transform:none!important}
+@media(max-width:767px){
+ html body #root .sig-app-frame .sig-main-shell .sig-v134-licenses .ml97-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;min-block-size:48px}
+ html body #root .sig-app-frame .sig-main-shell .sig-v134-licenses .ml97-tabs button{flex:0 0 auto;white-space:nowrap;min-block-size:44px}
+ html body #root .sig-app-frame .sig-main-shell .sig-v134-context-reserve{min-block-size:220px}
+}
