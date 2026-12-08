@@ -40,7 +40,7 @@ describe("Habitação e REURB — fluxo próprio, fases e segregação",()=>{
   expect(sql).not.toContain("'bank_confirmed'");
  });
  it("não confunde CRF expedida, prenotação e registro; não gera assinatura fictícia",()=>{
-  expect(sql).toContain("required_docs:=ARRAY['crf','ocupantes'];target_phase:='crf'");
+  expect(sql).toContain("required_docs:=ARRAY['crf']||CASE WHEN c.title_instrument IN");
   expect(sql).toContain("required_docs:=ARRAY['registro_cartorio'];target_phase:='registrado'");
   expect(sql).toContain("registry_date=(payload->>'registryDate')::date");
   expect(ui).toContain("A anexação não constitui assinatura eletrônica");
@@ -60,3 +60,5 @@ describe("Habitação e REURB — fluxo próprio, fases e segregação",()=>{
   expect(ui).toContain('transferMunicipalServicePdf(m,id,"upload",file,kind,"reurb")');
  });
 });
+
+it("congela o checklist local e condiciona estudos e titulação à decisão humana",()=>{for(const rule of ["intake_required","classification_required","pol.intake_extra","pol.require_committee","parecer_comite","foto_aerea","jsonb_typeof(conditions->'risk')","jsonb_typeof(conditions->'environment')","jsonb_typeof(conditions->'infrastructure')","title_instrument","dk=ANY(upload_kinds)","'allowedUploadKinds',upload_kinds"])expect(sql).toContain(rule);expect(ui).toContain("detail.allowedUploadKinds.includes(k)");expect(ui).toContain("Não aplicável, justificar");});
