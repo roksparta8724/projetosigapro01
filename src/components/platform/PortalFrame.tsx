@@ -83,7 +83,7 @@ import { formatDisplayText, humanizeRoleLabel } from "@/lib/displayText";
 import { formatInstitutionPhone, hasInstitutionEmail, formatInstitutionAddress, splitInstitutionTitle } from "@/lib/institutionFooterPresentation";
 import { resolveTopbarProcessDestination } from "@/lib/topbarProcessDestination";
 import { buildProcessPath, can, canAccessMunicipalArea,
-  getSessionLandingPath, isMunicipalTiDepartmentLabel, municipalCultureHealthArea, municipalSpecialistWorkspace, municipalAdministrativeServiceDepartment, desktopThemePresets, getVisibleProcessesByScope, isExternalProfessionalRole, isInternalRole, mobileThemePresets, parseMarker, roleLabels, type Permission } from "@/lib/platform";
+  getSessionLandingPath, isMunicipalHousingDepartment, isMunicipalTiDepartmentLabel, municipalCultureHealthArea, municipalSpecialistWorkspace, municipalAdministrativeServiceDepartment, desktopThemePresets, getVisibleProcessesByScope, isExternalProfessionalRole, isInternalRole, mobileThemePresets, parseMarker, roleLabels, type Permission } from "@/lib/platform";
 import type { PlanModuleName } from "@/lib/planEntitlements";
 import { AppSidebar, type AppSidebarItem } from "@/components/platform/AppSidebar";
 import { isCommunicationReadingRoute, communicationSidebarExpanded } from "@/lib/communicationRouteContinuity";
@@ -171,6 +171,8 @@ const navItems = [
       { to: "/prefeitura/servicos", label: "Numeração Predial", icon: FileText },
     ],
   },
+  { key: "municipal-housing", to: "/prefeitura/habitacao", label: "Habitação e Regularização Fundiária", icon: Building2, permission: "manage_own_profile" as Permission, essential: true, internalOnly: true, module: undefined as PlanModuleName | undefined },
+  { key: "citizen-housing", to: "/externo/habitacao", label: "Regularização Fundiária", icon: Building2, permission: "manage_own_profile" as Permission, essential: true, module: "Acesso externo" as PlanModuleName },
   { key: "municipal-licenses", to: "/prefeitura/alvaras", label: "Alvarás e Licenças", icon: FileText, permission: "manage_own_profile" as Permission, essential: true, internalOnly: true, module: undefined as PlanModuleName | undefined },
   { key: "citizen-licenses", to: "/externo/alvaras", label: "Alvarás e Licenças", icon: FileText, permission: "manage_own_profile" as Permission, essential: true, module: "Acesso externo" as PlanModuleName },
   { key: "municipal-services", to: "/prefeitura/servicos", label: "Numeração Predial", icon: FileText, permission: "manage_own_profile" as Permission, essential: true, internalOnly: true, module: undefined as PlanModuleName | undefined },
@@ -215,6 +217,7 @@ const navItems = [
         { to: "/externo/habite-se", label: "Habite-se", icon: FileText },
         { to: "/externo/servicos", label: "Numeração predial", icon: FileText },
         { to: "/externo/alvaras", label: "Alvarás e licenças", icon: FileText },
+        { to: "/externo/habitacao", label: "Regularização fundiária", icon: Building2 },
         { to: "/externo/pagamentos", label: "Pagamentos", icon: Wallet },
         { to: "/externo/historico", label: "Histórico", icon: History },
         { to: "/externo/mensagens", label: "Mensagens", icon: Mail },
@@ -244,6 +247,7 @@ const managementNavItems = ["/master", "/master/planos", "/prefeitura", "/prefei
 const operationalNavItems = [
   "/prefeitura/servicos",
   "/prefeitura/alvaras",
+  "/prefeitura/habitacao",
   "/prefeitura/fiscalizacao",
   "/prefeitura/cadastro-imobiliario",
   "/dashboard",
@@ -744,7 +748,8 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
       if(activeTiDepartment&&item.to!=="/prefeitura/ti"&&item.to!=="/notificacoes"&&item.to!=="/dashboard"&&!(tiSharedAdmin&&["/prefeitura","/prefeitura/comunicacoes"].includes(item.to))&&!(item.to==="/configuracoes"&&tiSettings.length))return null;
       if(item.to==="/prefeitura/ti"&&!activeTiDepartment&&!(itScope&&session.role==="prefeitura_admin")&&!(itPermission.key===itIdentity&&itPermission.allowed))return null;
 
-      const citizenLicenseItem=item.to==="/externo/alvaras";
+      if(item.to==="/prefeitura/habitacao"&&!(session.role==="prefeitura_admin"||isInternalRole(session.role)&&(isMunicipalHousingDepartment(session.department)||canAccessMunicipalArea(session,"financeiro")||canAccessMunicipalArea(session,"protocolos")&&/protocolo|^prot$/i.test(session.department||""))))return null;
+      const citizenLicenseItem=item.to==="/externo/alvaras"||item.to==="/externo/habitacao";
       if(citizenLicenseItem&&!["property_owner","proprietario_consulta"].includes(session.role))return null;
       if (item.to.startsWith("/externo") && !isExternalProfessional && !citizenLicenseItem) return null;
       if(item.to==="/prefeitura/alvaras"&&!["prefeitura_admin","prefeitura_supervisor","setor_intersetorial","fiscal","analista","financeiro"].includes(session.role))return null;
@@ -1151,8 +1156,8 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     };
   }, [loading, session.id, location.pathname, activeInstitutionId, inverseMainTheme]);
 
-  const processShortcutPath = specialistWorkspace?(specialistWorkspace==="licencas"?"/prefeitura/alvaras":"/prefeitura/comunicacoes"):activeTiDepartment ? (tiSharedHome??"/prefeitura/ti") : serviceDepartment?(serviceDepartment==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario"):resolveTopbarProcessDestination(session.role);
-  const processShortcutLabel = specialistWorkspace?(specialistWorkspace==="licencas"?"Licenciamento da unidade":"Comunicações da unidade"):activeTiDepartment ? (tiSharedHome?"Administração Municipal":"Atendimento de TI") : serviceDepartment?"Serviços da unidade":"Processos";
+  const processShortcutPath = isMunicipalHousingDepartment(session.department)&&session.role!=="prefeitura_admin"&&isInternalRole(session.role)?"/prefeitura/habitacao":specialistWorkspace?(specialistWorkspace==="licencas"?"/prefeitura/alvaras":"/prefeitura/comunicacoes"):activeTiDepartment ? (tiSharedHome??"/prefeitura/ti") : serviceDepartment?(serviceDepartment==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario"):resolveTopbarProcessDestination(session.role);
+  const processShortcutLabel = isMunicipalHousingDepartment(session.department)&&session.role!=="prefeitura_admin"&&isInternalRole(session.role)?"Regularização Fundiária":specialistWorkspace?(specialistWorkspace==="licencas"?"Licenciamento da unidade":"Comunicações da unidade"):activeTiDepartment ? (tiSharedHome?"Administração Municipal":"Atendimento de TI") : serviceDepartment?"Serviços da unidade":"Processos";
 
   const resetMarkerEditor = () => {
     setEditingMarkerId(null);

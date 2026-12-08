@@ -99,7 +99,7 @@ BEGIN
  allowed_docs:=ARRAY['identificacao','requerimento','representacao','matricula','iptu','levantamento','art_rrt','projeto_urbanistico','memorial','diagnostico','estudo_risco','estudo_ambiental','cronograma','termo_compromisso','notificacoes','classificacao','parecer','decisao','crf','registro_cartorio','guia_protocolo','comprovante_protocolo','ocupantes','complementar'];
  dk:=coalesce(payload->>'documentKind','');
  IF a='detail' THEN
- RETURN jsonb_build_object('request',to_jsonb(c),'canSubmit',is_author AND c.phase='rascunho','canReview',mode='habitacao','canDecide',is_authority,'canFinance',mode='financeiro' AND NOT is_author,'canUpload',c.phase NOT IN('registrado','indeferido') AND (is_author OR mode IN('habitacao','financeiro')),
+ RETURN jsonb_build_object('request',to_jsonb(c),'canSubmit',is_author AND c.phase='rascunho','canReview',mode='habitacao','canDecide',is_authority AND NOT is_author,'canFinance',mode='financeiro' AND NOT is_author,'canUpload',c.phase NOT IN('registrado','indeferido') AND (is_author OR mode IN('habitacao','financeiro')),
  'attachments',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',d.id,'filename',d.filename,'document_kind',d.document_kind,'size_bytes',d.size_bytes,'sha256',d.sha256) ORDER BY d.created_at),'[]'::jsonb) FROM public.municipal_reurb_documents_v157 d WHERE d.case_id=c.id AND d.municipality_id=m AND (mode<>'financeiro' OR d.document_kind IN('guia_protocolo','comprovante_protocolo'))),
  'events',(SELECT coalesce(jsonb_agg(to_jsonb(e) ORDER BY e.id),'[]'::jsonb) FROM public.municipal_reurb_events_v157 e WHERE e.case_id=c.id AND e.municipality_id=m));
  END IF;
@@ -127,7 +127,8 @@ BEGIN
  aid:=(payload->>'attachmentId')::uuid;h:=payload->>'sha256';obj:=payload->>'objectKey';
  IF aid IS NULL OR h IS NULL OR h!~'^[a-f0-9]{64}$' OR obj IS DISTINCT FROM 'municipalities/'||m||'/service-pdfs/'||c.id||'/'||aid||'.pdf' THEN RAISE EXCEPTION 'Identidade do anexo inválida.';END IF;
  PERFORM public.assert_municipality_entitlement_v1(m,'storage_bytes',sz);
- INSERT INTO public.municipal_reurb_documents_v157(id,case_id,municipality_id,author_id,document_kind,filename,object_key,sha256,size_bytes) VALUES(aid,c.id,m,p.id,dk,nm,obj,h,sz) ON CONFLICT(case_id,document_kind,sha256) DO NOTHING;
+ INSERT INTO public.municipal_reurb_documents_v157(id,case_id,municipality_id,author_id,document_kind,filename,object_key,sha256,size_bytes) VALUES(aid,c.id,m,p.id,dk,nm,obj,h,sz) ON CONFLICT(case_id,document_kind,sha256) DO NOTHING RETURNING * INTO doc;
+ IF doc.id IS NOT NULL THEN INSERT INTO public.municipal_reurb_events_v157(case_id,municipality_id,actor_id,actor_name,action,detail) VALUES(c.id,m,p.id,p.full_name,'attachment',dk||': '||nm); UPDATE public.municipal_reurb_cases_v157 SET updated_at=now() WHERE id=c.id; END IF;
  RETURN jsonb_build_object('ok',true);
  END IF;
  note:=btrim(coalesce(payload->>'note',''));IF length(note)>3000 THEN RAISE EXCEPTION 'Observação excede o limite.';END IF;
@@ -183,4 +184,19 @@ BEGIN
 END $reurb$;
 REVOKE ALL ON FUNCTION public.municipal_reurb_v157(uuid,text,jsonb) FROM PUBLIC,anonymous;
 GRANT EXECUTE ON FUNCTION public.municipal_reurb_v157(uuid,text,jsonb) TO authenticated;
+CREATE OR REPLACE FUNCTION public.municipal_ti_login_context_v1(m uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE p public.profiles%rowtype; is_ti boolean; allowed boolean; service_mode text;
+BEGIN
+ SELECT * INTO p FROM public.profiles WHERE id=public.current_profile_id() AND municipality_id=m AND deleted_at IS NULL AND account_status='active';
+ IF p.id IS NULL THEN RAISE EXCEPTION 'Vínculo municipal não confirmado.' USING ERRCODE='42501'; END IF;
+ is_ti:=coalesce(public.is_municipal_ti_department_v1(m,p.department_id),false);
+ allowed:=NOT is_ti OR p.role='prefeitura_admin' OR public.municipal_ti_support_v1(m,p.id);
+ SELECT CASE WHEN upper(d.code)='FISC' AND p.role IN ('fiscal','setor_intersetorial','prefeitura_supervisor') THEN 'fiscal' WHEN upper(d.code)='IPTU' AND p.role IN ('financeiro','setor_intersetorial','prefeitura_supervisor','fiscal') THEN 'cadastro' ELSE NULL END INTO service_mode FROM public.departments d WHERE d.id=p.department_id AND d.municipality_id=m AND d.is_active;
+ RETURN jsonb_build_object('isTi',is_ti,'allowed',allowed,'serviceMode',service_mode,'housing',EXISTS(SELECT 1 FROM public.departments d WHERE d.id=p.department_id AND d.municipality_id=m AND d.is_active AND upper(d.code)='HAB' AND p.role IN('prefeitura_supervisor','analista','setor_intersetorial','fiscal')));
+END $function$;
 COMMIT;

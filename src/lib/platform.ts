@@ -2755,6 +2755,10 @@ export function municipalCultureHealthArea(value:string|null|undefined):"cultura
  if(/\bcultura\b|\bcult evt\b|\bcult\b|\beventos e espacos culturais\b/.test(name))return "cultura";
  return null;
 }
+export function isMunicipalHousingDepartment(value:string|null|undefined){
+ const leaf=normalizeDepartmentAccessLabel(String(value??"").split(/\s*\/\s*|\s*>\s*/).pop());
+ return /^(?:hab(?: |$)|habitacao(?: e regularizacao fundiaria)?$|regularizacao fundiaria$)/.test(leaf);
+}
 export function municipalSpecialistWorkspace(value:string|null|undefined):"licencas"|"comunicacoes"|null{
  if(municipalCultureHealthArea(value))return "licencas";
  const name=normalizeDepartmentAccessLabel(String(value??"").split(/\s*\/\s*|\s*>\s*/).pop());
@@ -2834,6 +2838,7 @@ export function getRoleLandingPath(role: UserRole | string | null | undefined) {
 }
 
 export function getSessionLandingPath(session: SessionUser) {
+  if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)&&isMunicipalHousingDepartment(session.department))return "/prefeitura/habitacao";
   if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)){const specialist=municipalSpecialistWorkspace(session.department);if(specialist)return specialist==="licencas"?"/prefeitura/alvaras":"/prefeitura/comunicacoes";}
   if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)&&isMunicipalTiDepartmentLabel(session.department))return "/prefeitura";
   if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)&&municipalAdministrativeServiceDepartment(session.department))return municipalAdministrativeServiceDepartment(session.department)==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario";

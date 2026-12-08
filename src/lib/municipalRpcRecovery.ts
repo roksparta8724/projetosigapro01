@@ -9,6 +9,7 @@ const reads:Record<string,readonly string[]>={
  municipal_exit_v41:["status"],
  municipal_service_v1:["context","list","detail","registry","registry_browse","read"],
  municipal_license_v97:["context","list","detail","read"],
+ municipal_reurb_v157:["context","list","detail","read"],
  municipal_license_workspace_v137:["workspace_bootstrap"],
  municipal_ti_workspace_v1:["access","grant_list","list","doc_context","doc_processes","doc_professionals","doc_list","recipients","doc_detail"],
  municipal_it_command_v1:["list","detail"],

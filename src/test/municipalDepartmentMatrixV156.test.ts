@@ -101,7 +101,7 @@ const departments=[
   [
     "HAB",
     "Habitação e Regularização Fundiária",
-    "comunicacoes"
+    "habitacao"
   ],
   [
     "ILUM",
