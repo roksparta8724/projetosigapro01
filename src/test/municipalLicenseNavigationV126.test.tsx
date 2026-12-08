@@ -40,24 +40,24 @@ describe("V126 — continuidade real de formulário e isolamento de expediente",
   const nav=screen.getByRole("navigation",{name:"Seções de alvarás"});
   const panel=document.querySelector(".sig-v135-primary-panel");expect(panel).not.toBeNull();
   expect(nav).toHaveAttribute("aria-busy","true");expect(screen.queryByRole("button",{name:"Fila de licenciamento"})).not.toBeInTheDocument();
-  await act(async()=>resolve({mode:"consulta",workflow:"simplified",catalog,departments:[],authorities:[]}));
+  await act(async()=>resolve({context:{mode:"consulta",workflow:"simplified",catalog,departments:[],authorities:[]},list:null}));
   await waitFor(()=>expect(screen.getByRole("button",{name:"Catálogo de serviços"})).toBeEnabled());
   expect(document.querySelector(".sig-v135-primary-panel")).toBe(panel);
   expect(screen.getByRole("navigation",{name:"Seções de alvarás"})).toBe(nav);expect(window.scrollTo).not.toHaveBeenCalled();
-  expect(mock.rpc.mock.calls.filter(x=>x[1]==="context")).toHaveLength(1);expect(mock.rpc.mock.calls.filter(x=>x[1]==="list")).toHaveLength(0);
+  expect(mock.rpc.mock.calls.filter(x=>x[1]==="workspace_bootstrap")).toHaveLength(1);expect(mock.rpc.mock.calls.filter(x=>x[1]==="list")).toHaveLength(0);
  });
  it("V135: abre a fila em uma única confirmação sem pintar lista vazia intermediária",async()=>{
   let resolveList:(value:unknown)=>void=()=>{};const pending=new Promise(r=>{resolveList=r;});
-  mock.rpc.mockImplementation(async(_m:string,a:string)=>{if(a==="context")return {mode:"protocolo",workflow:"simplified",catalog,departments:[],authorities:[]};if(a==="list")return pending;throw Error("RPC inesperada");});
+  mock.rpc.mockImplementation(async(_m:string,a:string)=>{if(a==="workspace_bootstrap")return pending;throw Error("RPC inesperada");});
   render(<MemoryRouter initialEntries={["/prefeitura/alvaras"]}><Harness/></MemoryRouter>);
   const panel=document.querySelector(".sig-v135-primary-panel");
-  await waitFor(()=>expect(mock.rpc.mock.calls.filter(x=>x[1]==="list")).toHaveLength(1));
+  await waitFor(()=>expect(mock.rpc.mock.calls.filter(x=>x[1]==="workspace_bootstrap")).toHaveLength(1));
   expect(screen.queryByText("Nenhuma solicitação encontrada para os filtros atuais.")).not.toBeInTheDocument();
   expect(screen.queryByRole("button",{name:"Fila de licenciamento"})).not.toBeInTheDocument();
-  await act(async()=>resolveList({rows:[],hasMore:false}));
+  await act(async()=>resolveList({context:{mode:"protocolo",workflow:"simplified",catalog,departments:[],authorities:[]},list:{rows:[],hasMore:false}}));
   await screen.findByText("Nenhuma solicitação encontrada para os filtros atuais.");
   expect(document.querySelector(".sig-v135-primary-panel")).toBe(panel);
-  expect(mock.rpc.mock.calls.filter(x=>x[1]==="list")).toHaveLength(1);
+  expect(mock.rpc.mock.calls.filter(x=>x[1]==="workspace_bootstrap")).toHaveLength(1);expect(mock.rpc.mock.calls.filter(x=>x[1]==="list"||x[1]==="context")).toHaveLength(0);
   expect(window.scrollTo).not.toHaveBeenCalled();
  });
  it("mantém a mesma caixa de texto e seu valor quando o nome do perfil é atualizado",async()=>{

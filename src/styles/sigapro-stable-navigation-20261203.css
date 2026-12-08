@@ -70,3 +70,15 @@ html body #root .sig-app-frame .sig-main-shell .sig-v135-queue-controls{min-inli
 html body #root .sig-app-frame .sig-main-shell .sig-v135-license-workspace .ml97-tabs{min-block-size:48px;align-items:center;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
 html body #root .sig-app-frame .sig-main-shell .sig-v135-license-workspace .ml97-tabs button{flex:0 0 auto;white-space:nowrap}
 @media(max-width:767px){html body #root .sig-app-frame .sig-main-shell .sig-v135-primary-panel{min-block-size:280px}html body #root .sig-app-frame .sig-main-shell .sig-v135-primary-body{min-block-size:200px}}
+
+/* V137: a single page header for self-titled municipal workspaces. */
+html body #root .sig-app-frame .sig-main-shell .sig-v135-license-workspace{grid-auto-rows:max-content;align-content:start;gap:14px}
+html body #root .sig-app-frame .sig-main-shell .sig-v135-license-workspace .ml97-tabs{min-block-size:48px;box-sizing:border-box;align-content:center}
+html body #root .sig-app-frame .sig-main-shell .sig-v135-primary-panel{min-block-size:320px;box-sizing:border-box}
+html body #root .sig-app-frame .sig-main-shell .sig-v135-primary-body{grid-auto-rows:max-content}
+html body #root .sig-app-frame .sig-main-shell .sig-v135-license-workspace .sig-v128-queue-nav{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;align-items:center}
+html body #root .sig-app-frame .sig-main-shell .sig-v135-license-workspace .sig-v128-queue-nav button{flex:0 0 auto;white-space:nowrap}
+@media(max-width:767px){
+ html body #root .sig-app-frame .sig-main-shell .sig-v135-license-workspace{gap:10px}
+ html body #root .sig-app-frame .sig-main-shell .sig-v135-primary-panel{min-block-size:280px}
+}
