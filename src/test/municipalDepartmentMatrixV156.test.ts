@@ -265,7 +265,7 @@ describe("Matriz de navegação e isolamento das unidades municipais",()=>{
  });
  it("o administrador mantém sua própria página e não recebe filas operacionais por lotação",()=>{
   for(const [,department] of departments){
-   const session={...base,role:"prefeitura_admin" as const,department,accessLevel:3};
+   const session:SessionUser={...base,role:"prefeitura_admin",department,accessLevel:3};
    expect(getSessionLandingPath(session)).toBe("/prefeitura");
    for(const area of ["protocolos","analise","financeiro"] as const)expect(canAccessMunicipalArea(session,area)).toBe(false);
   }
