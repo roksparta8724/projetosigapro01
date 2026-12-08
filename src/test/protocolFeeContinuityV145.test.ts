@@ -93,3 +93,18 @@ describe("V152 — ensaio bancário da taxa inicial em ambos os módulos",()=>{
   expect(ui).toContain("O retorno bancário não libera o protocolo nem quita a taxa real.");
  });
 });
+
+describe("V153 — encaminhamento da reserva e preparação administrativa",()=>{
+ it("notifica somente destinatários municipais ativos, e aciona a administração se não houver equipe habilitada",()=>{
+ const sql=readFileSync("neon/migrations/20261208_zzzzzzzz_protocol_fee_routing_v153.sql","utf8");
+ for(const rule of ["NEW.status<>'awaiting_guide'","r.author_id=NEW.author_id","p.id<>actor","p.municipality_id=NEW.municipality_id","tm.tenant_id=NEW.municipality_id","upper(d.code) IN ('FIN','TRIB')","IF notified=0 THEN","AFTER INSERT ON public.municipal_protocol_fee_v141","protocol-fee-v153-unassigned:"])expect(sql).toContain(rule);
+ expect(sql).not.toMatch(/UPDATE\s+public\.municipal_protocol_fee_v141|UPDATE\s+public\.profiles|DELETE\s+FROM/i);
+ });
+ it("oferece os atalhos existentes sem alterar credenciais ou atribuições",()=>{
+ const ui=readFileSync("src/components/platform/ProtocolFeePolicy.tsx","utf8");
+ expect(ui).toContain('session.role==="prefeitura_admin"');
+ expect(ui).toContain('/prefeitura?secao=usuarios');
+ expect(ui).toContain('/prefeitura/arrecadacao');
+ expect(ui).toContain("não comprova baixa automática");
+ });
+});
