@@ -5201,6 +5201,15 @@ export async function municipalLicenseSandboxBank(municipalityId:string,requestI
  const session=(await db?.auth?.getSession?.())?.data?.session;const token=session?.access_token||session?.accessToken||session?.token;if(!token)throw Error("Sessão expirada.");
  const response=await fetch("/api/mercadopago?action=qa-license-bank",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},cache:"no-store",body:JSON.stringify({municipalityId,requestId,action,method})});const result=await response.json().catch(()=>null);if(!response.ok||result?.ok!==true||result?.sandboxOnly!==true)throw Error(result?.error||"Operação de teste não confirmada.");return result.charge as LicenseSandboxCharge|null;
 }
+export async function protocolFeeSandboxBank(municipalityId:string,module:"servicos"|"licencas",requestId:string,action:"get"|"issue"|"sync",method?:"pix"|"boleto"){
+ const session=(await db?.auth?.getSession?.())?.data?.session;const token=session?.access_token||session?.accessToken||session?.token;if(!token)throw Error("Sessão expirada.");
+ const response=await fetch("/api/mercadopago?action=qa-protocol-fee-bank",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},cache:"no-store",body:JSON.stringify({municipalityId,module,requestId,action,method})});
+ const result=await response.json().catch(()=>null);
+ if(!response.ok||result?.ok!==true||result?.sandboxOnly!==true)throw Error(result?.error||"Operação de teste não confirmada.");
+ const charge=result.charge;
+ if(charge!==null&&(!charge||charge.municipality_id!==municipalityId||charge.module!==module||charge.request_id!==requestId))throw Error("Cobrança de teste fora do escopo.");
+ return charge as LicenseSandboxCharge|null;
+}
 export async function confirmMunicipalLicensePublication(municipalityId:string,documentId:string,password:string,documentHash:string,note:string,validUntil:string){
  const session=(await db?.auth?.getSession?.())?.data?.session;const token=session?.access_token||session?.accessToken||session?.token;if(!token)throw Error("Sessão expirada. Entre novamente.");
  const response=await fetch("/api/e-sign-artifact?action=municipal-license",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},cache:"no-store",body:JSON.stringify({municipalityId,documentId,password,documentHash,note,validUntil,consent:true})});const result=await response.json().catch(()=>null);if(!response.ok||result?.ok!==true)throw Error(result?.error||"Publicação não confirmada. Consulte a licença.");return result.result;

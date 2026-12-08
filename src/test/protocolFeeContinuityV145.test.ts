@@ -1,6 +1,7 @@
 import {describe,it,expect} from "vitest";
 import {confirmedFeeQuote,confirmedFeeMutation,feeAllowsSubmit} from "@/lib/protocolFee";
 import {readFileSync} from "node:fs";
+import {validateInitialFeeReservation} from "../../server/protocol-fee-sandbox-bank";
 const record={module:"servicos",request_id:"r1",kind:"numeracao",applicant:"QA",amount_cents:3500,status:"awaiting_payment",source:"Norma QA"};
 const quote={configured:true,required:true,ready:false,amountCents:3500,record};
 describe("V145 — continuidade financeira sem liberação fictícia",()=>{
@@ -60,5 +61,35 @@ describe("V150 — continuidade entre Financeiro e requerente",()=>{
   expect(sql).toContain("alvaras?secao=detalhe&id=");
   expect(sql).toContain("O Financeiro confirmou o pagamento documentalmente.");
   expect(sql).not.toMatch(/UPDATE\s+public\.municipal_protocol_fee_v141|DELETE\s+FROM|next_tenant_protocol_number/i);
+ });
+});
+
+describe("V152 — ensaio bancário da taxa inicial em ambos os módulos",()=>{
+ const id="00000000-0000-4000-8000-000000000001",m="00000000-0000-4000-8000-000000000002";
+ const charge={module:"servicos" as const,request_id:id,municipality_id:m,reference:"PROTQA-servicos-"+id.replace(/-/g,""),method:"boleto" as const,amount_cents:123,idempotency_key:"00000000-0000-4000-8000-000000000003"};
+ it("valida referência, município, módulo, expediente, modalidade e valor congelado",()=>{
+  expect(()=>validateInitialFeeReservation(charge,m,"servicos",id)).not.toThrow();
+  expect(()=>validateInitialFeeReservation(charge,m,"licencas",id)).toThrow();
+  expect(()=>validateInitialFeeReservation({...charge,amount_cents:1.2},m,"servicos",id)).toThrow();
+  expect(()=>validateInitialFeeReservation({...charge,reference:"other"},m,"servicos",id)).toThrow();
+  expect(()=>validateInitialFeeReservation({...charge,module:"licencas",reference:"PROTQA-licencas-"+id.replace(/-/g,"")},m,"licencas",id)).not.toThrow();
+ });
+ it("não altera taxas reais e preserva a segregação por município e perfil",()=>{
+  const sql=readFileSync("neon/migrations/20261208_zzzzzzz_protocol_fee_sandbox_v152.sql","utf8");
+  expect(sql).toContain("environment='test'");expect(sql).toContain("idempotency_key uuid NOT NULL UNIQUE");
+  expect(sql).toContain("PRIMARY KEY(module,request_id)");expect(sql).toContain("public.has_tenant_access(m)");
+  expect(sql).toContain("f.status<>'awaiting_guide'");expect(sql).toContain("FROM PUBLIC,authenticated,anonymous");
+  expect(sql).not.toMatch(/UPDATE\s+public\.municipal_(protocol_fee_v141|service_requests|license_requests_v97)/i);
+ });
+ it("limita emissão ao ambiente isolado e verifica capacidade antes de emitir",()=>{
+  const server=readFileSync("server/protocol-fee-sandbox-bank.ts","utf8");
+  expect(server).toContain("currentQaPreview(process.env)");
+  expect(server).toContain('connection.environment!=="test"');
+  expect(server).toContain("testMercadoPagoToken(connection.token)");
+  expect(server).toContain("X-Idempotency-Key");
+  expect(server).toContain("fetchMunicipalMpOrder(evidence.orderId,connection.token)");
+  const ui=readFileSync("src/pages/saas/UnifiedProtocolFinance.tsx","utf8");
+  expect(ui).toContain('import.meta.env.VITE_SIGAPRO_NEON_ISOLATED==="true"');
+  expect(ui).toContain("O retorno bancário não libera o protocolo nem quita a taxa real.");
  });
 });

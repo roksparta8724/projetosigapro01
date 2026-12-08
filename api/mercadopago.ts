@@ -78,6 +78,16 @@ export default async function handler(req: Req, res: Res) {
   // Reuse the existing Mercado Pago serverless function: the Vercel Hobby
   // project has a 12-function limit. The QA callback retains its own
   // fail-closed Preview/branch/role/HMAC gate in the isolated handler.
+  if (action === "qa-protocol-fee-bank") {
+    if(req.method!=="POST")return json(res,405,{ok:false,sandboxOnly:true,error:"Método não permitido."});
+    try{
+      const body=await readJsonBody(req);
+      if(body.module!=="servicos"&&body.module!=="licencas")return json(res,400,{ok:false,sandboxOnly:true,error:"Módulo inválido."});
+      const {protocolFeeSandboxBank}=await import("../server/protocol-fee-sandbox-bank.js");
+      const result=await protocolFeeSandboxBank(req,{municipalityId:String(body.municipalityId||""),requestId:String(body.requestId||""),module:body.module,action:String(body.action||""),method:String(body.method||"")});
+      return json(res,200,{ok:true,...result});
+    }catch(error){return json(res,403,{ok:false,sandboxOnly:true,error:error instanceof Error?error.message:"Ensaio bancário indisponível."});}
+  }
   if (action === "qa-license-bank") {
     if(req.method!=="POST")return json(res,405,{ok:false,sandboxOnly:true,error:"Método não permitido."});
     try{const body=await readJsonBody(req);const {municipalLicenseSandboxBank}=await import("../server/municipal-license-sandbox-bank.js");const result=await municipalLicenseSandboxBank(req,{municipalityId:String(body.municipalityId||""),requestId:String(body.requestId||""),action:String(body.action||""),method:String(body.method||"")});return json(res,200,{ok:true,...result});}catch(error){return json(res,403,{ok:false,sandboxOnly:true,error:error instanceof Error?error.message:"Operação bancária de teste indisponível."});}
