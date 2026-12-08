@@ -292,6 +292,10 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
   if(String(process.env.VERCEL_GIT_COMMIT_MESSAGE||"").includes("[qa-provider-readonly-once]")){
     run("qa-provider-synthetic-readonly",["node_modules/vitest/vitest.mjs","run","--maxWorkers=1","server/qa-commercial-live-probe-once.test.ts"],{SIGAPRO_QA_PROVIDER_READONLY_ONCE:"true",SIGAPRO_QA_COMMERCIAL_PROBE_ONCE:"false"});
   }
+  // Explicit synthetic storage verification: no historic writes, bank orders or external model calls.
+  if(String(process.env.VERCEL_GIT_COMMIT_MESSAGE||"").includes("[qa-storage-synthetic-once]")){
+    run("qa-synthetic-storage-and-bank-readonly",["node_modules/vitest/vitest.mjs","run","--maxWorkers=1","server/qa-commercial-live-probe-once.test.ts"],{SIGAPRO_QA_STORAGE_SYNTHETIC_ONCE:"true",SIGAPRO_QA_COMMERCIAL_PROBE_ONCE:"false"});
+  }
   // Exact one-shot mark, only the active preview; no customer data or bank orders.
   if(String(process.env.VERCEL_GIT_COMMIT_MESSAGE||"").includes("[qa-commercial-probe-once]")){
     run("qa-historical-original-exact-recovery",["scripts/qa-r2-dam-exact-recovery.mjs"]);

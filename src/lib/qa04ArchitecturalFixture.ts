@@ -29,6 +29,9 @@ export function getQa04GeometryChecks() {
 /** Three A3 QA sheets: ground floor, dimensioned site placement, and evidence notes. */
 export function createQa04ArchitecturalPdfBytes(): ArrayBuffer {
   const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a3" });
+  // Stable metadata for NEW synthetic fixtures only; never reconstruct historical originals.
+  pdf.setCreationDate("D:20261208000000+00\'00\'");
+  pdf.setFileId("51413034464958545552455632000000");
   pdf.setProperties({
     title: "SIGAPRO QA 04 - Projeto ficticio com recuos de implantacao - V2",
     subject: "Ensaios de IA. Medidas propostas nao sao limites legais",
