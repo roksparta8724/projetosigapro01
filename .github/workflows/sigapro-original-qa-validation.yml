@@ -25,6 +25,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: TypeScript
         run: npm run typecheck
+      - name: ESLint — same source validation as Vercel
+        run: npx eslint .
       - name: Tests for the requested corrections
         run: >
           npx vitest run
