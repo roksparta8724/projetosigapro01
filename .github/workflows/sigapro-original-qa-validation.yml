@@ -108,5 +108,11 @@ jobs:
           src/test/municipalCollectionConfiguration.test.ts
           server/architectural-document-guard.test.ts
           src/test/architecturalPdfAiExtraction.test.ts
+      - name: Full regression suite — all application and server tests
+        env:
+          CI: "true"
+        run: npm test -- --maxWorkers=2
+      - name: Release evidence contract tests
+        run: node --test scripts/qa-commercial-acceptance.test.mjs scripts/qa-commercial-evidence-provenance.test.mjs scripts/qa-r2-original-bytes.test.mjs scripts/qa-r2-dam-exact-recovery.test.mjs scripts/qa-visual-provider-config.test.mjs scripts/qa-linked-payment-document-guards.test.mjs
       - name: Production-equivalent build for preview
         run: npm run build
