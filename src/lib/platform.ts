@@ -2766,7 +2766,14 @@ export function resolveSessionOperationalArea(
   session: Pick<SessionUser, "role" | "department" | "title">,
 ): MunicipalOperationalArea | "" {
   if(isMunicipalTiDepartmentLabel(session.department)||municipalSpecialistWorkspace(session.department)||municipalAdministrativeServiceDepartment(session.department)==="cadastro")return "";
-  const explicitDepartment = resolveDepartmentAccessBucket(session.department || "");
+  // Only the selected leaf determines operational competence. A parent
+  // secretariat in the display label cannot grant its own queue permissions.
+  const selectedDepartment = String(session.department ?? "").split(/\s*\/\s*|\s*>\s*/).filter(part => part.trim()).pop() ?? "";
+  const leafCode = normalizeDepartmentAccessLabel(selectedDepartment);
+  const explicitDepartment = /^(adm|prot)$/.test(leafCode) ? "protocolos"
+    : /^(fin|trib)$/.test(leafCode) ? "financeiro"
+    : /^(anu|urb|fisc)$/.test(leafCode) ? "analise"
+    : resolveDepartmentAccessBucket(selectedDepartment);
   if (
     explicitDepartment === "protocolos" ||
     explicitDepartment === "analise" ||
