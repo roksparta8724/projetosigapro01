@@ -66,3 +66,13 @@ export async function readLicenseWorkspace(
  if(list.error||list.data==null)return list;
  return {data:{context:context.data,list:list.data},error:null};
 }
+
+/** A confirmed queue may remain visible only for explicit transport/cache failures.
+ * Access denial, unknown errors and malformed responses always discard it.
+ * A retained snapshot is read-only until the next successful request. */
+export function canRetainMunicipalQueue(error:unknown){
+ if(!(error instanceof Error))return false;
+ return isCommunicationTransportError({message:error.message})||
+ error.message==="Não foi possível conectar ao serviço municipal. Tente consultar novamente."||
+ error.message==="A conexão com o serviço municipal está sendo atualizada. Tente consultar novamente. Nenhuma gravação foi confirmada.";
+}
