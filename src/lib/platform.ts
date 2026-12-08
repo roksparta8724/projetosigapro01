@@ -2769,7 +2769,7 @@ export function municipalSpecialistWorkspace(value:string|null|undefined):"licen
 export function resolveSessionOperationalArea(
   session: Pick<SessionUser, "role" | "department" | "title">,
 ): MunicipalOperationalArea | "" {
-  if(isMunicipalTiDepartmentLabel(session.department)||municipalSpecialistWorkspace(session.department)||municipalAdministrativeServiceDepartment(session.department)==="cadastro")return "";
+  if(isMunicipalTiDepartmentLabel(session.department)||isMunicipalHousingDepartment(session.department)||municipalSpecialistWorkspace(session.department)||municipalAdministrativeServiceDepartment(session.department)==="cadastro")return "";
   // Only the selected leaf determines operational competence. A parent
   // secretariat in the display label cannot grant its own queue permissions.
   const selectedDepartment = String(session.department ?? "").split(/\s*\/\s*|\s*>\s*/).filter(part => part.trim()).pop() ?? "";
