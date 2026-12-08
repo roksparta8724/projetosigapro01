@@ -6,7 +6,7 @@
 BEGIN;
 CREATE TEMP TABLE qa_department_results(code text,checks int,failed_step text,error text) ON COMMIT DROP;
 DO $qa$
-DECLARE source_m uuid; tm uuid:=gen_random_uuid(); x record; pid uuid; role_code text; idmap jsonb:='{}'; pmap jsonb:='{}'; r jsonb; a jsonb; n int; denied boolean; step text:='setup'; checks int; outcomes jsonb:='[]'; msg text; expected_ti boolean; target_pid uuid; docid uuid; request_key uuid; payload jsonb;
+DECLARE source_m uuid; tm uuid:=gen_random_uuid(); x record; pid uuid; role_code text; idmap jsonb:='{}'; pmap jsonb:='{}'; r jsonb; a jsonb; n int; denied boolean; step text:='setup'; checks int; outcomes jsonb:='[]'; msg text; expected_ti boolean; target_pid uuid; docid uuid; request_key uuid; payload jsonb; adminpid uuid:=gen_random_uuid(); expected_grants jsonb;
 BEGIN
  IF current_setting('sigapro.qa_fixture_allowed',true) IS DISTINCT FROM 'yes' THEN RAISE EXCEPTION 'Explicit QA fixture authorization required'; END IF;
  source_m:=nullif(current_setting('sigapro.qa_source_tenant',true),'')::uuid;
@@ -25,6 +25,9 @@ BEGIN
    INSERT INTO public.municipal_staff_assignments(municipality_id,profile_id,department_id,role_code,is_active) VALUES(tm,pid,x.id,role_code,true) ON CONFLICT (municipality_id,profile_id,department_id) DO NOTHING;
    pmap:=pmap||jsonb_build_object(x.id::text,pid);
   END LOOP;
+  INSERT INTO public.profiles(id,municipality_id,role,tipo,full_name,account_status) VALUES(adminpid,tm,'prefeitura_admin','interno','QA sintético ADMIN','active');
+  INSERT INTO public.profile_auth_identities(profile_id,provider,provider_user_id) VALUES(adminpid,'neon','qa-fixture-'||adminpid::text);
+  INSERT INTO public.tenant_memberships(tenant_id,profile_id,role_id,is_active) SELECT tm,adminpid,rr.id,true FROM public.roles rr WHERE rr.code::text='prefeitura_admin';
   FOR x IN SELECT id,code,name FROM public.departments WHERE municipality_id=tm ORDER BY code LOOP
    pid:=(pmap->>x.id::text)::uuid;SELECT value::uuid INTO target_pid FROM jsonb_each_text(pmap) WHERE value::uuid<>pid LIMIT 1;checks:=0;msg:=null;
    BEGIN
@@ -40,6 +43,15 @@ BEGIN
     step:='admin_grant_denied';denied:=false;BEGIN PERFORM public.municipal_ti_workspace_v1(tm,'grant_list','{}');EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;IF NOT denied THEN RAISE EXCEPTION 'Grant list leaked';END IF;checks:=checks+1;
     step:='communication_draft';request_key:=gen_random_uuid();payload:=jsonb_build_object('folder','comunicacoes','kind','memorando','subject','QA sintético '||x.code,'body','Documento fictício descartável sem valor oficial','recipientId',target_pid,'clientRequestKey',request_key);
     IF expected_ti THEN denied:=false;BEGIN PERFORM public.municipal_ti_workspace_v1(tm,'doc_create',payload);EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;IF NOT denied THEN RAISE EXCEPTION 'Undelegated TI compose allowed';END IF;checks:=checks+1;
+     step:='ti_delegation_fixture';EXECUTE 'RESET ROLE';INSERT INTO public.municipal_it_delegations(municipality_id,profile_id,granted_by,active) VALUES(tm,pid,adminpid,true);
+     SELECT coalesce(jsonb_agg(jsonb_build_object('folder',folder,'can_edit',can_edit) ORDER BY folder),'[]') INTO expected_grants FROM public.municipal_ti_sector_defaults_v1(x.code);
+     PERFORM set_config('request.jwt.claims',jsonb_build_object('sub','qa-fixture-'||adminpid::text,'role','authenticated')::text,true);EXECUTE 'SET LOCAL ROLE authenticated';
+     step:='ti_grant_preset';r:=public.municipal_ti_workspace_v1(tm,'grant_preset',jsonb_build_object('profileId',pid,'model',x.code));IF r->>'ok'<>'true' THEN RAISE EXCEPTION 'Preset rejected';END IF;checks:=checks+1;
+     PERFORM set_config('request.jwt.claims',jsonb_build_object('sub','qa-fixture-'||pid::text,'role','authenticated')::text,true);
+     step:='ti_authorized_login';r:=public.municipal_ti_login_context_v1(tm);IF r->>'allowed'<>'true' OR r->>'isTi'<>'true' THEN RAISE EXCEPTION 'Delegated TI still denied';END IF;checks:=checks+1;
+     step:='ti_exact_permissions';r:=public.municipal_ti_workspace_v1(tm,'access','{}');IF r->>'support'<>'true' OR r->>'admin'<>'false' OR NOT ((r->'grants') @> expected_grants AND expected_grants @> (r->'grants')) THEN RAISE EXCEPTION 'Grant preset mismatch: %',r;END IF;checks:=checks+1;
+     step:='ti_delegated_compose';IF x.code='TI-INF' THEN denied:=false;BEGIN PERFORM public.municipal_ti_workspace_v1(tm,'doc_create',payload);EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;IF NOT denied THEN RAISE EXCEPTION 'TI-INF compose allowed';END IF;ELSE r:=public.municipal_ti_workspace_v1(tm,'doc_create',payload);IF r#>>'{document,status}'<>'draft' THEN RAISE EXCEPTION 'TI compose failed';END IF;END IF;checks:=checks+1;
+
     ELSE
      r:=public.municipal_ti_workspace_v1(tm,'doc_create',payload);docid:=(r#>>'{document,id}')::uuid;IF docid IS NULL OR r#>>'{document,status}'<>'draft' THEN RAISE EXCEPTION 'Draft failed';END IF;checks:=checks+1;
      step:='idempotence';r:=public.municipal_ti_workspace_v1(tm,'doc_create',payload);IF r#>>'{document,id}'<>docid::text OR r->>'replayed'<>'true' THEN RAISE EXCEPTION 'Duplicate draft';END IF;checks:=checks+1;
