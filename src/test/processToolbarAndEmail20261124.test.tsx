@@ -38,6 +38,9 @@ describe("Intrinsic toolbar geometry",()=>{
   expect(selection).toHaveTextContent("0 selecionado(s)");
   expect(actions.firstElementChild).toBe(marker);
   expect(marker.querySelector("[data-toolbar-label]")).toHaveTextContent("Marcar");
+  expect(marker.querySelector("[data-toolbar-label]")).toHaveClass("sr-only");
+  expect(marker).toHaveAttribute("title","Marcar — selecione um processo");
+  expect(toolbar).toHaveAttribute("data-toolbar-presentation","icons");
   expect(marker).not.toHaveClass("sig-workspace-action-primary");
   expect(marker.querySelectorAll("svg")).toHaveLength(2);
  });
@@ -53,5 +56,20 @@ describe("Intrinsic toolbar geometry",()=>{
   expect(values.get("flex")).toBe("1 1 max-content");
   expect(css).toContain("min-width:88px!important");
   expect(css).toContain("flex:0 0 auto!important;width:max-content!important");
+ });
+});
+
+describe("V138 — barra de ícones acessível",()=>{
+ it("preserva nomes, títulos, bloqueios e exportação sem seleção",()=>{
+  render(<MemoryRouter><ProcessWorkspaceHeader embedded processes={[]} filteredCount={2} search="" onSearch={vi.fn()} quickFilter="todos" onFilter={vi.fn()} selectedCount={0} allPageSelected={false} pageCount={2} onTogglePage={vi.fn()} onClearSelection={vi.fn()} oneSelected={null} canDispatch={()=>false} showSensitiveDetails bulkBusy={false} markerOptions={[]} onToolbarAction={vi.fn()} onExport={vi.fn()}/></MemoryRouter>);
+  for(const label of ["Marcar","Concluir nesta unidade","Reabrir processo","Prioridade","Atribuir","Encaminhar","Decisão","Etiquetas","Excel"]){
+   const button=screen.getByRole("button",{name:label});expect(button).toHaveAttribute("aria-label",label);expect(button.getAttribute("title")).toContain(label==="Excel"?"Excel":label);expect(button.querySelector("[data-toolbar-label]")).toHaveClass("sr-only");expect(button.querySelector("svg")).toBeTruthy();
+   if(label!=="Excel")expect(button).toBeDisabled();else expect(button).toBeEnabled();
+  }
+  expect(screen.getByRole("button",{name:"Encaminhar"}).querySelectorAll("svg")).toHaveLength(1);
+ });
+ it("mantém os alvos de toque e a faixa sem rolagem horizontal",()=>{
+  const css=readFileSync("src/styles/sigapro-responsive-process-workspace-20261124.css","utf8");expect(()=>postcss.parse(css)).not.toThrow();
+  const tail=css.split("/* V138")[1];expect(tail).toContain("flex-wrap:wrap!important");expect(tail).toContain("min-width:44px!important");expect(tail).toContain("min-height:44px!important");expect(tail).toContain("clip-path:inset(50%)!important");
  });
 });

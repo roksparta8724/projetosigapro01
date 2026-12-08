@@ -1,4 +1,4 @@
-import { Building2, CheckCircle2, RotateCcw, Plus, ChevronDown, ChevronRight, Download, FileText, FileWarning, Flame, FolderOpen, Forward, Gavel, Layers3, MapPin, Search, SlidersHorizontal, Tag, Timer, UserRound, UsersRound, X } from "lucide-react";
+import { Building2, CheckCircle2, RotateCcw, Plus, ChevronDown, ChevronRight, FileSpreadsheet, FileText, FileWarning, Flame, FolderOpen, Forward, Gavel, Layers3, MapPin, Search, SlidersHorizontal, Tag, Tags, Timer, UserRound, UsersRound, X } from "lucide-react";
 import { Flag as ProfessionalMarkerIcon } from "@/components/platform/PremiumIcons";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -147,7 +147,7 @@ export function ProcessWorkspaceHeader({
       ) : null}
       {showSensitiveDetails ? <div data-sigapro-process-bulk-actions="true"
         data-has-selection={selectedCount > 0 ? "true" : "false"}
-        className="sig-workspace-actions" data-toolbar-layout="intrinsic-wrap">
+        className="sig-workspace-actions" data-toolbar-layout="intrinsic-wrap" data-toolbar-presentation="icons">
         <div className="sig-workspace-selection-group">
         {showSensitiveDetails ? (
           <label className="sig-workspace-select-all">
@@ -162,9 +162,9 @@ export function ProcessWorkspaceHeader({
         <div className="sig-workspace-actions-list" role="group" aria-label="Ações dos processos">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button type="button" size="sm" variant="outline" data-process-toolbar-action="mark" className="sig-workspace-action"
+              <Button type="button" size="sm" variant="outline" data-process-toolbar-action="mark" className="sig-workspace-action" aria-label="Marcar" title={selectedCount===0?"Marcar — selecione um processo":"Marcar processo"}
                 disabled={selectedCount === 0 || bulkBusy || !showSensitiveDetails}>
-                <Tag aria-hidden="true" className="h-4 w-4" /> <span data-toolbar-label="true">Marcar</span> <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
+                <Tag aria-hidden="true" className="h-4 w-4" /> <span data-toolbar-label="true" className="sr-only">Marcar</span> <ChevronDown data-toolbar-chevron="true" aria-hidden="true" className="h-3.5 w-3.5" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" data-process-toolbar-menu="true" className="min-w-[220px] max-w-[calc(100vw-24px)]">
@@ -194,34 +194,34 @@ export function ProcessWorkspaceHeader({
           {onCreateMarker ? (
             <Button type="button" size="sm" variant="outline"
               className="sig-workspace-action sig-workspace-action-create-marker w-9 shrink-0 !px-0"
-              onClick={onCreateMarker} title="Criar novo marcador pessoal, como no SEI"
+              onClick={onCreateMarker} title="Novo marcador pessoal"
               aria-label="Novo marcador">
               <Plus className="h-4 w-4" />
             </Button>
           ) : null}
           <Button type="button" size="sm" variant="outline"
             className="sig-workspace-action sig-workspace-action-unit"
-            data-unit-completion-action="true"
+            data-unit-completion-action="true" aria-label={selectedAllCompleted?"Reabrir na unidade":"Concluir nesta unidade"}
             disabled={!onUnitAction || !showSensitiveDetails || !unitDataReady ||
               !canOperateInUnit || bulkBusy || selectedCount === 0}
-            title={!unitDataReady
-              ? "A conclusão local depende de sincronização e autorização confirmadas no Neon"
+            title={(selectedAllCompleted?"Reabrir na unidade":"Concluir nesta unidade")+" — "+(!unitDataReady
+              ? "Aguarde a confirmação dos dados"
               : selectedMixedStates ? "Selecione processos no mesmo estado da unidade"
-                : !canOperateInUnit ? "A seleção inclui processo sem vínculo com esta unidade"
-                : "Ação somente da unidade atual, sem alterar o status municipal"}
+                : selectedCount===0 ? "Selecione um processo" : !canOperateInUnit ? "Seleção sem autorização nesta unidade"
+                : "Ação somente da unidade atual")}
             onClick={() => onUnitAction?.(!selectedAllCompleted)}
             data-unit-candidate={canOperateInUnit ? "authorized" : "check-permissions"}>
             {selectedAllCompleted ? <RotateCcw className="h-4 w-4" /> :
               <CheckCircle2 className="h-4 w-4" />}
-            {selectedAllCompleted ? "Reabrir na unidade" : "Concluir nesta unidade"}
+            <span data-toolbar-label="true" className="sr-only">{selectedAllCompleted ? "Reabrir na unidade" : "Concluir nesta unidade"}</span>
           </Button>
           {onToolbarAction ? (
-            <Button type="button" size="sm" variant="outline" data-operation="reabrir"
+            <Button type="button" size="sm" variant="outline" data-operation="reabrir" aria-label="Reabrir processo"
               className="sig-workspace-action sig-workspace-action-operational"
               disabled={selectedCount !== 1 || bulkBusy || !showSensitiveDetails}
               onClick={() => onToolbarAction("reabrir")}
               title="Reabrir um processo concluído para nova avaliação técnica">
-              <RotateCcw className="h-4 w-4" />Reabrir processo
+              <FolderOpen className="h-4 w-4" aria-hidden="true" /><span data-toolbar-label="true" className="sr-only">Reabrir processo</span>
             </Button>
           ) : null}
           {([
@@ -229,7 +229,7 @@ export function ProcessWorkspaceHeader({
             { label: "Atribuir", Icon: UsersRound, dispatch: false },
             { label: "Encaminhar", Icon: Forward, dispatch: true },
             { label: "Decisão", Icon: Gavel, dispatch: false },
-            { label: "Etiquetas", Icon: Tag, dispatch: false },
+            { label: "Etiquetas", Icon: Tags, dispatch: false },
           ] as const).map(({ label, Icon, dispatch }) => {
             if (onToolbarAction) {
               // A selected process always opens an action dialog. The dialog
@@ -239,12 +239,12 @@ export function ProcessWorkspaceHeader({
                 label === "Decisão" ? "decisao" : label.toLowerCase() as ProcessWorkspaceAction;
               return <Button key={label} size="sm" variant="outline" type="button"
                 className={"sig-workspace-action sig-workspace-action-operational " + (label === "Decisão" ? "sig-workspace-action-green" : "")}
-                data-operation={key}
+                data-operation={key} aria-label={label}
                 data-selection-active={selectedCount > 0 ? "true" : "false"}
                 disabled={selectedCount === 0 || bulkBusy || !showSensitiveDetails}
                 onClick={() => onToolbarAction(key)}
-                title={selectedCount === 0 ? "Selecione pelo menos um processo" : "Abrir operação: " + label}>
-                <Icon className="h-4 w-4" />{label}<ChevronDown className="h-3.5 w-3.5" />
+                title={label+(selectedCount === 0 ? " — selecione pelo menos um processo" : "")}>
+                <Icon className="h-4 w-4" aria-hidden="true" /><span data-toolbar-label="true" className="sr-only">{label}</span>
               </Button>;
             }
             // Legacy consumer: open a single authorized process record.
@@ -262,25 +262,25 @@ export function ProcessWorkspaceHeader({
               return <Button key={label} size="sm" variant="outline" type="button"
                 disabled={!showSensitiveDetails || bulkBusy}
                 onClick={onBulkDispatch} className="sig-workspace-action"
-                title="Encaminhar os processos selecionados pelo fluxo autorizado">
-                <Icon className="h-4 w-4" />{label}<ChevronDown className="h-3.5 w-3.5" />
+                aria-label={label} title="Encaminhar os processos selecionados pelo fluxo autorizado">
+                <Icon className="h-4 w-4" aria-hidden="true" /><span data-toolbar-label="true" className="sr-only">{label}</span>
               </Button>;
             }
             return (
               <Button key={label} size="sm" variant="outline" type="button" asChild={enabled}
                 disabled={!enabled} className={"sig-workspace-action " + (label === "Decisão" ? "sig-workspace-action-green" : "")}
-                title={selectedCount !== 1 ? "Selecione um processo; atos oficiais são individuais" : "Abrir a ficha para " + label.toLowerCase()}>
+                aria-label={label} title={label+(selectedCount !== 1 ? " — selecione um processo; atos oficiais são individuais" : " — abrir ficha") }>
                 {enabled ? <Link to={dispatch ? buildProcessPath(oneSelected!, "historico") + "#despacho" : buildProcessPath(oneSelected!)}>
-                  <Icon className="h-4 w-4" />{label}<ChevronDown className="h-3.5 w-3.5" /></Link>
-                  : <><Icon className="h-4 w-4" />{label}<ChevronDown className="h-3.5 w-3.5" /></>}
+                  <Icon className="h-4 w-4" aria-hidden="true" /><span data-toolbar-label="true" className="sr-only">{label}</span></Link>
+                  : <><Icon className="h-4 w-4" aria-hidden="true" /><span data-toolbar-label="true" className="sr-only">{label}</span></>}
               </Button>
             );
           })}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button type="button" variant="outline" size="sm" className="sig-workspace-action"
-                disabled={!filteredCount || !showSensitiveDetails || bulkBusy}>
-                <Download className="h-4 w-4" /> Excel <ChevronDown className="h-3.5 w-3.5" />
+                disabled={!filteredCount || !showSensitiveDetails || bulkBusy} aria-label="Excel" title="Exportar Excel">
+                <FileSpreadsheet className="h-4 w-4" aria-hidden="true" /><span data-toolbar-label="true" className="sr-only">Excel</span><ChevronDown data-toolbar-chevron="true" className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" data-process-toolbar-menu="true" className="min-w-[240px] max-w-[calc(100vw-24px)]">
