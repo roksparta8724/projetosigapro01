@@ -98,6 +98,7 @@ jobs:
           src/test/analystDocumentAssignmentGateQa.test.ts
           src/integrations/backend/platformSettings.test.ts
           src/test/municipalPaymentSetupProof.test.ts
+          src/test/mpProdWebhookReleaseReadiness.test.ts
           src/lib/municipalPaymentReadiness.test.ts
           src/lib/bankCodes.test.ts
           src/test/officialPaymentGuideBarcodeRegression.test.tsx

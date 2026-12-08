@@ -166,10 +166,10 @@ async function reconcileAfterPdf(req:Req,res:Res){
    const auth=await secrets(db,municipalityId);
    if(!auth)return send(res,503,{ok:false,code:"MUNICIPAL_PROD_BANK_NOT_ACTIVE"});
    const prior=await db.query(
-    `SELECT request_id,notification_id,payload_sha256 FROM public.mp_prod_signed_order_receipts_v1
-    WHERE municipality_id=$1::uuid AND guide_id=$2::uuid AND order_id=$3::text
-      AND payment_id=$4::text AND signature_verified=true
-    ORDER BY received_at DESC LIMIT 1`,
+    // Use a scoped RPC, not a direct SELECT on mp_prod_signed_order_receipts_v1.
+    // The restricted worker must not receive general financial-table access.
+    `SELECT request_id,notification_id,payload_sha256
+     FROM public.mp_prod_signed_receipt_for_guide_v147($1::uuid,$2::uuid,$3::text,$4::text)`,
     [municipalityId,guide.id,guide.bank_reference,guide.bank_payment_id]);
    const event=prior.rows[0];
    if(!event)return send(res,409,{ok:false,code:"SIGNED_BANK_EVENT_REQUIRED"});

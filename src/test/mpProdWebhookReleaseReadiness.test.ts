@@ -107,3 +107,20 @@ describe("Financial reversal evidence is never ignored",()=>{
   }
  });
 });
+
+import {readFileSync} from "node:fs";
+describe("V147 — retomada da conciliação com privilégio mínimo",()=>{
+ it("substitui a leitura direta negada ao worker por uma função de escopo exato",()=>{
+  const code=readFileSync("server/mp-prod-webhook.ts","utf8");
+  expect(code).toContain("FROM public.mp_prod_signed_receipt_for_guide_v147($1::uuid,$2::uuid,$3::text,$4::text)");
+  expect(code).not.toContain("SELECT request_id,notification_id,payload_sha256 FROM public.mp_prod_signed_order_receipts_v1");
+  expect(code).toContain("SIGNED_BANK_EVENT_REQUIRED");
+  expect(code).toContain("await fetchMunicipalMpOrder(guide.bank_reference!,auth.accessToken)");
+ });
+ it("exige guia, prefeitura, ordem, transação, documento original e evento assinado sem conceder leitura geral",()=>{
+  const sql=readFileSync("neon/migrations/20261208_zzzz_prod_receipt_reconciliation_v147.sql","utf8");
+  for(const required of ["r.municipality_id=_municipality_id","r.guide_id=_guide_id","r.order_id=_order_id","r.payment_id=_payment_id","r.signature_verified IS TRUE","r.provider_fetch_succeeded IS TRUE","g.tenant_id=_municipality_id","g.bank_reference=_order_id","g.bank_payment_id=_payment_id","g.provider_environment='production'","g.document_snapshot IS NOT NULL","g.original_pdf_sha256 ~","FROM PUBLIC,anonymous,authenticated","TO sigapro_prod_webhook_worker"])expect(sql).toContain(required);
+  expect(sql).not.toMatch(/GRANT\s+SELECT/i);
+  expect(sql).not.toMatch(/UPDATE\s+public\.payment_guides/i);
+ });
+});
