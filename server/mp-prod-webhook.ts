@@ -123,6 +123,14 @@ async function credit(client:Db,input:{
  if(!x||typeof x.status!=="string")throw new Error("NO_BANK_AUDIT");
  return {status:String(x.status),settled:x.settled===true};
 }
+export function standaloneProtocolFeeReference(reference:string){return /^SIGAPRO-AVULSO-V154-(servicos|licencas)-[a-f0-9]{32}$/.test(reference);}
+async function creditStandaloneFee(db:Db,input:{municipalityId:string;orderId:string;requestId:string;notificationId:string;payloadHash:string;observation:Awaited<ReturnType<typeof fetchMunicipalMpOrder>>}){
+ const o=input.observation;
+ const result=await db.query("SELECT public.protocol_fee_signed_settlement_v154($1::uuid,$2::text,$3::text,$4::text,$5::text,$6::text,$7::jsonb) AS outcome",[input.municipalityId,input.orderId,o.paymentId||"",input.requestId,input.notificationId,input.payloadHash,JSON.stringify(o)]);
+ const x=result.rows[0]?.outcome as Record<string,unknown>|undefined;
+ if(!x||typeof x.status!=="string")throw Error("NO_STANDALONE_BANK_AUDIT");
+ return {status:x.status,settled:x.settled===true};
+}
 async function callback(req:Req,res:Res){
  const url=new URL(req.url||"/","https://sigapro.prod.invalid");
  const tenant=url.searchParams.get("municipality_id")||"";
@@ -149,6 +157,11 @@ async function callback(req:Req,res:Res){
    let o;try{o=await fetchMunicipalMpOrder(valid.orderId,auth.accessToken)}
    catch{return {http:503,code:"BANK_FETCH_UNAVAILABLE"}}
    if(!o.fetched)return {http:503,code:"BANK_FETCH_UNAVAILABLE"};
+   if(standaloneProtocolFeeReference(o.reference)){
+    if(process.env.SIGAPRO_PROD_PROTOCOL_FEE_RECONCILIATION_ENABLED!=="true")return {http:503,code:"STANDALONE_RECONCILIATION_NOT_ENABLED"};
+    const result=await creditStandaloneFee(db,{municipalityId:tenant,orderId:valid.orderId,requestId:reqid,notificationId:String(notice.id||reqid).slice(0,128),payloadHash:sourceHash,observation:o});
+    return {http:result.status==="awaiting_original_pdf"?503:200,code:result.status,settled:result.settled};
+   }
    const result=await credit(db,{municipalityId:tenant,orderId:valid.orderId,
     paymentId:o.paymentId||"",requestId:reqid,
     notificationId:String(notice.id||reqid).slice(0,128),

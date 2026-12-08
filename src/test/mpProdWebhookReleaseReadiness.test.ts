@@ -148,3 +148,29 @@ describe("V148 — verificação de infraestrutura antes da ativação real",()=
   expect(PROD_BANK_CONTRACT_SQL).not.toMatch(/UPDATE\s+public\.|INSERT\s+INTO|DELETE\s+FROM/i);
  });
 });
+
+import {standaloneProtocolFeeReference} from "../../server/mp-prod-webhook";
+import {protocolFeeBankReference,confirmedFeeQuote,feeAllowsSubmit} from "@/lib/protocolFee";
+describe("V154 — conciliação bancária independente para guia avulsa",()=>{
+ it("reconhece somente referência exclusiva e não intercepta guias de engenharia",()=>{
+  const id="00000000-0000-4000-8000-000000000001";
+  const ref=protocolFeeBankReference("servicos",id);
+  expect(standaloneProtocolFeeReference(ref)).toBe(true);
+  expect(standaloneProtocolFeeReference(protocolFeeBankReference("licencas",id))).toBe(true);
+  expect(standaloneProtocolFeeReference("DAM-PRE-TEST")).toBe(false);
+  expect(standaloneProtocolFeeReference(ref+"x")).toBe(false);
+ });
+ it("distingue compensação bancária de conferência documental",()=>{
+  const id="r1",record={module:"servicos",request_id:id,amount_cents:100,status:"bank_confirmed"};
+  expect(feeAllowsSubmit(confirmedFeeQuote({configured:true,required:true,ready:true,amountCents:100,record},"servicos",id))).toBe(true);
+  expect(()=>confirmedFeeQuote({configured:true,required:true,ready:true,amountCents:100,record:{...record,status:"awaiting_payment"}},"servicos",id)).toThrow();
+ });
+ it("exige evento assinado, consulta fresca, guia arquivada e valores exatos, sem liberar a tabela",()=>{
+  const sql=readFileSync("neon/migrations/20261208_zzzzzzzzz_protocol_fee_bank_settlement_v154.sql","utf8");
+  const server=readFileSync("server/mp-prod-webhook.ts","utf8");
+  for(const text of ["session_user<>'sigapro_prod_webhook_worker'","observation->'accredited' IS DISTINCT FROM 'true'::jsonb","f.guide_reference IS DISTINCT FROM ref","expected_hash IS DISTINCT FROM f.guide_sha256","amount','paidAmount','transactionAmount','transactionPaidAmount","order_id text NOT NULL UNIQUE","payment_id text NOT NULL UNIQUE","status='bank_confirmed'","reviewer_id IS NULL","FROM PUBLIC,anonymous,authenticated,sigapro_prod_webhook_worker"])expect(sql).toContain(text);
+  expect(server.indexOf("if(standaloneProtocolFeeReference(o.reference))")).toBeGreaterThan(server.indexOf("if(!valid.ok)"));
+  expect(server).toContain("SIGAPRO_PROD_PROTOCOL_FEE_RECONCILIATION_ENABLED");
+  expect(sql).not.toMatch(/UPDATE\s+public\.payment_guides/i);
+ });
+});
