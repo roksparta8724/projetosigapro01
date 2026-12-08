@@ -55,6 +55,7 @@ jobs:
           src/test/municipalOperationalContinuityV132.test.ts
           src/test/sidebarNavigationV133.test.tsx
           src/test/scopedSilentResourceV142.test.tsx
+          src/test/communicationDocumentLabelsV143.test.ts
           src/test/premiumNavigationContrastQa.test.tsx
           src/test/externalProfessionalDashboardRegression.test.ts
           src/test/mobileIdentityMarkersV98.test.ts
