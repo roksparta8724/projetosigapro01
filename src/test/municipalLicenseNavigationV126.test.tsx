@@ -93,3 +93,25 @@ describe("V126 — continuidade real de formulário e isolamento de expediente",
   expect(screen.queryByDisplayValue("Edição do primeiro")).not.toBeInTheDocument();
  });
 });
+
+it("troca filtros sem remontar tabela, painel ou navegação, nem consultar de novo ao selecionar o filtro ativo",async()=>{
+ let resolveList:(value:unknown)=>void=()=>{};
+ mock.rpc.mockImplementation(async(_m:string,a:string)=>{
+  if(a==="workspace_bootstrap")return {context:{mode:"protocolo",workflow:"simplified",catalog,departments:[],authorities:[]},list:{rows:[],hasMore:false}};
+  if(a==="list")return new Promise(r=>{resolveList=r;});
+  throw Error("RPC inesperada "+a);
+ });
+ render(<MemoryRouter initialEntries={["/prefeitura/alvaras"]}><Harness/></MemoryRouter>);
+ const empty=await screen.findByText("Nenhuma solicitação encontrada para os filtros atuais.");
+ const stateRow=empty.closest("tr"),table=screen.getByRole("table",{name:"Fila de licenciamento"}),panel=document.querySelector(".sig-v135-primary-panel");
+ fireEvent.click(screen.getByRole("button",{name:"Triagem",exact:true}));
+ await waitFor(()=>expect(mock.rpc.mock.calls.filter(x=>x[1]==="list")).toHaveLength(1));
+ expect(table).toBe(screen.getByRole("table",{name:"Fila de licenciamento"}));
+ expect(document.querySelector(".sig-v135-primary-panel")).toBe(panel);
+ expect(document.querySelector('[data-sigapro-queue-state="loading"]')).toBe(stateRow);
+ await act(async()=>resolveList({rows:[],hasMore:false}));
+ expect((await screen.findByText("Nenhuma solicitação encontrada para os filtros atuais.")).closest("tr")).toBe(stateRow);
+ fireEvent.click(screen.getByRole("button",{name:"Triagem",exact:true}));
+ expect(mock.rpc.mock.calls.filter(x=>x[1]==="list")).toHaveLength(1);
+ expect(window.scrollTo).not.toHaveBeenCalled();
+});

@@ -54,7 +54,12 @@ html body #root .sig-app-frame .sig-main-shell .sig-v134-context-reserve{min-blo
 html body #root .sig-app-frame .sig-main-shell .sig-v134-licenses{align-content:start;min-block-size:calc(100dvh - var(--sig-topbar-height,60px) - 180px)}
 html body #root .sig-app-frame .sig-main-shell .sig-v134-nav-pending{display:block;min-block-size:40px;min-inline-size:0;pointer-events:none}
 html body #root .sig-app-frame .sig-main-shell .sig-v134-static-status{display:flex;align-items:center;justify-content:center;min-block-size:116px;max-inline-size:100%;text-align:center;font-size:13px;color:var(--sig-shared-muted,hsl(var(--muted-foreground)));overflow-wrap:anywhere}
-html body #root .sig-app-frame .sig-main-shell .sig-v134-registry-pending .sig-municipal-empty{min-block-size:100px;height:100px;vertical-align:middle}
+/* One geometry for pending, confirmed-empty and failed queues. No temporary
+   larger row, separate notice above the table or forced scroll displacement. */
+html body #root .sig-app-frame .sig-main-shell .sig-municipal-registry .sig-municipal-table tbody tr.sig-municipal-queue-state{height:64px;min-block-size:64px;animation:none!important;transition:none!important}
+html body #root .sig-app-frame .sig-main-shell .sig-municipal-registry .sig-municipal-table tbody .sig-municipal-queue-state .sig-municipal-empty{height:64px;min-block-size:64px;box-sizing:border-box;vertical-align:middle;padding:8px}
+html body #root .sig-app-frame .sig-main-shell .sig-municipal-queue-state-content{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;min-block-size:46px;line-height:1.4;overflow-wrap:anywhere}
+@container municipal-registry (max-width:709px){html body #root .sig-app-frame .sig-main-shell .sig-municipal-registry .sig-municipal-table tbody tr.sig-municipal-queue-state{height:auto;min-block-size:64px}html body #root .sig-app-frame .sig-main-shell .sig-municipal-registry .sig-municipal-queue-state .sig-municipal-empty{height:auto;min-block-size:64px}}
 html body #root .sig-app-frame .sig-main-shell :is(.sig-v128-category,.sig-v128-service-row,.sig-v128-detail-nav button,.sig-v128-queue-nav button,.ti-main-nav button,.ms-tabs button){animation:none!important;transition-property:color,background-color,border-color!important;transition-duration:0ms!important;transform:none!important}
 @media(max-width:767px){
  html body #root .sig-app-frame .sig-main-shell .sig-v134-licenses .ml97-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;min-block-size:48px}
@@ -82,3 +87,18 @@ html body #root .sig-app-frame .sig-main-shell .sig-v135-license-workspace .sig-
  html body #root .sig-app-frame .sig-main-shell .sig-v135-license-workspace{gap:10px}
  html body #root .sig-app-frame .sig-main-shell .sig-v135-primary-panel{min-block-size:280px}
 }
+
+/* Shared continuity contract for ALL authenticated pages and nested workspaces.
+   Keep business feedback, focus, dialog positioning and actual spinners intact.
+   These rules target page/card layout surfaces and decorative placeholders, not
+   every descendant or every transform. */
+html body #root .sig-app-frame :is([data-content-flow="page"],[data-content-flow="card"],[data-content-flow="grid"],[data-section-panel],[data-sigapro-process-control],.sig-municipal-table-scroll,.municipal-queue-card,.sig-municipal-queue-state):not([role="dialog"]){
+ animation:none!important;transition-property:none!important;overflow-anchor:none;
+}
+html body #root :is(.animate-pulse,[class~="animate-pulse"],.sig-static-skeleton,.municipal-static-line){animation:none!important;transition:none!important;}
+html body #root .sig-app-frame :is(main,section,article,div,table,tbody,tr)[aria-busy]{animation:none!important;transition-property:none!important;}
+html body #root .sig-app-frame .sig-main-shell .municipal-queue-card .municipal-list-body{min-block-size:84px;overflow-anchor:none;align-content:start;}
+html body #root .sig-app-frame .sig-main-shell .municipal-queue-card .municipal-list-body.sig-v134-static-status{min-block-size:84px;justify-content:flex-start;text-align:start;padding:0;align-items:start;}
+html body #root .sig-app-frame .sig-main-shell .municipal-queue-card .sigapro-service-queue-state{min-block-size:20px;line-height:20px;margin:0;overflow-wrap:anywhere;}
+html body #root .sig-app-frame .sig-main-shell .ml97-pagination{min-block-size:38px;font-variant-numeric:tabular-nums;}
+html body #root .sig-app-frame .sig-main-shell .ml97-pagination>span{min-inline-size:12ch;}
