@@ -6,7 +6,7 @@
 BEGIN;
 CREATE TEMP TABLE qa_department_results(code text,checks int,failed_step text,error text) ON COMMIT DROP;
 DO $qa$
-DECLARE source_m uuid; tm uuid:=gen_random_uuid(); x record; pid uuid; role_code text; idmap jsonb:='{}'; pmap jsonb:='{}'; r jsonb; a jsonb; n int; denied boolean; step text:='setup'; checks int; outcomes jsonb:='[]'; msg text; expected_ti boolean; target_pid uuid; docid uuid; request_key uuid; payload jsonb; adminpid uuid:=gen_random_uuid(); expected_grants jsonb; service_expected text; service_id uuid; service_key uuid; svc_payload jsonb;
+DECLARE source_m uuid; tm uuid:=gen_random_uuid(); x record; pid uuid; role_code text; idmap jsonb:='{}'; pmap jsonb:='{}'; r jsonb; a jsonb; n int; denied boolean; step text:='setup'; checks int; outcomes jsonb:='[]'; msg text; expected_ti boolean; target_pid uuid; docid uuid; request_key uuid; payload jsonb; adminpid uuid:=gen_random_uuid(); expected_grants jsonb; service_expected text; service_id uuid; service_key uuid; svc_payload jsonb; prot_pid uuid; fisc_pid uuid; iptu_pid uuid; property_id uuid; doc_kind text; flow_checks int:=0; protocol text;
 BEGIN
  IF current_setting('sigapro.qa_fixture_allowed',true) IS DISTINCT FROM 'yes' THEN RAISE EXCEPTION 'Explicit QA fixture authorization required'; END IF;
  source_m:=nullif(current_setting('sigapro.qa_source_tenant',true),'')::uuid;
@@ -82,6 +82,30 @@ BEGIN
    EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS msg=MESSAGE_TEXT;EXECUTE 'RESET ROLE';END;
    outcomes:=outcomes||jsonb_build_array(jsonb_build_object('code',x.code,'checks',checks,'failed_step',CASE WHEN msg IS NULL THEN null ELSE step END,'error',msg));
   END LOOP;
+  -- End-to-end service journey in synthetic municipality: metadata only, never a real PDF upload.
+  BEGIN
+   SELECT (pmap->>id::text)::uuid INTO prot_pid FROM public.departments WHERE municipality_id=tm AND code='PROT';
+   SELECT (pmap->>id::text)::uuid INTO fisc_pid FROM public.departments WHERE municipality_id=tm AND code='FISC';
+   SELECT (pmap->>id::text)::uuid INTO iptu_pid FROM public.departments WHERE municipality_id=tm AND code='IPTU';
+   SELECT id INTO property_id FROM public.properties WHERE municipality_id=tm AND iptu_code='QA-01';
+   step:='predial_missing_documents';PERFORM set_config('request.jwt.claims',jsonb_build_object('sub','qa-fixture-'||prot_pid::text,'role','authenticated')::text,true);EXECUTE 'SET LOCAL ROLE authenticated';denied:=false;BEGIN PERFORM public.municipal_service_v1(tm,'submit',jsonb_build_object('id',service_id));EXCEPTION WHEN OTHERS THEN IF SQLERRM LIKE '%Anexe a documentação%' THEN denied:=true;ELSE RAISE;END IF;END;IF NOT denied THEN RAISE EXCEPTION 'Missing docs not blocked';END IF;flow_checks:=flow_checks+1;
+   r:=public.municipal_service_v1(tm,'context','{}');
+   EXECUTE 'RESET ROLE';FOR doc_kind IN SELECT jsonb_array_elements_text(r->'requiredKinds') LOOP
+    INSERT INTO public.municipal_service_pdfs(id,request_id,municipality_id,author_id,filename,object_key,sha256,size_bytes,document_kind) VALUES(gen_random_uuid(),service_id,tm,prot_pid,'qa-ficticio.pdf','municipalities/'||tm||'/service-pdfs/'||service_id||'/'||gen_random_uuid()||'.pdf',repeat('a',64),128,doc_kind);
+   END LOOP;EXECUTE 'SET LOCAL ROLE authenticated';
+   step:='predial_submit';r:=public.municipal_service_v1(tm,'submit',jsonb_build_object('id',service_id));protocol:=r#>>'{request,protocol_number}';IF r#>>'{request,status}'<>'triagem' OR protocol IS NULL THEN RAISE EXCEPTION 'Protocol not confirmed';END IF;flow_checks:=flow_checks+1;
+   step:='predial_fiscal';r:=public.municipal_service_v1(tm,'fiscal',jsonb_build_object('id',service_id,'note','Encaminhamento fictício QA'));IF r#>>'{request,status}'<>'fiscalizacao' THEN RAISE EXCEPTION 'Fiscal route failed';END IF;flow_checks:=flow_checks+1;
+   step:='predial_wrong_role_denied';denied:=false;BEGIN PERFORM public.municipal_service_v1(tm,'report',jsonb_build_object('id',service_id,'note','Parecer fictício QA'));EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;IF NOT denied THEN RAISE EXCEPTION 'Protocol acted as fiscal';END IF;flow_checks:=flow_checks+1;
+   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub','qa-fixture-'||fisc_pid::text,'role','authenticated')::text,true);
+   step:='predial_fiscal_report';r:=public.municipal_service_v1(tm,'report',jsonb_build_object('id',service_id,'note','Parecer fictício QA'));IF r#>>'{request,status}'<>'cadastro' THEN RAISE EXCEPTION 'Fiscal report failed';END IF;flow_checks:=flow_checks+1;
+   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub','qa-fixture-'||iptu_pid::text,'role','authenticated')::text,true);
+   step:='predial_registry_verify';r:=public.municipal_service_v1(tm,'verify',jsonb_build_object('id',service_id,'propertyId',property_id,'number','123','note','Conferência fictícia QA'));IF r#>>'{request,status}'<>'retorno' THEN RAISE EXCEPTION 'Registry verify failed';END IF;flow_checks:=flow_checks+1;
+   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub','qa-fixture-'||prot_pid::text,'role','authenticated')::text,true);
+   step:='predial_complete';r:=public.municipal_service_v1(tm,'complete',jsonb_build_object('id',service_id,'note','Conclusão fictícia QA'));IF r#>>'{request,status}'<>'concluido' OR r#>>'{request,protocol_number}' IS DISTINCT FROM protocol THEN RAISE EXCEPTION 'Completion or protocol changed';END IF;flow_checks:=flow_checks+1;
+   EXECUTE 'RESET ROLE';
+   step:='predial_history';IF (SELECT count(*) FROM public.municipal_service_events WHERE municipality_id=tm AND request_id=service_id)<6 THEN RAISE EXCEPTION 'Incomplete history';END IF;flow_checks:=flow_checks+1;
+   outcomes:=(SELECT jsonb_agg(CASE WHEN e->>'code'='PROT' THEN e||jsonb_build_object('checks',(e->>'checks')::int+flow_checks) ELSE e END) FROM jsonb_array_elements(outcomes) e);
+  EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS msg=MESSAGE_TEXT;EXECUTE 'RESET ROLE';outcomes:=(SELECT jsonb_agg(CASE WHEN e->>'code'='PROT' THEN e||jsonb_build_object('checks',(e->>'checks')::int+flow_checks,'failed_step',step,'error',msg) ELSE e END) FROM jsonb_array_elements(outcomes) e);END;
   RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='rollback fixture';
  EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL;WHEN OTHERS THEN GET STACKED DIAGNOSTICS msg=MESSAGE_TEXT;outcomes:=outcomes||jsonb_build_array(jsonb_build_object('code','SETUP','checks',0,'failed_step',step,'error',msg));END;
  INSERT INTO qa_department_results SELECT * FROM jsonb_to_recordset(outcomes) AS q(code text,checks int,failed_step text,error text);
