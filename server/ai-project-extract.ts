@@ -264,7 +264,9 @@ export default async function handler(req:Req,res:Res){
     if(!nativeTextRequested&&available.enabled&&
       (privateTextRequested?available.provider.kind!=="private":
         textRequested?available.provider.kind!=="cloudflare":
-        ["private","cloudflare"].includes(available.provider.kind)))
+        openaiVisualRequested?available.provider.kind!=="openai":
+        geminiQaRequested?available.provider.kind!=="gemini":
+        !["claude","openai"].includes(available.provider.kind)))
       return json(res,409,{code:"AI_MODE_PROVIDER_MISMATCH",error:"Selecione a modalidade correspondente ao provedor configurado. Nenhum documento foi transmitido."});
     const territorialContext=await inspectProcessTerritory(req,tenant,processId);
     const baseline=await callDataApiRpc<unknown>(req,"get_urban_process_legal_baseline_v1",{_process_id:processId});
