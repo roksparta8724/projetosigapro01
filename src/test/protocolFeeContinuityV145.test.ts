@@ -51,3 +51,14 @@ describe("V149 — comprovante financeiro não pode quitar duas taxas",()=>{
   expect(ui).toContain("confirmedFeeMutation(response,f.module,f.request_id)");
  });
 });
+
+describe("V150 — continuidade entre Financeiro e requerente",()=>{
+ it("notifica apenas transições válidas e destinatário ativo da mesma prefeitura",()=>{
+  const sql=readFileSync("neon/migrations/20261208_zzzzzz_protocol_fee_notifications_v150.sql","utf8");
+  for(const rule of ["NEW.status IS NOT DISTINCT FROM OLD.status","OLD.status='awaiting_guide'","OLD.status='awaiting_payment' AND NEW.status='documented_payment'","r.author_id=NEW.author_id","r.municipality_id=NEW.municipality_id","p.municipality_id=NEW.municipality_id","p.account_status='active'","public.enqueue_notification_v1(NEW.author_id","AFTER UPDATE OF status","FROM PUBLIC,authenticated,anonymous"])expect(sql).toContain(rule);
+  expect(sql).toContain("protocol-fee-v150:");
+  expect(sql).toContain("alvaras?secao=detalhe&id=");
+  expect(sql).toContain("O Financeiro confirmou o pagamento documentalmente.");
+  expect(sql).not.toMatch(/UPDATE\s+public\.municipal_protocol_fee_v141|DELETE\s+FROM|next_tenant_protocol_number/i);
+ });
+});
