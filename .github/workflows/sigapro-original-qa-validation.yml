@@ -56,6 +56,7 @@ jobs:
           src/test/sidebarNavigationV133.test.tsx
           src/test/scopedSilentResourceV142.test.tsx
           src/test/communicationDocumentLabelsV143.test.ts
+          src/test/protocolFeeContinuityV145.test.ts
           src/test/communicationOperationsV39.test.ts
           src/test/premiumNavigationContrastQa.test.tsx
           src/test/externalProfessionalDashboardRegression.test.ts
