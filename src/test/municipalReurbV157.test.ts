@@ -62,3 +62,5 @@ describe("Habitação e REURB — fluxo próprio, fases e segregação",()=>{
 });
 
 it("congela o checklist local e condiciona estudos e titulação à decisão humana",()=>{for(const rule of ["intake_required","classification_required","pol.intake_extra","pol.require_committee","parecer_comite","foto_aerea","jsonb_typeof(conditions->'risk')","jsonb_typeof(conditions->'environment')","jsonb_typeof(conditions->'infrastructure')","title_instrument","dk=ANY(upload_kinds)","'allowedUploadKinds',upload_kinds"])expect(sql).toContain(rule);expect(ui).toContain("detail.allowedUploadKinds.includes(k)");expect(ui).toContain("Não aplicável, justificar");});
+
+it("prepara a unidade inexistente pelo cadastro institucional sem criar servidores ou presumir hierarquia",()=>{expect(sql).toContain("a='create_unit'");expect(sql).toContain("public.upsert_municipal_department_v1(m,NULL,'Habitação e Regularização Fundiária','HAB'");expect(sql).toContain("Cadastro institucional restrito");expect(ui).toContain("HousingUnitSetup");expect(ui).toContain("Confirmo a posição no organograma municipal");});

@@ -67,7 +67,15 @@ BEGIN
  PERFORM public.assert_municipality_entitlement_v1(m,'module:'||CASE mode WHEN 'admin' THEN 'Configurações' WHEN 'externo' THEN 'Acesso externo' WHEN 'financeiro' THEN 'Financeiro' WHEN 'habitacao' THEN 'Analise tecnica' ELSE 'Protocolo digital' END,0);
  SELECT * INTO pol FROM public.municipal_reurb_policy_v157 WHERE municipality_id=m;
  IF a='context' THEN
- RETURN jsonb_build_object('mode',mode,'configured',pol.municipality_id IS NOT NULL,'policy',CASE WHEN mode='admin' THEN to_jsonb(pol) ELSE NULL END,'authorities',CASE WHEN mode='admin' THEN (SELECT coalesce(jsonb_agg(jsonb_build_object('id',q.id,'name',q.full_name) ORDER BY q.full_name),'[]'::jsonb) FROM public.profiles q JOIN public.departments d ON d.id=q.department_id AND d.municipality_id=m AND d.is_active AND upper(d.code)='HAB' WHERE q.municipality_id=m AND q.role='prefeitura_supervisor' AND q.account_status='active' AND q.deleted_at IS NULL) ELSE '[]'::jsonb END);
+ RETURN jsonb_build_object('mode',mode,'configured',pol.municipality_id IS NOT NULL,'unitRegistered',EXISTS(SELECT 1 FROM public.departments d WHERE d.municipality_id=m AND upper(d.code)='HAB' AND d.is_active),'parents',CASE WHEN mode='admin' THEN (SELECT coalesce(jsonb_agg(jsonb_build_object('id',d.id,'name',d.name,'code',d.code) ORDER BY d.name),'[]'::jsonb) FROM public.departments d WHERE d.municipality_id=m AND d.is_active AND d.unit_type IN('secretaria','diretoria','departamento','coordenadoria','unidade') AND upper(coalesce(d.code,''))<>'HAB') ELSE '[]'::jsonb END,'policy',CASE WHEN mode='admin' THEN to_jsonb(pol) ELSE NULL END,'authorities',CASE WHEN mode='admin' THEN (SELECT coalesce(jsonb_agg(jsonb_build_object('id',q.id,'name',q.full_name) ORDER BY q.full_name),'[]'::jsonb) FROM public.profiles q JOIN public.departments d ON d.id=q.department_id AND d.municipality_id=m AND d.is_active AND upper(d.code)='HAB' WHERE q.municipality_id=m AND q.role='prefeitura_supervisor' AND q.account_status='active' AND q.deleted_at IS NULL) ELSE '[]'::jsonb END);
+ END IF;
+ IF a='create_unit' THEN
+ IF mode<>'admin' THEN RAISE EXCEPTION 'Cadastro institucional restrito.' USING ERRCODE='42501';END IF;
+ IF EXISTS(SELECT 1 FROM public.departments d WHERE d.municipality_id=m AND (upper(btrim(d.code))='HAB' OR lower(btrim(d.name))='habitação e regularização fundiária')) THEN RAISE EXCEPTION 'Habitação já cadastrada. Confira a unidade no organograma.';END IF;
+ aid:=nullif(payload->>'parentId','')::uuid;
+ IF aid IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.departments d WHERE d.id=aid AND d.municipality_id=m AND d.is_active AND d.unit_type IN('secretaria','diretoria','departamento','coordenadoria','unidade') AND NOT public.is_municipal_ti_department_v1(m,d.id)) THEN RAISE EXCEPTION 'Unidade superior inválida.';END IF;
+ PERFORM public.upsert_municipal_department_v1(m,NULL,'Habitação e Regularização Fundiária','HAB','Política habitacional e regularização fundiária.',NULL,NULL,aid,'departamento',134,true);
+ RETURN jsonb_build_object('ok',true);
  END IF;
  IF a='save_policy' THEN
  IF mode<>'admin' THEN RAISE EXCEPTION 'Configuração restrita à administração.' USING ERRCODE='42501';END IF;
