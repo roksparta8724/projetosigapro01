@@ -174,3 +174,13 @@ describe("V154 — conciliação bancária independente para guia avulsa",()=>{
   expect(sql).not.toMatch(/UPDATE\s+public\.payment_guides/i);
  });
 });
+
+describe("V154 — recibo obrigatório no estado bancário",()=>{
+ it("exige evidência persistida em qualquer caminho de escrita",()=>{
+  const sql=readFileSync("neon/migrations/20261208_zzzzzzzzzz_protocol_fee_bank_receipt_guard_v154.sql","utf8");
+  expect(sql).toContain("BEFORE INSERT OR UPDATE ON public.municipal_protocol_fee_v141");
+  expect(sql).toContain("b.guide_sha256=NEW.guide_sha256");
+  expect(sql).toContain("NEW.settlement_reference='MP:'||b.payment_id");
+  expect(sql).toContain("OLD.status='bank_confirmed'");
+ });
+});
