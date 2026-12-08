@@ -33,3 +33,21 @@ describe("V145 — continuidade financeira sem liberação fictícia",()=>{
   expect(card).toContain("feeAllowsSubmit(quote??null)&&!working&&!error");
  });
 });
+
+describe("V149 — comprovante financeiro não pode quitar duas taxas",()=>{
+ it("impede reutilização entre serviços e licenças no mesmo município, sem reescrever o histórico",()=>{
+  const sql=readFileSync("neon/migrations/20261208_zzzzz_protocol_fee_proof_once_v149.sql","utf8");
+  expect(sql).toContain("CREATE UNIQUE INDEX IF NOT EXISTS municipal_protocol_fee_proof_once_v149");
+  expect(sql).toContain("(municipality_id,lower(proof_sha256))");
+  expect(sql).toContain("WHERE status='documented_payment'");
+  expect(sql).toContain("HAVING count(*)>1");
+  expect(sql).toContain("proof_sha256 IS NOT NULL AND proof_sha256 ~");
+  expect(sql).not.toMatch(/UPDATE\s+public\.|DELETE\s+FROM|DROP\s+TABLE/i);
+ });
+ it("orienta o financeiro sobre o comprovante repetido sem liberar o protocolo",()=>{
+  const ui=readFileSync("src/pages/saas/UnifiedProtocolFinance.tsx","utf8");
+  expect(ui).toContain("Este comprovante já foi utilizado para quitar outra taxa neste município");
+  expect(ui).toContain("setDetailConfirmed(false)");
+  expect(ui).toContain("confirmedFeeMutation(response,f.module,f.request_id)");
+ });
+});
