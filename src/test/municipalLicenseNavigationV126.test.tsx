@@ -104,14 +104,14 @@ it("troca filtros sem remontar tabela, painel ou navegação, nem consultar de n
  render(<MemoryRouter initialEntries={["/prefeitura/alvaras"]}><Harness/></MemoryRouter>);
  const empty=await screen.findByText("Nenhuma solicitação encontrada para os filtros atuais.");
  const stateRow=empty.closest("tr"),table=screen.getByRole("table",{name:"Fila de licenciamento"}),panel=document.querySelector(".sig-v135-primary-panel");
- fireEvent.click(screen.getByRole("button",{name:"Triagem",exact:true}));
+ fireEvent.click(screen.getByRole("button",{name:/^Triagem$/}));
  await waitFor(()=>expect(mock.rpc.mock.calls.filter(x=>x[1]==="list")).toHaveLength(1));
  expect(table).toBe(screen.getByRole("table",{name:"Fila de licenciamento"}));
  expect(document.querySelector(".sig-v135-primary-panel")).toBe(panel);
  expect(document.querySelector('[data-sigapro-queue-state="loading"]')).toBe(stateRow);
  await act(async()=>resolveList({rows:[],hasMore:false}));
  expect((await screen.findByText("Nenhuma solicitação encontrada para os filtros atuais.")).closest("tr")).toBe(stateRow);
- fireEvent.click(screen.getByRole("button",{name:"Triagem",exact:true}));
+ fireEvent.click(screen.getByRole("button",{name:/^Triagem$/}));
  expect(mock.rpc.mock.calls.filter(x=>x[1]==="list")).toHaveLength(1);
  expect(window.scrollTo).not.toHaveBeenCalled();
 });
