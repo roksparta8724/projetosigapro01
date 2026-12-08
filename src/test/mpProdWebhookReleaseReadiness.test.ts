@@ -67,7 +67,7 @@ describe("release Orders observation: only accredited PIX can officialize",()=>{
  });
 });
 
-import {prodDatabaseUrl} from "../../server/mp-prod-webhook";
+import {prodDatabaseUrl,assertProdBankContract,PROD_BANK_CONTRACT_SQL} from "../../server/mp-prod-webhook";
 describe("Production webhook SSL guarantees",()=>{
   const expectedHost="ep-blue-cloud-b4hhgb4t.apirest.c-6.us-east-2.aws.neon.tech";
   afterEach(()=>vi.unstubAllEnvs());
@@ -122,5 +122,29 @@ describe("V147 — retomada da conciliação com privilégio mínimo",()=>{
   for(const required of ["r.municipality_id=_municipality_id","r.guide_id=_guide_id","r.order_id=_order_id","r.payment_id=_payment_id","r.signature_verified IS TRUE","r.provider_fetch_succeeded IS TRUE","g.tenant_id=_municipality_id","g.bank_reference=_order_id","g.bank_payment_id=_payment_id","g.provider_environment='production'","g.document_snapshot IS NOT NULL","g.original_pdf_sha256 ~","FROM PUBLIC,anonymous,authenticated","TO sigapro_prod_webhook_worker"])expect(sql).toContain(required);
   expect(sql).not.toMatch(/GRANT\s+SELECT/i);
   expect(sql).not.toMatch(/UPDATE\s+public\.payment_guides/i);
+ });
+});
+
+describe("V148 — verificação de infraestrutura antes da ativação real",()=>{
+ const ready={role_name:"sigapro_prod_webhook_worker",connection_rpc:true,settlement_rpc:true,receipt_rpc:true,direct_receipt_access:false,direct_receipt_delete:false};
+ it("confirma apenas contrato completo da conexão restrita",async()=>{
+  const db={query:vi.fn().mockResolvedValue({rows:[ready]})};
+  await expect(assertProdBankContract(db)).resolves.toBeUndefined();
+  expect(db.query).toHaveBeenCalledWith(PROD_BANK_CONTRACT_SQL,[]);
+ });
+ it.each([{receipt_rpc:false},{settlement_rpc:false},{connection_rpc:false},{direct_receipt_access:true},{direct_receipt_delete:true},{role_name:"neondb_owner"},{receipt_rpc:null}])("nega contrato incompleto ou excessivo %j",async override=>{
+  await expect(assertProdBankContract({query:vi.fn().mockResolvedValue({rows:[{...ready,...override}]})})).rejects.toThrow("PROD_BANK_RECONCILIATION_CONTRACT_NOT_READY");
+ });
+ it("nega resultado ausente ou falha de conexão",async()=>{
+  await expect(assertProdBankContract({query:vi.fn().mockResolvedValue({rows:[]})})).rejects.toThrow();
+  await expect(assertProdBankContract({query:vi.fn().mockRejectedValue(Error("unavailable"))})).rejects.toThrow();
+ });
+ it("executa a verificação antes de assinar uma nova ativação de produção",()=>{
+  const api=readFileSync("api/mercadopago.ts","utf8");
+  const gate=api.indexOf("await assertProdBankReconciliationReady()");
+  expect(gate).toBeGreaterThan(api.indexOf('if(prior?.provider==="mercado_pago" && prior.environment==="production")'));
+  expect(gate).toBeLessThan(api.indexOf('municipalPaymentSetupProof(exact,municipalityId,"activate"'));
+  expect(PROD_BANK_CONTRACT_SQL).toContain("to_regprocedure");
+  expect(PROD_BANK_CONTRACT_SQL).not.toMatch(/UPDATE\s+public\.|INSERT\s+INTO|DELETE\s+FROM/i);
  });
 });

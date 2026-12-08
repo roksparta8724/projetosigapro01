@@ -55,6 +55,26 @@ async function connect<T>(fn:(client:Db)=>Promise<T>):Promise<T>{
   return await fn(client);
  }finally{await client.end()}
 }
+/** Read-only activation preflight. No guide, receipt or credential is read or written. */
+export const PROD_BANK_CONTRACT_SQL = `SELECT
+ current_user::text AS role_name,
+ COALESCE(has_function_privilege(current_user,to_regprocedure('public.mp_prod_webhook_connection_v1(uuid)'),'EXECUTE'),false) AS connection_rpc,
+ COALESCE(has_function_privilege(current_user,to_regprocedure('public.mp_prod_record_accredited_order_v1(uuid,text,text,text,text,text,text,text,text,text,text,text,numeric,numeric,numeric,numeric,boolean)'),'EXECUTE'),false) AS settlement_rpc,
+ COALESCE(has_function_privilege(current_user,to_regprocedure('public.mp_prod_signed_receipt_for_guide_v147(uuid,uuid,text,text)'),'EXECUTE'),false) AS receipt_rpc,
+ COALESCE(has_any_column_privilege(current_user,to_regclass('public.mp_prod_signed_order_receipts_v1'),'SELECT,INSERT,UPDATE'),true) AS direct_receipt_access,
+ COALESCE(has_table_privilege(current_user,to_regclass('public.mp_prod_signed_order_receipts_v1'),'DELETE,TRUNCATE'),true) AS direct_receipt_delete`;
+
+export async function assertProdBankContract(db:Pick<Db,"query">){
+ const result=await db.query(PROD_BANK_CONTRACT_SQL,[]);
+ const row=result.rows[0];
+ if(result.rows.length!==1||row?.role_name!=="sigapro_prod_webhook_worker"||
+   row.connection_rpc!==true||row.settlement_rpc!==true||row.receipt_rpc!==true||
+   row.direct_receipt_access!==false||row.direct_receipt_delete!==false)
+  throw Error("PROD_BANK_RECONCILIATION_CONTRACT_NOT_READY");
+}
+export async function assertProdBankReconciliationReady(){
+ await connect(assertProdBankContract);
+}
 async function readJson(req:Req,max:number){
  if(req.body!==undefined){
   const str=JSON.stringify(req.body);

@@ -15,6 +15,7 @@ import {
 } from "../server/municipal-payment.js";
 import { callDataApiRpc } from "../server/municipal-storage.js";
 import handleQaMpWebhook from "../server/mp-qa-webhook.js";
+import {assertProdBankReconciliationReady} from "../server/mp-prod-webhook.js";
 import {assertIsolatedQaBankRuntime} from "../server/qa-hosted-bank-guard.js";
 import {qaMercadoPagoPix} from "../server/qa-mercadopago-pix.js";
 import { assertMunicipalCredentialSave, assertMunicipalCredentialActivation } from "../server/municipal-payment-credential-validation.js";
@@ -274,6 +275,8 @@ export default async function handler(req: Req, res: Res) {
         let connection: MunicipalPaymentConnection | null;
         if(prior?.provider==="mercado_pago" && prior.environment==="production"){
           assertProductionMunicipalActivationRuntime();
+          try { await assertProdBankReconciliationReady(); }
+          catch { throw Error("A infraestrutura de conciliação bancária ainda não foi validada. Nenhuma nova conexão foi ativada."); }
           const exact=await getMunicipalPaymentSecretAdmin(req,municipalityId);
           connection=await rpcOrThrow<MunicipalPaymentConnection>(req,"activate_municipal_payment_connection_v2",
             municipalPaymentSetupProof(exact,municipalityId,"activate",true,false,false));
