@@ -59,3 +59,5 @@ describe("V140 — taxa predial sem cobrança fictícia",()=>{
   expect(sql).not.toContain("INSERT INTO public.payment_guides");
  });
 });
+
+it("V140.1 — exige valor efetivamente conferido, não apenas previsto",()=>{const ui=readFileSync("src/pages/saas/MunicipalPredialFinance.tsx","utf8");expect(ui).toContain('mode==="finance"&&!!r');expect(ui).toContain("Valor efetivamente conferido (R$)");expect(ui).toContain("Math.round(Number(paidAmount)*100)!==r.fee_guide_v140.amountCents");expect(predialFeeLabel({fee_snapshot_v140:{required:false,source:"Sem política de cobrança cadastrada na data do protocolo."}})).toBe("Cobrança não configurada");});
