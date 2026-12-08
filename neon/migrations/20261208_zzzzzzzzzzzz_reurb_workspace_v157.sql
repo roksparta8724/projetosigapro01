@@ -101,7 +101,7 @@ BEGIN
  IF a='detail' THEN
  RETURN jsonb_build_object('request',to_jsonb(c),'canSubmit',is_author AND c.phase='rascunho','canReview',mode='habitacao','canDecide',is_authority AND NOT is_author,'canFinance',mode='financeiro' AND NOT is_author,'canUpload',c.phase NOT IN('registrado','indeferido') AND (is_author OR mode IN('habitacao','financeiro')),
  'attachments',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',d.id,'filename',d.filename,'document_kind',d.document_kind,'size_bytes',d.size_bytes,'sha256',d.sha256) ORDER BY d.created_at),'[]'::jsonb) FROM public.municipal_reurb_documents_v157 d WHERE d.case_id=c.id AND d.municipality_id=m AND (mode<>'financeiro' OR d.document_kind IN('guia_protocolo','comprovante_protocolo'))),
- 'events',(SELECT coalesce(jsonb_agg(to_jsonb(e) ORDER BY e.id),'[]'::jsonb) FROM public.municipal_reurb_events_v157 e WHERE e.case_id=c.id AND e.municipality_id=m));
+ 'events',(SELECT coalesce(jsonb_agg(to_jsonb(e) ORDER BY e.id),'[]'::jsonb) FROM public.municipal_reurb_events_v157 e WHERE e.case_id=c.id AND e.municipality_id=m AND (mode<>'financeiro' OR e.action IN('guide','review_fee','classify'))));
  END IF;
  IF a='read' THEN
  SELECT * INTO doc FROM public.municipal_reurb_documents_v157 WHERE id=(payload->>'attachmentId')::uuid AND case_id=c.id AND municipality_id=m AND (mode<>'financeiro' OR document_kind IN('guia_protocolo','comprovante_protocolo'));
@@ -116,6 +116,7 @@ BEGIN
  WHEN dk='decisao' THEN is_authority AND c.phase='decisao'
  WHEN dk='crf' THEN is_authority AND c.phase='aprovado'
  WHEN dk='registro_cartorio' THEN mode='habitacao' AND c.phase='crf'
+ WHEN dk IN('ocupantes','termo_compromisso','cronograma') AND c.phase='aprovado' THEN mode='habitacao'
  WHEN dk IN('notificacoes','parecer') THEN mode='habitacao' AND c.phase IN('processamento','projeto','saneamento','decisao')
  ELSE (is_author OR mode='habitacao') AND c.phase IN('rascunho','requerimento','processamento','projeto','saneamento') END;
  IF may_upload IS DISTINCT FROM true THEN RAISE EXCEPTION 'Anexo não autorizado nesta etapa.' USING ERRCODE='42501';END IF;
@@ -136,7 +137,7 @@ BEGIN
  IF a='submit' AND is_author AND c.phase='rascunho' THEN
  required_docs:=ARRAY['identificacao','requerimento'];target_phase:='requerimento';
  ELSIF a='classify' AND is_authority AND NOT is_author AND c.phase='requerimento' THEN
- IF payload->>'modality' NOT IN('S','E') OR length(note)<5 THEN RAISE EXCEPTION 'Classificação e fundamento obrigatórios.';END IF;
+ IF coalesce(payload->>'modality','') NOT IN('S','E') OR length(note)<5 THEN RAISE EXCEPTION 'Classificação e fundamento obrigatórios.';END IF;
  required_docs:=ARRAY['classificacao'];target_phase:='processamento';
  ELSIF a='guide' AND mode='financeiro' AND NOT is_author AND c.fee_state='awaiting_guide' THEN
  aid:=(payload->>'attachmentId')::uuid;

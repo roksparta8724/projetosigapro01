@@ -14,7 +14,7 @@ const m="12345678-1234-4234-8234-123456789abc",r="12345678-1234-4234-8234-123456
 beforeEach(()=>{rpc.mockReset();target.mockReset();});
 afterEach(()=>vi.unstubAllGlobals());
 describe("Transferência documental municipal — módulo preservado do navegador à API",()=>{
- it.each(["servicos","licencas"] as const)("envia módulo %s tanto no upload quanto na leitura",async module=>{
+ it.each(["servicos","licencas","reurb"] as const)("envia módulo %s tanto no upload quanto na leitura",async module=>{
   const fetchMock=vi.fn().mockResolvedValueOnce(Response.json({ok:true,id:a})).mockResolvedValueOnce(new Response("%PDF-1.4\n%%EOF",{headers:{"Content-Type":"application/pdf"}}));
   vi.stubGlobal("fetch",fetchMock);
   const file=new File(["%PDF-1.4\n%%EOF"],"original.pdf",{type:"application/pdf"});
@@ -41,7 +41,7 @@ describe("Transferência documental municipal — módulo preservado do navegado
   await handler(req,res as unknown as ServerResponse);
   return res;
  }
- it.each([["licencas","municipal_license_v97"],["servicos","municipal_service_v1"],[undefined,"municipal_service_v1"]])("encaminha %s somente ao RPC autorizado, sem acessar R2 quando negado",async (module,fn)=>{
+ it.each([["licencas","municipal_license_v97"],["reurb","municipal_reurb_v157"],["servicos","municipal_service_v1"],[undefined,"municipal_service_v1"]])("encaminha %s somente ao RPC autorizado, sem acessar R2 quando negado",async (module,fn)=>{
   const response=await route(module);
   expect(response.statusCode).toBe(403);
   expect(rpc).toHaveBeenCalledTimes(1);
@@ -70,7 +70,7 @@ describe("Contrato documental completo — sucesso comprovado e preservação de
   await expect(transferMunicipalPdfWithToken("synthetic",m,r,"read",new File(["%PDF-1.4\n%%EOF"],"original.pdf"))).rejects.toThrow("Documento inválido");
   expect(fetchMock).not.toHaveBeenCalled();
  });
- it.each(["servicos","licencas"] as const)("atravessa o transporte e o handler %s preservando os bytes",async module=>{
+ it.each(["servicos","licencas","reurb"] as const)("atravessa o transporte e o handler %s preservando os bytes",async module=>{
   const bytes=Buffer.from("%PDF-1.4\nfixture\n%%EOF");
   const objectKey="municipalities/"+m+"/service-pdfs/"+r+"/"+a+".pdf";
   const sha256=createHash("sha256").update(bytes).digest("hex");
@@ -87,7 +87,7 @@ describe("Contrato documental completo — sucesso comprovado e preservação de
   const result=await transferMunicipalPdfWithToken("synthetic",m,r,"read",a,"complementar",module);
   expect(result).toBeInstanceOf(Blob);
   expect(Buffer.from(await (result as Blob).arrayBuffer())).toEqual(bytes);
-  expect(rpc.mock.calls[0][1]).toBe(module==="licencas"?"municipal_license_v97":"municipal_service_v1");
+  expect(rpc.mock.calls[0][1]).toBe(module==="reurb"?"municipal_reurb_v157":module==="licencas"?"municipal_license_v97":"municipal_service_v1");
   expect(target).toHaveBeenCalledWith(expect.anything(),m,objectKey);
   expect(send).toHaveBeenCalledOnce();
  });
