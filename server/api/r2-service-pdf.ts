@@ -16,6 +16,9 @@ export default async function handler(req:ApiReq,res:Res){
  try{
  const b=await body(req),m=String(b.municipalityId||""),documentId=String(b.documentId||"");
  if(!UUID.test(m)||!UUID.test(documentId)){json(res,400,{error:"Requerimento inválido."});return;}
+ // Legacy callers without module belong to services. Explicit unknown modules
+ // must not silently route to a different municipal workflow.
+ if(b.module!==undefined&&b.module!=="servicos"&&b.module!=="licencas"){json(res,400,{error:"Módulo documental inválido."});return;}
  const license=b.module==="licencas";
  const rpc=<T,>(a:string,payload:Record<string,unknown>)=>callDataApiRpc<T>(req,license?"municipal_license_v97":"municipal_service_v1",{m,a,payload:{id:documentId,...payload}});
  if(b.operation==="upload"){
