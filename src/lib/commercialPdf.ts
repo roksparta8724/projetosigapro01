@@ -1,3 +1,4 @@
+import { commercialScopeRows, MUNICIPAL_SCOPE_NOTE } from "@/lib/municipalPlanScope";
 import { jsPDF } from "jspdf";
 import { getPublicAssetUrl } from "@/lib/assetUrl";
 import { formatCurrency, type PlanItem } from "@/lib/platform";
@@ -1218,6 +1219,46 @@ export async function buildCommercialPdfBlob({
     );
     drawNarrativeCard("OBSERVACOES", "Condicoes complementares", observations.trim(), palette.blue);
   }
+
+  // Render from the same persisted module list as Master and public catalog.
+  const drawScopeMatrix = (items: PlanItem[]) => {
+    for (let offset = 0; offset < items.length; offset += 4) {
+      const group = items.slice(offset, offset + 4);
+      const labelWidth = 65;
+      const colWidth = (contentWidth - labelWidth) / group.length;
+      const rows = [
+        ...commercialScopeRows(group).map(row => ({label: row.label, values: row.values as string[]})),
+        ...(["maxUsers","maxProcesses","maxDepartments","maxStorageGb"] as const).map((key,index)=>({
+          label: ["Usuários","Processos","Unidades (limite atual)","Armazenamento (GB)"][index],
+          values: group.map(plan => plan[key] == null ? "Sob contrato" : String(plan[key])),
+        })),
+      ];
+      const header = () => {
+        startBodyPage("escopo comercial", "Comparativo de planos", "Módulos registrados no cadastro comercial do SIGAPRO Municipal.");
+        const names = group.map(plan=>measureText(pdf,plan.name,colWidth-5,8,4,"bold"));
+        const height = Math.max(10,...names.map(name=>name.height+6));
+        setFillColor(pdf,palette.navy);pdf.rect(marginX,y,contentWidth,height,"F");
+        drawTextLines(pdf,["Funcionalidade"],marginX+3,y+6,8,4,palette.white,"bold");
+        names.forEach((name,i)=>drawTextLines(pdf,name.lines,marginX+labelWidth+colWidth*(i+0.5),y+5,8,4,palette.white,"bold","center"));
+        y+=height;
+      };
+      header();
+      rows.forEach((row,index)=>{
+        const label=measureText(pdf,row.label,labelWidth-6,8,3.8,"bold");
+        const cells=row.values.map(value=>measureText(pdf,value,colWidth-5,7.5,3.8));
+        const height=Math.max(7.6,label.height+4,...cells.map(cell=>cell.height+4));
+        if(y+height>bottomLimit)header();
+        setFillColor(pdf,index%2===0?palette.page:palette.white);pdf.rect(marginX,y,contentWidth,height,"F");
+        drawTextLines(pdf,label.lines,marginX+3,y+4.7,8,3.8,palette.ink,"bold");
+        cells.forEach((cell,i)=>drawTextLines(pdf,cell.lines,marginX+labelWidth+colWidth*(i+0.5),y+4.7,7.5,3.8,palette.text,"normal","center"));
+        y+=height;
+      });
+      const note=measureText(pdf,MUNICIPAL_SCOPE_NOTE,contentWidth,8,4);
+      ensurePageSpace(note.height+9,"Limites do produto");y+=6;
+      drawTextLines(pdf,note.lines,marginX,y,8,4,palette.muted);
+    }
+  };
+  drawScopeMatrix(safePlans);
 
   startBodyPage(
     "comparativo e fechamento",
