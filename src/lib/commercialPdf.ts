@@ -302,7 +302,7 @@ function getPlanBadge(plan?: PlanItem) {
 }
 
 function getPlanPrice(plan: PlanItem | undefined, hidePrices: boolean) {
-  if (!plan || hidePrices) return "Sob consulta";
+  if (!plan || hidePrices || (plan.billingCycle === "personalizado" && plan.price <= 0)) return "Sob consulta";
   return formatCurrency(plan.price);
 }
 
@@ -1231,8 +1231,8 @@ export async function buildCommercialPdfBlob({
       const rows = [
         ...commercialScopeRows(group).map(row => ({label: row.label, values: row.values as string[]})),
         ...(["maxUsers","maxProcesses","maxDepartments","maxStorageGb"] as const).map((key,index)=>({
-          label: ["Usuários","Processos","Unidades (limite atual)","Armazenamento (GB)"][index],
-          values: group.map(plan => plan[key] == null ? "Sob contrato" : String(plan[key])),
+          label: ["Usuários","Processos","Unidades operacionais","Armazenamento (GB)"][index],
+          values: group.map(plan => plan[key] == null ? "Ilimitado" : String(plan[key])),
         })),
       ];
       const header = () => {
@@ -1257,7 +1257,7 @@ export async function buildCommercialPdfBlob({
       });
       const note=measureText(pdf,MUNICIPAL_SCOPE_NOTE,contentWidth,8,4);
       ensurePageSpace(note.height+9,"Limites do produto");y+=6;
-      drawTextLines(pdf,note.lines,marginX,y,8,4,palette.muted);
+      y = drawTextLines(pdf,note.lines,marginX,y,8,4,palette.muted) + 5;
     }
   };
   drawScopeMatrix(safePlans);
