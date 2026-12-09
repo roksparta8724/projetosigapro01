@@ -7,7 +7,7 @@ import {sendMunicipalDraftFiles} from "@/lib/municipalDraftUpload";
 import {defaultPredialRequired} from "@/lib/municipalPredialDocuments";
 import type {ReactNode} from "react";
 const mock=vi.hoisted(()=>({rpc:vi.fn(),upload:vi.fn(),licensed:vi.fn((module:string)=>["Numeração predial","Fiscalização"].includes(module))}));
-vi.mock("@/hooks/usePlanEntitlements",()=>({usePlanEntitlements:()=>({canUseModule:mock.licensed})}));
+vi.mock("@/hooks/usePlanEntitlements",()=>({usePlanEntitlements:()=>({canUseModule:mock.licensed,isResolving:false,isDenialConfirmed:true})}));
 vi.mock("@/hooks/usePlatformSession",()=>({usePlatformSession:()=>({session:{id:"qa",name:"QA",municipalityId:"m",department:"Externo"}})}));
 vi.mock("@/components/platform/PortalFrame",()=>({PortalFrame:({children}:{children:ReactNode})=><div>{children}</div>}));
 vi.mock("@/components/platform/PageShell",()=>({PageShell:({children}:{children:ReactNode})=><div>{children}</div>}));
@@ -54,3 +54,6 @@ it("exibe a estrutura definitiva enquanto consulta permissões sem permitir prot
 
 
 it("não abre nova solicitação sem contratação de numeração predial",async()=>{mock.rpc.mockClear();mock.licensed.mockReturnValue(false);try{mock.rpc.mockImplementation(async(_m,a)=>a==="context"?{mode:"protocolo",protocoloReady:true,requiredKinds:defaultPredialRequired}:{rows:[]});render(<MemoryRouter initialEntries={["/prefeitura/servicos"]}><MunicipalServicesPage/></MemoryRouter>);await screen.findByText("Nenhuma solicitação localizada.");expect(screen.queryByRole("button",{name:"Novo atendimento de balcão"})).not.toBeInTheDocument();expect(mock.rpc.mock.calls.some(c=>c[1]==="create")).toBe(false);}finally{mock.licensed.mockImplementation(module=>["Numeração predial","Fiscalização"].includes(module));}});
+
+
+it("bloqueia a abertura direta de numeração predial sem licença, mantendo a consulta",async()=>{mock.rpc.mockClear();mock.licensed.mockReturnValue(false);try{mock.rpc.mockImplementation(async(_m,a)=>a==="context"?{mode:"externo",requiredKinds:defaultPredialRequired}:{rows:[]});render(<MemoryRouter initialEntries={["/externo/servicos?novo=numeracao"]}><MunicipalServicesPage/></MemoryRouter>);await screen.findByText("Nenhuma solicitação localizada.");expect(screen.queryByLabelText("Anexar IPTU")).not.toBeInTheDocument();expect(mock.rpc.mock.calls.some(c=>c[1]==="create")).toBe(false);}finally{mock.licensed.mockImplementation(module=>["Numeração predial","Fiscalização"].includes(module));}});
