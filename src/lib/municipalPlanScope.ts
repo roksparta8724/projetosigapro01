@@ -16,7 +16,7 @@ export const MUNICIPAL_PLAN_MODULES = [
   { key: "Vigilância Sanitária", label: "Vigilância Sanitária" },
   { key: "Habitação e REURB", label: "Habitação e REURB" },
   { key: "Análise urbanística com IA", label: "Análise urbanística com IA" },
-  { key: "Assinatura", label: "Módulo de assinatura" },
+  { key: "Assinatura", label: "Assinatura operacional vinculada" },
   { key: "Integrações personalizadas", label: "Integrações personalizadas" },
 ] as const;
 export const DOCUMENTAL_SCOPE = "Gestão documental geral";
@@ -38,8 +38,15 @@ export function commercialScopeRows(plans: readonly Pick<PlanItem,"modulesInclud
     ...row, values: plans.map(plan => row.key === DOCUMENTAL_ADDON ? (containsPlanModule(plan.modulesIncluded, DOCUMENTAL_ADDON) ? "Opcional, sob proposta" : "Não disponível") : planScopeStatus(plan, row.key)),
   }));
 }
+const issuanceModules = ["Alvarás de obras","Alvarás diversos","Vigilância Sanitária","Habitação e REURB"] as const;
+export function requiresOperationalSignature(modules: readonly string[]) {
+  return issuanceModules.some(module=>containsPlanModule(modules,module));
+}
 export function toggleMunicipalModule(modules: readonly string[], key: string, enabled: boolean) {
+  if(key==="Assinatura"&&!enabled&&requiresOperationalSignature(modules))return [...modules];
   if (!MUNICIPAL_PLAN_MODULES.some(module => module.key === key)) return [...modules];
   const next = modules.filter(value => moduleKey(value) !== moduleKey(key) && moduleKey(value) !== moduleKey(DOCUMENTAL_SCOPE));
-  return Array.from(new Set([...next, ...(enabled ? [key] : []), MUNICIPAL_SCOPE_VERSION]));
+  const result=Array.from(new Set([...next, ...(enabled ? [key] : []), MUNICIPAL_SCOPE_VERSION]));
+  if(requiresOperationalSignature(result)&&!containsPlanModule(result,"Assinatura"))result.push("Assinatura");
+  return result;
 }
