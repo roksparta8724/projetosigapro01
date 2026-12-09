@@ -1,3 +1,4 @@
+import {usePlanEntitlements} from "@/hooks/usePlanEntitlements";
 import {useCallback,useRef,useState} from "react";
 import {Link,useLocation,useSearchParams} from "react-router-dom";
 import {Building2,FileText,Plus,RefreshCw,ArrowLeft,Download,ClipboardCheck,Paperclip,ShieldCheck} from "lucide-react";
@@ -44,7 +45,9 @@ function ReurbWorkspace({m,scope}:{m:string;scope:string}){
  const detailResource=useScopedSilentResource(ctx&&id?scope+":detail:"+id:null,async()=>{const r=await rpc<Detail>("detail",{id});if(r.request?.id!==id||!Array.isArray(r.attachments)||!Array.isArray(r.events)||!Array.isArray(r.allowedUploadKinds))throw Error("Expediente não confirmado.");return r;},30000);
  const visible=safeSnapshot(list)?.rows??[];const detail=safeSnapshot(detailResource);
  const blocked=busy||!!context.error||!ctx;const detailBlocked=blocked||!!detailResource.error||!detail;
- const canCreate=ctx?.configured&&["externo","habitacao","protocolo"].includes(ctx.mode);
+ const plan=usePlanEntitlements();
+ const licensed=plan.canUseModule("Habitação e REURB");
+ const canCreate=licensed&&ctx?.configured&&["externo","habitacao","protocolo"].includes(ctx.mode);
  const open=(next:string)=>{setError("");setSuccess("");setParams(next?{id:next}:{},{preventScrollReset:true});};
  const run=async(task:()=>Promise<void>)=>{if(lock.current)return;lock.current=true;setBusy(true);setError("");setSuccess("");try{await task();}catch(e){setError(e instanceof Error?e.message:"Operação não confirmada.");}finally{lock.current=false;setBusy(false);setProgress("");}};
  const refresh=async()=>{await Promise.all([context.refresh(),list.refresh(),detailResource.refresh()]);};
@@ -59,7 +62,8 @@ function ReurbWorkspace({m,scope}:{m:string;scope:string}){
  {ctx?.mode==="admin"&&!id&&!creating&&!ctx.unitRegistered&&<HousingUnitSetup parents={ctx.parents} disabled={blocked} save={parentId=>void run(()=>action("create_unit",{parentId}))}/>}
  {ctx?.mode==="admin"&&!id&&!creating&&ctx.unitRegistered&&<PolicyEditor key={ctx.policy?.authority_id??"unconfigured"} context={ctx} disabled={blocked} save={payload=>void run(()=>action("save_policy",payload))}/>}
  {ctx&&!ctx.configured&&<section className="reurb-panel"><strong>Configuração municipal pendente</strong><p>O administrador precisa cadastrar a unidade HAB, designar a autoridade e registrar a base legal antes de abrir novos expedientes.</p>{ctx.mode==="admin"&&<Button asChild variant="outline" size="sm"><Link to="/prefeitura/organograma">Abrir organograma institucional</Link></Button>}</section>}
- {ctx&&creating&&canCreate&&<section className="reurb-panel"><div className="reurb-section-head"><h2>Novo requerimento de instauração</h2><Button variant="outline" size="sm" onClick={()=>open("")} disabled={blocked}><ArrowLeft size={16}/> Voltar</Button></div><p>Informe o núcleo urbano informal. A modalidade indicada é uma solicitação; somente a autoridade municipal pode classificá-la.</p><form className="reurb-fields" onSubmit={e=>{e.preventDefault();void run(async()=>{if(!clientKey.current)clientKey.current=crypto.randomUUID();const r=await rpc<Mutation>("create",{...form,clientKey:clientKey.current});if(!r.ok||!r.id||!UUID.test(r.id))throw Error("Rascunho não confirmado.");setForm(initial);clientKey.current="";open(r.id);await list.refresh();});}}>
+ {ctx&&creating&&!licensed&&<section className="reurb-panel"><p role="status">A abertura de REURB exige o módulo contratado.</p><Button variant="outline" onClick={()=>open("")}>Voltar aos expedientes</Button></section>}
+ {ctx&&creating&&canCreate&&<section className="reurb-panel"><div className="reurb-section-head"><h2>Novo requerimento de instauração</h2><Button variant="outline" size="sm" onClick={()=>open("")} disabled={blocked}><ArrowLeft size={16}/> Voltar</Button></div><p>Informe o núcleo urbano informal. A modalidade indicada é uma solicitação; somente a autoridade municipal pode classificá-la.</p><form className="reurb-fields" onSubmit={e=>{e.preventDefault();void run(async()=>{if(!licensed)throw Error("Habitação e REURB não contratado.");if(!clientKey.current)clientKey.current=crypto.randomUUID();const r=await rpc<Mutation>("create",{...form,clientKey:clientKey.current});if(!r.ok||!r.id||!UUID.test(r.id))throw Error("Rascunho não confirmado.");setForm(initial);clientKey.current="";open(r.id);await list.refresh();});}}>
  <label>Requerente ou entidade legitimada<Input required minLength={3} maxLength={300} value={form.applicant} onChange={e=>setForm({...form,applicant:e.target.value})}/></label>
  <label>Núcleo urbano / área objeto<Input required minLength={3} maxLength={300} value={form.nucleus} onChange={e=>setForm({...form,nucleus:e.target.value})}/></label>
  <label className="reurb-wide">Endereço ou localização<Input required minLength={3} maxLength={500} value={form.address} onChange={e=>setForm({...form,address:e.target.value})}/></label>
