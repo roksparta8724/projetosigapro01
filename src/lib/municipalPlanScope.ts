@@ -1,0 +1,44 @@
+import type { PlanItem } from "@/lib/platform";
+
+// Persisted in plans.modules_included, not inferred from the plan name or price.
+export const MUNICIPAL_SCOPE_VERSION = "Escopo municipal v1";
+export const MUNICIPAL_PLAN_MODULES = [
+  { key: "Protocolo digital", label: "Protocolo de projetos" },
+  { key: "Analise tecnica", label: "Análise técnica" },
+  { key: "Alvarás de obras", label: "Alvarás de obras" },
+  { key: "Comunicação vinculada", label: "Comunicação vinculada ao processo" },
+  { key: "Configurações", label: "Configuração institucional" },
+  { key: "Acesso externo", label: "Portal externo" },
+  { key: "Numeração predial", label: "Numeração predial" },
+  { key: "Financeiro", label: "Financeiro integrado" },
+  { key: "Fiscalização", label: "Fiscalização" },
+  { key: "Alvarás diversos", label: "Alvarás e licenças diversas" },
+  { key: "Vigilância Sanitária", label: "Vigilância Sanitária" },
+  { key: "Habitação e REURB", label: "Habitação e REURB" },
+  { key: "Análise urbanística com IA", label: "Análise urbanística com IA" },
+  { key: "Assinatura", label: "Módulo de assinatura" },
+  { key: "Integrações personalizadas", label: "Integrações personalizadas" },
+] as const;
+export const DOCUMENTAL_SCOPE = "Gestão documental geral";
+export const MUNICIPAL_SCOPE_NOTE = "SIGAPRO Municipal: gestão de projetos e serviços licenciados. Gestão documental geral, memorandos e ofícios avulsos, circulares e processos administrativos genéricos não integram este produto. Integrações e serviços sujeitos à contratação, configuração e aceite operacional.";
+export function moduleKey(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+}
+export function containsPlanModule(modules: readonly string[], key: string) {
+  return modules.some(module => moduleKey(module) === moduleKey(key));
+}
+export function planScopeStatus(plan: Pick<PlanItem, "modulesIncluded">, key: string): "Incluído" | "Não incluído" | "A configurar" {
+  if (key === DOCUMENTAL_SCOPE) return "Não incluído";
+  if (!containsPlanModule(plan.modulesIncluded, MUNICIPAL_SCOPE_VERSION)) return "A configurar";
+  return containsPlanModule(plan.modulesIncluded, key) ? "Incluído" : "Não incluído";
+}
+export function commercialScopeRows(plans: readonly Pick<PlanItem,"modulesIncluded">[]) {
+  return [...MUNICIPAL_PLAN_MODULES, { key: DOCUMENTAL_SCOPE, label: DOCUMENTAL_SCOPE }].map(row => ({
+    ...row, values: plans.map(plan => planScopeStatus(plan, row.key)),
+  }));
+}
+export function toggleMunicipalModule(modules: readonly string[], key: string, enabled: boolean) {
+  if (!MUNICIPAL_PLAN_MODULES.some(module => module.key === key)) return [...modules];
+  const next = modules.filter(value => moduleKey(value) !== moduleKey(key) && moduleKey(value) !== moduleKey(DOCUMENTAL_SCOPE));
+  return Array.from(new Set([...next, ...(enabled ? [key] : []), MUNICIPAL_SCOPE_VERSION]));
+}
