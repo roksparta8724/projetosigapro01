@@ -36,7 +36,7 @@ import { useLivePlatformRefresh } from "@/hooks/useLivePlatformRefresh";
 import { usePlatformSession } from "@/hooks/usePlatformSession";
 import { useDocumentMarkerAssignments } from "@/hooks/useDocumentMarkerAssignments";
 import { consumeDocumentWorkspaceAccessUrl, maintainAuthorizedDocumentAccess, PRIVATE_DOCUMENT_ACCESS_SECONDS } from "@/lib/documentWorkspaceAccess";
-import { getSignedUrlForObjectStrict } from "@/integrations/r2/client";
+import { getSignedUrlForObjectStrict, readPrivateDocumentPreview } from "@/integrations/r2/client";
 import { isSignedAnalysisArchiveDocument } from "@/lib/signedAnalysisArchive";
 import {
   canAnalyzeProcessDocument,
@@ -303,10 +303,16 @@ export function DocumentAnalysisPage() {
     const controller = new AbortController();
     void (async () => {
       try {
-        const response = await fetch(accessUrl, { signal: controller.signal });
-        if (!response.ok) throw new Error("PDF indisponível");
         const { PDFDocument } = await import("pdf-lib");
-        const pdf = await PDFDocument.load(await response.arrayBuffer());
+        let bytes: ArrayBuffer | Uint8Array;
+        if (document?.filePath) {
+          bytes = await readPrivateDocumentPreview({ bucket: (import.meta.env.VITE_R2_BUCKET_DOCUMENTOS as string | undefined) || "sigapro-documentos", objectKey: document.filePath, signal: controller.signal });
+        } else {
+          const response = await fetch(accessUrl, { signal: controller.signal });
+          if (!response.ok) throw new Error("PDF indisponível");
+          bytes = await response.arrayBuffer();
+        }
+        const pdf = await PDFDocument.load(bytes);
         if (!controller.signal.aborted) {
           if (!pdf.getPageCount()) throw new Error("PDF sem páginas");
           setPdfSource({ url: accessUrl, pdf });
@@ -317,7 +323,7 @@ export function DocumentAnalysisPage() {
       }
     })();
     return () => controller.abort();
-  }, [accessUrl, canUseAnalysis, isPdf]);
+  }, [accessUrl, canUseAnalysis, isPdf, document?.filePath]);
 
   useEffect(() => {
     setPdfPage(null);
@@ -1104,6 +1110,7 @@ export function DocumentAnalysisPage() {
                   {pdfPreviewError ? (
                     <div className="max-w-lg space-y-3">
                       <p role="alert">{pdfPreviewError}</p>
+                      <a href={accessUrl} target="_blank" rel="noopener noreferrer" className="block text-white underline">Consultar PDF original em nova aba (sem marcações)</a>
                       <Button type="button" onClick={() => setAccessRetry(value => value + 1)}>Tentar novamente</Button>
                     </div>
                   ) : <p role="status">Preparando página {page}…</p>}
