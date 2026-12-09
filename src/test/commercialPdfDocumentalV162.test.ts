@@ -31,7 +31,7 @@ describe("PDF comercial V162 — documento real A4",()=>{
    const doc=await PDFDocument.load(bytes);
    expect(blob.type).toBe("application/pdf");
    expect(doc.getPageCount()).toBeGreaterThan(1);
-   expect(doc.getPageCount()).toBeLessThan(14);
+   expect(doc.getPageCount()).toBeLessThanOrEqual(7);
    for(const page of doc.getPages()){
     expect(page.getWidth()).toBeCloseTo(595.28,0);
     expect(page.getHeight()).toBeCloseTo(841.89,0);

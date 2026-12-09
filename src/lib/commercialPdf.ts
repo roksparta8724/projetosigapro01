@@ -957,6 +957,40 @@ export async function buildCommercialPdfBlob({
     coverCardsY += rowHeight + 7;
   }
 
+  const compactProposal = materialType === "proposta";
+  const drawFlowParagraph = (label: string, value: string, section: string) => {
+    const clean=value.trim();
+    if(!clean)return;
+    const title=measureText(pdf,label,contentWidth,9.4,4.3,"bold");
+    ensurePageSpace(title.height+12,section);
+    y=drawTextLines(pdf,title.lines,marginX,y,9.4,4.3,palette.ink,"bold")+2;
+    const body=measureText(pdf,clean,contentWidth,9,4.5);
+    for(const line of body.lines){
+      ensurePageSpace(6,section);
+      y=drawTextLines(pdf,[line],marginX,y,9,4.5,palette.text);
+    }
+    y+=5;
+  };
+  if(compactProposal){
+    startBodyPage("proposta institucional","Escopo e identificação da Prefeitura","SIGAPRO Municipal — licenciamento de projetos, processos e serviços municipais.");
+    drawNarrativeCard("OBJETO","Gestão municipal com controle por contrato",commercialMessage,palette.blue);
+    drawFlowParagraph("Prefeitura / cliente",municipalityName+" · "+municipalityLocation,"Identificação institucional");
+    if(customerContact.trim())drawFlowParagraph("Contato da proposta",customerContact,"Identificação institucional");
+    if(municipalityProfile){
+      const institutionFields=[
+        ["CNPJ",municipalityProfile.cnpj],["Endereço",municipalityProfile.address],
+        ["Telefone",municipalityProfile.phone],["E-mail institucional",municipalityProfile.email],
+        ["Secretaria",municipalityProfile.secretariat],["Diretoria",municipalityProfile.directorate],
+        ["Responsável local", [municipalityProfile.primaryResponsibleName,municipalityProfile.primaryResponsibleRole].filter(Boolean).join(" · ")],
+        ["Administrador", [municipalityProfile.administratorName,municipalityProfile.administratorEmail].filter(Boolean).join(" · ")],
+        ["Ambiente digital",municipalityProfile.subdomain?.trim()?municipalityProfile.subdomain+".sigapromunicipal.com.br":""],
+        ["Contrato atual",municipalityProfile.plan],
+      ].filter(([,value])=>Boolean(value?.trim()));
+      if(institutionFields.length)drawFlowParagraph("Dados cadastrais",institutionFields.map(([key,value])=>key+": "+value).join("\n"),"Identificação institucional");
+    }
+    drawFlowParagraph("Escopo contratado","O organograma representa a estrutura institucional. O acesso operacional é limitado aos módulos, às unidades e aos perfis autorizados pelo contrato e pela Prefeitura.","Escopo contratado");
+    drawFlowParagraph("Validade da proposta",proposalValidity,"Identificação institucional");
+  }else{
   startBodyPage(
     "abertura e contexto",
     "Transformando a gestao urbana do seu municipio",
@@ -1222,6 +1256,8 @@ export async function buildCommercialPdfBlob({
     drawNarrativeCard("OBSERVACOES", "Condicoes complementares", observations.trim(), palette.blue);
   }
 
+  }
+
   // Render from the same persisted module list as Master and public catalog.
   const drawScopeMatrix = (items: PlanItem[]) => {
     for (let offset = 0; offset < items.length; offset += 4) {
@@ -1230,6 +1266,7 @@ export async function buildCommercialPdfBlob({
       const colWidth = (contentWidth - labelWidth) / group.length;
       const rows = [
         {label:"Valor do plano",values:group.map(plan=>getPlanPrice(plan,hidePrices))},
+        {label:"Periodicidade",values:group.map(plan=>plan.billingCycle==="personalizado"?"Sob contrato":plan.billingCycle==="anual"?"Anual":"Mensal")},
         ...commercialScopeRows(group).map(row => ({label: row.label, values: row.values as string[]})),
         ...(["maxUsers","maxProcesses","maxDepartments","maxStorageGb"] as const).map((key,index)=>({
           label: ["Usuários","Processos","Unidades operacionais","Armazenamento (GB)"][index],
@@ -1262,11 +1299,29 @@ export async function buildCommercialPdfBlob({
     }
   };
   drawScopeMatrix(safePlans);
+  if(compactProposal){
+    startBodyPage("condições comerciais","Contratação e implantação","Condições específicas das soluções selecionadas e etapas para início da operação.");
+  }
   if(safePlans.some(plan=>containsPlanModule(plan.modulesIncluded,DOCUMENTAL_ADDON))){
     ensurePageSpace(67,"Complemento Documental — Enterprise");
     drawNarrativeCard("SIGAPRO DOCUMENTAL — COMPLEMENTO ENTERPRISE",hidePrices||!documentalQuote?"Sob proposta comercial":formatCurrency(documentalQuote.priceCents/100)+" / "+(documentalQuote.cycle==="anual"?"ano":"mês"),"Escopo futuro: gestão documental geral, memorandos e ofícios avulsos, circulares, processos administrativos e arquivo digital. Não integra a licença base nem está liberado nesta proposta.",palette.teal);
   }
 
+  if(compactProposal){
+    for(const plan of safePlans){
+      const included=normalizeFeatureList(plan.featuresIncluded??[],[]);
+      const excluded=normalizeFeatureList(plan.featuresExcluded??[],[]);
+      const blocks=[
+        included.length?"Incluído: "+included.join("; "):"",
+        excluded.length?"Fora do escopo: "+excluded.join("; "):"",
+        plan.notes?.trim()?"Condições: "+plan.notes.trim():"",
+      ].filter(Boolean);
+      if(blocks.length)drawFlowParagraph(plan.name,blocks.join("\n"),"Condições por plano");
+    }
+    if(observations.trim())drawFlowParagraph("Observações comerciais",observations,"Condições comerciais");
+    drawFlowParagraph("Implantação assistida","1. Alinhamento técnico e comercial.\n2. Configuração do organograma, dos perfis e das regras municipais.\n3. Validação dos módulos contratados.\n4. Aceite operacional e início da utilização.","Implantação assistida");
+    drawSignatureBlock();
+  }else{
   startBodyPage(
     "comparativo e fechamento",
     "Leitura complementar dos planos e assinatura institucional",
@@ -1294,6 +1349,7 @@ export async function buildCommercialPdfBlob({
     "Bloco final com identificacao do responsavel master, data de emissao e assinatura institucional do SIGAPRO.",
   );
   drawSignatureBlock();
+  }
 
   const totalPages = pdf.getNumberOfPages();
   for (let page = 1; page <= totalPages; page += 1) {
