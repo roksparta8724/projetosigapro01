@@ -95,8 +95,8 @@ function PublicPlanCard({ rawPlan }: { rawPlan: PlanItem }) {
       <div className="mt-6 grid gap-2 rounded-[22px] border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600 sm:grid-cols-2">
         <span>Usuários: {plan.maxUsers ?? "Ilimitado"}</span>
         <span>Processos: {plan.maxProcesses ?? "Ilimitado"}</span>
-        <span>Órgãos: {plan.maxDepartments ?? "Ilimitado"}</span>
-        <span>Arquivos: {plan.maxStorageGb ? `${plan.maxStorageGb} GB` : "Sob contrato"}</span>
+        <span>Unidades operacionais: {plan.maxDepartments ?? "Ilimitado"}</span>
+        <span>Armazenamento: {plan.maxStorageGb == null ? "Ilimitado" : `${plan.maxStorageGb} GB`}</span>
       </div>
 
       <div className="mt-auto pt-6">
@@ -175,7 +175,7 @@ export function PublicPlansPage() {
                 </Link>
               </Button>
               <Button asChild variant="outline" className="h-12 rounded-full border-slate-300 bg-white px-7">
-                <Link to="/fale-com-vendas">Fale com vendas</Link>
+                <Link to="/orcamento">Solicitar orçamento</Link>
               </Button>
             </div>
           </div>
@@ -188,13 +188,13 @@ export function PublicPlansPage() {
                 </span>
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-200">Proposta modular</p>
-                  <p className="mt-1 text-lg font-semibold">Níveis editáveis pelo master</p>
+                  <p className="mt-1 text-lg font-semibold">Licenciamento conforme sua prefeitura</p>
                 </div>
               </div>
               <div className="mt-6 grid gap-3">
                 {([
-                  ["Planos ativos", String(plans.length), CreditCard],
-                  ["Módulos configuráveis", "6+", Layers3],
+                  ["Planos publicados", catalogState==="ready"?String(plans.length):"—", CreditCard],
+                  ["Escopo por contrato", "Modular", Layers3],
                   ["Governança multi-tenant", "Isolada", ShieldCheck],
                 ] as Array<[string, string, typeof CreditCard]>).map(([label, value, Icon]) => (
                   <div key={label as string} className="flex items-center justify-between gap-4 rounded-[22px] border border-white/10 bg-white/[0.06] p-4">

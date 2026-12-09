@@ -50,3 +50,12 @@ export function toggleMunicipalModule(modules: readonly string[], key: string, e
   if(requiresOperationalSignature(result)&&!containsPlanModule(result,"Assinatura"))result.push("Assinatura");
   return result;
 }
+
+/** Hidden legacy records remain in the database for reference, never in a new offer. */
+export function commercialPlanChoices<T extends Pick<PlanItem,"isActive"|"isVisibleInMaster">>(plans: readonly T[]) {
+  return plans.filter(plan=>plan.isActive&&plan.isVisibleInMaster);
+}
+export function commercialPlanPrice(plan: Pick<PlanItem,"price"|"billingCycle">) {
+  if(plan.billingCycle==="personalizado"&&plan.price<=0)return "Sob consulta";
+  return new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(plan.price);
+}

@@ -1,7 +1,7 @@
 import { DocumentalAddonContract } from "@/components/platform/DocumentalAddonContract";
 import { DOCUMENTAL_ADDON, containsPlanModule as hasAddonOffer } from "@/lib/municipalPlanScope";
 import { MunicipalPlanComparison } from "@/components/platform/MunicipalPlanComparison";
-import { MUNICIPAL_PLAN_MODULES, MUNICIPAL_SCOPE_NOTE, MUNICIPAL_SCOPE_VERSION, containsPlanModule, toggleMunicipalModule, requiresOperationalSignature } from "@/lib/municipalPlanScope";
+import { MUNICIPAL_PLAN_MODULES, MUNICIPAL_SCOPE_NOTE, MUNICIPAL_SCOPE_VERSION, containsPlanModule, toggleMunicipalModule, requiresOperationalSignature, commercialPlanChoices } from "@/lib/municipalPlanScope";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -709,11 +709,13 @@ export function MasterPlansPage() {
     [institutions],
   );
   const safeAssignments = Array.isArray(planAssignments) ? planAssignments : [];
-  const activePlans = safePlans.filter((plan) => plan.isActive);
-  const publicPlans = safePlans.filter((plan) => plan.isActive && plan.isPublic);
-  const featuredPlan = safePlans.find((plan) => plan.isFeatured);
+  const activePlans = useMemo(()=>commercialPlanChoices(safePlans),[safePlans]);
+  const inactiveVisiblePlans = safePlans.filter(plan=>!plan.isActive&&plan.isVisibleInMaster);
+  const publicPlans = activePlans.filter(plan=>plan.isPublic&&!plan.isInternalOnly);
+  const featuredPlan = activePlans.find(plan=>plan.isFeatured);
   const shareLink = typeof window === "undefined" ? "/planos-publicos" : `${window.location.origin}/planos-publicos`;
-  const selectedCommercialPlans = safePlans.filter((plan) => selectedPlanIds.includes(plan.id));
+  const selectedCommercialPlans = activePlans.filter(plan=>selectedPlanIds.includes(plan.id));
+  const initializedCommercialSelection=useRef(false);
   const documentalEligible=selectedCommercialPlans.some(plan=>hasAddonOffer(plan.modulesIncluded,DOCUMENTAL_ADDON));
   const quoteCents=Math.round(Number(documentalQuotePrice)*100);
   const invalidDocumentalQuote=Boolean(documentalEligible&&documentalQuotePrice.trim()&&(!Number.isSafeInteger(quoteCents)||quoteCents<=0||quoteCents>100000000000));
@@ -737,15 +739,15 @@ export function MasterPlansPage() {
   );
 
   useEffect(() => {
-    if (!assignmentPlanId && safePlans[0]?.id) {
-      setAssignmentPlanId(safePlans[0].id);
+    if (!assignmentPlanId && activePlans[0]?.id) {
+      setAssignmentPlanId(activePlans[0].id);
     }
-  }, [assignmentPlanId, safePlans]);
+  }, [assignmentPlanId, activePlans]);
 
   useEffect(() => {
     const fallbackName = activeProfile?.fullName?.trim() || session.name?.trim() || "Direção SIGAPRO";
     const fallbackRole = session.title?.trim() || "Diretor responsável SIGAPRO";
-    const fallbackEmail = activeProfile?.email?.trim() || session.email?.trim() || "contato@sigapro.govtech";
+    const fallbackEmail = activeProfile?.email?.trim() || session.email?.trim() || "";
 
     setResponsibleName((current) =>
       !current.trim() || current === "Equipe SIGAPRO" || current === "Direção SIGAPRO" ? fallbackName : current,
@@ -759,7 +761,7 @@ export function MasterPlansPage() {
   useEffect(() => {
     if (!selectedInstitutionId) return;
     const assignment = getInstitutionPlanAssignment(selectedInstitutionId);
-    setAssignmentPlanId(assignment?.planId ?? safePlans[0]?.id ?? "");
+    setAssignmentPlanId(assignment?.planId ?? activePlans[0]?.id ?? "");
     setAssignmentStatus(assignment?.contractStatus ?? "ativo");
     setAssignmentCycle(assignment?.billingCycle ?? "mensal");
     setAssignmentStart(assignment?.startsAt ?? "");
@@ -767,13 +769,13 @@ export function MasterPlansPage() {
     setAssignmentCustomPrice(assignment?.customPrice?.toString() ?? "");
     setAssignmentIsCustom(assignment?.isCustom ?? false);
     setAssignmentNotes(assignment?.billingNotes ?? "");
-  }, [getInstitutionPlanAssignment, safePlans, selectedInstitutionId]);
+  }, [getInstitutionPlanAssignment, activePlans, selectedInstitutionId]);
 
   useEffect(() => {
-    if (selectedPlanIds.length > 0 || safePlans.length === 0) return;
-    const defaults = safePlans.filter((plan) => plan.isFeatured || plan.isPublic).slice(0, 3);
-    setSelectedPlanIds((defaults.length > 0 ? defaults : safePlans.slice(0, 2)).map((plan) => plan.id));
-  }, [safePlans, selectedPlanIds.length]);
+    if(initializedCommercialSelection.current||!activePlans.length)return;
+    initializedCommercialSelection.current=true;
+    setSelectedPlanIds(activePlans.map(plan=>plan.id));
+  },[activePlans]);
 
   useEffect(() => {
     if (!selectedInstitution) return;
@@ -900,6 +902,7 @@ export function MasterPlansPage() {
       return;
     }
     const previous = safeAssignments.find((assignment) => assignment.municipalityId === selectedInstitutionId);
+    if(!activePlans.some(plan=>plan.id===assignmentPlanId)&&previous?.planId!==assignmentPlanId){setStatusMessage("Selecione um plano comercial ativo. Planos históricos não permitem novas contratações.");return;}
     try {
       await saveClientPlanAssignment({
         id: previous?.id,
@@ -1241,14 +1244,14 @@ export function MasterPlansPage() {
             <PageMainGrid>
               <PageMainContent>
                 <TableCard title="Planos em destaque" description="Visual comercial interno dos níveis configurados pelo master." icon={Layers3}>
-                  <MunicipalPlanComparison plans={safePlans.filter(plan => plan.isActive && plan.isVisibleInMaster)} />
-            {safePlans.length === 0 ? (
+                  <MunicipalPlanComparison plans={activePlans} />
+            {activePlans.length === 0 ? (
                     <div className="rounded-[24px] border border-dashed border-slate-300 bg-slate-50 p-6 text-sm leading-6 text-slate-600">
                       Nenhum plano configurado. Crie o primeiro plano para iniciar a carteira comercial.
                     </div>
                   ) : (
                     <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2 2xl:grid-cols-3">
-                      {safePlans.filter((plan) => plan.isVisibleInMaster).slice(0, 6).map((plan) => renderPlanCard(plan))}
+                      {activePlans.map(plan=>renderPlanCard(plan))}
                     </div>
                   )}
                 </TableCard>
@@ -1278,19 +1281,20 @@ export function MasterPlansPage() {
         {view === "planos" ? (
           <TableCard
             title="Catálogo de planos"
-            description="Crie, edite, duplique, desative e controle visibilidade comercial."
+            description="Planos comerciais ativos e condições de contratação. Registros históricos ocultos são preservados no banco."
             icon={CreditCard}
             actions={<Button type="button" className="sig-force-dark-action rounded-full bg-slate-950 !text-white hover:bg-slate-900" onClick={() => openPlanDialog()}><Plus className="mr-2 h-4 w-4" />Novo plano</Button>}
           >
-            {safePlans.length === 0 ? (
+            {activePlans.length === 0 ? (
               <div className="rounded-[24px] border border-dashed border-slate-300 bg-slate-50 p-6 text-sm leading-6 text-slate-600">
                 Nenhum plano cadastrado.
               </div>
             ) : (
               <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2 2xl:grid-cols-3">
-                {safePlans.map((plan) => renderPlanCard(plan))}
+                {activePlans.map(plan=>renderPlanCard(plan))}
               </div>
             )}
+            {inactiveVisiblePlans.length>0&&<details className="mt-5 rounded-xl border border-border p-4"><summary className="cursor-pointer text-sm font-medium">Planos desativados ({inactiveVisiblePlans.length})</summary><div className="mt-4 grid gap-4 xl:grid-cols-2">{inactiveVisiblePlans.map(plan=>renderPlanCard(plan))}</div></details>}
           </TableCard>
         ) : null}
 
@@ -1346,7 +1350,8 @@ export function MasterPlansPage() {
                     <Select value={assignmentPlanId} onValueChange={setAssignmentPlanId}>
                       <SelectTrigger className="h-11 rounded-2xl"><SelectValue placeholder="Selecione" /></SelectTrigger>
                       <SelectContent>
-                        {safePlans.map((plan) => <SelectItem key={plan.id} value={plan.id}>{plan.name}</SelectItem>)}
+                        {activePlans.map(plan=><SelectItem key={plan.id} value={plan.id}>{plan.name}</SelectItem>)}
+                        {safePlans.filter(plan=>plan.id===getInstitutionPlanAssignment(selectedInstitutionId)?.planId&&!activePlans.some(active=>active.id===plan.id)).map(plan=><SelectItem key={plan.id} value={plan.id}>{plan.name} — vínculo histórico</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>
@@ -1382,7 +1387,7 @@ export function MasterPlansPage() {
                     <Label>Observações comerciais</Label>
                     <Textarea value={assignmentNotes} onChange={(event) => setAssignmentNotes(event.target.value)} rows={4} />
                   </div>
-                  <Button type="submit" className="sig-force-dark-action w-full rounded-full bg-slate-950 !text-white hover:bg-slate-900" disabled={!safePlans.length || !safeInstitutions.length}>
+                  <Button type="submit" className="sig-force-dark-action w-full rounded-full bg-slate-950 !text-white hover:bg-slate-900" disabled={!assignmentPlanId || !safeInstitutions.length}>
                     Salvar vínculo
                   </Button>
                 </form>
@@ -1455,12 +1460,12 @@ export function MasterPlansPage() {
                       </Badge>
                     </div>
                     <div className="grid gap-3 lg:grid-cols-2">
-                      {safePlans.length === 0 ? (
+                      {activePlans.length === 0 ? (
                         <div className="rounded-[24px] border border-dashed border-slate-300 bg-slate-50 p-5 text-sm leading-6 text-slate-600">
                           Cadastre planos antes de gerar materiais comerciais.
                         </div>
                       ) : null}
-                      {safePlans.map((plan) => (
+                      {activePlans.map((plan) => (
                         <button
                           key={plan.id}
                           type="button"
@@ -1651,7 +1656,7 @@ export function MasterPlansPage() {
                       </div>
                     </div>
                     <div className="grid gap-3">
-                      {(selectedCommercialPlans.length > 0 ? selectedCommercialPlans : safePlans.slice(0, 2)).map((plan) => (
+                      {selectedCommercialPlans.map((plan) => (
                         <div key={plan.id} className="min-w-0 max-w-full rounded-[22px] border border-slate-200 bg-white p-4 [overflow-wrap:anywhere]">
                           <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
                             <div className="min-w-0">
