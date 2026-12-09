@@ -20,7 +20,8 @@ export const MUNICIPAL_PLAN_MODULES = [
   { key: "Integrações personalizadas", label: "Integrações personalizadas" },
 ] as const;
 export const DOCUMENTAL_SCOPE = "Gestão documental geral";
-export const MUNICIPAL_SCOPE_NOTE = "SIGAPRO Municipal: gestão de projetos e serviços licenciados. Gestão documental geral, memorandos e ofícios avulsos, circulares e processos administrativos genéricos não integram este produto. Integrações e serviços sujeitos à contratação, configuração e aceite operacional.";
+export const DOCUMENTAL_ADDON = "Complemento Documental (opcional)";
+export const MUNICIPAL_SCOPE_NOTE = "SIGAPRO Municipal: gestão de projetos e serviços licenciados. Gestão documental geral, memorandos e ofícios avulsos, circulares e processos administrativos genéricos não integram a licença Municipal. No Enterprise, o SIGAPRO Documental poderá ser contratado separadamente, com preço adicional e liberação condicionada à homologação. Integrações e serviços sujeitos à contratação, configuração e aceite operacional.";
 export function moduleKey(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
 }
@@ -33,8 +34,8 @@ export function planScopeStatus(plan: Pick<PlanItem, "modulesIncluded">, key: st
   return containsPlanModule(plan.modulesIncluded, key) ? "Incluído" : "Não incluído";
 }
 export function commercialScopeRows(plans: readonly Pick<PlanItem,"modulesIncluded">[]) {
-  return [...MUNICIPAL_PLAN_MODULES, { key: DOCUMENTAL_SCOPE, label: DOCUMENTAL_SCOPE }].map(row => ({
-    ...row, values: plans.map(plan => planScopeStatus(plan, row.key)),
+  return [...MUNICIPAL_PLAN_MODULES, { key: DOCUMENTAL_SCOPE, label: DOCUMENTAL_SCOPE }, { key: DOCUMENTAL_ADDON, label: "SIGAPRO Documental — complemento" }].map(row => ({
+    ...row, values: plans.map(plan => row.key === DOCUMENTAL_ADDON ? (containsPlanModule(plan.modulesIncluded, DOCUMENTAL_ADDON) ? "Opcional, sob proposta" : "Não disponível") : planScopeStatus(plan, row.key)),
   }));
 }
 export function toggleMunicipalModule(modules: readonly string[], key: string, enabled: boolean) {
