@@ -1,6 +1,6 @@
 import {describe,it,expect} from "vitest";
 import {readFileSync} from "node:fs";
-import {commercialScopeRows,planScopeStatus,toggleMunicipalModule,MUNICIPAL_SCOPE_VERSION,DOCUMENTAL_SCOPE} from "@/lib/municipalPlanScope";
+import {commercialScopeRows,planScopeStatus,toggleMunicipalModule,MUNICIPAL_SCOPE_VERSION,DOCUMENTAL_SCOPE,DOCUMENTAL_ADDON} from "@/lib/municipalPlanScope";
 describe("Licenciamento municipal V158",()=>{
  it("does not infer licensing from a plan name or advertise an unconfigured scope",()=>{
   expect(planScopeStatus({modulesIncluded:["Financeiro"]},"Financeiro")).toBe("A configurar");
@@ -28,5 +28,23 @@ describe("Licenciamento municipal V158",()=>{
   expect(migration).toContain("trg_municipal_product_scope_replies_v158");
   expect(migration).toContain("coalesce(p.municipality_id,p.tenant_id)=NEW.municipality_id");
   expect(migration).not.toMatch(/DELETE\s+FROM\s+public\./i);
+ });
+});
+
+
+describe("Complemento Documental V161",()=>{
+ it("apresenta a opção contratual sem incluir gestão documental na licença base",()=>{
+  const rows=commercialScopeRows([{modulesIncluded:[MUNICIPAL_SCOPE_VERSION]},{modulesIncluded:[MUNICIPAL_SCOPE_VERSION,DOCUMENTAL_ADDON]}]);
+  expect(rows.find(row=>row.key===DOCUMENTAL_ADDON)?.values).toEqual(["Não disponível","Opcional, sob proposta"]);
+  expect(rows.find(row=>row.key===DOCUMENTAL_SCOPE)?.values).toEqual(["Não incluído","Não incluído"]);
+ });
+ it("mantém preço, auditoria e autorização no banco separado do Municipal",()=>{
+  const sql=readFileSync("neon/migrations/20261209_zzzz_documental_addon_v161.sql","utf8");
+  expect(sql).toContain("p.code='plan-enterprise'");
+  expect(sql).toContain("NOT public.is_master()");
+  expect(sql).toContain("price_cents bigint");
+  expect(sql).toContain("documental_addon_audit_v161");
+  expect(sql).toContain("'workspaceReady',false");
+  expect(readFileSync("src/lib/commercialPdf.ts","utf8")).toContain("documentalQuote.priceCents/100");
  });
 });
