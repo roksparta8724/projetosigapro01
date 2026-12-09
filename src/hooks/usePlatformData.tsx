@@ -1,3 +1,4 @@
+import { DOCUMENTAL_ADDON, moduleKey } from "@/lib/municipalPlanScope";
 /* eslint-disable react-refresh/only-export-components */
 /* eslint-disable react-hooks/exhaustive-deps */
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -1696,6 +1697,7 @@ export function PlatformDataProvider({ children }: { children: React.ReactNode }
 
       const duplicate: PlanItem = {
         ...sourcePlan,
+        modulesIncluded: sourcePlan.modulesIncluded.filter(module=>moduleKey(module)!==moduleKey(DOCUMENTAL_ADDON)),
         id: `plan-${crypto.randomUUID()}`,
         name: `${sourcePlan.name} Cópia`,
         badge: sourcePlan.badge || "Duplicado",
