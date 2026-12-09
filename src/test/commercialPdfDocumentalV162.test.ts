@@ -1,0 +1,42 @@
+// @vitest-environment node
+import {describe,it,expect,vi} from "vitest";
+import {PDFDocument} from "pdf-lib";
+import {buildCommercialPdfBlob} from "@/lib/commercialPdf";
+import type {PlanItem} from "@/lib/platform";
+import {DOCUMENTAL_ADDON,MUNICIPAL_SCOPE_VERSION} from "@/lib/municipalPlanScope";
+
+const makePlan=(name:string,price:number,index:number):PlanItem=>({
+ id:"test-"+index,accountLevel:name,name,subtitle:"Licenciamento institucional",description:"Escopo contratado",
+ price,billingCycle:index===3?"personalizado":"mensal",badge:"",badgeVariant:"default",
+ featuresIncluded:["Protocolo digital e análise técnica"],featuresExcluded:["Gestão documental geral na licença base"],
+ modulesIncluded:[MUNICIPAL_SCOPE_VERSION,"Protocolo digital","Analise tecnica",...(index===3?[DOCUMENTAL_ADDON]:[])],
+ maxUsers:index===3?null:12,maxProcesses:index===3?null:250,maxDepartments:index===3?null:4,maxStorageGb:index===3?null:20,
+ isFeatured:index===3,isActive:true,isPublic:true,isInternalOnly:false,isCustom:index===3,isVisibleInMaster:true,
+ displayOrder:index,accentColor:"#2563eb",updatedAt:"2026-12-09T00:00:00Z",
+});
+describe("PDF comercial V162 — documento real A4",()=>{
+ it("gera um PDF multipágina válido com os quatro planos e complemento Enterprise",async()=>{
+  // No network or municipal records in this deterministic rendering test.
+  vi.stubGlobal("fetch",vi.fn(async()=>({ok:false})));
+  try{
+   const blob=await buildCommercialPdfBlob({plans:[makePlan("Basic",1490,0),makePlan("Pro",2890,1),makePlan("Premium",4890,2),makePlan("Enterprise",0,3)],
+    materialType:"proposta",templateTitle:"Comparativo",title:"Proposta institucional de teste",subtitle:"Licenciamento modular",
+    customerName:"Prefeitura fictícia",customerContact:"",responsibleName:"Equipe SIGAPRO",responsibleRole:"Comercial",
+    responsibleEmail:"",customMessage:"",validityDate:"",observations:"",hidePrices:false,
+    documentalQuote:{priceCents:350000,cycle:"mensal"},
+   });
+   const bytes=await blob.arrayBuffer();
+   const doc=await PDFDocument.load(bytes);
+   expect(blob.type).toBe("application/pdf");
+   expect(doc.getPageCount()).toBeGreaterThan(1);
+   for(const page of doc.getPages()){
+    expect(page.getWidth()).toBeCloseTo(595.28,0);
+    expect(page.getHeight()).toBeCloseTo(841.89,0);
+   }
+   const source=Buffer.from(bytes).toString("latin1");
+   expect(source).toContain("SIGAPRO Documental");
+   expect(source).toContain("Sob consulta");
+   expect(source).toContain("3.500,00");
+  }finally{vi.unstubAllGlobals();}
+ });
+});
