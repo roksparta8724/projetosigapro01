@@ -1,6 +1,8 @@
 // @vitest-environment node
 import {describe,it,expect,vi} from "vitest";
 import {PDFDocument} from "pdf-lib";
+import {mkdirSync,writeFileSync} from "node:fs";
+import {dirname} from "node:path";
 import {buildCommercialPdfBlob} from "@/lib/commercialPdf";
 import type {PlanItem} from "@/lib/platform";
 import {DOCUMENTAL_ADDON,MUNICIPAL_SCOPE_VERSION} from "@/lib/municipalPlanScope";
@@ -37,6 +39,8 @@ describe("PDF comercial V162 — documento real A4",()=>{
    expect(source).toContain("SIGAPRO Documental");
    expect(source).toContain("Sob consulta");
    expect(source).toContain("3.500,00");
+   const artifact=process.env.SIGAPRO_QA_COMMERCIAL_PDF_ARTIFACT;
+   if(artifact){mkdirSync(dirname(artifact),{recursive:true});writeFileSync(artifact,Buffer.from(bytes));}
   }finally{vi.unstubAllGlobals();}
  });
 });

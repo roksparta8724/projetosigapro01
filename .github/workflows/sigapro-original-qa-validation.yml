@@ -29,6 +29,8 @@ jobs:
       - name: ESLint — same source validation as Vercel
         run: npx eslint .
       - name: Tests for the requested corrections
+        env:
+          SIGAPRO_QA_COMMERCIAL_PDF_ARTIFACT: artifacts/qa-commercial/sigapro-proposta-ficticia.pdf
         run: >
           npx vitest run
           src/lib/municipalLogoFraming.test.ts
@@ -57,6 +59,9 @@ jobs:
           src/test/municipalTechnicalSeparationV131.test.tsx
           src/test/municipalDepartmentMatrixV156.test.ts
           src/test/municipalReurbV157.test.ts
+          src/test/commercialPdfDocumentalV162.test.ts
+          src/test/caseManifestationsV163.test.ts
+          src/test/municipalProductScopeV158.test.ts
           src/test/municipalOperationalContinuityV132.test.ts
           src/test/municipalPdfModuleRouting.test.ts
           src/test/sidebarNavigationV133.test.tsx
@@ -112,6 +117,22 @@ jobs:
           src/test/municipalCollectionConfiguration.test.ts
           server/architectural-document-guard.test.ts
           src/test/architecturalPdfAiExtraction.test.ts
+      - name: Render synthetic commercial PDF evidence
+        if: github.ref_name == 'feat/licenciamento-municipal-documental-20261209'
+        run: |
+          if ! command -v pdftoppm >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq poppler-utils
+          fi
+          pdftoppm -r 120 -png artifacts/qa-commercial/sigapro-proposta-ficticia.pdf artifacts/qa-commercial/pagina
+      - name: Upload synthetic commercial PDF and renders
+        if: github.ref_name == 'feat/licenciamento-municipal-documental-20261209'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sigapro-commercial-pdf-qa
+          path: artifacts/qa-commercial/
+          if-no-files-found: error
+          retention-days: 7
       - name: Full regression suite — all application and server tests
         env:
           CI: "true"

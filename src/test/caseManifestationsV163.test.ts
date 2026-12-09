@@ -32,3 +32,13 @@ describe("Comunicação assinada vinculada V163",()=>{
   expect(source).toContain("Não constitui PDF com assinatura ICP-Brasil incorporada");
  });
 });
+
+describe("Escopo da IA externa V165",()=>{
+ it("confere contrato no servidor antes da leitura externa, preservando leitura local",()=>{
+  const api=read("server/ai-project-extract.ts");
+  expect(api).toContain('"municipality_plan_entitlements_v1"');
+  expect(api).toContain('modules.includes("analise urbanistica com ia")');
+  expect(api).toContain('!nativeTextRequested&&!await externalUrbanAiLicensed(req,tenant)');
+  expect(api.indexOf('code:"AI_PLAN_SCOPE"')).toBeLessThan(api.indexOf("const pdf=await pdfBytes"));
+ });
+});

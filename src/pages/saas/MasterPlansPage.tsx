@@ -1113,7 +1113,7 @@ export function MasterPlansPage() {
 
         <div data-master-plan-price-box="true" className="mt-5 min-w-0 rounded-[22px] border border-slate-200 bg-slate-50 p-4">
           <p className="text-[11px] uppercase tracking-[0.14em] text-slate-500">{plan.accountLevel}</p>
-          <p className="mt-2 max-w-full break-words text-2xl font-semibold tracking-[-0.04em] text-slate-950 [overflow-wrap:anywhere] sm:text-3xl">{formatCurrency(plan.price)}</p>
+          <p className="mt-2 max-w-full break-words text-2xl font-semibold tracking-[-0.04em] text-slate-950 [overflow-wrap:anywhere] sm:text-3xl">{plan.billingCycle==="personalizado"&&plan.price<=0?"Sob consulta":formatCurrency(plan.price)}</p>
           <p className="mt-1 text-sm text-slate-500">{billingLabels[plan.billingCycle]}</p>
         </div>
 
@@ -1459,7 +1459,7 @@ export function MasterPlansPage() {
                             </span>
                           </div>
                           <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-slate-600">
-                            <span className="rounded-full bg-slate-100 px-3 py-1">{hideCommercialPrices ? "Sob consulta" : formatCurrency(plan.price)}</span>
+                            <span className="rounded-full bg-slate-100 px-3 py-1">{hideCommercialPrices || (plan.billingCycle==="personalizado"&&plan.price<=0) ? "Sob consulta" : formatCurrency(plan.price)}</span>
                             <span className="rounded-full bg-slate-100 px-3 py-1">{billingLabels[plan.billingCycle]}</span>
                             {plan.badge ? <span className="rounded-full bg-sky-100 px-3 py-1 text-sky-700">{plan.badge}</span> : null}
                           </div>
@@ -1634,7 +1634,7 @@ export function MasterPlansPage() {
                               <p className="sig-fit-title max-w-full break-words text-base font-semibold text-slate-950 [overflow-wrap:anywhere]">{plan.name}</p>
                               <p className="mt-1 sig-fit-copy max-w-full break-words text-sm text-slate-600 [overflow-wrap:anywhere]">{plan.subtitle}</p>
                             </div>
-                            <p className="max-w-full break-words text-sm font-semibold text-slate-950 [overflow-wrap:anywhere]">{hideCommercialPrices ? "Sob consulta" : formatCurrency(plan.price)}</p>
+                            <p className="max-w-full break-words text-sm font-semibold text-slate-950 [overflow-wrap:anywhere]">{hideCommercialPrices || (plan.billingCycle==="personalizado"&&plan.price<=0) ? "Sob consulta" : formatCurrency(plan.price)}</p>
                           </div>
                         </div>
                       ))}

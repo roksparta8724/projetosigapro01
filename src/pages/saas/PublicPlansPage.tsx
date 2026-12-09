@@ -77,7 +77,7 @@ function PublicPlanCard({ rawPlan }: { rawPlan: PlanItem }) {
       </div>
 
       <div className="mt-6 rounded-[24px] border border-slate-200 bg-[linear-gradient(180deg,#f8fafc_0%,#eef6ff_100%)] p-5">
-        <p className="text-[2rem] font-semibold tracking-[-0.06em] text-slate-950">{formatCurrency(plan.price)}</p>
+        <p className="text-[2rem] font-semibold tracking-[-0.06em] text-slate-950">{plan.billingCycle==="personalizado"&&plan.price<=0?"Sob consulta":formatCurrency(plan.price)}</p>
         <p className="mt-1 text-sm font-medium text-slate-500">{billingLabel[plan.billingCycle]}</p>
       </div>
 
