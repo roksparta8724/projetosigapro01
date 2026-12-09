@@ -1,3 +1,5 @@
+import { DocumentalAddonContract } from "@/components/platform/DocumentalAddonContract";
+import { DOCUMENTAL_ADDON, containsPlanModule as hasAddonOffer } from "@/lib/municipalPlanScope";
 import { MunicipalPlanComparison } from "@/components/platform/MunicipalPlanComparison";
 import { MUNICIPAL_PLAN_MODULES, MUNICIPAL_SCOPE_NOTE, MUNICIPAL_SCOPE_VERSION, containsPlanModule, toggleMunicipalModule } from "@/lib/municipalPlanScope";
 import { FormEvent, useEffect, useMemo, useState } from "react";
@@ -672,6 +674,8 @@ export function MasterPlansPage() {
   const [proposalValidity, setProposalValidity] = useState("");
   const [commercialObservations, setCommercialObservations] = useState("");
   const [hideCommercialPrices, setHideCommercialPrices] = useState(false);
+  const [documentalQuotePrice,setDocumentalQuotePrice]=useState("");
+  const [documentalQuoteCycle,setDocumentalQuoteCycle]=useState<"mensal"|"anual">("mensal");
   const [generatedMaterials, setGeneratedMaterials] = useState<GeneratedMaterialRecord[]>([]);
 
   const safePlans = useMemo(
@@ -691,6 +695,8 @@ export function MasterPlansPage() {
   const featuredPlan = safePlans.find((plan) => plan.isFeatured);
   const shareLink = typeof window === "undefined" ? "/planos-publicos" : `${window.location.origin}/planos-publicos`;
   const selectedCommercialPlans = safePlans.filter((plan) => selectedPlanIds.includes(plan.id));
+  const documentalEligible=selectedCommercialPlans.some(plan=>hasAddonOffer(plan.modulesIncluded,DOCUMENTAL_ADDON));
+  const documentalQuote=documentalEligible&&documentalQuotePrice.trim()&&Number.isFinite(Number(documentalQuotePrice))&&Number(documentalQuotePrice)>0?{priceCents:Math.round(Number(documentalQuotePrice)*100),cycle:documentalQuoteCycle}:undefined;
   const commercialTemplate = commercialTemplates.find((template) => template.id === commercialTemplateId) ?? commercialTemplates[0];
   const commercialTitle = buildCommercialHeadline(selectedCommercialPlans, commercialMaterialType, customerName);
   const commercialSubtitle = buildCommercialSubtitle(selectedCommercialPlans, commercialTemplateId);
@@ -986,6 +992,7 @@ export function MasterPlansPage() {
         pdfUrl: storage?.pdfUrl,
         generatedContent: {
           customMessage,
+          documentalAddonQuote: documentalEligible ? (documentalQuote ?? {priceCents:null,cycle:documentalQuoteCycle}) : null,
           hidePrices: hideCommercialPrices,
           clientSource: selectedInstitutionId ? "municipality_registry" : "manual",
           selectedMunicipalityId: selectedInstitutionId || null,
@@ -1054,6 +1061,7 @@ export function MasterPlansPage() {
       validityDate: proposalValidity,
       observations: commercialObservations,
       hidePrices: hideCommercialPrices,
+      documentalQuote,
       municipalityProfile,
     });
     const slug = `${slugifyPdfName(customerName || commercialTitle)}-${Date.now().toString(36)}`;
@@ -1355,6 +1363,7 @@ export function MasterPlansPage() {
                   </Button>
                 </form>
               </SectionCard>
+              {selectedInstitutionId&&<DocumentalAddonContract key={selectedInstitutionId+":"+getInstitutionPlanAssignment(selectedInstitutionId)?.planId+":"+getInstitutionPlanAssignment(selectedInstitutionId)?.contractStatus} municipalityId={selectedInstitutionId}/>}
             </PageSideContent>
           </PageMainGrid>
         ) : null}
@@ -1389,6 +1398,7 @@ export function MasterPlansPage() {
           </PageMainGrid>
         ) : null}
 
+        {view==="gerador"&&documentalEligible&&<section className="mb-4 grid gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground sm:grid-cols-2"><div className="sm:col-span-2"><h3 className="font-semibold">Complemento comercial · SIGAPRO Documental</h3><p className="text-sm text-muted-foreground">Opcional no Enterprise, com preço separado. Deixe em branco para apresentar sob consulta. Liberação condicionada à homologação.</p></div><label className="grid gap-1 text-sm">Valor adicional proposto (R$)<Input type="number" min="0.01" step="0.01" value={documentalQuotePrice} onChange={event=>setDocumentalQuotePrice(event.target.value)}/></label><label className="grid gap-1 text-sm">Recorrência<select className="rounded-md border border-border bg-background p-2" value={documentalQuoteCycle} onChange={event=>setDocumentalQuoteCycle(event.target.value as "mensal"|"anual")}><option value="mensal">Mensal</option><option value="anual">Anual</option></select></label></section>}
         {view === "gerador" ? (
           <PageMainGrid className="xl:grid-cols-[minmax(0,1.05fr)_minmax(380px,0.95fr)]">
             <PageMainContent>
