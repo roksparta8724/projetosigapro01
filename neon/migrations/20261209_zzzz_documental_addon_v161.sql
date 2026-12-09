@@ -4,7 +4,7 @@ UPDATE public.plans SET modules_included=modules_included||'["Complemento Docume
 WHERE code='plan-enterprise' AND NOT modules_included @> '["Complemento Documental (opcional)"]'::jsonb;
 CREATE TABLE IF NOT EXISTS private.documental_addon_contract_v161 (
  municipality_id uuid PRIMARY KEY REFERENCES public.municipalities(id),
- assignment_id uuid NOT NULL REFERENCES public.client_plan_assignments(id),
+ assignment_id text NOT NULL REFERENCES public.client_plan_assignments(id),
  state text NOT NULL CHECK(state IN ('proposta','contratado','suspenso')),
  price_cents bigint NOT NULL CHECK(price_cents>=0 AND price_cents<=100000000000),
  billing_cycle text NOT NULL CHECK(billing_cycle IN ('mensal','anual','personalizado')),
