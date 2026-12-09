@@ -1,7 +1,7 @@
 import { DocumentalAddonContract } from "@/components/platform/DocumentalAddonContract";
 import { DOCUMENTAL_ADDON, containsPlanModule as hasAddonOffer } from "@/lib/municipalPlanScope";
 import { MunicipalPlanComparison } from "@/components/platform/MunicipalPlanComparison";
-import { MUNICIPAL_PLAN_MODULES, MUNICIPAL_SCOPE_NOTE, MUNICIPAL_SCOPE_VERSION, containsPlanModule, toggleMunicipalModule } from "@/lib/municipalPlanScope";
+import { MUNICIPAL_PLAN_MODULES, MUNICIPAL_SCOPE_NOTE, MUNICIPAL_SCOPE_VERSION, containsPlanModule, toggleMunicipalModule, requiresOperationalSignature } from "@/lib/municipalPlanScope";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -1728,8 +1728,8 @@ export function MasterPlansPage() {
                   </div>
                   <fieldset className="min-w-0 space-y-3 rounded-xl border border-border p-4"><legend className="px-2 text-sm font-semibold">Licenciamento do SIGAPRO Municipal</legend>
                     {!containsPlanModule(parseLines(draft.modulesIncludedText), MUNICIPAL_SCOPE_VERSION) && <p className="text-sm text-muted-foreground">Escopo ainda não formalizado. Revise os módulos antes de salvar.</p>}
-                    <div className="grid gap-3 sm:grid-cols-2">{MUNICIPAL_PLAN_MODULES.map(module=><label key={module.key} className="flex min-w-0 items-start gap-2 text-sm"><Checkbox checked={containsPlanModule(parseLines(draft.modulesIncludedText),module.key)} onCheckedChange={checked=>setDraft(current=>({...current,modulesIncludedText:toggleMunicipalModule(parseLines(current.modulesIncludedText),module.key,checked===true).join("\n")}))}/><span>{module.label}</span></label>)}</div>
-                    <p className="text-xs leading-relaxed text-muted-foreground">{MUNICIPAL_SCOPE_NOTE}</p>
+                    <div className="grid gap-3 sm:grid-cols-2">{MUNICIPAL_PLAN_MODULES.map(module=><label key={module.key} className="flex min-w-0 items-start gap-2 text-sm"><Checkbox disabled={module.key==="Assinatura"&&requiresOperationalSignature(parseLines(draft.modulesIncludedText))} checked={containsPlanModule(parseLines(draft.modulesIncludedText),module.key)} onCheckedChange={checked=>setDraft(current=>({...current,modulesIncludedText:toggleMunicipalModule(parseLines(current.modulesIncludedText),module.key,checked===true).join("\n")}))}/><span>{module.label}</span></label>)}</div>
+                    <p className="text-xs leading-relaxed text-muted-foreground">A assinatura operacional acompanha os módulos de emissão. Não equivale à gestão documental geral.</p><p className="text-xs leading-relaxed text-muted-foreground">{MUNICIPAL_SCOPE_NOTE}</p>
                     </fieldset>
                 </div>
 
