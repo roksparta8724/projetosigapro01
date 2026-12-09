@@ -1,3 +1,5 @@
+import { MunicipalPlanComparison } from "@/components/platform/MunicipalPlanComparison";
+import { MUNICIPAL_PLAN_MODULES, MUNICIPAL_SCOPE_NOTE, MUNICIPAL_SCOPE_VERSION, containsPlanModule, toggleMunicipalModule } from "@/lib/municipalPlanScope";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -1207,7 +1209,8 @@ export function MasterPlansPage() {
             <PageMainGrid>
               <PageMainContent>
                 <TableCard title="Planos em destaque" description="Visual comercial interno dos níveis configurados pelo master." icon={Layers3}>
-                  {safePlans.length === 0 ? (
+                  <MunicipalPlanComparison plans={safePlans.filter(plan => plan.isActive && plan.isVisibleInMaster)} />
+            {safePlans.length === 0 ? (
                     <div className="rounded-[24px] border border-dashed border-slate-300 bg-slate-50 p-6 text-sm leading-6 text-slate-600">
                       Nenhum plano configurado. Crie o primeiro plano para iniciar a carteira comercial.
                     </div>
@@ -1713,7 +1716,11 @@ export function MasterPlansPage() {
                     <div className="space-y-2"><Label>Benefícios incluídos</Label><Textarea rows={7} value={draft.featuresIncludedText} onChange={(event) => setDraft((current) => ({ ...current, featuresIncludedText: event.target.value }))} /></div>
                     <div className="space-y-2"><Label>Itens não incluídos</Label><Textarea rows={7} value={draft.featuresExcludedText} onChange={(event) => setDraft((current) => ({ ...current, featuresExcludedText: event.target.value }))} /></div>
                   </div>
-                  <div className="space-y-2"><Label>Módulos liberados</Label><Textarea rows={5} value={draft.modulesIncludedText} onChange={(event) => setDraft((current) => ({ ...current, modulesIncludedText: event.target.value }))} /></div>
+                  <fieldset className="min-w-0 space-y-3 rounded-xl border border-border p-4"><legend className="px-2 text-sm font-semibold">Licenciamento do SIGAPRO Municipal</legend>
+                    {!containsPlanModule(parseLines(draft.modulesIncludedText), MUNICIPAL_SCOPE_VERSION) && <p className="text-sm text-muted-foreground">Escopo ainda não formalizado. Revise os módulos antes de salvar.</p>}
+                    <div className="grid gap-3 sm:grid-cols-2">{MUNICIPAL_PLAN_MODULES.map(module=><label key={module.key} className="flex min-w-0 items-start gap-2 text-sm"><Checkbox checked={containsPlanModule(parseLines(draft.modulesIncludedText),module.key)} onCheckedChange={checked=>setDraft(current=>({...current,modulesIncludedText:toggleMunicipalModule(parseLines(current.modulesIncludedText),module.key,checked===true).join("\n")}))}/><span>{module.label}</span></label>)}</div>
+                    <p className="text-xs leading-relaxed text-muted-foreground">{MUNICIPAL_SCOPE_NOTE}</p>
+                    </fieldset>
                 </div>
 
                 <div className="grid gap-4 self-start">
