@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - fix/homologacao-geral-sei-dashboard-bank-20261113
+      - feat/licenciamento-municipal-documental-20261209
   workflow_dispatch:
 permissions:
   contents: read
