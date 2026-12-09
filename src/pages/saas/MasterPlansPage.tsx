@@ -44,7 +44,7 @@ import { usePlatformData } from "@/hooks/usePlatformData";
 import { usePlatformSession } from "@/hooks/usePlatformSession";
 import { uploadFile } from "@/integrations/r2/client";
 import { hasBackendEnv } from "@/integrations/backend/databaseClient";
-import { saveRemoteCommercialMaterial } from "@/integrations/backend/platform";
+import { saveRemoteCommercialMaterial, listRemoteCommercialMaterials } from "@/integrations/backend/platform";
 import { buildCommercialPdfBlob } from "@/lib/commercialPdf";
 import { cn } from "@/lib/utils";
 import { type ClientPlanAssignment, type PlanBillingCycle, type PlanContractStatus, type PlanItem } from "@/lib/platform";
@@ -69,6 +69,8 @@ type GeneratedMaterialRecord = {
   subtitle: string;
   shareSlug: string;
   createdAt: string;
+  remoteConfirmed?: boolean;
+  hasPdf?: boolean;
 };
 
 const commercialMaterialTypes: Array<{
@@ -679,6 +681,21 @@ export function MasterPlansPage() {
   const [documentalQuotePrice,setDocumentalQuotePrice]=useState("");
   const [documentalQuoteCycle,setDocumentalQuoteCycle]=useState<"mensal"|"anual">("mensal");
   const [generatedMaterials, setGeneratedMaterials] = useState<GeneratedMaterialRecord[]>([]);
+  const [historyLoading,setHistoryLoading]=useState(false);
+  const [historyError,setHistoryError]=useState("");
+  const historyScope=useRef(session.id);
+  historyScope.current=session.id;
+  useEffect(()=>{setGeneratedMaterials([]);setHistoryError("");},[session.id]);
+  useEffect(()=>{
+    if(view!=="gerador"||!["master_admin","master_ops"].includes(session.role))return;
+    let active=true;setHistoryLoading(true);setHistoryError("");
+    void listRemoteCommercialMaterials().then(rows=>{
+      if(!active)return;
+      const remote:GeneratedMaterialRecord[]=rows.map(row=>({...row,materialType:(["banner","folder","proposta"].includes(row.materialType)?row.materialType:"proposta") as CommercialMaterialType,templateId:(["executivo","premium","comparativo","personalizada"].includes(row.templateId)?row.templateId:"executivo") as CommercialTemplateId,customerContact:"",shareSlug:"",remoteConfirmed:true}));
+      setGeneratedMaterials(current=>[...current.filter(row=>!remote.some(item=>item.id===row.id)),...remote].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,8));
+    }).catch(error=>{if(active)setHistoryError(error instanceof Error?error.message:"Histórico indisponível.");}).finally(()=>{if(active)setHistoryLoading(false);});
+    return()=>{active=false;};
+  },[view,session.id,session.role]);
 
   const safePlans = useMemo(
     () =>
@@ -907,10 +924,9 @@ export function MasterPlansPage() {
 
   const handleCopyShareLink = async () => {
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareLink);
-      }
-      setStatusMessage("Link compartilhável copiado.");
+      if (!navigator.clipboard?.writeText){setStatusMessage(`Link do catálogo público: ${shareLink}`);return;}
+      await navigator.clipboard.writeText(shareLink);
+      setStatusMessage("Link do catálogo público copiado.");
     } catch {
       setStatusMessage(`Link compartilhável: ${shareLink}`);
     }
@@ -922,11 +938,8 @@ export function MasterPlansPage() {
     );
   };
 
-  const persistGeneratedMaterials = (records: GeneratedMaterialRecord[]) => {
-    const nextRecords = records.slice(0, 8);
-    setGeneratedMaterials(nextRecords);
-    if (typeof window === "undefined") return;
-    window.localStorage.setItem("sigapro-commercial-materials", JSON.stringify(nextRecords));
+  const persistGeneratedMaterials = (record: GeneratedMaterialRecord) => {
+    setGeneratedMaterials(current=>[record,...current.filter(item=>item.id!==record.id)].slice(0,8));
   };
 
   const handleSignatureImageChange = (file?: File | null) => {
@@ -947,7 +960,8 @@ export function MasterPlansPage() {
     reader.readAsDataURL(file);
   };
 
-  const persistCommercialMaterial = async (storage?: { pdfUrl?: string; objectKey?: string }) => {
+  const persistCommercialMaterial = async (storage?: { pdfUrl?: string; objectKey?: string; pdfSha256?: string; pdfSizeBytes?: number }) => {
+    const owner=session.id;
     if(invalidDocumentalQuote){setStatusMessage("Informe um valor complementar válido.");return null;}
     if (!customerName.trim()) {
       setStatusMessage("Informe a Prefeitura ou cliente da proposta.");
@@ -967,19 +981,19 @@ export function MasterPlansPage() {
       customerContact: customerContact.trim(),
       title: commercialTitle,
       subtitle: commercialSubtitle,
-      shareSlug: `sigapro-${Date.now().toString(36)}`,
+      shareSlug: `sigapro-${crypto.randomUUID()}`,
       createdAt: new Date().toISOString(),
     };
 
     if (!hasBackendEnv) {
-      persistGeneratedMaterials([record, ...generatedMaterials]);
+      if(historyScope.current===owner)persistGeneratedMaterials(record);
       setRemoteError("Banco oficial indisponível.");
       setStatusMessage("Material mantido apenas como rascunho local. Ele ainda não foi salvo no banco oficial.");
       return null;
     }
 
     try {
-      await saveRemoteCommercialMaterial({
+      const officialId=await saveRemoteCommercialMaterial({
         planIds: record.planIds,
         materialType: record.materialType,
         modelType: record.templateId,
@@ -1003,23 +1017,33 @@ export function MasterPlansPage() {
           selectedMunicipalityId: selectedInstitutionId || null,
           hasSignatureImage: Boolean(signatureImageDataUrl),
           pdfObjectKey: storage?.objectKey,
+          pdfSha256: storage?.pdfSha256,
+          pdfSizeBytes: storage?.pdfSizeBytes,
+          scopeVersion: "municipal-modular-v168",
           plans: selectedCommercialPlans.map((plan) => ({
             id: plan.id,
             name: plan.name,
             price: plan.price,
             billingCycle: plan.billingCycle,
             featuresIncluded: plan.featuresIncluded,
+            featuresExcluded: plan.featuresExcluded,
+            modulesIncluded: plan.modulesIncluded,
+            maxUsers: plan.maxUsers,
+            maxProcesses: plan.maxProcesses,
+            maxDepartments: plan.maxDepartments,
+            maxStorageGb: plan.maxStorageGb,
+            notes: plan.notes??"",
           })),
         },
       });
 
-      persistGeneratedMaterials([record, ...generatedMaterials]);
-      setRemoteError("");
-      setStatusMessage("Material comercial salvo no banco oficial e registrado no histórico do painel.");
-      return record;
+      if(!officialId)throw Error("O banco não confirmou o identificador do registro comercial.");
+      const saved={...record,id:officialId,remoteConfirmed:true,hasPdf:Boolean(storage?.pdfUrl)};
+      if(historyScope.current===owner){persistGeneratedMaterials(saved);setRemoteError("");setStatusMessage("Material comercial salvo no banco oficial e registrado no histórico do painel.");}
+      return saved;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Falha ao salvar material comercial no banco oficial.";
-      persistGeneratedMaterials([record, ...generatedMaterials]);
+      if(historyScope.current===owner)persistGeneratedMaterials(record);
       setRemoteError(message);
       setStatusMessage(`Material mantido como rascunho local. A gravação oficial falhou: ${message}`);
       return null;
@@ -1033,20 +1057,6 @@ export function MasterPlansPage() {
     finally{commercialLock.current=false;setCommercialBusy(false);}
   };
   const handleSaveCommercialMaterial=()=>runCommercialOperation(async()=>{await persistCommercialMaterial();});
-  const handleCopyMaterialLink = () => runCommercialOperation(async()=>{
-    const record = await persistCommercialMaterial();
-    if (!record) return;
-    const materialLink =
-      typeof window === "undefined" ? `/planos-publicos?material=${record.shareSlug}` : `${window.location.origin}/planos-publicos?material=${record.shareSlug}`;
-    try {
-      if (!navigator.clipboard?.writeText) {setStatusMessage(`Link comercial: ${materialLink}`);return;}
-      await navigator.clipboard.writeText(materialLink);
-      setStatusMessage("Link comercial controlado copiado.");
-    } catch {
-      setStatusMessage(`Link comercial: ${materialLink}`);
-    }
-  });
-
   const handleExportCommercialPdf = () => runCommercialOperation(async()=>{
     if(invalidDocumentalQuote){setStatusMessage("Informe um valor complementar válido.");return;}
     if (!customerName.trim()) {
@@ -1088,12 +1098,13 @@ export function MasterPlansPage() {
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1200);
 
-    let storageMeta: { pdfUrl?: string; objectKey?: string } = {};
+    let storageMeta: { pdfUrl?: string; objectKey?: string; pdfSha256?: string; pdfSizeBytes?: number } = {pdfSizeBytes:file.size};
     try {
       const bucket = (import.meta.env.VITE_R2_BUCKET_DOCUMENTOS as string | undefined) || "sigapro-documentos";
       const objectKey = `platform/commercial-materials/${fileName}`;
       const uploaded = await uploadFile({ bucket, objectKey, file });
-      storageMeta = { pdfUrl: uploaded.publicUrl, objectKey: uploaded.objectKey };
+      storageMeta = {...storageMeta,pdfUrl: uploaded.publicUrl, objectKey: uploaded.objectKey };
+      if(crypto.subtle){const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());storageMeta.pdfSha256=Array.from(new Uint8Array(digest)).map(byte=>byte.toString(16).padStart(2,"0")).join("");}
       setRemoteError("");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Falha ao armazenar o PDF no repositório SIGAPRO.";
@@ -1421,9 +1432,9 @@ export function MasterPlansPage() {
                 icon={Wand2}
                 actions={
                   <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" className="sig-dark-action-btn rounded-full text-slate-50" onClick={handleCopyMaterialLink} disabled={commercialBusy||!selectedCommercialPlans.length||invalidDocumentalQuote}>
+                    <Button type="button" variant="outline" className="sig-dark-action-btn rounded-full text-slate-50" onClick={handleCopyShareLink} disabled={commercialBusy}>
                       <Copy className="mr-2 h-4 w-4 text-sky-200" />
-                      Copiar link
+                      Copiar catálogo
                     </Button>
                     <Button type="button" className="sig-force-dark-action rounded-full bg-slate-950 !text-white hover:bg-slate-900" onClick={handleExportCommercialPdf} disabled={commercialBusy||!selectedCommercialPlans.length||invalidDocumentalQuote}>
                       <FileDown className="mr-2 h-4 w-4" />
@@ -1677,9 +1688,11 @@ export function MasterPlansPage() {
                 </div>
               </SectionCard>
 
-              <SectionCard title="Historico recente" description="Materiais montados nesta estacao do painel master." icon={FileText}>
+              <SectionCard title="Histórico recente" description="Registros comerciais do banco oficial. Rascunhos não confirmados ficam apenas nesta sessão." icon={FileText}>
+                {historyLoading&&<p role="status" className="text-sm text-muted-foreground">Consultando histórico oficial…</p>}
+                {historyError&&<p role="alert" className="text-sm text-destructive break-words">{historyError}</p>}
                 <div className="grid gap-3">
-                  {generatedMaterials.length === 0 ? (
+                  {generatedMaterials.length === 0 && !historyLoading && !historyError ? (
                     <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm leading-6 text-slate-600">
                       Nenhum material salvo ainda.
                     </div>
@@ -1690,6 +1703,7 @@ export function MasterPlansPage() {
                         <div className="min-w-0">
                           <p className="sig-fit-title text-sm font-semibold text-slate-950">{material.title}</p>
                           <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">{material.materialType} / {material.templateId}</p>
+                          <p className="mt-2 text-xs text-muted-foreground">{material.remoteConfirmed?(material.hasPdf?"Registrado · PDF arquivado":"Registrado no banco"):"Rascunho não confirmado"}</p>
                         </div>
                         <Badge variant="outline" className="rounded-full border-slate-300 text-slate-600">{material.planIds.length} plano(s)</Badge>
                       </div>

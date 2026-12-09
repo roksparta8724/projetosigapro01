@@ -5000,6 +5000,26 @@ export async function saveRemoteClientPlanAssignment(assignment: ClientPlanAssig
   return assignment;
 }
 
+// The history is fetched from the existing Master-only RLS table.
+export async function listRemoteCommercialMaterials() {
+  if(!db)throw new Error("Banco oficial indisponível.");
+  const {data,error}=await db.from("commercial_materials")
+    .select("id,plan_ids,model_type,material_type,customer_name,title,subtitle,created_at,pdf_url")
+    .order("created_at",{ascending:false}).limit(8);
+  if(error)throw new Error(error.message||"Não foi possível consultar o histórico comercial.");
+  return (data??[]).map(row=>({
+    id:String(row.id??""),
+    planIds:Array.isArray(row.plan_ids)?row.plan_ids.filter((id:unknown):id is string=>typeof id==="string"):[],
+    materialType:String(row.material_type??"proposta"),
+    templateId:String(row.model_type??"executivo"),
+    customerName:String(row.customer_name??""),
+    title:String(row.title??"Material comercial"),
+    subtitle:String(row.subtitle??""),
+    createdAt:String(row.created_at??""),
+    hasPdf:Boolean(row.pdf_url),
+  })).filter(row=>row.id);
+}
+
 export type CommercialMaterialPayload = {
   planIds: string[];
   modelType: string;
