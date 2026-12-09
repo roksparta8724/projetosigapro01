@@ -722,7 +722,7 @@ export async function buildCommercialPdfBlob({
 
     const metricsHeight =
       metricRowHeights.reduce((sum, current) => sum + current, 0) + metricGap * Math.max(metricRowHeights.length - 1, 0);
-    const noteText = observations.trim() || leadPlan.notes.trim();
+    const noteText = observations.trim() || (leadPlan.notes ?? '').trim();
     const noteBox = noteText ? measureText(pdf, noteText, contentWidth - 24, 8.4, 4.1) : null;
     const headerHeight = Math.max(titleBox.height + subtitleBox.height + 12, priceBox.height + metaBox.height + 9);
     const totalHeight = 18 + headerHeight + metricsHeight + (noteBox ? noteBox.height + 16 : 0) + 16;
