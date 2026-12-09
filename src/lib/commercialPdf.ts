@@ -1,4 +1,4 @@
-import { commercialScopeRows, MUNICIPAL_SCOPE_NOTE } from "@/lib/municipalPlanScope";
+import { commercialScopeRows, MUNICIPAL_SCOPE_NOTE, DOCUMENTAL_ADDON, containsPlanModule } from "@/lib/municipalPlanScope";
 import { jsPDF } from "jspdf";
 import { getPublicAssetUrl } from "@/lib/assetUrl";
 import { formatCurrency, type PlanItem } from "@/lib/platform";
@@ -21,6 +21,7 @@ type BuildCommercialPdfOptions = {
   validityDate: string;
   observations: string;
   hidePrices: boolean;
+  documentalQuote?: {priceCents:number;cycle:"mensal"|"anual"};
   municipalityProfile?: {
     name: string;
     cnpj: string;
@@ -388,6 +389,7 @@ export async function buildCommercialPdfBlob({
   validityDate,
   observations,
   hidePrices,
+  documentalQuote,
   municipalityProfile,
 }: BuildCommercialPdfOptions) {
   const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -1259,6 +1261,10 @@ export async function buildCommercialPdfBlob({
     }
   };
   drawScopeMatrix(safePlans);
+  if(safePlans.some(plan=>containsPlanModule(plan.modulesIncluded,DOCUMENTAL_ADDON))){
+    drawSectionHeading("COMPLEMENTO OPCIONAL","SIGAPRO Documental — Enterprise","Contratação independente da licença Municipal, condicionada à homologação.");
+    drawNarrativeCard("VALOR ADICIONAL",hidePrices||!documentalQuote?"Sob proposta comercial":formatCurrency(documentalQuote.priceCents/100)+" / "+(documentalQuote.cycle==="anual"?"ano":"mês"),"Escopo futuro: gestão documental geral, memorandos e ofícios avulsos, circulares, processos administrativos e arquivo digital. Não integra a licença base nem está liberado nesta proposta.",palette.teal);
+  }
 
   startBodyPage(
     "comparativo e fechamento",
