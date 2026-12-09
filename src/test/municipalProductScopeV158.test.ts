@@ -15,7 +15,8 @@ describe("Licenciamento municipal V158",()=>{
  it("preserves unrelated grants and prevents adding Documental to a Municipal plan",()=>{
   const initial=["Protocolo digital","Configurações","Financeiro"];
   const updated=toggleMunicipalModule(initial,"Habitação e REURB",true);
-  expect(updated).toEqual([...initial,"Habitação e REURB",MUNICIPAL_SCOPE_VERSION]);
+  expect(updated).toEqual([...initial,"Habitação e REURB",MUNICIPAL_SCOPE_VERSION,"Assinatura"]);
+  expect(toggleMunicipalModule(updated,"Assinatura",false)).toContain("Assinatura");
   expect(toggleMunicipalModule(updated,DOCUMENTAL_SCOPE,true)).toEqual(updated);
   expect(toggleMunicipalModule(updated,"Habitação e REURB",false)).not.toContain("Habitação e REURB");
  });
