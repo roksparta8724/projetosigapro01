@@ -1,3 +1,4 @@
+import { MunicipalPlanComparison } from "@/components/platform/MunicipalPlanComparison";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Building2, CheckCircle2, CreditCard, Layers3, ShieldCheck, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -164,7 +165,7 @@ export function PublicPlansPage() {
               Planos para gestão pública digital.
             </h1>
             <p className="mt-6 max-w-[72ch] text-lg leading-8 text-slate-600">
-              Estruture protocolo, análise, financeiro, documentos e governança em uma plataforma institucional com níveis ajustáveis à realidade de cada prefeitura.
+              Estruture protocolo, análise, arrecadação e serviços municipais licenciados em uma plataforma institucional com níveis ajustáveis à realidade de cada prefeitura.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button asChild className="h-12 rounded-full bg-slate-950 px-7 hover:bg-slate-900">
@@ -222,6 +223,7 @@ export function PublicPlansPage() {
             <PublicPlanCard key={plan.id} rawPlan={plan} />
           ))}
         </div>
+        <div className="mx-auto mt-8 w-full max-w-[1480px]"><MunicipalPlanComparison plans={plans}/></div>
       </section>
     </main>
   );
