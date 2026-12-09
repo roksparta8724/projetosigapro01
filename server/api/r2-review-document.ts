@@ -40,7 +40,7 @@ export default async function handler(req: ApiReq, res: Res) {
     const key = String(d?.file_path || ""), tenant = String(d?.municipality_id || d?.tenant_id || "").toLowerCase();
     if (!d || !isSafeR2ObjectKey(key) || !isEligiblePrivateR2Document(d,key,tenant) || !key.startsWith("municipalities/"+tenant+"/")) return json(res,403,{error:"Documento vigente não autorizado."});
     const authorization = await authorizePrivateR2DocumentRead(req,key,tenant);
-    if (!authorization.ok) return json(res,authorization.status,{error:authorization.error});
+    if (authorization.ok === false) return json(res,authorization.status,{error:authorization.error});
     const write = await callDataApiRpc<boolean>(req,"can_write_process_analysis",{_process_id:d.process_id});
     if (!write.ok || write.payload !== true) return json(res,403,{error:"Perfil técnico não autorizado."});
     const hash = String(d.file_hash || "").toLowerCase(), size = Number(d.file_size_bytes), mime = String(d.mime_type || "");
