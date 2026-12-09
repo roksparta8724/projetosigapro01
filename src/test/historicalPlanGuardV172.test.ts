@@ -1,0 +1,3 @@
+import {readFileSync} from "node:fs";
+import {describe,it,expect} from "vitest";
+describe("V172 — histórico comercial",()=>{it("protege somente os códigos históricos, sem apagar contratos",()=>{const sql=readFileSync("neon/migrations/20261209_zzzzzzzz_historical_plan_guard_v172.sql","utf8");for(const code of ["starter-governo","growth-governo","enterprise-governo"])expect(sql).toContain(code);expect(sql).toContain("NOT EXISTS(SELECT 1 FROM public.client_plan_assignments");expect(sql).toContain("NEW.is_active OR NEW.is_public OR NEW.is_visible_in_master");expect(sql).not.toMatch(/DELETE FROM|DROP TABLE|TRUNCATE/i);});});

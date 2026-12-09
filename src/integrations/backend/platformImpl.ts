@@ -2786,6 +2786,15 @@ export async function completeRemoteProcessRequirement(requirementId: string) {
 }
 
 export async function reviewRemoteProcessDocument(documentId: string, status: "aprovado" | "rejeitado") {
+  if (status === "aprovado") {
+    const session=(await db?.auth?.getSession?.())?.data?.session;
+    const token=session?.access_token||session?.accessToken||session?.token;
+    if(!token)throw Error("Sessão expirada. Entre novamente.");
+    const response=await fetch("/api/r2?action=review-document",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},cache:"no-store",body:JSON.stringify({documentId})});
+    const result=await response.json().catch(()=>null);
+    if(!response.ok||!result?.document||!result?.audit)throw Error(result?.error||"Aprovação não confirmada pelo servidor.");
+    return result as Record<string,unknown>;
+  }
   return callProcessRpc("review_process_document", {
     _document_id: documentId,
     _status: status,

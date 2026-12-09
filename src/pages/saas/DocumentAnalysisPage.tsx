@@ -287,11 +287,15 @@ export function DocumentAnalysisPage() {
     isPdf,
   );
 
-  const [pdfSource, setPdfSource] = useState<{ url: string; pdf: PDFDocument } | null>(null);
+  const [pdfSource, setPdfSource] = useState<{ url: string; pdf: PDFDocument; evidenceKey: string; integrity: "verified" | "missing" | "mismatch" } | null>(null);
   const [pdfPage, setPdfPage] = useState<{ source: PDFDocument; page: number; url: string } | null>(null);
   const [pdfPreviewError, setPdfPreviewError] = useState("");
   const [loadedPreviewUrl, setLoadedPreviewUrl] = useState("");
-  const currentPdf = pdfSource && pdfSource.url === accessUrl ? pdfSource.pdf : null;
+  const expectedHash = document?.fileHash || "";
+  const expectedSize = document?.fileSizeBytes || 0;
+  const evidenceKey = JSON.stringify([document?.id, document?.filePath, expectedHash, expectedSize]);
+  const currentSource = pdfSource && pdfSource.url === accessUrl && pdfSource.evidenceKey === evidenceKey ? pdfSource : null;
+  const currentPdf = currentSource?.pdf ?? null;
   const pageCount = currentPdf?.getPageCount() ?? 0;
 
   useEffect(() => { setPage(1); }, [document?.id]);
@@ -312,10 +316,12 @@ export function DocumentAnalysisPage() {
           if (!response.ok) throw new Error("PDF indisponível");
           bytes = await response.arrayBuffer();
         }
+        const { verifyDocumentPdfPreviewIntegrity } = await import("@/lib/documentPdfPreviewIntegrity");
+        const integrity = await verifyDocumentPdfPreviewIntegrity(bytes, expectedHash, expectedSize);
         const pdf = await PDFDocument.load(bytes);
         if (!controller.signal.aborted) {
           if (!pdf.getPageCount()) throw new Error("PDF sem páginas");
-          setPdfSource({ url: accessUrl, pdf });
+          setPdfSource({ url: accessUrl, pdf, evidenceKey, integrity });
           setPage(current => Math.min(current, pdf.getPageCount()));
         }
       } catch {
@@ -323,7 +329,7 @@ export function DocumentAnalysisPage() {
       }
     })();
     return () => controller.abort();
-  }, [accessUrl, canUseAnalysis, isPdf, document?.filePath]);
+  }, [accessUrl, canUseAnalysis, isPdf, document?.filePath, evidenceKey, expectedHash, expectedSize]);
 
   useEffect(() => {
     setPdfPage(null);
@@ -351,6 +357,7 @@ export function DocumentAnalysisPage() {
       ? `${pdfPage.url}#page=1&zoom=${Math.round(zoom * 100)}&toolbar=0&navpanes=0`
       : "";
   const previewReady = Boolean(accessUrl && (!isPdf || (previewUrl && loadedPreviewUrl === previewUrl && !pdfPreviewError)));
+  const technicalPreviewReady = previewReady && (!isPdf || currentSource?.integrity === "verified");
 
   const persistedPageAnnotations = useMemo(
     () =>
@@ -380,7 +387,7 @@ export function DocumentAnalysisPage() {
   };
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (tool === "navigate" || !previewReady) return;
+    if (tool === "navigate" || !technicalPreviewReady) return;
     event.preventDefault();
     event.stopPropagation();
     const point = pointFromEvent(event);
@@ -405,7 +412,7 @@ export function DocumentAnalysisPage() {
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (tool !== "highlight" || !dragStart || !previewReady) return;
+    if (tool !== "highlight" || !dragStart || !technicalPreviewReady) return;
     event.preventDefault();
     event.stopPropagation();
     const point = pointFromEvent(event);
@@ -437,7 +444,7 @@ export function DocumentAnalysisPage() {
   };
 
   const saveAnnotation = async () => {
-    if (!process || !document || !draft || !note.trim()) return;
+    if (!process || !document || !draft || !note.trim() || !technicalPreviewReady) return;
     if (
       draft.kind === "highlight" &&
       ((draft.width ?? 0) < 0.5 || (draft.height ?? 0) < 0.5)
@@ -524,7 +531,7 @@ export function DocumentAnalysisPage() {
   };
 
   const approveDocument = async () => {
-    if (!process || !document) return;
+    if (!process || !document || !technicalPreviewReady) return;
     setBusy("review-aprovado");
     setStatus("");
     try {
@@ -582,7 +589,7 @@ export function DocumentAnalysisPage() {
   };
 
   const sendDraftToProfessional = async () => {
-    if (!process || !document) return;
+    if (!process || !document || !technicalPreviewReady) return;
     if (draftAnnotations.length === 0) {
       setStatus("Adicione pelo menos um apontamento antes de enviar ao profissional.");
       return;
@@ -893,7 +900,7 @@ export function DocumentAnalysisPage() {
             <Button
               type="button"
               className="h-9 rounded-xl bg-[#9a3412] px-3 text-[11px] font-bold !text-white shadow-sm hover:bg-[#7c2d12] disabled:cursor-not-allowed disabled:border disabled:border-slate-500 disabled:bg-slate-700 disabled:!text-white disabled:shadow-none"
-              disabled={busy === "send-draft" || draftAnnotations.length === 0 || !comuniqueDueDate}
+              disabled={!technicalPreviewReady || busy === "send-draft" || draftAnnotations.length === 0 || !comuniqueDueDate}
               onClick={() => void sendDraftToProfessional()}
             >
               <Send className="mr-1.5 h-3.5 w-3.5" />
@@ -989,6 +996,11 @@ export function DocumentAnalysisPage() {
         </div>
       </div>
 
+      {isPdf && currentSource && currentSource.integrity !== "verified" ? (
+        <div role="alert" data-document-integrity-block="true" className="shrink-0 border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-950">
+          {currentSource.integrity === "mismatch" ? "Integridade divergente" : "Integridade não comprovada"} · Consulta apenas. Marcações, envio de apontamentos e aprovação estão bloqueados nesta mesa até regularizar a versão do arquivo.
+        </div>
+      ) : null}
       <div className={`grid min-h-0 flex-1 grid-cols-1 ${showProjectAi && isArchitecturalPdf
         ? "grid-rows-[minmax(220px,44vh)_minmax(0,1fr)] xl:grid-rows-1 xl:grid-cols-[64px_minmax(0,1fr)_minmax(420px,540px)]"
         : "xl:grid-cols-[72px_minmax(0,1fr)_420px]"}`}>
@@ -1055,7 +1067,7 @@ export function DocumentAnalysisPage() {
                     : "cursor-cell"
               }`}
             >
-              {tool !== "navigate" && previewReady ? (
+              {tool !== "navigate" && technicalPreviewReady ? (
                 <div
                   data-annotation-capture-layer="true"
                   className="absolute inset-0 z-10 touch-none select-none"
@@ -1071,7 +1083,7 @@ export function DocumentAnalysisPage() {
                 />
               ) : null}
 
-              {tool !== "navigate" && previewReady ? (
+              {tool !== "navigate" && technicalPreviewReady ? (
                 <div className="pointer-events-none absolute left-4 top-4 z-50 flex items-center gap-2 rounded-full border border-white/80 bg-white/95 px-3 py-2 text-[11px] font-semibold text-slate-800 shadow-[0_12px_30px_rgba(15,23,42,0.18)] backdrop-blur">
                   {tool === "highlight" ? (
                     <>
@@ -1124,7 +1136,7 @@ export function DocumentAnalysisPage() {
                   onLoad={() => setLoadedPreviewUrl(previewUrl)}
                   title={document.fileName || document.label}
                   className="h-[calc(100vh-164px)] min-h-[700px] w-full border-0 bg-[#2f343b]"
-                  style={{ pointerEvents: tool === "navigate" ? "auto" : "none" }}
+                  style={{ pointerEvents: tool === "navigate" || !technicalPreviewReady ? "auto" : "none" }}
                 />
               ) : (
                 <div className="flex min-h-[calc(100vh-164px)] items-start justify-center overflow-auto bg-[#d8dee6] p-6">
@@ -1142,7 +1154,7 @@ export function DocumentAnalysisPage() {
                 </div>
               )}
 
-              {previewReady && pageAnnotations.map((annotation, index) => {
+              {technicalPreviewReady && pageAnnotations.map((annotation, index) => {
                 const kind = annotation.kind || "text";
                 const isDraftAnnotation = annotation.id.startsWith("draft-");
                 if (kind === "highlight") {
@@ -1198,7 +1210,7 @@ export function DocumentAnalysisPage() {
                 );
               })}
 
-              {previewReady && draft?.page === page && draft.kind === "highlight" ? (
+              {technicalPreviewReady && draft?.page === page && draft.kind === "highlight" ? (
                 <div
                   className="pointer-events-none absolute z-40 rounded-[3px] border-2 border-amber-400 bg-amber-300/40"
                   style={{
@@ -1210,7 +1222,7 @@ export function DocumentAnalysisPage() {
                 />
               ) : null}
 
-              {previewReady && draft?.page === page && draft.kind === "text" ? (
+              {technicalPreviewReady && draft?.page === page && draft.kind === "text" ? (
                 <div
                   className="pointer-events-none absolute z-40 flex -translate-y-1/2 items-center gap-2"
                   style={{ left: `${draft.x}%`, top: `${draft.y}%` }}
@@ -1331,7 +1343,7 @@ export function DocumentAnalysisPage() {
                   <Button
                     type="button"
                     className="rounded-full bg-sky-700 text-white hover:bg-sky-600"
-                    disabled={!note.trim() || busy === "annotation"}
+                    disabled={!technicalPreviewReady || !note.trim() || busy === "annotation"}
                     onClick={() => void saveAnnotation()}
                   >
                     Adicionar ao rascunho
@@ -1477,7 +1489,7 @@ export function DocumentAnalysisPage() {
                 <Button
                   type="button"
                   className="h-11 w-full min-w-0 rounded-xl bg-[linear-gradient(135deg,#7c2d12_0%,#b45309_58%,#d97706_100%)] px-3 font-bold text-white shadow-[0_10px_24px_rgba(180,83,9,0.22)] hover:brightness-105"
-                  disabled={busy === "send-draft" || draftAnnotations.length === 0}
+                  disabled={!technicalPreviewReady || busy === "send-draft" || draftAnnotations.length === 0}
                   onClick={() => void sendDraftToProfessional()}
                 >
                   <Send className="mr-2 h-4 w-4" />
@@ -1575,7 +1587,7 @@ export function DocumentAnalysisPage() {
                 <Button
                   type="button"
                   className="mt-3 w-full rounded-full bg-emerald-600 text-white hover:bg-emerald-500"
-                  disabled={busy.startsWith("review-") || busy === "send-draft"}
+                  disabled={!technicalPreviewReady || busy.startsWith("review-") || busy === "send-draft"}
                   onClick={() => void approveDocument()}
                 >
                   <CheckCircle2 className="mr-2 h-4 w-4" />
