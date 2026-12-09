@@ -2,7 +2,7 @@ import { DocumentalAddonContract } from "@/components/platform/DocumentalAddonCo
 import { DOCUMENTAL_ADDON, containsPlanModule as hasAddonOffer } from "@/lib/municipalPlanScope";
 import { MunicipalPlanComparison } from "@/components/platform/MunicipalPlanComparison";
 import { MUNICIPAL_PLAN_MODULES, MUNICIPAL_SCOPE_NOTE, MUNICIPAL_SCOPE_VERSION, containsPlanModule, toggleMunicipalModule, requiresOperationalSignature } from "@/lib/municipalPlanScope";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Building2,
@@ -674,6 +674,8 @@ export function MasterPlansPage() {
   const [proposalValidity, setProposalValidity] = useState("");
   const [commercialObservations, setCommercialObservations] = useState("");
   const [hideCommercialPrices, setHideCommercialPrices] = useState(false);
+  const [commercialBusy,setCommercialBusy]=useState(false);
+  const commercialLock=useRef(false);
   const [documentalQuotePrice,setDocumentalQuotePrice]=useState("");
   const [documentalQuoteCycle,setDocumentalQuoteCycle]=useState<"mensal"|"anual">("mensal");
   const [generatedMaterials, setGeneratedMaterials] = useState<GeneratedMaterialRecord[]>([]);
@@ -696,7 +698,9 @@ export function MasterPlansPage() {
   const shareLink = typeof window === "undefined" ? "/planos-publicos" : `${window.location.origin}/planos-publicos`;
   const selectedCommercialPlans = safePlans.filter((plan) => selectedPlanIds.includes(plan.id));
   const documentalEligible=selectedCommercialPlans.some(plan=>hasAddonOffer(plan.modulesIncluded,DOCUMENTAL_ADDON));
-  const documentalQuote=documentalEligible&&documentalQuotePrice.trim()&&Number.isFinite(Number(documentalQuotePrice))&&Number(documentalQuotePrice)>0?{priceCents:Math.round(Number(documentalQuotePrice)*100),cycle:documentalQuoteCycle}:undefined;
+  const quoteCents=Math.round(Number(documentalQuotePrice)*100);
+  const invalidDocumentalQuote=Boolean(documentalEligible&&documentalQuotePrice.trim()&&(!Number.isSafeInteger(quoteCents)||quoteCents<=0||quoteCents>100000000000));
+  const documentalQuote=documentalEligible&&documentalQuotePrice.trim()&&!invalidDocumentalQuote?{priceCents:quoteCents,cycle:documentalQuoteCycle}:undefined;
   const commercialTemplate = commercialTemplates.find((template) => template.id === commercialTemplateId) ?? commercialTemplates[0];
   const commercialTitle = buildCommercialHeadline(selectedCommercialPlans, commercialMaterialType, customerName);
   const commercialSubtitle = buildCommercialSubtitle(selectedCommercialPlans, commercialTemplateId);
@@ -943,7 +947,8 @@ export function MasterPlansPage() {
     reader.readAsDataURL(file);
   };
 
-  const handleSaveCommercialMaterial = async (storage?: { pdfUrl?: string; objectKey?: string }) => {
+  const persistCommercialMaterial = async (storage?: { pdfUrl?: string; objectKey?: string }) => {
+    if(invalidDocumentalQuote){setStatusMessage("Informe um valor complementar válido.");return null;}
     if (!customerName.trim()) {
       setStatusMessage("Informe a Prefeitura ou cliente da proposta.");
       return null;
@@ -970,7 +975,7 @@ export function MasterPlansPage() {
       persistGeneratedMaterials([record, ...generatedMaterials]);
       setRemoteError("Banco oficial indisponível.");
       setStatusMessage("Material mantido apenas como rascunho local. Ele ainda não foi salvo no banco oficial.");
-      return record;
+      return null;
     }
 
     try {
@@ -1017,26 +1022,33 @@ export function MasterPlansPage() {
       persistGeneratedMaterials([record, ...generatedMaterials]);
       setRemoteError(message);
       setStatusMessage(`Material mantido como rascunho local. A gravação oficial falhou: ${message}`);
-      return record;
+      return null;
     }
   };
 
-  const handleCopyMaterialLink = async () => {
-    const record = await handleSaveCommercialMaterial();
+  const runCommercialOperation=async(task:()=>Promise<void>)=>{
+    if(commercialLock.current)return;
+    commercialLock.current=true;setCommercialBusy(true);
+    try{await task();}catch(error){setStatusMessage(error instanceof Error?error.message:"Operação comercial não confirmada.");}
+    finally{commercialLock.current=false;setCommercialBusy(false);}
+  };
+  const handleSaveCommercialMaterial=()=>runCommercialOperation(async()=>{await persistCommercialMaterial();});
+  const handleCopyMaterialLink = () => runCommercialOperation(async()=>{
+    const record = await persistCommercialMaterial();
     if (!record) return;
     const materialLink =
       typeof window === "undefined" ? `/planos-publicos?material=${record.shareSlug}` : `${window.location.origin}/planos-publicos?material=${record.shareSlug}`;
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(materialLink);
-      }
+      if (!navigator.clipboard?.writeText) {setStatusMessage(`Link comercial: ${materialLink}`);return;}
+      await navigator.clipboard.writeText(materialLink);
       setStatusMessage("Link comercial controlado copiado.");
     } catch {
       setStatusMessage(`Link comercial: ${materialLink}`);
     }
-  };
+  });
 
-  const handleExportCommercialPdf = async () => {
+  const handleExportCommercialPdf = () => runCommercialOperation(async()=>{
+    if(invalidDocumentalQuote){setStatusMessage("Informe um valor complementar válido.");return;}
     if (!customerName.trim()) {
       setStatusMessage("Informe a Prefeitura ou cliente da proposta.");
       return;
@@ -1088,9 +1100,10 @@ export function MasterPlansPage() {
       setRemoteError(message);
     }
 
-    await handleSaveCommercialMaterial(storageMeta);
-    setStatusMessage(storageMeta.pdfUrl ? "PDF gerado, arquivado no SIGAPRO e salvo no histórico comercial." : "PDF gerado e salvo; arquivamento no SIGAPRO pendente.");
-  };
+    const saved=await persistCommercialMaterial(storageMeta);
+    if(saved)setStatusMessage(storageMeta.pdfUrl ? "PDF gerado, arquivado no SIGAPRO e salvo no histórico comercial." : "PDF gerado e registro comercial salvo; arquivamento do arquivo pendente.");
+    else setStatusMessage("PDF baixado; gravação do histórico comercial não confirmada. Confira o banco antes de repetir.");
+  });
 
   const renderPlanCard = (rawPlan: PlanItem, editable = true) => {
     const plan = normalizePlan(rawPlan);
@@ -1408,11 +1421,11 @@ export function MasterPlansPage() {
                 icon={Wand2}
                 actions={
                   <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" className="sig-dark-action-btn rounded-full text-slate-50" onClick={handleCopyMaterialLink} disabled={!selectedCommercialPlans.length}>
+                    <Button type="button" variant="outline" className="sig-dark-action-btn rounded-full text-slate-50" onClick={handleCopyMaterialLink} disabled={commercialBusy||!selectedCommercialPlans.length||invalidDocumentalQuote}>
                       <Copy className="mr-2 h-4 w-4 text-sky-200" />
                       Copiar link
                     </Button>
-                    <Button type="button" className="sig-force-dark-action rounded-full bg-slate-950 !text-white hover:bg-slate-900" onClick={handleExportCommercialPdf} disabled={!selectedCommercialPlans.length}>
+                    <Button type="button" className="sig-force-dark-action rounded-full bg-slate-950 !text-white hover:bg-slate-900" onClick={handleExportCommercialPdf} disabled={commercialBusy||!selectedCommercialPlans.length||invalidDocumentalQuote}>
                       <FileDown className="mr-2 h-4 w-4" />
                       Exportar PDF
                     </Button>
@@ -1651,11 +1664,11 @@ export function MasterPlansPage() {
                       </div>
                     </div>
                     <div className="grid gap-2">
-                      <Button type="button" className="sig-force-dark-action w-full rounded-full bg-slate-950 !text-white hover:bg-slate-900" onClick={handleExportCommercialPdf} disabled={!selectedCommercialPlans.length}>
+                      <Button type="button" className="sig-force-dark-action w-full rounded-full bg-slate-950 !text-white hover:bg-slate-900" onClick={handleExportCommercialPdf} disabled={commercialBusy||!selectedCommercialPlans.length||invalidDocumentalQuote}>
                         <FileDown className="mr-2 h-4 w-4" />
                         Gerar PDF profissional
                       </Button>
-                      <Button type="button" variant="outline" className="sig-dark-action-btn w-full rounded-full text-slate-50" onClick={() => void handleSaveCommercialMaterial()} disabled={!selectedCommercialPlans.length}>
+                      <Button type="button" variant="outline" className="sig-dark-action-btn w-full rounded-full text-slate-50" onClick={() => void handleSaveCommercialMaterial()} disabled={commercialBusy||!selectedCommercialPlans.length||invalidDocumentalQuote}>
                         <Sparkles className="mr-2 h-4 w-4 text-sky-200" />
                         Salvar material
                       </Button>

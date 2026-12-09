@@ -228,7 +228,8 @@ describe("SIGAPRO QA — preflight técnico do PDF com controle de custo e autor
 
   it("libera somente a leitura local em produção e preserva os controles contra envio externo",()=>{
     const api=file("server/ai-project-extract.ts");
-    expect(api).toContain('const externalAiDisabled=process.env.VERCEL_ENV!=="preview" && !productionPdfAiOptIn()');
+    expect(api).toContain('const externalAiDisabled=!aiLicensed||(process.env.VERCEL_ENV!=="preview" && !productionPdfAiOptIn())');
+    expect(api).toContain('!nativeTextRequested&&!await externalUrbanAiLicensed(req,tenant)');
     expect(api).toContain('if(process.env.VERCEL_ENV!=="preview" && !productionPdfAiOptIn() && !nativeTextRequested)');
     expect(api).toContain('if((textRequested||openaiVisualRequested||geminiQaRequested) && process.env.VERCEL_ENV!=="preview")');
     expect(api).toContain('nativeTextAvailable:(process.env.VERCEL_ENV==="preview"||process.env.VERCEL_ENV==="production")&&documentReady===true');
