@@ -61,6 +61,7 @@ jobs:
           src/test/municipalReurbV157.test.ts
           src/test/commercialPdfDocumentalV162.test.ts
           src/test/caseManifestationsV163.test.ts
+          src/test/caseManifestationsRecoveryV166.test.tsx
           src/test/municipalProductScopeV158.test.ts
           src/test/municipalOperationalContinuityV132.test.ts
           src/test/municipalPdfModuleRouting.test.ts
