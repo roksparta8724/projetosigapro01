@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
+import type { PDFDocument } from "pdf-lib";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -286,12 +287,64 @@ export function DocumentAnalysisPage() {
     isPdf,
   );
 
-  const previewUrl = useMemo(() => {
-    if (!accessUrl) return "";
-    if (!isPdf) return accessUrl;
-    const separator = accessUrl.includes("#") ? "&" : "#";
-    return `${accessUrl}${separator}page=${page}&zoom=${Math.round(zoom * 100)}&toolbar=0&navpanes=0`;
-  }, [accessUrl, isPdf, page, zoom]);
+  const [pdfSource, setPdfSource] = useState<{ url: string; pdf: PDFDocument } | null>(null);
+  const [pdfPage, setPdfPage] = useState<{ source: PDFDocument; page: number; url: string } | null>(null);
+  const [pdfPreviewError, setPdfPreviewError] = useState("");
+  const [loadedPreviewUrl, setLoadedPreviewUrl] = useState("");
+  const currentPdf = pdfSource && pdfSource.url === accessUrl ? pdfSource.pdf : null;
+  const pageCount = currentPdf?.getPageCount() ?? 0;
+
+  useEffect(() => { setPage(1); }, [document?.id]);
+
+  useEffect(() => {
+    setPdfSource(null);
+    setPdfPreviewError("");
+    if (!canUseAnalysis || !accessUrl || !isPdf) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch(accessUrl, { signal: controller.signal });
+        if (!response.ok) throw new Error("PDF indisponível");
+        const { PDFDocument } = await import("pdf-lib");
+        const pdf = await PDFDocument.load(await response.arrayBuffer());
+        if (!controller.signal.aborted) {
+          if (!pdf.getPageCount()) throw new Error("PDF sem páginas");
+          setPdfSource({ url: accessUrl, pdf });
+          setPage(current => Math.min(current, pdf.getPageCount()));
+        }
+      } catch {
+        if (!controller.signal.aborted) setPdfPreviewError("Não foi possível preparar a prévia segura do PDF. Abra o original ou tente novamente.");
+      }
+    })();
+    return () => controller.abort();
+  }, [accessUrl, canUseAnalysis, isPdf]);
+
+  useEffect(() => {
+    setPdfPage(null);
+    setLoadedPreviewUrl("");
+    setDragStart(null);
+    if (!currentPdf) return;
+    let cancelled = false;
+    let objectUrl = "";
+    void (async () => {
+      try {
+        const { createDocumentPdfPage } = await import("@/lib/documentPdfPagePreview");
+        const bytes = await createDocumentPdfPage(currentPdf, page);
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "application/pdf" }));
+        setPdfPage({ source: currentPdf, page, url: objectUrl });
+      } catch {
+        if (!cancelled) setPdfPreviewError("Não foi possível preparar esta página do PDF.");
+      }
+    })();
+    return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [currentPdf, page]);
+
+  const previewUrl = !isPdf ? accessUrl :
+    pdfPage && pdfPage.source === currentPdf && pdfPage.page === page
+      ? `${pdfPage.url}#page=1&zoom=${Math.round(zoom * 100)}&toolbar=0&navpanes=0`
+      : "";
+  const previewReady = Boolean(accessUrl && (!isPdf || (previewUrl && loadedPreviewUrl === previewUrl && !pdfPreviewError)));
 
   const persistedPageAnnotations = useMemo(
     () =>
@@ -321,7 +374,7 @@ export function DocumentAnalysisPage() {
   };
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (tool === "navigate") return;
+    if (tool === "navigate" || !previewReady) return;
     event.preventDefault();
     event.stopPropagation();
     const point = pointFromEvent(event);
@@ -346,7 +399,7 @@ export function DocumentAnalysisPage() {
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (tool !== "highlight" || !dragStart) return;
+    if (tool !== "highlight" || !dragStart || !previewReady) return;
     event.preventDefault();
     event.stopPropagation();
     const point = pointFromEvent(event);
@@ -850,6 +903,7 @@ export function DocumentAnalysisPage() {
                   variant="outline"
                   data-sigapro-qa04-recuos-page="2"
                   className="h-auto min-h-9 max-w-full rounded-xl border-sky-200 bg-sky-50 px-3 py-2 text-center text-xs font-semibold text-sky-900 whitespace-normal break-words hover:bg-sky-100 [overflow-wrap:anywhere]"
+                  disabled={pageCount < 2}
                   onClick={() => setPage(2)}
                 >
                   Ver prancha 02 · Recuos
@@ -860,7 +914,7 @@ export function DocumentAnalysisPage() {
                 size="icon"
                 variant="outline"
                 className="h-9 w-9 rounded-xl border-slate-200 bg-white text-slate-700"
-                disabled={page <= 1}
+                disabled={!pageCount || page <= 1}
                 onClick={() => setPage((current) => Math.max(1, current - 1))}
                 aria-label="Página anterior"
               >
@@ -871,8 +925,10 @@ export function DocumentAnalysisPage() {
                 <Input
                   type="number"
                   min={1}
+                  max={pageCount || 1}
+                  disabled={!pageCount}
                   value={page}
-                  onChange={(event) => setPage(Math.max(1, Number(event.target.value) || 1))}
+                  onChange={(event) => setPage(Math.min(pageCount, Math.max(1, Math.trunc(Number(event.target.value) || 1))))}
                   className="h-7 w-14 border-0 bg-white px-2 text-center text-slate-900 shadow-none focus-visible:ring-1"
                 />
               </div>
@@ -881,7 +937,8 @@ export function DocumentAnalysisPage() {
                 size="icon"
                 variant="outline"
                 className="h-9 w-9 rounded-xl border-slate-200 bg-white text-slate-700"
-                onClick={() => setPage((current) => current + 1)}
+                disabled={!pageCount || page >= pageCount}
+                onClick={() => setPage((current) => Math.min(pageCount, current + 1))}
                 aria-label="Próxima página"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -992,7 +1049,7 @@ export function DocumentAnalysisPage() {
                     : "cursor-cell"
               }`}
             >
-              {tool !== "navigate" ? (
+              {tool !== "navigate" && previewReady ? (
                 <div
                   data-annotation-capture-layer="true"
                   className="absolute inset-0 z-10 touch-none select-none"
@@ -1008,7 +1065,7 @@ export function DocumentAnalysisPage() {
                 />
               ) : null}
 
-              {tool !== "navigate" ? (
+              {tool !== "navigate" && previewReady ? (
                 <div className="pointer-events-none absolute left-4 top-4 z-50 flex items-center gap-2 rounded-full border border-white/80 bg-white/95 px-3 py-2 text-[11px] font-semibold text-slate-800 shadow-[0_12px_30px_rgba(15,23,42,0.18)] backdrop-blur">
                   {tool === "highlight" ? (
                     <>
@@ -1042,12 +1099,22 @@ export function DocumentAnalysisPage() {
                     aria-hidden="true"
                   />
                 )
+              ) : isPdf && (!previewUrl || pdfPreviewError) ? (
+                <div className="flex min-h-[calc(100vh-164px)] items-center justify-center bg-[#2f343b] p-6 text-center text-white">
+                  {pdfPreviewError ? (
+                    <div className="max-w-lg space-y-3">
+                      <p role="alert">{pdfPreviewError}</p>
+                      <Button type="button" onClick={() => setAccessRetry(value => value + 1)}>Tentar novamente</Button>
+                    </div>
+                  ) : <p role="status">Preparando página {page}…</p>}
+                </div>
               ) : isPdf ? (
                 <iframe
                   data-sigapro-pdf-synced-page={page}
                   data-sigapro-pdf-synced-zoom={Math.round(zoom*100)}
-                  key={accessUrl}
+                  key={previewUrl}
                   src={previewUrl}
+                  onLoad={() => setLoadedPreviewUrl(previewUrl)}
                   title={document.fileName || document.label}
                   className="h-[calc(100vh-164px)] min-h-[700px] w-full border-0 bg-[#2f343b]"
                   style={{ pointerEvents: tool === "navigate" ? "auto" : "none" }}
@@ -1068,7 +1135,7 @@ export function DocumentAnalysisPage() {
                 </div>
               )}
 
-              {pageAnnotations.map((annotation, index) => {
+              {previewReady && pageAnnotations.map((annotation, index) => {
                 const kind = annotation.kind || "text";
                 const isDraftAnnotation = annotation.id.startsWith("draft-");
                 if (kind === "highlight") {
@@ -1124,7 +1191,7 @@ export function DocumentAnalysisPage() {
                 );
               })}
 
-              {draft?.page === page && draft.kind === "highlight" ? (
+              {previewReady && draft?.page === page && draft.kind === "highlight" ? (
                 <div
                   className="pointer-events-none absolute z-40 rounded-[3px] border-2 border-amber-400 bg-amber-300/40"
                   style={{
@@ -1136,7 +1203,7 @@ export function DocumentAnalysisPage() {
                 />
               ) : null}
 
-              {draft?.page === page && draft.kind === "text" ? (
+              {previewReady && draft?.page === page && draft.kind === "text" ? (
                 <div
                   className="pointer-events-none absolute z-40 flex -translate-y-1/2 items-center gap-2"
                   style={{ left: `${draft.x}%`, top: `${draft.y}%` }}
@@ -1186,7 +1253,7 @@ export function DocumentAnalysisPage() {
                 orientativa e não altera o documento ou o andamento do processo.
               </p>
               <ArchitecturalPdfAiPanel
-                onGoToPage={(nextPage) => { if (Number.isInteger(nextPage) && nextPage>=1 && nextPage<=2000) setPage(nextPage); }}
+                onGoToPage={(nextPage) => { if (Number.isInteger(nextPage) && nextPage>=1 && nextPage<=pageCount) setPage(nextPage); }}
                 process={process}
                 municipalityLogoUrl={
                   branding?.municipalityId===(process.municipalityId||process.tenantId)
