@@ -11,8 +11,8 @@ const makePlan=(name:string,price:number,index:number):PlanItem=>({
  id:"test-"+index,accountLevel:name,name,subtitle:"Licenciamento institucional",description:"Escopo contratado",
  price,billingCycle:index===3?"personalizado":"mensal",badge:"",badgeVariant:"default",
  featuresIncluded:["Protocolo digital e análise técnica"],featuresExcluded:["Gestão documental geral na licença base"],
- modulesIncluded:[MUNICIPAL_SCOPE_VERSION,"Protocolo digital","Analise tecnica",...(index===3?[DOCUMENTAL_ADDON]:[])],
- maxUsers:index===3?null:12,maxProcesses:index===3?null:250,maxDepartments:index===3?null:4,maxStorageGb:index===3?null:20,
+ modulesIncluded:[MUNICIPAL_SCOPE_VERSION,"Protocolo digital","Analise tecnica","Alvarás de obras","Comunicação vinculada","Configurações","Acesso externo","Assinatura",...(index>=1?["Financeiro","Numeração predial","Fiscalização","Alvarás diversos"]:[]),...(index>=2?["Vigilância Sanitária","Habitação e REURB","Análise urbanística com IA"]:[]),...(index===3?["Integrações personalizadas",DOCUMENTAL_ADDON]:[])],
+ maxUsers:index===3?null:[12,40,120][index],maxProcesses:index===3?null:[250,1200,5000][index],maxDepartments:index===3?null:[4,12,30][index],maxStorageGb:index===3?null:[20,80,250][index],
  isFeatured:index===3,isActive:true,isPublic:true,isInternalOnly:false,isCustom:index===3,isVisibleInMaster:true,
  displayOrder:index,accentColor:"#2563eb",updatedAt:"2026-12-09T00:00:00Z",
 });
@@ -31,6 +31,7 @@ describe("PDF comercial V162 — documento real A4",()=>{
    const doc=await PDFDocument.load(bytes);
    expect(blob.type).toBe("application/pdf");
    expect(doc.getPageCount()).toBeGreaterThan(1);
+   expect(doc.getPageCount()).toBeLessThan(14);
    for(const page of doc.getPages()){
     expect(page.getWidth()).toBeCloseTo(595.28,0);
     expect(page.getHeight()).toBeCloseTo(841.89,0);

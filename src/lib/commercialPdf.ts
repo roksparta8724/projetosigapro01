@@ -1,4 +1,4 @@
-import { commercialScopeRows, MUNICIPAL_SCOPE_NOTE, DOCUMENTAL_ADDON, containsPlanModule } from "@/lib/municipalPlanScope";
+import { commercialScopeRows, MUNICIPAL_SCOPE_NOTE, DOCUMENTAL_ADDON, containsPlanModule, MUNICIPAL_PLAN_MODULES } from "@/lib/municipalPlanScope";
 import { jsPDF } from "jspdf";
 import { getPublicAssetUrl } from "@/lib/assetUrl";
 import { formatCurrency, type PlanItem } from "@/lib/platform";
@@ -317,14 +317,14 @@ function computeCardHeight(pdf: jsPDF, card: GridCard, width: number, tone: Card
   const bodyWidth = width - (tone === "dark" ? 12 : 12);
   const titleBox = measureText(pdf, card.title, titleWidth, 10.8, 4.9, "bold");
   const bodyBox = measureText(pdf, card.body, bodyWidth, 8.5, 4.2);
-  const topPadding = tone === "dark" ? 8 : 10;
-  const bottomPadding = tone === "dark" ? 8 : 9;
-  const accentHeight = tone === "dark" ? 0 : 10;
+  // Match actual rendering coordinates instead of charging the icon as a separate row.
+  const topPadding = 8.2;
+  const bottomPadding = 6;
   const titleGap = 2.8;
   return {
     titleBox,
     bodyBox,
-    height: topPadding + eyebrowHeight + titleBox.height + titleGap + bodyBox.height + accentHeight + bottomPadding + 4,
+    height: Math.max(22, topPadding + eyebrowHeight + titleBox.height + titleGap + bodyBox.height + bottomPadding),
   };
 }
 
@@ -420,7 +420,7 @@ export async function buildCommercialPdfBlob({
   const contactLabel = customerContact.trim() || "Contato institucional a definir";
   const signatureName = responsibleName.trim() || "Direcao SIGAPRO";
   const signatureRole = responsibleRole.trim() || "Diretor responsavel SIGAPRO";
-  const signatureEmail = responsibleEmail.trim() || "contato@sigapro.govtech";
+  const signatureEmail = responsibleEmail.trim() || "Contato comercial a definir";
   const proposalValidity = validityDate.trim() || "Validade sob alinhamento comercial";
   const proposalTitle = title.trim() || "Proposta institucional SIGAPRO";
   const proposalSubtitle =
@@ -533,7 +533,9 @@ export async function buildCommercialPdfBlob({
       y += 7;
     }
 
-    const eyebrowWidth = Math.max(34, pdf.getTextWidth(eyebrow.toUpperCase()) + 12);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(7.2);
+    const eyebrowWidth = Math.max(34, Math.min(contentWidth,pdf.getTextWidth(eyebrow.toUpperCase()) + 12));
     setFillColor(pdf, palette.blueSoft);
     pdf.roundedRect(marginX, y - 1.6, eyebrowWidth, 9.2, 4.6, 4.6, "F");
     pdf.setFont("helvetica", "bold");
@@ -555,15 +557,15 @@ export async function buildCommercialPdfBlob({
     startBodyPage(
       "continuidade",
       sectionLabel,
-      "Continuidade da proposta comercial com o mesmo padrao institucional e diagramação segura.",
-      sectionLabel,
+      "Continuação da seção comercial.",
     );
   };
 
   const drawSectionHeading = (eyebrow: string, heading: string, description?: string) => {
     const headingBox = measureText(pdf, heading, contentWidth, 16.2, 6.6, "bold");
     const descriptionBox = description ? measureText(pdf, description, contentWidth, 9.2, 4.5) : { lines: [] as string[], height: 0 };
-    ensurePageSpace(headingBox.height + descriptionBox.height + 12, heading);
+    // Reserve space for the first content block; do not leave an orphan heading.
+    ensurePageSpace(headingBox.height + descriptionBox.height + 12 + 44, heading);
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(7.2);
     setTextColor(pdf, palette.blue);
@@ -682,17 +684,17 @@ export async function buildCommercialPdfBlob({
       },
       {
         label: "ORGAOS",
-        value: leadPlan.maxDepartments == null ? "Sob configuracao" : String(leadPlan.maxDepartments),
+        value: leadPlan.maxDepartments == null ? "Ilimitados" : String(leadPlan.maxDepartments),
         helper: "Estrutura setorial contemplada no pacote.",
       },
       {
         label: "MODULOS",
-        value: leadPlan.modulesIncluded.length > 0 ? String(leadPlan.modulesIncluded.length) : "Completo",
+        value: String(MUNICIPAL_PLAN_MODULES.filter(module=>containsPlanModule(leadPlan.modulesIncluded,module.key)).length),
         helper: "Abrangencia funcional habilitada.",
       },
       {
         label: "ARQUIVOS",
-        value: leadPlan.maxStorageGb == null ? "Sob alinhamento" : `${leadPlan.maxStorageGb} GB`,
+        value: leadPlan.maxStorageGb == null ? "Ilimitado" : `${leadPlan.maxStorageGb} GB`,
         helper: "Capacidade documental e repositorio previsto.",
       },
       {
@@ -994,7 +996,7 @@ export async function buildCommercialPdfBlob({
       {
         eyebrow: "LOCALIZACAO",
         title: municipalityLocation,
-        body: `Ambiente digital: ${municipalitySubdomain}.sigapro.govtech`,
+        body: municipalityProfile?.subdomain?.trim()?`Ambiente digital: ${municipalitySubdomain}.sigapromunicipal.com.br`:"Endereço digital a definir.",
         accent: palette.tealSoft,
       },
       {
@@ -1154,22 +1156,20 @@ export async function buildCommercialPdfBlob({
     2,
     8,
   );
-  drawSectionHeading(
-    "PLANO SELECIONADO",
-    leadPlan?.name || "Plano institucional em destaque",
-    leadPlan?.description || "Leitura comercial do plano selecionado para a operacao da Prefeitura.",
-  );
-  drawPlanHighlight();
+  if(leadPlan){
+    startBodyPage("plano em destaque",leadPlan.name,leadPlan.description||"Condições do plano selecionado.");
+    drawPlanHighlight();
+  }
 
   startBodyPage(
     "beneficios e entrega",
     "Beneficios percebidos, implantacao guiada e proximos passos",
-    "As secoes abaixo usam medicao real de altura, card flexivel e quebra de pagina preventiva para manter o PDF seguro.",
+    "Escopo da contratação, implantação assistida e condições para início da operação.",
   );
   drawSectionHeading(
     "BENEFICIOS",
     "O que a Prefeitura passa a ganhar com a implantacao",
-    "Cada beneficio cresce conforme o conteudo e continua em nova pagina quando necessario.",
+    "Benefícios previstos no plano em destaque.",
   );
   drawCardGrid(
     benefitItems.map((item, index) => ({
@@ -1229,6 +1229,7 @@ export async function buildCommercialPdfBlob({
       const labelWidth = 65;
       const colWidth = (contentWidth - labelWidth) / group.length;
       const rows = [
+        {label:"Valor do plano",values:group.map(plan=>getPlanPrice(plan,hidePrices))},
         ...commercialScopeRows(group).map(row => ({label: row.label, values: row.values as string[]})),
         ...(["maxUsers","maxProcesses","maxDepartments","maxStorageGb"] as const).map((key,index)=>({
           label: ["Usuários","Processos","Unidades operacionais","Armazenamento (GB)"][index],
@@ -1248,11 +1249,11 @@ export async function buildCommercialPdfBlob({
       rows.forEach((row,index)=>{
         const label=measureText(pdf,row.label,labelWidth-6,8,3.8,"bold");
         const cells=row.values.map(value=>measureText(pdf,value,colWidth-5,7.5,3.8));
-        const height=Math.max(7.6,label.height+4,...cells.map(cell=>cell.height+4));
+        const height=Math.max(7.1,label.height+3.3,...cells.map(cell=>cell.height+3.3));
         if(y+height>bottomLimit)header();
         setFillColor(pdf,index%2===0?palette.page:palette.white);pdf.rect(marginX,y,contentWidth,height,"F");
-        drawTextLines(pdf,label.lines,marginX+3,y+4.7,8,3.8,palette.ink,"bold");
-        cells.forEach((cell,i)=>drawTextLines(pdf,cell.lines,marginX+labelWidth+colWidth*(i+0.5),y+4.7,7.5,3.8,palette.text,"normal","center"));
+        drawTextLines(pdf,label.lines,marginX+3,y+4.5,8,3.8,palette.ink,"bold");
+        cells.forEach((cell,i)=>drawTextLines(pdf,cell.lines,marginX+labelWidth+colWidth*(i+0.5),y+4.5,7.5,3.8,row.values[i]==="Incluído"?palette.teal:palette.text,row.values[i]==="Incluído"?"bold":"normal","center"));
         y+=height;
       });
       const note=measureText(pdf,MUNICIPAL_SCOPE_NOTE,contentWidth,8,4);
@@ -1262,8 +1263,8 @@ export async function buildCommercialPdfBlob({
   };
   drawScopeMatrix(safePlans);
   if(safePlans.some(plan=>containsPlanModule(plan.modulesIncluded,DOCUMENTAL_ADDON))){
-    drawSectionHeading("COMPLEMENTO OPCIONAL","SIGAPRO Documental — Enterprise","Contratação independente da licença Municipal, condicionada à homologação.");
-    drawNarrativeCard("VALOR ADICIONAL",hidePrices||!documentalQuote?"Sob proposta comercial":formatCurrency(documentalQuote.priceCents/100)+" / "+(documentalQuote.cycle==="anual"?"ano":"mês"),"Escopo futuro: gestão documental geral, memorandos e ofícios avulsos, circulares, processos administrativos e arquivo digital. Não integra a licença base nem está liberado nesta proposta.",palette.teal);
+    ensurePageSpace(67,"Complemento Documental — Enterprise");
+    drawNarrativeCard("SIGAPRO DOCUMENTAL — COMPLEMENTO ENTERPRISE",hidePrices||!documentalQuote?"Sob proposta comercial":formatCurrency(documentalQuote.priceCents/100)+" / "+(documentalQuote.cycle==="anual"?"ano":"mês"),"Escopo futuro: gestão documental geral, memorandos e ofícios avulsos, circulares, processos administrativos e arquivo digital. Não integra a licença base nem está liberado nesta proposta.",palette.teal);
   }
 
   startBodyPage(
@@ -1275,7 +1276,7 @@ export async function buildCommercialPdfBlob({
     drawSectionHeading(
       "PLANOS COMPLEMENTARES",
       "Comparativo para tomada de decisao",
-      "Os planos complementares usam altura dinamica, logo proporcional e continuidade segura em cada pagina.",
+      "Alternativas de contratação conforme o escopo e os limites de cada plano.",
     );
     drawComparisonCards(comparisonPlans);
   }
@@ -1283,7 +1284,7 @@ export async function buildCommercialPdfBlob({
     drawSectionHeading(
       "SINTESE DE VALOR",
       "Pontos de valor percebido do SIGAPRO",
-      "Bullets desenhados com shapes nativos do PDF para garantir compatibilidade em qualquer visualizador.",
+      "Benefícios previstos nas soluções selecionadas.",
     );
     drawHighlightsList();
   }
