@@ -40,6 +40,13 @@ BEGIN
    RAISE EXCEPTION 'Comunicação avulsa não integra o SIGAPRO Municipal. Vincule um processo autorizado.' USING ERRCODE='42501';
   END IF;
   module_name:='Comunicação vinculada';
+ ELSIF TG_TABLE_NAME='municipal_communication_replies' THEN
+  IF NOT EXISTS(SELECT 1 FROM public.municipal_ti_documents d JOIN public.processes p ON p.id=d.process_id
+    WHERE d.id=NEW.document_id AND d.municipality_id=NEW.municipality_id
+    AND coalesce(p.municipality_id,p.tenant_id)=NEW.municipality_id) THEN
+   RAISE EXCEPTION 'Novas manifestações exigem comunicação vinculada a processo municipal.' USING ERRCODE='42501';
+  END IF;
+  module_name:='Comunicação vinculada';
  ELSIF TG_TABLE_NAME='municipal_service_requests' THEN
   module_name:=CASE NEW.kind WHEN 'numeracao' THEN 'Numeração predial' WHEN 'vistoria' THEN 'Fiscalização' END;
  ELSIF TG_TABLE_NAME='municipal_license_requests_v97' THEN
@@ -56,6 +63,9 @@ REVOKE ALL ON FUNCTION private.guard_municipal_product_scope_v158() FROM PUBLIC;
 
 CREATE OR REPLACE TRIGGER trg_municipal_product_scope_docs_v158
  BEFORE INSERT OR UPDATE OF process_id,parent_id ON public.municipal_ti_documents
+ FOR EACH ROW EXECUTE FUNCTION private.guard_municipal_product_scope_v158();
+CREATE OR REPLACE TRIGGER trg_municipal_product_scope_replies_v158
+ BEFORE INSERT ON public.municipal_communication_replies
  FOR EACH ROW EXECUTE FUNCTION private.guard_municipal_product_scope_v158();
 CREATE OR REPLACE TRIGGER trg_municipal_product_scope_services_v158
  BEFORE INSERT ON public.municipal_service_requests
