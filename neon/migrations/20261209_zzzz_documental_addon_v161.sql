@@ -50,4 +50,17 @@ BEGIN
 END $addon$;
 REVOKE ALL ON FUNCTION public.master_documental_addon_v161(uuid,text,jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.master_documental_addon_v161(uuid,text,jsonb) TO authenticated;
+CREATE OR REPLACE FUNCTION private.guard_documental_offer_v161()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO pg_catalog,public,private AS $offer$
+BEGIN
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements_text(coalesce(NEW.modules_included,'[]'::jsonb)) v WHERE public.normalize_plan_module_key_v1(v)=public.normalize_plan_module_key_v1('Gestão documental geral')) THEN
+  RAISE EXCEPTION 'A gestão documental não pode ser concedida como módulo da licença Municipal.' USING ERRCODE='42501';
+ END IF;
+ IF NEW.code IS DISTINCT FROM 'plan-enterprise' AND EXISTS(SELECT 1 FROM jsonb_array_elements_text(coalesce(NEW.modules_included,'[]'::jsonb)) v WHERE public.normalize_plan_module_key_v1(v)=public.normalize_plan_module_key_v1('Complemento Documental (opcional)')) THEN
+  RAISE EXCEPTION 'Oferta Documental exclusiva do Enterprise.' USING ERRCODE='42501';
+ END IF;
+ RETURN NEW;
+END $offer$;
+REVOKE ALL ON FUNCTION private.guard_documental_offer_v161() FROM PUBLIC;
+CREATE OR REPLACE TRIGGER guard_documental_offer_v161 BEFORE INSERT OR UPDATE OF modules_included,code ON public.plans FOR EACH ROW EXECUTE FUNCTION private.guard_documental_offer_v161();
 COMMIT;
