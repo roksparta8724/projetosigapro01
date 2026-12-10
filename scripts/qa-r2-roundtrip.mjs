@@ -5,6 +5,7 @@
  *
  * This proves storage mechanics, NOT user-file permissions or AI reading.
  * It is skipped outside the exact isolated QA Vercel Preview branch.
+ * Trigger the isolated preview once with commit marker [qa-recovery-roundtrip-once].
  * If credentials are missing, returns NOT_VERIFIED_CONFIG, never PASS.
  * If the configured QA R2 fails, the preview build fails closed.
  */
