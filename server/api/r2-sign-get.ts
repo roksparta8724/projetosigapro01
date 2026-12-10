@@ -132,6 +132,16 @@ export async function authorizePrivateR2DocumentRead(
   }
 }
 
+/** A draft has no process row yet. Only its canonical uploader may read it;
+ * the database checks ALL historical rows, including RLS-hidden/revoked ones. */
+export async function authorizeUnregisteredProtocolDraftRead(req: Req, objectKey: string) {
+  if (!readBearer(req)) return false;
+  const uuid = "[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
+  if (objectKey.includes("..") || !new RegExp("^municipalities/" + uuid + "/(?:protocols|habite-se)/" + uuid + "/" + uuid + "-[A-Za-z0-9._-]{1,180}$", "i").test(objectKey)) return false;
+  const grant = await callDataApiRpc<boolean>(req, "authorize_unregistered_protocol_attachment_v176", { _object_key: objectKey });
+  return grant.ok && grant.payload === true;
+}
+
 /** Authorization for a presigned identity asset; URLs are bearer credentials. */
 export async function authorizeR2LogoRead(req: Req, key: string) {
   // Logos are public; private avatars and other objects are not.
@@ -310,11 +320,12 @@ export default async function handler(req: Req, res: Res) {
     // Never rely on an HTTP 200 HEAD response as proof that the PDF still
     // contains the exact signed bytes acknowledged by the municipal ledger.
     const expectedDamSha = isGuideOriginal ? (DAM_ORIGINAL_KEY.exec(objectKey)?.[4] || "") : "";
+    let unregisteredDraftRead = false;
     if (bucket === documentsBucket && !isGuideOriginal && !isPublicLegislationPdfKey(objectKey)) {
       const permission = await authorizePrivateR2DocumentRead(req, objectKey, municipalityId);
       if (permission.ok === false) {
-        json(res, permission.status, { error: permission.error });
-        return;
+        unregisteredDraftRead = permission.status === 403 && await authorizeUnregisteredProtocolDraftRead(req, objectKey);
+        if (!unregisteredDraftRead) { json(res, permission.status, { error: permission.error }); return; }
       }
     }
 
@@ -330,6 +341,9 @@ export default async function handler(req: Req, res: Res) {
           Bucket: municipalTarget.bucket,
           Key: municipalTarget.objectKey,
         }));
+        if (unregisteredDraftRead && !/^[a-f0-9]{64}$/i.test(String(head.Metadata?.sha256 || ""))) {
+          json(res, 403, { error: "A integridade do anexo de rascunho não foi confirmada." }); return;
+        }
         if (isGuideOriginal) {
           await assertStoredDamOriginal(municipalTarget.client,{
             bucket:municipalTarget.bucket,objectKey:municipalTarget.objectKey,
@@ -389,6 +403,9 @@ export default async function handler(req: Req, res: Res) {
             Key: objectKey,
           }),
         );
+        if (unregisteredDraftRead && !/^[a-f0-9]{64}$/i.test(String(head.Metadata?.sha256 || ""))) {
+          json(res, 403, { error: "A integridade do anexo de rascunho não foi confirmada." }); return;
+        }
         if (isGuideOriginal) {
           await assertStoredDamOriginal(client,{
             bucket,objectKey,expectedSha256:expectedDamSha,
