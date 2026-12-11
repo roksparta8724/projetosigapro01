@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { authorizePrivateR2DocumentRead } from "../../server/api/r2-sign-get";
+import { authorizePrivateR2DocumentRead, authorizeUnregisteredProtocolDraftRead } from "../../server/api/r2-sign-get";
 
 const municipalityA = "11111111-1111-4111-8111-111111111111";
 const municipalityB = "22222222-2222-4222-8222-222222222222";
@@ -113,5 +113,34 @@ describe("R2 signed GET municipal document access", () => {
     expect(src.split('IfNoneMatch: "*"').length - 1).toBe(2);
     expect(src).toContain('code: "SIGNED_PDF_IMMUTABLE"');
     expect(src).toContain("writeStatus === 412");
+  });
+});
+
+
+describe("V176 — restriction of own unregistered draft reads", () => {
+  const key = `municipalities/${municipalityA}/protocols/2244ccaa-1111-4111-8111-123456abcdef/3234ccaa-1111-4111-8111-123456abcdef-draft.pdf`;
+  it("does not authorize anonymous or non-draft paths", async () => {
+    const mock = vi.fn(); vi.stubGlobal("fetch",mock);
+    expect(await authorizeUnregisteredProtocolDraftRead(request(),key)).toBe(false);
+    expect(await authorizeUnregisteredProtocolDraftRead(request("test-token"),objectKey)).toBe(false);
+    expect(mock).not.toHaveBeenCalled();
+  });
+  it("requires the independent database owner/registry authorization", async () => {
+    for (const [status, body, allowed] of [[200,true,true],[200,false,false],[403,false,false],[503,true,false]] as const) {
+      const mock = vi.fn().mockResolvedValue({ok:status===200,status,json:async()=>body});
+      vi.stubGlobal("fetch",mock);
+      expect(await authorizeUnregisteredProtocolDraftRead(request("test-token"),key)).toBe(allowed);
+      expect(mock.mock.calls[0][0]).toContain("/rpc/authorize_unregistered_protocol_attachment_v176");
+    }
+  });
+  it("requires integrity metadata before either provider signs a draft", async () => {
+    const {readFileSync}=await import("node:fs");
+    const src=readFileSync("server/api/r2-sign-get.ts","utf8");
+    expect(src).toContain("permission.status === 403 && await authorizeUnregisteredProtocolDraftRead");
+    expect(src.split("unregisteredDraftRead &&").length - 1).toBe(2);
+    const sql=readFileSync("neon/migrations/20261210_protocol_draft_read_v176.sql","utf8");
+    expect(sql).toContain("SET row_security TO 'off'");
+    expect(sql).toContain("NOT EXISTS (SELECT 1 FROM public.process_documents");
+    expect(sql).toContain("_parts[2]::uuid IS DISTINCT FROM _actor");
   });
 });

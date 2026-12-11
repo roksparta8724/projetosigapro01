@@ -46,6 +46,12 @@ export function resolveVisualPdfProvider(
   const openaiKey = get("OPENAI_API_KEY");
   if (enabledSetting === "false") return {enabled:false,provider:null,
     message:"Leitura visual desativada explicitamente neste ambiente."};
+  // An invalid explicit PDF selection must never silently send a municipal
+  // document to a different provider. Gemini is an explicit synthetic QA mode.
+  if (explicitPdfProvider && !["claude","anthropic","openai","cloudflare","private","gemini"].includes(explicitPdfProvider))
+    return {enabled:false,provider:null,message:"Provedor de PDF não reconhecido. Revise a configuração; a Leitura Local permanece disponível."};
+  if (configuredProvider === "gemini" && requestedMode !== "gemini_qa")
+    return {enabled:false,provider:null,message:"Gemini está reservado à seleção explícita do ensaio fictício em homologação."};
   // The assistant's private gateway never silently becomes a PDF provider.
   if(configuredProvider==="private"){
     const config=get("SIGAPRO_AI_PDF_PROVIDER").trim().toLowerCase()==="private"?resolvePrivatePdfTextProvider(get):null;

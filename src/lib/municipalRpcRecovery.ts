@@ -9,6 +9,8 @@ const reads:Record<string,readonly string[]>={
  municipal_exit_v41:["status"],
  municipal_service_v1:["context","list","detail","registry","registry_browse","read"],
  municipal_license_v97:["context","list","detail","read"],
+ municipal_reurb_v157:["context","list","detail","read"],
+ municipal_license_workspace_v137:["workspace_bootstrap"],
  municipal_ti_workspace_v1:["access","grant_list","list","doc_context","doc_processes","doc_professionals","doc_list","recipients","doc_detail"],
  municipal_it_command_v1:["list","detail"],
  municipal_communication_thread_v1:["external_list","list","detail"],
@@ -44,4 +46,34 @@ export async function callMunicipalRpc(fn:string,action:string,invoke:()=>Promis
   await wait(delay);result=await request();
  }
  return result;
+}
+
+/** A schema-cache miss on the new read-only endpoint must not block licensing.
+ * Both legacy reads independently enforce the original tenant and role checks.
+ * No fallback on permission, transport, malformed success or mutation errors. */
+export async function readLicenseWorkspace(
+ combined:()=>PromiseLike<Result>,
+ legacyContext:()=>PromiseLike<Result>,
+ legacyList:()=>PromiseLike<Result>,
+):Promise<Result>{
+ const result=await combined();
+ if(result.data!=null||!isMunicipalSchemaCacheError(result.error))return result;
+ const context=await legacyContext();
+ if(context.error||context.data==null)return context;
+ const value=context.data as {mode?:unknown};
+ if(value.mode==="consulta")return {data:{context:context.data,list:null},error:null};
+ if(!["admin","externo","protocolo","fiscal","finance"].includes(String(value.mode)))return {data:null,error:{message:"Acesso ao licenciamento não confirmado."}};
+ const list=await legacyList();
+ if(list.error||list.data==null)return list;
+ return {data:{context:context.data,list:list.data},error:null};
+}
+
+/** A confirmed queue may remain visible only for explicit transport/cache failures.
+ * Access denial, unknown errors and malformed responses always discard it.
+ * A retained snapshot is read-only until the next successful request. */
+export function canRetainMunicipalQueue(error:unknown){
+ if(!(error instanceof Error))return false;
+ return isCommunicationTransportError({message:error.message})||
+ error.message==="Não foi possível conectar ao serviço municipal. Tente consultar novamente."||
+ error.message==="A conexão com o serviço municipal está sendo atualizada. Tente consultar novamente. Nenhuma gravação foi confirmada.";
 }

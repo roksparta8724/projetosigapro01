@@ -493,3 +493,27 @@ html body #root .sig-main-shell .sig-workspace-shell [data-toolbar-layout="intri
     width:100%!important;min-width:0!important;min-height:42px!important;white-space:normal!important;overflow-wrap:anywhere;
   }
 }
+
+/* V138 — compact institutional command strip, separate from textual filters.
+   Every command has an accessible name and native title, no clipped controls.
+   Direct actions have no misleading dropdown arrow. */
+html body #root .sig-main-shell .sig-workspace-shell [data-toolbar-presentation="icons"] > .sig-workspace-actions-list {
+ display:flex!important;flex:1 1 auto!important;width:auto!important;min-width:0!important;max-width:100%!important;flex-wrap:wrap!important;justify-content:flex-start!important;align-items:center!important;gap:6px!important;padding:2px!important;overflow:visible!important;
+}
+html body #root .sig-main-shell .sig-workspace-shell [data-toolbar-presentation="icons"] .sig-workspace-actions-list > .sig-workspace-action {
+ position:relative!important;display:inline-flex!important;flex:0 0 40px!important;width:40px!important;min-width:40px!important;max-width:40px!important;height:38px!important;min-height:38px!important;max-height:38px!important;box-sizing:border-box!important;padding:0!important;gap:2px!important;align-items:center!important;justify-content:center!important;border-radius:9px!important;transform:none!important;transition-property:background-color,border-color,color!important;transition-duration:120ms!important;
+}
+html body #root .sig-main-shell .sig-workspace-shell [data-toolbar-presentation="icons"] .sig-workspace-action [data-toolbar-label] {
+ position:absolute!important;width:1px!important;height:1px!important;min-width:0!important;max-width:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important;
+}
+html body #root .sig-main-shell .sig-workspace-shell [data-toolbar-presentation="icons"] .sig-workspace-action svg {
+ width:19px!important;height:19px!important;flex:0 0 19px!important;stroke-width:1.9!important;
+}
+html body #root .sig-main-shell .sig-workspace-shell [data-toolbar-presentation="icons"] .sig-workspace-action svg[data-toolbar-chevron] {width:10px!important;height:10px!important;flex:0 0 10px!important}
+html body #root .sig-main-shell .sig-workspace-shell [data-toolbar-presentation="icons"] .sig-workspace-action:not(:disabled):not([data-state="open"]):hover {border-color:var(--pa-active)!important;background:var(--pa-hover)!important;transform:none!important}
+html body #root .sig-main-shell .sig-workspace-shell [data-toolbar-presentation="icons"] .sig-workspace-action[data-operation="encaminhar"]:not(:disabled):not([data-state="open"]) {color:var(--pa-active)!important}
+@media(max-width:1023px){
+ html body #root .sig-main-shell .sig-workspace-shell [data-toolbar-presentation="icons"] > .sig-workspace-actions-list {flex:1 1 100%!important;width:100%!important;gap:8px!important}
+ html body #root .sig-main-shell .sig-workspace-shell [data-toolbar-presentation="icons"] .sig-workspace-actions-list > .sig-workspace-action {flex:0 0 44px!important;width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;min-height:44px!important;max-height:44px!important}
+}
+@media(prefers-reduced-motion:reduce){html body #root .sig-main-shell .sig-workspace-shell [data-toolbar-presentation="icons"] .sig-workspace-action{transition:none!important}}

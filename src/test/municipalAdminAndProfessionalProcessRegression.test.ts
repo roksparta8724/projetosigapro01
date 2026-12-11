@@ -5,6 +5,7 @@ import {
   can,
   canAccessMunicipalArea,
   getRoleLandingPath,
+  formatProfessionalProcessType,
   isProcessOwnedBySessionDepartment,
   processRecords,
   type SessionUser,
@@ -101,5 +102,15 @@ describe("safe process exit routing", () => {
     expect(block).toContain('canAccessMunicipalArea(session, "financeiro")');
     expect(block).toContain('canAccessMunicipalArea(session, "protocolos")');
     expect(block).not.toContain("normalizedCurrentFolder");
+  });
+});
+
+describe("Portuguese process type labels", () => {
+  it("preserves accented words when capitalizing legacy process types", () => {
+    expect(formatProfessionalProcessType("Aprovação de Projeto Comercial")).toBe("Aprovação De Projeto Comercial");
+    expect(formatProfessionalProcessType("licença_ambiental")).toBe("Licença Ambiental");
+    expect(formatProfessionalProcessType("área de construção")).toBe("Área De Construção");
+    expect(formatProfessionalProcessType("aprovacao")).toBe("Aprovação de Projeto");
+    expect(formatProfessionalProcessType("habitese")).toBe("Habite-se");
   });
 });

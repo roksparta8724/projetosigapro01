@@ -6,3 +6,19 @@ it("não exibe mensagem de lista vazia antes de confirmar a consulta",()=>{const
 it("V75 mantém todas as colunas e reduz a largura mínima sem esconder dados",()=>{render(<MunicipalRecordRegistry label="Documentos" numberHeading="Número" subjectHeading="Assunto" showMarkers emptyMessage="Vazio" rows={[{id:"compact",number:"000010/2026",subject:"Memorando",status:"Recebido",movement:"Hoje",markers:"Urgente",actions:<RegistryOpenButton onClick={()=>{}}/>}]}/>);const table=screen.getByRole("table",{name:"Documentos"});expect(table).toHaveAttribute("data-markers","true");expect(within(table).getAllByRole("columnheader")).toHaveLength(6);expect(within(table).getAllByRole("cell")).toHaveLength(6);expect(within(table).getByText("Urgente")).toBeVisible();});
 
 it("V76 exibe tipo em coluna própria, situação semântica e preserva o detalhe vinculado",()=>{render(<MunicipalRecordRegistry label="Documentos" numberHeading="Número" subjectHeading="Assunto" typeHeading="Tipo de documento" showCount={false} showMarkers emptyMessage="Vazio" rows={[{id:"m",number:"000002/2026",documentType:<RegistryDocumentType kind="memorando" label="Memorando"/>,subject:"Casa do Salvador",status:<RegistryStatus value="sent" label="Encaminhado"/>,movement:"Hoje",actions:<RegistryOpenButton onClick={()=>{}}/>,expanded:<span>Despacho vinculado</span>}]}/>);const table=screen.getByRole("table",{name:"Documentos"});expect(within(table).getAllByRole("columnheader")).toHaveLength(7);expect(within(table).getByRole("columnheader",{name:"Tipo de documento"})).toBeVisible();expect(within(table).getByText("Memorando").closest("td")).toHaveClass("sig-municipal-type-col");expect(within(table).getByText("Encaminhado").parentElement).toHaveAttribute("data-tone","active");expect(within(table).getByText("Despacho vinculado").closest("td")).toHaveAttribute("colspan","7");});
+
+it("mantém a mesma linha de estado e tabela ao alternar filtro, carregar e confirmar vazio",()=>{
+ const props={label:"Fila estável",numberHeading:"Protocolo",subjectHeading:"Assunto",emptyMessage:"Sem solicitações",rows:[]};
+ const {rerender}=render(<MunicipalRecordRegistry {...props}/>);
+ const table=screen.getByRole("table",{name:"Fila estável"});
+ const row=screen.getByText("Sem solicitações").closest("tr");
+ rerender(<MunicipalRecordRegistry {...props} busy/>);
+ expect(screen.getByText("Consultando registros…",{selector:"td span"}).closest("tr")).toBe(row);
+ expect(screen.queryByText("Sem solicitações")).toBeNull();
+ rerender(<MunicipalRecordRegistry {...props} notice="Consulta indisponível." retry={()=>{}}/>);
+ expect(screen.getByText("Consulta indisponível.").closest("tr")).toBe(row);
+ expect(screen.getByRole("button",{name:"Tentar novamente"})).toBeVisible();
+ rerender(<MunicipalRecordRegistry {...props}/>);
+ expect(screen.getByText("Sem solicitações").closest("tr")).toBe(row);
+ expect(screen.getByRole("table",{name:"Fila estável"})).toBe(table);
+});

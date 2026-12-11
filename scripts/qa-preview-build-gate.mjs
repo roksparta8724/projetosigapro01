@@ -130,8 +130,14 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
     "src/test/idleWorkspacePreloadV130.test.ts",
     "src/test/livePlatformRefreshV130.test.tsx",
     "src/test/municipalTechnicalSeparationV131.test.tsx",
+    "src/test/municipalDepartmentMatrixV156.test.ts",
+    "src/test/municipalReurbV157.test.ts",
     "src/test/municipalOperationalContinuityV132.test.ts",
+    "src/test/municipalPdfModuleRouting.test.ts",
     "src/test/sidebarNavigationV133.test.tsx",
+    "src/test/scopedSilentResourceV142.test.tsx",
+    "src/test/communicationDocumentLabelsV143.test.ts",
+    "src/test/protocolFeeContinuityV145.test.ts",
     "src/test/premiumNavigationContrastQa.test.tsx",
     "src/test/externalProfessionalDashboardRegression.test.ts",
     "src/test/municipalCommercialReadinessQa.test.tsx",
@@ -288,6 +294,10 @@ if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF ==
   // One synthetic model inference and provider GET, without any storage writes or bank order.
   if(String(process.env.VERCEL_GIT_COMMIT_MESSAGE||"").includes("[qa-provider-readonly-once]")){
     run("qa-provider-synthetic-readonly",["node_modules/vitest/vitest.mjs","run","--maxWorkers=1","server/qa-commercial-live-probe-once.test.ts"],{SIGAPRO_QA_PROVIDER_READONLY_ONCE:"true",SIGAPRO_QA_COMMERCIAL_PROBE_ONCE:"false"});
+  }
+  // Explicit synthetic storage verification: no historic writes, bank orders or external model calls.
+  if(String(process.env.VERCEL_GIT_COMMIT_MESSAGE||"").includes("[qa-storage-synthetic-once]")){
+    run("qa-synthetic-storage-and-bank-readonly",["node_modules/vitest/vitest.mjs","run","--maxWorkers=1","server/qa-commercial-live-probe-once.test.ts"],{SIGAPRO_QA_STORAGE_SYNTHETIC_ONCE:"true",SIGAPRO_QA_COMMERCIAL_PROBE_ONCE:"false"});
   }
   // Exact one-shot mark, only the active preview; no customer data or bank orders.
   if(String(process.env.VERCEL_GIT_COMMIT_MESSAGE||"").includes("[qa-commercial-probe-once]")){

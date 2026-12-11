@@ -46,7 +46,7 @@ const EMPTY_EDITOR: EditorState = {
   unitType: "departamento",
   parentDepartmentId: "root",
   sortOrder: "100",
-  isActive: true,
+  isActive: false,
 };
 
 export function MunicipalOrganizationPage() {
@@ -339,17 +339,17 @@ export function MunicipalOrganizationPage() {
           </div>
           <div data-organogram-real-counts="true" className="mt-3 grid grid-cols-1 gap-2 border-t border-white/15 pt-3 sm:grid-cols-3">
             <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.065] px-3 py-2">
-              <span className="text-xs text-sky-100">Unidades ativas</span>
+              <span className="text-xs text-sky-100">Unidades operacionais</span>
               <strong className="text-lg font-extrabold tabular-nums text-white">{activeCount}</strong>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.065] px-3 py-2">
               <span className="text-xs text-sky-100">Secretarias</span>
               <strong className="text-lg font-extrabold tabular-nums text-white">
-                {departments.filter((unit) => unit.isActive && unit.unitType === "secretaria").length}
+                {departments.filter((unit) => unit.unitType === "secretaria").length}
               </strong>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.065] px-3 py-2">
-              <span className="text-xs text-sky-100">Unidades ocultas</span>
+              <span className="text-xs text-sky-100">Unidades não operacionais</span>
               <strong className="text-lg font-extrabold tabular-nums text-white">{departments.length - activeCount}</strong>
             </div>
           </div>
@@ -360,7 +360,7 @@ export function MunicipalOrganizationPage() {
             <p className="font-semibold">Administrador da Prefeitura — gestão do organograma</p>
             <p className="mt-1 leading-6">
               Você pode criar unidades, alterar siglas e nomes, reorganizar a hierarquia,
-              mudar a ordem e ativar ou ocultar setores. {localValidation
+              mudar a ordem e ativar unidades operacionais respeitando a capacidade contratada. Unidades não operacionais continuam no organograma. {localValidation
                 ? "Nesta fase as alterações ficam somente no ambiente local de teste e são refletidas em todo o SIGAPRO deste navegador."
                 : "As alterações são salvas no organograma oficial desta Prefeitura."}
             </p>
@@ -508,8 +508,8 @@ export function MunicipalOrganizationPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="active">Ativa</SelectItem>
-                    <SelectItem value="inactive">Oculta / inativa</SelectItem>
+                    <SelectItem value="active">Operacional licenciada</SelectItem>
+                    <SelectItem value="inactive">Referência institucional (não operacional)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -567,6 +567,7 @@ export function MunicipalOrganizationPage() {
         >
           <MunicipalOrganizationChart
             departments={departments}
+            includeInactive
             onEdit={canEdit ? startEdit : undefined}
               onAddChild={canEdit ? startCreate : undefined}
           />
@@ -574,11 +575,11 @@ export function MunicipalOrganizationPage() {
           {canEdit && departments.length > 0 ? (
             <div className="mt-5 border-t border-slate-200 pt-4">
               <p className="text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">
-                Unidades ocultas
+                Unidades não operacionais
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {departments.filter((item) => !item.isActive).length === 0 ? (
-                  <span className="text-sm text-slate-500">Nenhuma unidade oculta.</span>
+                  <span className="text-sm text-slate-500">Nenhuma unidade não operacional.</span>
                 ) : (
                   departments
                     .filter((item) => !item.isActive)

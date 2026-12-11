@@ -5,7 +5,7 @@ export type MpOrderObservation = {
   statusDetail?:string;paidAmount?:number|null;paymentId?:string;
   transactionStatus?:string;transactionStatusDetail?:string;
   transactionAmount?:number|null;transactionPaidAmount?:number|null;
-  accredited?:boolean;
+  accredited?:boolean;paymentMethod?:string;
 };
 function money(value:unknown):number|null {
  const raw=typeof value==="string"||typeof value==="number"?String(value):"";
@@ -75,6 +75,6 @@ export async function fetchMunicipalMpOrder(orderId:string,token:string):Promise
    noChargeback&&noRefund;
  return {fetched:true,status,statusDetail,reference:String(raw.external_reference||"").slice(0,160),
   currency:verifiedCurrency.slice(0,12),amount,paidAmount,paymentId,transactionStatus,
-  transactionStatusDetail,transactionAmount,transactionPaidAmount,accredited};
+  transactionStatusDetail,transactionAmount,transactionPaidAmount,accredited,paymentMethod:verifiedMethod?String(method?.id):undefined};
 }
 

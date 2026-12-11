@@ -20,7 +20,7 @@ import {createLatestRequestGuard,validateMunicipalPdfBatch} from "@/lib/municipa
 describe("Fila e envio de documentos administrativos",()=>{
  it("descarta respostas antigas após mudar busca, página ou unidade",()=>{const guard=createLatestRequestGuard();const old=guard.begin();const latest=guard.begin();expect(old()).toBe(false);expect(latest()).toBe(true);guard.invalidate();expect(latest()).toBe(false);expect(guard.begin()()).toBe(true);});
  it("valida o lote inteiro antes de enviar um único PDF",()=>{expect(validateMunicipalPdfBatch([{name:"legit.PDF",size:3000000}],19)).toBeNull();expect(validateMunicipalPdfBatch([{name:"a.pdf",size:7},{name:"b.pdf",size:7}],19)).toMatch(/20 PDFs/);for(const file of [{name:"bad.exe",size:100},{name:"large.pdf",size:3000001},{name:"empty.pdf",size:0},{name:"../bad.pdf",size:30}])expect(validateMunicipalPdfBatch([{name:"a.pdf",size:20},file],0)).toMatch(/PDFs válidos/);});
- it("reconsulta documentos parcialmente enviados e protege a troca de página",()=>{const ui=readFileSync("src/pages/saas/MunicipalServicesPage.tsx","utf8");expect(ui).toContain("validateMunicipalPdfBatch(files,detail.attachments.length)");expect(ui).toContain("reenvie apenas os faltantes");expect(ui).toContain("guard.invalidate()");expect(ui).toContain("if(current()){lastListScope.current=scope;setRows(result.rows);}");});
+ it("reconsulta documentos parcialmente enviados e protege a troca de página",()=>{const ui=readFileSync("src/pages/saas/MunicipalServicesPage.tsx","utf8");expect(ui).toContain("validateMunicipalPdfBatch(files,detail.attachments.length)");expect(ui).toContain("reenvie apenas os faltantes");expect(ui).toContain("guard.invalidate()");expect(ui).toContain("if(current()){setConfirmedListScope(listScope);setRows(result.rows);}");expect(ui).toContain("const visibleRows=currentList?rows:[]");expect(ui).toContain("const listActionsBlocked=busy||listLoading||listFailed||!currentList");});
 });
 
 
@@ -38,3 +38,29 @@ describe("Atendimento presencial autorizado",()=>{const sql=readFileSync("neon/m
 
 import {parseMunicipalRegistryCsv} from "@/lib/municipalRegistryImport";
 describe("Cadastro imobiliário independente",()=>{it("preserva zeros e campos CSV delimitados",()=>{expect(parseMunicipalRegistryCsv('inscricao;endereco;matricula;lote;quadra\r\n000123;"Rua A; 123";001;2;3')[0]).toEqual({inscription:"000123",address:"Rua A; 123",registryCode:"001",lot:"2",block:"3"});});it("rejeita duplicatas e arquivos incompletos",()=>{expect(()=>parseMunicipalRegistryCsv("inscricao;endereco;matricula;lote;quadra\n001;Rua ABC;;;\n001;Rua XYZ;;;")).toThrow(/duplicada/);expect(()=>parseMunicipalRegistryCsv("a;b\n1;2")).toThrow(/cabeçalho/);});it("restringe importação à lotação cadastral e preserva imóveis existentes",()=>{const sql=readFileSync("neon/migrations/20261201_zz_municipal_registry_workspace_v7.sql","utf8");expect(sql).toContain("a IN ('register_property','registry_import') AND mode<>'cadastro'");expect(sql).toContain("t.municipality_id=m AND t.tenant_id=m");expect(sql).toContain("existing_count:=existing_count+1;CONTINUE");expect(sql).toContain("municipal_registry_audit");expect(sql).toContain("wanted_kind='' OR r.kind=wanted_kind");});});
+
+import {predialCompletionAllowed,predialFeeLabel} from "@/lib/predialFinance";
+describe("V140 — taxa predial sem cobrança fictícia",()=>{
+ it("não bloqueia serviços sem cobrança e exige conferência quando devida",()=>{
+  expect(predialCompletionAllowed({})).toBe(true);
+  const policy={required:true,amountCents:1200,source:"Norma de teste"};
+  expect(predialCompletionAllowed({fee_snapshot_v140:policy})).toBe(false);
+  expect(predialCompletionAllowed({fee_snapshot_v140:policy,fee_review_v140:{status:"documented_payment",reference:"TESTE",note:"Teste",reviewerName:"QA"}})).toBe(true);
+  expect(predialFeeLabel({fee_snapshot_v140:policy})).toBe("Aguardando guia oficial");
+ });
+ it("preserva o protocolo e exige valor, guia, evidência e competência no servidor",()=>{
+  const sql=readFileSync("neon/migrations/20261208_zz_municipal_predial_finance_v140.sql","utf8");
+  expect(sql).toContain("public.next_tenant_protocol_number");
+  expect(sql).toContain("d.author_id=p.id");
+  expect(sql).toContain("Aguarde a conferência financeira");
+  expect(sql).toContain("Pagamento divergente da guia original");
+  expect(sql).toContain("predial_original_guide_reference_v140");
+  expect(sql).toContain("ENABLE ROW LEVEL SECURITY");
+  expect(sql).not.toContain("INSERT INTO public.payment_guides");
+ });
+});
+
+it("V140.1 — exige valor efetivamente conferido, não apenas previsto",()=>{const ui=readFileSync("src/pages/saas/MunicipalPredialFinance.tsx","utf8");expect(ui).toContain('mode==="finance"&&!!r');expect(ui).toContain("Valor efetivamente conferido (R$)");expect(ui).toContain("Math.round(Number(paidAmount)*100)!==r.fee_guide_v140.amountCents");expect(predialFeeLabel({fee_snapshot_v140:{required:false,source:"Sem política de cobrança cadastrada na data do protocolo."}})).toBe("Cobrança não configurada");});
+
+import {feeAllowsSubmit,feeStatus} from "@/lib/protocolFee";
+describe("V141 — taxa única sem confirmação fictícia",()=>{it("usa a fonte geral e protege oficialização",()=>{const s=readFileSync("neon/migrations/20261208_zzz_unified_protocol_fee_v141.sql","utf8");expect(s).toContain("taxa_protocolo*100");expect(s).toContain("Aguarde a conferência financeira da taxa inicial de protocolo");expect(s).toContain("Pagamento divergente da guia reservada");expect(s).toContain("municipal_protocol_fee_settlement_ref_v141");expect(s).toContain("BEFORE UPDATE OF protocol_number");});it("não habilita protocolo sem consulta confirmada",()=>{expect(feeAllowsSubmit(null)).toBe(false);expect(feeAllowsSubmit({configured:true,required:true,ready:false,amountCents:3524})).toBe(false);expect(feeStatus("documented_payment")).toContain("documentalmente");});});
