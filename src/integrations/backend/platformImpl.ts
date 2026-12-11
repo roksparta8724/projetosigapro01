@@ -636,7 +636,9 @@ export async function loadRemotePlatformStore(focusProcessRouteKey?: string | nu
       });
       processLoadError = fallback.error;
     } else {
-      console.warn("[SIGAPRO][Processos] Fallback RPC indisponível, mantendo resultado vazio.", fallback.error);
+      // An empty REST result plus an unavailable canonical RPC is not a verified empty dashboard.
+      console.warn("[SIGAPRO][Processos] Não foi possível confirmar a lista vazia.", fallback.error);
+      processLoadError = fallback.error;
     }
   }
 
@@ -764,6 +766,15 @@ export async function loadRemotePlatformStore(focusProcessRouteKey?: string | nu
   const roleRows = municipalityResultData(rolesResult.data);
   const departmentRows = municipalityResultData(departmentsResult.data);
   const profileRows = municipalityResultData(profilesResult.data);
+  // The login gateway resolves the canonical Neon profile before this scoped read.
+  // A 200 response without that profile can be a transient RLS/token race, not an empty city.
+  if (isNeonBackend && markerIdentity?.profileId &&
+      !profileRows.some(row => String(row.id) === markerIdentity.profileId)) {
+    if (profilesResult.error) throw profilesResult.error;
+    const pending = new Error("O banco ainda não confirmou o perfil autenticado.");
+    pending.name = "RemoteStoreContextPendingError";
+    throw pending;
+  }
   const propertyRows = municipalityResultData(propertiesResult.data);
   const lastAccessRows = municipalityResultData(lastAccessResult.data);
   // Scoped, server-verified names for colleagues hidden by profiles RLS.
