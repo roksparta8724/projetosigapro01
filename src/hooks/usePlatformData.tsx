@@ -3,6 +3,7 @@ import { DOCUMENTAL_ADDON, moduleKey } from "@/lib/municipalPlanScope";
 /* eslint-disable react-hooks/exhaustive-deps */
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { isConfirmedStoreIdentity } from "@/lib/confirmedStoreIdentity";
+import { isTransientLoginTransport } from "@/lib/loginTransport";
 import { assertPersonalProcessMarkerLimit,type ProcessMarkerIdentity } from "@/lib/processMarkerLimits";
 import { IdentityScopedSingleFlight } from "@/lib/identityScopedSingleFlight";
 import { contextEpoch, isMunicipalContextBusy, cancelForeignMunicipalTransition } from "@/lib/municipalContextTransition";
@@ -1010,6 +1011,8 @@ export function PlatformDataProvider({ children }: { children: React.ReactNode }
     () => initialStateRef.current?.contextUserId ?? null,
   );
   const lastFetchedUserId = useRef<string | null>(null);
+  const transportRecoveryCandidate = useRef<{ identity: string; profile: string; epoch: number } | null>(null);
+  const transportRecoveryAttempted = useRef<string | null>(null);
   // The 31-query store load must not multiply for multiple focus/change
   // events, and an old account's request must never mutate the new account.
   const refreshFlightsRef = useRef(new IdentityScopedSingleFlight());
@@ -1287,6 +1290,9 @@ export function PlatformDataProvider({ children }: { children: React.ReactNode }
         setRemoteContextUserId(authenticatedUserId);
       } catch (error) {
         if (!active || !contextStillCurrent() || currentAuthIdentityRef.current !== authenticatedUserId) return;
+        transportRecoveryCandidate.current = !isAuthError(error) && isTransientLoginTransport(error)
+          ? { identity: authenticatedUserId, profile: authenticatedProfileId || authenticatedUserId, epoch: initialContextEpoch }
+          : null;
         // 401/403 from a data query can be an old token, missing module access
         // or a concurrent identity transition. Never let a data loader revoke
         // the current authentication session. AuthGateway owns logout.
@@ -1418,6 +1424,9 @@ export function PlatformDataProvider({ children }: { children: React.ReactNode }
       setLoading(false);
       } catch (error) {
         if (stillCurrent()) {
+          transportRecoveryCandidate.current = !expectedAssignment && !isAuthError(error) && isTransientLoginTransport(error)
+            ? { identity, profile: profileId, epoch }
+            : null;
           if (expectedAssignment) {setRemoteContextUserId(null);lastFetchedUserId.current=null;setLoading(false);}
           setDataError(
             error instanceof Error && error.message
@@ -1429,6 +1438,30 @@ export function PlatformDataProvider({ children }: { children: React.ReactNode }
       }
     });
   };
+
+  // One delayed recovery per transient transport outage. PermissionRoute remains
+  // fail-closed until the same identity and department have a successful remote read.
+  useEffect(() => {
+    if (!dataError) {
+      transportRecoveryCandidate.current = null;
+      transportRecoveryAttempted.current = null;
+      return;
+    }
+    const candidate = transportRecoveryCandidate.current;
+    const profile = authenticatedProfileId || authenticatedUserId;
+    if (!candidate || authLoading || loading || !authenticatedUserId || !profile ||
+        candidate.identity !== authenticatedUserId || candidate.profile !== profile ||
+        candidate.epoch !== contextEpoch(profile) || isMunicipalContextBusy(profile)) return;
+    const key = JSON.stringify([candidate.identity, candidate.profile, candidate.epoch]);
+    if (transportRecoveryAttempted.current === key) return;
+    const timer = window.setTimeout(() => {
+      if (transportRecoveryCandidate.current !== candidate || currentAuthIdentityRef.current !== candidate.identity ||
+          contextEpoch(profile) !== candidate.epoch || isMunicipalContextBusy(profile)) return;
+      transportRecoveryAttempted.current = key;
+      void refreshRemoteStore().catch(() => undefined);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [dataError, authenticatedUserId, authenticatedProfileId, authLoading, loading]);
 
   // Revalidações periódicas/focus podem consultar o backend, mas nunca devem
   // substituir referências idênticas do store. stabilizePlatformStore preserva
