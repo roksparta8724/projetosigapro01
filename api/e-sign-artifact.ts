@@ -364,6 +364,48 @@ export default async function handler(req: ApiReq, res: Res) {
     }catch{json(res,503,{ok:false,error:"Serviço de assinatura temporariamente indisponível."});}
     return;
   }
+  if (route.searchParams.get("action")==="municipal-predial-certificate") {
+    if(req.method!=="POST"){json(res,405,{ok:false,error:"Método não permitido."});return;}
+    try{
+      const bearer=readBearer(req);
+      if(!bearer||!normalizeOrigin(req)){json(res,401,{ok:false,error:"Sessão não autorizada."});return;}
+      const body=await readJsonBody(req);
+      const m=typeof body.municipalityId==="string"?body.municipalityId:"",id=typeof body.documentId==="string"?body.documentId:"";
+      const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if(!uuid.test(m)||!uuid.test(id)){json(res,400,{ok:false,error:"Expediente inválido."});return;}
+      const {archivePredialCertificate,readPredialCertificate}=await import("../server/predial-certificate.js");
+      type Certificate=import("../server/predial-certificate.js").PredialCertificate;
+      type Snapshot=import("../server/predial-certificate.js").PredialSnapshot;
+      const current=await callDataApiRpc<{canIssue?:boolean;certificate?:Certificate|null}>(bearer,"municipal_predial_certificate_v184",{m,a:"get",payload:{id}});
+      if(!current.ok||!current.payload){json(res,current.status>=500?503:403,{ok:false,error:"Certidão não autorizada."});return;}
+      if(body.operation==="download"){
+        if(!current.payload.certificate){json(res,404,{ok:false,error:"Certidão ainda não emitida."});return;}
+        const bytes=await readPredialCertificate(req,m,id,current.payload.certificate);
+        res.statusCode=200;res.setHeader("Content-Type","application/pdf");res.setHeader("Content-Disposition","attachment; filename=certidao-numeracao-"+current.payload.certificate.id+".pdf");res.setHeader("Cache-Control","private, no-store");res.setHeader("X-Content-Type-Options","nosniff");res.end(bytes);return;
+      }
+      if(body.operation!=="issue"||body.consent!==true||typeof body.password!=="string"||!body.password||body.password.length>512){json(res,400,{ok:false,error:"Confirme a emissão e sua senha pessoal."});return;}
+      const key=validateServerSecret();
+      if(!key.ok){json(res,503,{ok:false,error:"Serviço de assinatura indisponível."});return;}
+      getNeonAuthUrl();
+      if(current.payload.certificate){json(res,200,{ok:true,certificate:current.payload.certificate});return;}
+      if(current.payload.canIssue!==true){json(res,403,{ok:false,error:"Emissão reservada à autoridade competente."});return;}
+      const identity=await callDataApiRpc<{auth_subject?:string;email?:string;profile_id?:string;municipality_id?:string}>(bearer,"get_current_profile_context",{});
+      const c=identity.payload;
+      if(!identity.ok||!c?.auth_subject||!c.email||c.municipality_id!==m){json(res,403,{ok:false,error:"Identidade municipal não confirmada."});return;}
+      const confirmed=await reauthenticateWithPassword(c.email,body.password);
+      if(!confirmed.ok||confirmed.identity.id!==c.auth_subject){json(res,confirmed.status>=500||confirmed.status===429?503:401,{ok:false,error:"Não foi possível confirmar sua identidade. Nenhuma certidão assinada."});return;}
+      const epoch=String(Math.floor(Date.now()/1000));
+      const prepared=await callDataApiRpc<{snapshot?:Snapshot;snapshotHash?:string;certificate?:Certificate}>(bearer,"municipal_predial_certificate_v184",{m,a:"prepare",payload:{id}});
+      if(prepared.ok&&prepared.payload?.certificate){json(res,200,{ok:true,certificate:prepared.payload.certificate});return;}
+      const snap=prepared.payload?.snapshot,hash=prepared.payload?.snapshotHash;
+      if(!prepared.ok||!snap||!hash||snap.caseId!==id||snap.municipalityId!==m||snap.signerId!==c.profile_id){json(res,409,{ok:false,error:"Dados cadastrais ou autoridade não confirmados."});return;}
+      const original=await archivePredialCertificate(req,snap,hash,process.env.VERCEL_ENV!=="production");
+      const saved=await callDataApiRpc<{certificate?:Certificate}>(bearer,"municipal_predial_certificate_v184",{m,a:"publish",payload:{id,snapshot:snap,snapshotHash:hash,...original,consent:true,serverSecret:key.secret,reauthEpoch:epoch,authSubject:c.auth_subject}});
+      if(!saved.ok||!saved.payload?.certificate){json(res,409,{ok:false,error:"Emissão não confirmada. Consulte o expediente antes de repetir."});return;}
+      json(res,200,{ok:true,certificate:saved.payload.certificate});
+    }catch{json(res,503,{ok:false,error:"Serviço de certidão temporariamente indisponível."});}
+    return;
+  }
   if (route.searchParams.get("action")==="municipal-license") {
     if(req.method!=="POST"){json(res,405,{ok:false,error:"Método não permitido."});return;}
     try{
