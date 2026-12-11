@@ -15,6 +15,7 @@ import { DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/co
 import { getSessionLandingPath, roleLabels } from "@/lib/platform";
 import {
   getMunicipalAssignmentForAccount,
+  hasMunicipalAssignmentChoice,
   isSwitchableMunicipalStaffRole,
   type MunicipalStaffAssignment,
 } from "@/lib/municipalStaffAssignments";
@@ -45,10 +46,10 @@ export function MunicipalDepartmentSwitcher({ dark }: { dark: boolean }) {
     return () => { alive = false; };
   }, [session.id,session.role,session.department,session.accountStatus,municipalityId]);
 
-  if (rows.length < 2 || !isSwitchableMunicipalStaffRole(session.role) || session.accountStatus!=="active") return null;
+  if (!hasMunicipalAssignmentChoice(rows) || !isSwitchableMunicipalStaffRole(session.role) || session.accountStatus!=="active") return null;
 
   const switchTo = async (assignment: MunicipalStaffAssignment) => {
-    if (busyId || assignment.isCurrent || assignment.profileId!==session.id || assignment.municipalityId!==municipalityId) return;
+    if (busyId || !assignment.isActive || assignment.isCurrent || assignment.profileId!==session.id || assignment.municipalityId!==municipalityId) return;
     const operation = beginMunicipalContextTransition(assignment);
     if (!operation) return;
     const destination=landingFor(assignment);
