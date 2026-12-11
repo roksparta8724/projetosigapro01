@@ -1,4 +1,20 @@
--- V177: QA-only boleto reconciliation; never modify the existing PIX settlement RPC.
+-- V177: preserve the Work's QA-only boleto settlement implementation.
+-- A production database has no QA receipt infrastructure. Skip there; fail on partial QA setup.
+DO $qa_scope$
+DECLARE
+ has_worker boolean := EXISTS(SELECT 1 FROM pg_roles WHERE rolname='sigapro_qa_webhook_worker');
+ has_receipts boolean := to_regclass('public.mp_webhook_order_events_v1') IS NOT NULL;
+ has_evidence boolean := to_regclass('public.mp_qa_settlement_evidence_v1') IS NOT NULL;
+ has_pix boolean := to_regclass('public.mp_qa_pix_orders_v1') IS NOT NULL;
+BEGIN
+ IF NOT has_worker AND NOT has_receipts AND NOT has_evidence AND NOT has_pix THEN
+  RAISE NOTICE 'V177: infraestrutura exclusiva de homologação ausente; nenhuma função de teste instalada.';
+  RETURN;
+ END IF;
+ IF NOT (has_worker AND has_receipts AND has_evidence AND has_pix) THEN
+  RAISE EXCEPTION 'V177: infraestrutura de homologação incompleta; instalação recusada.';
+ END IF;
+ EXECUTE $qa_ddl$
 CREATE OR REPLACE FUNCTION public.mp_qa_boleto_webhook_settle_v177(_receipt_id uuid, _municipality_id uuid, _order_id text, _payment_id text, _paid_amount numeric, _status_detail text, _transaction_status text, _transaction_detail text, _transaction_amount numeric, _transaction_paid_amount numeric)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -120,5 +136,7 @@ BEGIN
   RETURN jsonb_build_object('status','settled_qa','matched',true);
 END
 $function$;
-REVOKE ALL ON FUNCTION public.mp_qa_boleto_webhook_settle_v177(uuid,uuid,text,text,numeric,text,text,text,numeric,numeric) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.mp_qa_boleto_webhook_settle_v177(uuid,uuid,text,text,numeric,text,text,text,numeric,numeric) TO sigapro_qa_webhook_worker;
+$qa_ddl$;
+ REVOKE ALL ON FUNCTION public.mp_qa_boleto_webhook_settle_v177(uuid,uuid,text,text,numeric,text,text,text,numeric,numeric) FROM PUBLIC;
+ GRANT EXECUTE ON FUNCTION public.mp_qa_boleto_webhook_settle_v177(uuid,uuid,text,text,numeric,text,text,text,numeric,numeric) TO sigapro_qa_webhook_worker;
+END $qa_scope$;
