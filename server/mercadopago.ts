@@ -1,4 +1,4 @@
-import {exactProviderCents,isProviderId} from "./bank-provider-contract.js";
+import {exactProviderCents,isProviderId,parseMercadoPagoMethods} from "./bank-provider-contract.js";
 import {readBankJson} from "./bank-json-response.js";
 import { isPersistedGuideSettled } from "./guide-settlement.js";
 import { createHash } from "node:crypto";
@@ -122,34 +122,12 @@ export async function checkMercadoPagoConnection(
       };
     }
 
-    const rows = Array.isArray(payload) ? payload : [];
-    const availableMethods = rows
-      .map((row) => {
-        const source =
-          row && typeof row === "object"
-            ? (row as Record<string, unknown>)
-            : {};
-        return {
-          id: String(source.id || ""),
-          name: String(source.name || source.id || ""),
-          type: String(source.payment_type_id || ""),
-        };
-      })
-      .filter((row) => row.id)
-      .slice(0, 80);
-
-    const boletoAvailable = availableMethods.some(
-      (method) =>
-        method.id.toLowerCase() === "boleto" ||
-        (method.type.toLowerCase() === "ticket" &&
-          /boleto/i.test(`${method.id} ${method.name}`)),
-    );
-    const pixAvailable = availableMethods.some(
-      (method) =>
-        method.id.toLowerCase() === "pix" ||
-        (method.type.toLowerCase() === "bank_transfer" &&
-          /pix/i.test(`${method.id} ${method.name}`)),
-    );
+    const {methods,boletoAvailable,pixAvailable}=parseMercadoPagoMethods(payload);
+    const availableMethods=methods.slice(0,80);
+    if(!boletoAvailable&&!pixAvailable)return {
+      ok:false,configured:true,environment,boletoAvailable,pixAvailable,availableMethods,
+      error:"Nenhum meio de arrecadação suportado foi confirmado pelo provedor.",
+    };
 
     return {
       ok: true,

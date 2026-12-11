@@ -17,7 +17,8 @@ import {extractNativeArchitecturalPdf} from "./native-architectural-pdf";
 import {benchmarkQa04ArchitecturalReadings} from "../src/lib/architecturalPdfReadings";
 import {resolveVisualPdfProvider,extractVisualPdf} from "./architectural-pdf-provider";
 const fullProbe=currentQaPreview(process.env)&&process.env.SIGAPRO_QA_COMMERCIAL_PROBE_ONCE==="true";
-const enabled=fullProbe||(currentQaPreview(process.env)&&process.env.SIGAPRO_QA_PROVIDER_READONLY_ONCE==="true");
+const storageOnly=currentQaPreview(process.env)&&process.env.SIGAPRO_QA_STORAGE_SYNTHETIC_ONCE==="true";
+const enabled=fullProbe||storageOnly||(currentQaPreview(process.env)&&process.env.SIGAPRO_QA_PROVIDER_READONLY_ONCE==="true");
 const emit=(name:string,status:string)=>console.log("SIGAPRO_COMMERCIAL_PROBE "+JSON.stringify({name,status}));
 const get=(key:string)=>String(process.env[key]||"").trim();
 const requireNode=createRequire(import.meta.url);
@@ -57,7 +58,7 @@ describe("Isolated real commercial integration evidence",()=>{
    emit("bank_provider","NOT_VERIFIED_DB");
   }finally{try{await db.end()}catch{/* no secrets */}}
  },30000);
- (fullProbe?it:it.skip)("stores and reopens newly generated synthetic PDF, verifies bytes and cleanup",async()=>{
+ ((fullProbe||storageOnly)?it:it.skip)("stores and reopens newly generated synthetic PDF, verifies bytes and cleanup",async()=>{
   const endpoint=resolveR2Endpoint(),bucket=get("R2_BUCKET_DOCUMENTOS"),accessKeyId=get("R2_ACCESS_KEY_ID"),secretAccessKey=get("R2_SECRET_ACCESS_KEY");
   if(!/^https:\/\/[a-z0-9]+\.r2\.cloudflarestorage\.com$/.test(endpoint)||!bucket||!accessKeyId||!secretAccessKey){
    emit("new_r2_pdf","NOT_VERIFIED_CONFIG");return;
@@ -102,7 +103,7 @@ describe("Isolated real commercial integration evidence",()=>{
   if(cleanupFailure)throw Error("QA_R2_DISPOSABLE_CLEANUP_NOT_VERIFIED");
   if(failure)throw failure;
  },65000);
- (enabled?it:it.skip)("makes one visual inference on artificial architectural plan only",async()=>{
+ ((enabled&&!storageOnly)?it:it.skip)("makes one visual inference on artificial architectural plan only",async()=>{
   const resolved=resolveVisualPdfProvider(get);
   if(get("SIGAPRO_AI_PDF_EXTERNAL_POLICY").toLowerCase()==="local_only"){emit("visual_ai","LOCAL_ONLY_POLICY");return;}
    if(get("SIGAPRO_AI_PDF_ENABLED").toLowerCase()==="false"){emit("visual_ai","DISABLED");return;}

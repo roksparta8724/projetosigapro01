@@ -964,9 +964,7 @@ function getStyles() {
       /* Retoma a altura COMPACTA de 19mm. Somente o brasão cresce dentro do
          card; as 3 colunas mantêm alinhamento com o corpo do DAM A4. */
       grid-template-columns: 28mm minmax(0, 1fr) 58mm;
-      height: 19mm;
       min-height: 19mm;
-      max-height: 19mm;
       border-bottom: 1px solid #000000;
       align-items: stretch;
       background: #f8fbfd;
@@ -995,6 +993,9 @@ function getStyles() {
     }
 
     .dam-receipt-center {
+      /* Same border owner as the left body track: no pixel is consumed
+         by the right-hand grid, including when rendered to PDF. */
+      border-right: 1px solid #000000;
       text-align: left;
       padding: 1mm 2.5mm;
       box-sizing: border-box;
@@ -1027,15 +1028,14 @@ function getStyles() {
     }
 
     .dam-receipt-right {
-      border-left: 1px solid #000000;
+      display: grid;
+      grid-template-rows: repeat(2, minmax(9.5mm, 1fr));
       min-width: 0;
-      overflow: hidden;
       background: #ffffff;
     }
 
     .dam-receipt-right .dam-receipt-row {
       grid-template-columns: 26mm minmax(0, 1fr);
-      height: 9.5mm;
       min-height: 9.5mm;
       box-sizing: border-box;
     }
@@ -1054,11 +1054,9 @@ function getStyles() {
     .dam-receipt-right .dam-receipt-row-value {
       padding: 1.7mm 1.6mm;
       font-size: 6.5px;
-      line-height: 1;
+      line-height: 1.2;
       font-weight: 800;
       white-space: normal;
-      overflow: hidden;
-      text-overflow: clip;
       word-break: normal;
       overflow-wrap: anywhere;
       display: flex;
@@ -1066,6 +1064,14 @@ function getStyles() {
       justify-content: flex-start;
       min-width: 0;
       color: #111827;
+    }
+
+    .dam-receipt-right .dam-receipt-value-text {
+      display: block;
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      font-variant-numeric: tabular-nums;
     }
 
 
@@ -1314,7 +1320,7 @@ function getStyles() {
 
     .dam-footer-area {
       display: grid;
-      grid-template-columns: 1fr 54mm;
+      grid-template-columns: minmax(0, 1fr) 58mm;
       border-top: 1px solid #b7c5d2;
       min-height: 14mm;
       background: #fbfcfe;
@@ -1394,7 +1400,7 @@ function getStyles() {
 
     .dam-final-area {
       display: grid;
-      grid-template-columns: 1fr 54mm;
+      grid-template-columns: minmax(0, 1fr) 58mm;
       border-top: 1px solid #b7c5d2;
       flex: 0 0 auto;
       min-height: 19mm;
@@ -1495,7 +1501,6 @@ function getStyles() {
         -webkit-print-color-adjust: exact !important;
       }
 
-      .dam-receipt-right,
       .dam-summary-row,
       .dam-header-right {
         overflow: hidden !important;
@@ -1531,7 +1536,7 @@ function ReceiptRow({
   return (
     <div className="dam-receipt-row">
       <div className="dam-receipt-row-label">{label}</div>
-      <div className="dam-receipt-row-value">{value || <span>&nbsp;</span>}</div>
+      <div className="dam-receipt-row-value"><span className="dam-receipt-value-text">{value || "Não informado"}</span></div>
     </div>
   );
 }

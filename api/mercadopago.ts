@@ -15,6 +15,7 @@ import {
 } from "../server/municipal-payment.js";
 import { callDataApiRpc } from "../server/municipal-storage.js";
 import handleQaMpWebhook from "../server/mp-qa-webhook.js";
+import {assertProdBankReconciliationReady} from "../server/mp-prod-webhook.js";
 import {assertIsolatedQaBankRuntime} from "../server/qa-hosted-bank-guard.js";
 import {qaMercadoPagoPix} from "../server/qa-mercadopago-pix.js";
 import { assertMunicipalCredentialSave, assertMunicipalCredentialActivation } from "../server/municipal-payment-credential-validation.js";
@@ -77,6 +78,16 @@ export default async function handler(req: Req, res: Res) {
   // Reuse the existing Mercado Pago serverless function: the Vercel Hobby
   // project has a 12-function limit. The QA callback retains its own
   // fail-closed Preview/branch/role/HMAC gate in the isolated handler.
+  if (action === "qa-protocol-fee-bank") {
+    if(req.method!=="POST")return json(res,405,{ok:false,sandboxOnly:true,error:"Método não permitido."});
+    try{
+      const body=await readJsonBody(req);
+      if(body.module!=="servicos"&&body.module!=="licencas")return json(res,400,{ok:false,sandboxOnly:true,error:"Módulo inválido."});
+      const {protocolFeeSandboxBank}=await import("../server/protocol-fee-sandbox-bank.js");
+      const result=await protocolFeeSandboxBank(req,{municipalityId:String(body.municipalityId||""),requestId:String(body.requestId||""),module:body.module,action:String(body.action||""),method:String(body.method||"")});
+      return json(res,200,{ok:true,...result});
+    }catch(error){return json(res,403,{ok:false,sandboxOnly:true,error:error instanceof Error?error.message:"Ensaio bancário indisponível."});}
+  }
   if (action === "qa-license-bank") {
     if(req.method!=="POST")return json(res,405,{ok:false,sandboxOnly:true,error:"Método não permitido."});
     try{const body=await readJsonBody(req);const {municipalLicenseSandboxBank}=await import("../server/municipal-license-sandbox-bank.js");const result=await municipalLicenseSandboxBank(req,{municipalityId:String(body.municipalityId||""),requestId:String(body.requestId||""),action:String(body.action||""),method:String(body.method||"")});return json(res,200,{ok:true,...result});}catch(error){return json(res,403,{ok:false,sandboxOnly:true,error:error instanceof Error?error.message:"Operação bancária de teste indisponível."});}
@@ -274,6 +285,8 @@ export default async function handler(req: Req, res: Res) {
         let connection: MunicipalPaymentConnection | null;
         if(prior?.provider==="mercado_pago" && prior.environment==="production"){
           assertProductionMunicipalActivationRuntime();
+          try { await assertProdBankReconciliationReady(); }
+          catch { throw Error("A infraestrutura de conciliação bancária ainda não foi validada. Nenhuma nova conexão foi ativada."); }
           const exact=await getMunicipalPaymentSecretAdmin(req,municipalityId);
           connection=await rpcOrThrow<MunicipalPaymentConnection>(req,"activate_municipal_payment_connection_v2",
             municipalPaymentSetupProof(exact,municipalityId,"activate",true,false,false));

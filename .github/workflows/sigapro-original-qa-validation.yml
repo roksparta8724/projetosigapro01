@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - fix/homologacao-geral-sei-dashboard-bank-20261113
+      - feat/licenciamento-municipal-documental-20261209
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,7 +26,11 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: TypeScript
         run: npm run typecheck
+      - name: ESLint — same source validation as Vercel
+        run: npx eslint .
       - name: Tests for the requested corrections
+        env:
+          SIGAPRO_QA_COMMERCIAL_PDF_ARTIFACT: artifacts/qa-commercial/sigapro-proposta-ficticia.pdf
         run: >
           npx vitest run
           src/lib/municipalLogoFraming.test.ts
@@ -52,8 +57,19 @@ jobs:
           src/test/idleWorkspacePreloadV130.test.ts
           src/test/livePlatformRefreshV130.test.tsx
           src/test/municipalTechnicalSeparationV131.test.tsx
+          src/test/municipalDepartmentMatrixV156.test.ts
+          src/test/municipalReurbV157.test.ts
+          src/test/commercialPdfDocumentalV162.test.ts
+          src/test/caseManifestationsV163.test.ts
+          src/test/caseManifestationsRecoveryV166.test.tsx
+          src/test/municipalProductScopeV158.test.ts
           src/test/municipalOperationalContinuityV132.test.ts
+          src/test/municipalPdfModuleRouting.test.ts
           src/test/sidebarNavigationV133.test.tsx
+          src/test/scopedSilentResourceV142.test.tsx
+          src/test/communicationDocumentLabelsV143.test.ts
+          src/test/protocolFeeContinuityV145.test.ts
+          src/test/communicationOperationsV39.test.ts
           src/test/premiumNavigationContrastQa.test.tsx
           src/test/externalProfessionalDashboardRegression.test.ts
           src/test/mobileIdentityMarkersV98.test.ts
@@ -92,6 +108,7 @@ jobs:
           src/test/analystDocumentAssignmentGateQa.test.ts
           src/integrations/backend/platformSettings.test.ts
           src/test/municipalPaymentSetupProof.test.ts
+          src/test/mpProdWebhookReleaseReadiness.test.ts
           src/lib/municipalPaymentReadiness.test.ts
           src/lib/bankCodes.test.ts
           src/test/officialPaymentGuideBarcodeRegression.test.tsx
@@ -101,5 +118,27 @@ jobs:
           src/test/municipalCollectionConfiguration.test.ts
           server/architectural-document-guard.test.ts
           src/test/architecturalPdfAiExtraction.test.ts
+      - name: Render synthetic commercial PDF evidence
+        if: github.ref_name == 'feat/licenciamento-municipal-documental-20261209'
+        run: |
+          if ! command -v pdftoppm >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq poppler-utils
+          fi
+          pdftoppm -r 120 -png artifacts/qa-commercial/sigapro-proposta-ficticia.pdf artifacts/qa-commercial/pagina
+      - name: Upload synthetic commercial PDF and renders
+        if: github.ref_name == 'feat/licenciamento-municipal-documental-20261209'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sigapro-commercial-pdf-qa
+          path: artifacts/qa-commercial/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Full regression suite — all application and server tests
+        env:
+          CI: "true"
+        run: npm test -- --maxWorkers=2
+      - name: Release evidence contract tests
+        run: node --test scripts/qa-commercial-acceptance.test.mjs scripts/qa-commercial-evidence-provenance.test.mjs scripts/qa-r2-original-bytes.test.mjs scripts/qa-r2-dam-exact-recovery.test.mjs scripts/qa-visual-provider-config.test.mjs scripts/qa-linked-payment-document-guards.test.mjs
       - name: Production-equivalent build for preview
         run: npm run build

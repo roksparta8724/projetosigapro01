@@ -507,3 +507,31 @@ export async function deleteFile(input: { bucket: string; objectKey: string }) {
 
   return response.json() as Promise<{ ok: boolean; bucket: string; objectKey: string }>;
 }
+
+/** Private document bytes via the same authorization boundary as signed access.
+ * Use bounded chunks to stay below serverless response limits.
+ */
+export async function readPrivateDocumentPreview(input: { bucket: string; objectKey: string; signal: AbortSignal }) {
+  const max = 100 * 1024 * 1024;
+  let position = 0, output: Uint8Array | null = null, tag = "";
+  const headers = { "Content-Type": "application/json", ...(await getAuthorizationHeaders()) };
+  do {
+    const response = await fetch("/api/r2-sign-get", {
+      method: "POST", headers, signal: input.signal, cache: "no-store",
+      body: JSON.stringify({ bucket: normalizeClientBucket(input.bucket), objectKey: input.objectKey, previewStart: position }),
+    });
+    if (response.status !== 206) throw new Error("Prévia privada indisponível.");
+    const total = Number(response.headers.get("X-Sigapro-Total-Bytes"));
+    const etag = response.headers.get("X-Sigapro-Object-Tag") || "";
+    if (!Number.isSafeInteger(total) || total <= 0 || total > max || !etag || (output && (output.length !== total || tag !== etag))) {
+      throw new Error("Documento alterado ou tamanho inválido.");
+    }
+    if (!output) { output = new Uint8Array(total); tag = etag; }
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length !== Math.min(2 * 1024 * 1024, total - position)) throw new Error("Prévia incompleta.");
+    output.set(bytes, position);
+    position += bytes.length;
+  } while (output && position < output.length);
+  if (!output) throw new Error("Prévia vazia.");
+  return output;
+}

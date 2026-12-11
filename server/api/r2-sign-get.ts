@@ -132,6 +132,16 @@ export async function authorizePrivateR2DocumentRead(
   }
 }
 
+/** A draft has no process row yet. Only its canonical uploader may read it;
+ * the database checks ALL historical rows, including RLS-hidden/revoked ones. */
+export async function authorizeUnregisteredProtocolDraftRead(req: Req, objectKey: string) {
+  if (!readBearer(req)) return false;
+  const uuid = "[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
+  if (objectKey.includes("..") || !new RegExp("^municipalities/" + uuid + "/(?:protocols|habite-se)/" + uuid + "/" + uuid + "-[A-Za-z0-9._-]{1,180}$", "i").test(objectKey)) return false;
+  const grant = await callDataApiRpc<boolean>(req, "authorize_unregistered_protocol_attachment_v176", { _object_key: objectKey });
+  return grant.ok && grant.payload === true;
+}
+
 /** Authorization for a presigned identity asset; URLs are bearer credentials. */
 export async function authorizeR2LogoRead(req: Req, key: string) {
   // Logos are public; private avatars and other objects are not.
@@ -211,6 +221,28 @@ export function classifyR2SignFailure(error: unknown) {
     error: "O armazenamento não respondeu corretamente. Tente novamente sem criar uma nova guia ou documento." };
 }
 
+const PREVIEW_CHUNK_BYTES = 2 * 1024 * 1024;
+const PREVIEW_MAX_BYTES = 100 * 1024 * 1024;
+async function sendPrivatePreviewChunk(res: Res, client: S3Client, bucket: string, key: string, start: number, head: { ContentLength?: number; ETag?: string }) {
+  const total = head.ContentLength;
+  if (!Number.isSafeInteger(total) || !total || total > PREVIEW_MAX_BYTES || start >= total || !head.ETag) {
+    json(res, 416, { error: "Prévia indisponível para este tamanho de documento. Consulte o original." });
+    return;
+  }
+  const end = Math.min(total - 1, start + PREVIEW_CHUNK_BYTES - 1);
+  const result = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key, Range: `bytes=${start}-${end}`, IfMatch: head.ETag }));
+  if (!result.Body || result.ContentLength !== end - start + 1) throw new Error("PREVIEW_RANGE_INVALID");
+  const bytes = await result.Body.transformToByteArray();
+  if (bytes.length !== end - start + 1) throw new Error("PREVIEW_RANGE_INVALID");
+  res.statusCode = 206;
+  res.setHeader("Content-Type", "application/octet-stream");
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Sigapro-Total-Bytes", String(total));
+  res.setHeader("X-Sigapro-Object-Tag", head.ETag);
+  res.end(Buffer.from(bytes));
+}
+
 export default async function handler(req: Req, res: Res) {
   setCors(res);
   if (req.method === "OPTIONS") {
@@ -234,9 +266,10 @@ export default async function handler(req: Req, res: Res) {
       bucket?: unknown;
       objectKey?: unknown;
       expiresIn?: unknown;
+      previewStart?: unknown;
     };
 
-    const { bucket: requestedBucket, objectKey, expiresIn } = body ?? {};
+    const { bucket: requestedBucket, objectKey, expiresIn, previewStart } = body ?? {};
     const bucket =
       typeof requestedBucket === "string"
         ? resolveRequestedBucket(requestedBucket)
@@ -279,15 +312,20 @@ export default async function handler(req: Req, res: Res) {
     // DAM originals have their own immutable-guide authorization RPC above.
     // A public municipal legal rule is the only other unregistered exception.
     const isGuideOriginal = objectKey.includes("/dam-originals/");
+    if (previewStart !== undefined && (typeof previewStart !== "number" || !Number.isSafeInteger(previewStart) || previewStart < 0 ||
+      bucket !== documentsBucket || isGuideOriginal || isPublicLegislationPdfKey(objectKey))) {
+      json(res, 400, { error: "Solicitação de prévia inválida." }); return;
+    }
     // An original is identified by the SHA in its canonical immutable key.
     // Never rely on an HTTP 200 HEAD response as proof that the PDF still
     // contains the exact signed bytes acknowledged by the municipal ledger.
     const expectedDamSha = isGuideOriginal ? (DAM_ORIGINAL_KEY.exec(objectKey)?.[4] || "") : "";
+    let unregisteredDraftRead = false;
     if (bucket === documentsBucket && !isGuideOriginal && !isPublicLegislationPdfKey(objectKey)) {
       const permission = await authorizePrivateR2DocumentRead(req, objectKey, municipalityId);
       if (permission.ok === false) {
-        json(res, permission.status, { error: permission.error });
-        return;
+        unregisteredDraftRead = permission.status === 403 && await authorizeUnregisteredProtocolDraftRead(req, objectKey);
+        if (!unregisteredDraftRead) { json(res, permission.status, { error: permission.error }); return; }
       }
     }
 
@@ -303,12 +341,19 @@ export default async function handler(req: Req, res: Res) {
           Bucket: municipalTarget.bucket,
           Key: municipalTarget.objectKey,
         }));
+        if (unregisteredDraftRead && !/^[a-f0-9]{64}$/i.test(String(head.Metadata?.sha256 || ""))) {
+          json(res, 403, { error: "A integridade do anexo de rascunho não foi confirmada." }); return;
+        }
         if (isGuideOriginal) {
           await assertStoredDamOriginal(municipalTarget.client,{
             bucket:municipalTarget.bucket,objectKey:municipalTarget.objectKey,
             logicalObjectKey:objectKey,expectedSha256:expectedDamSha,
             expectedBytes:Number(head.ContentLength||0),
           });
+        }
+        if (typeof previewStart === "number") {
+          await sendPrivatePreviewChunk(res, municipalTarget.client, municipalTarget.bucket, municipalTarget.objectKey, previewStart, head);
+          return;
         }
         const signedUrl = await getSignedUrl(
           municipalTarget.client,
@@ -358,6 +403,9 @@ export default async function handler(req: Req, res: Res) {
             Key: objectKey,
           }),
         );
+        if (unregisteredDraftRead && !/^[a-f0-9]{64}$/i.test(String(head.Metadata?.sha256 || ""))) {
+          json(res, 403, { error: "A integridade do anexo de rascunho não foi confirmada." }); return;
+        }
         if (isGuideOriginal) {
           await assertStoredDamOriginal(client,{
             bucket,objectKey,expectedSha256:expectedDamSha,
@@ -365,6 +413,10 @@ export default async function handler(req: Req, res: Res) {
           });
         }
 
+        if (typeof previewStart === "number") {
+          await sendPrivatePreviewChunk(res, client, bucket, objectKey, previewStart, head);
+          return;
+        }
         signedUrl = await getSignedUrl(
           client,
           new GetObjectCommand({

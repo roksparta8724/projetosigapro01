@@ -241,7 +241,7 @@ export function formatProfessionalProcessType(type?: string | null) {
 
   return labels[normalized] ?? normalized
     .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (letter) => letter.toLocaleUpperCase("pt-BR"));
+    .replace(/(^|[^\p{L}\p{N}])(\p{L})/gu, (_match, boundary: string, letter: string) => boundary + letter.toLocaleUpperCase("pt-BR"));
 }
 
 export function formatOfficialProcessTitle(input: { title: string; type?: string | null }) {
@@ -2755,6 +2755,10 @@ export function municipalCultureHealthArea(value:string|null|undefined):"cultura
  if(/\bcultura\b|\bcult evt\b|\bcult\b|\beventos e espacos culturais\b/.test(name))return "cultura";
  return null;
 }
+export function isMunicipalHousingDepartment(value:string|null|undefined){
+ const leaf=normalizeDepartmentAccessLabel(String(value??"").split(/\s*\/\s*|\s*>\s*/).pop());
+ return /^(?:hab(?: |$)|habitacao(?: e regularizacao fundiaria)?$|regularizacao fundiaria$)/.test(leaf);
+}
 export function municipalSpecialistWorkspace(value:string|null|undefined):"licencas"|"comunicacoes"|null{
  if(municipalCultureHealthArea(value))return "licencas";
  const name=normalizeDepartmentAccessLabel(String(value??"").split(/\s*\/\s*|\s*>\s*/).pop());
@@ -2765,8 +2769,15 @@ export function municipalSpecialistWorkspace(value:string|null|undefined):"licen
 export function resolveSessionOperationalArea(
   session: Pick<SessionUser, "role" | "department" | "title">,
 ): MunicipalOperationalArea | "" {
-  if(isMunicipalTiDepartmentLabel(session.department)||municipalSpecialistWorkspace(session.department)||municipalAdministrativeServiceDepartment(session.department)==="cadastro")return "";
-  const explicitDepartment = resolveDepartmentAccessBucket(session.department || "");
+  if(isMunicipalTiDepartmentLabel(session.department)||isMunicipalHousingDepartment(session.department)||municipalSpecialistWorkspace(session.department)||municipalAdministrativeServiceDepartment(session.department)==="cadastro")return "";
+  // Only the selected leaf determines operational competence. A parent
+  // secretariat in the display label cannot grant its own queue permissions.
+  const selectedDepartment = String(session.department ?? "").split(/\s*\/\s*|\s*>\s*/).filter(part => part.trim()).pop() ?? "";
+  const leafCode = normalizeDepartmentAccessLabel(selectedDepartment);
+  const explicitDepartment = /^(adm|prot)$/.test(leafCode) ? "protocolos"
+    : /^(fin|trib)$/.test(leafCode) ? "financeiro"
+    : /^(anu|urb|fisc)$/.test(leafCode) ? "analise"
+    : resolveDepartmentAccessBucket(selectedDepartment);
   if (
     explicitDepartment === "protocolos" ||
     explicitDepartment === "analise" ||
@@ -2827,6 +2838,7 @@ export function getRoleLandingPath(role: UserRole | string | null | undefined) {
 }
 
 export function getSessionLandingPath(session: SessionUser) {
+  if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)&&isMunicipalHousingDepartment(session.department))return "/prefeitura/habitacao";
   if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)){const specialist=municipalSpecialistWorkspace(session.department);if(specialist)return specialist==="licencas"?"/prefeitura/alvaras":"/prefeitura/comunicacoes";}
   if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)&&isMunicipalTiDepartmentLabel(session.department))return "/prefeitura";
   if(session.role!=="prefeitura_admin"&&isInternalRole(session.role)&&municipalAdministrativeServiceDepartment(session.department))return municipalAdministrativeServiceDepartment(session.department)==="fiscal"?"/prefeitura/fiscalizacao":"/prefeitura/cadastro-imobiliario";

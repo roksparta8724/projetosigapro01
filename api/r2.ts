@@ -2,6 +2,7 @@ import handleDelete from "../server/api/r2-delete.js";
 import handleListUserFiles from "../server/api/r2-list-user-files.js";
 import handleMasterLogoSource from "../server/api/r2-master-logo-source.js";
 import handleProfileAvatarOpen from "../server/api/profile-avatar-open.js";
+import handleReviewDocument from "../server/api/r2-review-document.js";
 import handleSignGet from "../server/api/r2-sign-get.js";
 import handleUpload from "../server/api/r2-upload.js";
 import handleCommunicationPdf from "../server/api/r2-communication-pdf.js";
@@ -34,6 +35,7 @@ export default async function handler(req: Req, res: Res) {
   if (action === "legal-proxy-upload") return handleLegalProxyUpload(req as never, res);
   if (action === "process-proxy-upload") return handleProcessProxyUpload(req as never, res);
   if (action === "delete") return handleDelete(req as never, res);
+  if (action === "review-document") return handleReviewDocument(req as never, res);
   if (action === "sign-get") return handleSignGet(req as never, res);
   if (action === "list-user-files") return handleListUserFiles(req as never, res);
   if (action === "master-logo-source") return handleMasterLogoSource(req as never, res);

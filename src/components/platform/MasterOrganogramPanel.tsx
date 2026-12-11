@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Building2, CornerDownRight } from "lucide-react";
 
-type OrgUnit = { id: string; name: string; unitType: string; parentDepartmentId?: string | null };
+type OrgUnit = { id: string; name: string; unitType: string; parentDepartmentId?: string | null; isActive?: boolean };
 type OrgUser = { department?: string | null };
 
 export function MasterOrganogramPanel({ title, description, icon: Icon, actions, children }: {
@@ -46,13 +46,13 @@ export function MasterOrganogramDirectory({ units, users }: { units: readonly Or
   for (const unit of units) if (unit.parentDepartmentId && !ids.has(unit.parentDepartmentId)) append(unit, 0, true);
   for (const unit of units) if (!seen.has(unit.id)) append(unit, 0, true);
   return <div data-organogram-directory="true">
-    <p data-organogram-summary="true">{units.length} unidade(s) · {users.length} usuário(s) na Prefeitura</p>
+    <p data-organogram-summary="true">{units.length} unidade(s) · {units.filter(unit=>unit.isActive!==false).length} operacional(is) · {users.length} usuário(s) na Prefeitura</p>
     <ul aria-label="Unidades administrativas">
       {rows.map(({unit,depth,detached}) => <li key={unit.id} data-organogram-unit="true" data-depth={depth} style={{paddingInlineStart: 12 + Math.min(depth,4)*12}}>
         <span data-organogram-unit-icon="true">{depth ? <CornerDownRight size={15} aria-hidden="true"/> : <Building2 size={16} aria-hidden="true"/>}</span>
         <div data-organogram-unit-copy="true">
           <strong>{unit.name}</strong>
-          <span>{unit.unitType}{detached ? " · vínculo a revisar" : ""}</span>
+          <span>{unit.unitType}{unit.isActive===false ? " · Não operacional" : ""}{detached ? " · vínculo a revisar" : ""}</span>
         </div>
         <span data-organogram-unit-count="true">{counts.get(unit.name) || 0} lotado(s)</span>
       </li>)}

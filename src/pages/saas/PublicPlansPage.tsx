@@ -1,3 +1,4 @@
+import { MunicipalPlanComparison } from "@/components/platform/MunicipalPlanComparison";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Building2, CheckCircle2, CreditCard, Layers3, ShieldCheck, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -76,7 +77,7 @@ function PublicPlanCard({ rawPlan }: { rawPlan: PlanItem }) {
       </div>
 
       <div className="mt-6 rounded-[24px] border border-slate-200 bg-[linear-gradient(180deg,#f8fafc_0%,#eef6ff_100%)] p-5">
-        <p className="text-[2rem] font-semibold tracking-[-0.06em] text-slate-950">{formatCurrency(plan.price)}</p>
+        <p className="text-[2rem] font-semibold tracking-[-0.06em] text-slate-950">{plan.billingCycle==="personalizado"&&plan.price<=0?"Sob consulta":formatCurrency(plan.price)}</p>
         <p className="mt-1 text-sm font-medium text-slate-500">{billingLabel[plan.billingCycle]}</p>
       </div>
 
@@ -94,8 +95,8 @@ function PublicPlanCard({ rawPlan }: { rawPlan: PlanItem }) {
       <div className="mt-6 grid gap-2 rounded-[22px] border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600 sm:grid-cols-2">
         <span>Usuários: {plan.maxUsers ?? "Ilimitado"}</span>
         <span>Processos: {plan.maxProcesses ?? "Ilimitado"}</span>
-        <span>Órgãos: {plan.maxDepartments ?? "Ilimitado"}</span>
-        <span>Arquivos: {plan.maxStorageGb ? `${plan.maxStorageGb} GB` : "Sob contrato"}</span>
+        <span>Unidades operacionais: {plan.maxDepartments ?? "Ilimitado"}</span>
+        <span>Armazenamento: {plan.maxStorageGb == null ? "Ilimitado" : `${plan.maxStorageGb} GB`}</span>
       </div>
 
       <div className="mt-auto pt-6">
@@ -164,7 +165,7 @@ export function PublicPlansPage() {
               Planos para gestão pública digital.
             </h1>
             <p className="mt-6 max-w-[72ch] text-lg leading-8 text-slate-600">
-              Estruture protocolo, análise, financeiro, documentos e governança em uma plataforma institucional com níveis ajustáveis à realidade de cada prefeitura.
+              Estruture protocolo, análise, arrecadação e serviços municipais licenciados em uma plataforma institucional com níveis ajustáveis à realidade de cada prefeitura.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button asChild className="h-12 rounded-full bg-slate-950 px-7 hover:bg-slate-900">
@@ -174,7 +175,7 @@ export function PublicPlansPage() {
                 </Link>
               </Button>
               <Button asChild variant="outline" className="h-12 rounded-full border-slate-300 bg-white px-7">
-                <Link to="/fale-com-vendas">Fale com vendas</Link>
+                <Link to="/orcamento">Solicitar orçamento</Link>
               </Button>
             </div>
           </div>
@@ -187,13 +188,13 @@ export function PublicPlansPage() {
                 </span>
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-200">Proposta modular</p>
-                  <p className="mt-1 text-lg font-semibold">Níveis editáveis pelo master</p>
+                  <p className="mt-1 text-lg font-semibold">Licenciamento conforme sua prefeitura</p>
                 </div>
               </div>
               <div className="mt-6 grid gap-3">
                 {([
-                  ["Planos ativos", String(plans.length), CreditCard],
-                  ["Módulos configuráveis", "6+", Layers3],
+                  ["Planos publicados", catalogState==="ready"?String(plans.length):"—", CreditCard],
+                  ["Escopo por contrato", "Modular", Layers3],
                   ["Governança multi-tenant", "Isolada", ShieldCheck],
                 ] as Array<[string, string, typeof CreditCard]>).map(([label, value, Icon]) => (
                   <div key={label as string} className="flex items-center justify-between gap-4 rounded-[22px] border border-white/10 bg-white/[0.06] p-4">
@@ -222,6 +223,7 @@ export function PublicPlansPage() {
             <PublicPlanCard key={plan.id} rawPlan={plan} />
           ))}
         </div>
+        <div className="mx-auto mt-8 w-full max-w-[1480px]"><MunicipalPlanComparison plans={plans}/></div>
       </section>
     </main>
   );

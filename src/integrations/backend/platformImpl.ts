@@ -1,5 +1,7 @@
 import {isOwnProcessMarker,type ProcessMarkerIdentity} from "@/lib/processMarkerLimits";
-import {callMunicipalRpc,municipalRpcMessage} from "@/lib/municipalRpcRecovery";
+import {callMunicipalRpc,municipalRpcMessage,readLicenseWorkspace} from "@/lib/municipalRpcRecovery";
+import {transferMunicipalPdfWithToken} from "@/lib/municipalPdfTransfer";
+import {transferMunicipalCommunicationPdfWithToken} from "@/lib/municipalCommunicationPdfTransfer";
 import { municipalUnitSaveError } from "@/lib/municipalUnitName";
 import { databaseClient as db, neonAuthUrl } from "@/integrations/backend/databaseClient";
 import { isNeonBackend } from "@/integrations/backend/config";
@@ -634,7 +636,9 @@ export async function loadRemotePlatformStore(focusProcessRouteKey?: string | nu
       });
       processLoadError = fallback.error;
     } else {
-      console.warn("[SIGAPRO][Processos] Fallback RPC indisponível, mantendo resultado vazio.", fallback.error);
+      // An empty REST result plus an unavailable canonical RPC is not a verified empty dashboard.
+      console.warn("[SIGAPRO][Processos] Não foi possível confirmar a lista vazia.", fallback.error);
+      processLoadError = fallback.error;
     }
   }
 
@@ -762,6 +766,15 @@ export async function loadRemotePlatformStore(focusProcessRouteKey?: string | nu
   const roleRows = municipalityResultData(rolesResult.data);
   const departmentRows = municipalityResultData(departmentsResult.data);
   const profileRows = municipalityResultData(profilesResult.data);
+  // The login gateway resolves the canonical Neon profile before this scoped read.
+  // A 200 response without that profile can be a transient RLS/token race, not an empty city.
+  if (isNeonBackend && markerIdentity?.profileId &&
+      !profileRows.some(row => String(row.id) === markerIdentity.profileId)) {
+    if (profilesResult.error) throw profilesResult.error;
+    const pending = new Error("O banco ainda não confirmou o perfil autenticado.");
+    pending.name = "RemoteStoreContextPendingError";
+    throw pending;
+  }
   const propertyRows = municipalityResultData(propertiesResult.data);
   const lastAccessRows = municipalityResultData(lastAccessResult.data);
   // Scoped, server-verified names for colleagues hidden by profiles RLS.
@@ -2784,6 +2797,15 @@ export async function completeRemoteProcessRequirement(requirementId: string) {
 }
 
 export async function reviewRemoteProcessDocument(documentId: string, status: "aprovado" | "rejeitado") {
+  if (status === "aprovado") {
+    const session=(await db?.auth?.getSession?.())?.data?.session;
+    const token=session?.access_token||session?.accessToken||session?.token;
+    if(!token)throw Error("Sessão expirada. Entre novamente.");
+    const response=await fetch("/api/r2?action=review-document",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},cache:"no-store",body:JSON.stringify({documentId})});
+    const result=await response.json().catch(()=>null);
+    if(!response.ok||!result?.document||!result?.audit)throw Error(result?.error||"Aprovação não confirmada pelo servidor.");
+    return result as Record<string,unknown>;
+  }
   return callProcessRpc("review_process_document", {
     _document_id: documentId,
     _status: status,
@@ -4998,6 +5020,26 @@ export async function saveRemoteClientPlanAssignment(assignment: ClientPlanAssig
   return assignment;
 }
 
+// The history is fetched from the existing Master-only RLS table.
+export async function listRemoteCommercialMaterials() {
+  if(!db)throw new Error("Banco oficial indisponível.");
+  const {data,error}=await db.from("commercial_materials")
+    .select("id,plan_ids,model_type,material_type,customer_name,title,subtitle,created_at,pdf_url")
+    .order("created_at",{ascending:false}).limit(8);
+  if(error)throw new Error(error.message||"Não foi possível consultar o histórico comercial.");
+  return (data??[]).map(row=>({
+    id:String(row.id??""),
+    planIds:Array.isArray(row.plan_ids)?row.plan_ids.filter((id:unknown):id is string=>typeof id==="string"):[],
+    materialType:String(row.material_type??"proposta"),
+    templateId:String(row.model_type??"executivo"),
+    customerName:String(row.customer_name??""),
+    title:String(row.title??"Material comercial"),
+    subtitle:String(row.subtitle??""),
+    createdAt:String(row.created_at??""),
+    hasPdf:Boolean(row.pdf_url),
+  })).filter(row=>row.id);
+}
+
 export type CommercialMaterialPayload = {
   planIds: string[];
   modelType: string;
@@ -5201,6 +5243,15 @@ export async function municipalLicenseSandboxBank(municipalityId:string,requestI
  const session=(await db?.auth?.getSession?.())?.data?.session;const token=session?.access_token||session?.accessToken||session?.token;if(!token)throw Error("Sessão expirada.");
  const response=await fetch("/api/mercadopago?action=qa-license-bank",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},cache:"no-store",body:JSON.stringify({municipalityId,requestId,action,method})});const result=await response.json().catch(()=>null);if(!response.ok||result?.ok!==true||result?.sandboxOnly!==true)throw Error(result?.error||"Operação de teste não confirmada.");return result.charge as LicenseSandboxCharge|null;
 }
+export async function protocolFeeSandboxBank(municipalityId:string,module:"servicos"|"licencas",requestId:string,action:"get"|"issue"|"sync",method?:"pix"|"boleto"){
+ const session=(await db?.auth?.getSession?.())?.data?.session;const token=session?.access_token||session?.accessToken||session?.token;if(!token)throw Error("Sessão expirada.");
+ const response=await fetch("/api/mercadopago?action=qa-protocol-fee-bank",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},cache:"no-store",body:JSON.stringify({municipalityId,module,requestId,action,method})});
+ const result=await response.json().catch(()=>null);
+ if(!response.ok||result?.ok!==true||result?.sandboxOnly!==true)throw Error(result?.error||"Operação de teste não confirmada.");
+ const charge=result.charge;
+ if(charge!==null&&(!charge||charge.municipality_id!==municipalityId||charge.module!==module||charge.request_id!==requestId))throw Error("Cobrança de teste fora do escopo.");
+ return charge as LicenseSandboxCharge|null;
+}
 export async function confirmMunicipalLicensePublication(municipalityId:string,documentId:string,password:string,documentHash:string,note:string,validUntil:string){
  const session=(await db?.auth?.getSession?.())?.data?.session;const token=session?.access_token||session?.accessToken||session?.token;if(!token)throw Error("Sessão expirada. Entre novamente.");
  const response=await fetch("/api/e-sign-artifact?action=municipal-license",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},cache:"no-store",body:JSON.stringify({municipalityId,documentId,password,documentHash,note,validUntil,consent:true})});const result=await response.json().catch(()=>null);if(!response.ok||result?.ok!==true)throw Error(result?.error||"Publicação não confirmada. Consulte a licença.");return result.result;
@@ -5216,11 +5267,13 @@ export async function signMunicipalCommunication(municipalityId:string,documentI
 export async function municipalCommunicationThread<T=unknown>(municipalityId:string|null,action:string,payload:Record<string,unknown>={}):Promise<T>{if(!db||!isNeonBackend)throw Error("Comunicação exige conexão institucional.");const {data,error}=await callMunicipalRpc("municipal_communication_thread_v1",action,()=>db.rpc("municipal_communication_thread_v1",{m:municipalityId,a:action,payload}));if(error||!data)throw Error(municipalRpcMessage(error,"Conversa não confirmada."));return data as T;}
 
 export async function municipalCommunicationAttachments<T=unknown>(municipalityId:string,action:string,payload:Record<string,unknown>={}):Promise<T>{if(!db||!isNeonBackend)throw Error("Comunicação exige conexão institucional.");const {data,error}=await callMunicipalRpc("municipal_communication_attachment_v1",action,()=>db.rpc("municipal_communication_attachment_v1",{m:municipalityId,a:action,payload}));if(error||!data)throw Error(municipalRpcMessage(error,"Anexos indisponíveis."));return data as T;}
-export async function transferMunicipalCommunicationPdf(municipalityId:string,documentId:string,operation:"upload"|"read",fileOrId:File|string){const result=await db?.auth?.getSession?.();const session=result?.data?.session;const token=session?.access_token||session?.accessToken||session?.token;if(!token)throw Error("Sessão expirada.");let extra:Record<string,unknown>;if(operation==="upload"&&typeof fileOrId!=="string"){if(fileOrId.size>3000000||!fileOrId.name.toLowerCase().endsWith(".pdf"))throw Error("Selecione um PDF de até 3 MB.");const bytes=new Uint8Array(await fileOrId.arrayBuffer());let raw="";for(let i=0;i<bytes.length;i+=16384)raw+=String.fromCharCode(...bytes.subarray(i,i+16384));extra={filename:fileOrId.name,base64:btoa(raw)};}else extra={attachmentId:fileOrId};const response=await fetch("/api/r2?action=communication-pdf",{method:"POST",signal:AbortSignal.timeout(60000),cache:"no-store",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({municipalityId,documentId,operation,module,...extra})});if(!response.ok){const e=await response.json().catch(()=>null);throw Error(e?.error||"Não foi possível acessar o PDF.");}if(operation==="read")return response.blob();return response.json();}
+export async function transferMunicipalCommunicationPdf(municipalityId:string,documentId:string,operation:"upload"|"read",fileOrId:File|string){const result=await db?.auth?.getSession?.();const session=result?.data?.session;const token=session?.access_token||session?.accessToken||session?.token;if(!token)throw Error("Sessão expirada.");return transferMunicipalCommunicationPdfWithToken(token,municipalityId,documentId,operation,fileOrId);}
 
-export async function municipalService<T=unknown>(m:string,a:string,payload:Record<string,unknown>={}):Promise<T>{if(!db||!isNeonBackend)throw Error("Banco institucional indisponível.");const {data,error}=await callMunicipalRpc("municipal_service_v1",a,()=>db.rpc("municipal_service_v1",{m,a,payload}));if(error||!data)throw Error(municipalRpcMessage(error,"Operação não confirmada."));return data as T;}
+export async function protocolFeeOperationalReadiness(m:string){if(!db||!isNeonBackend)throw Error("Banco institucional indisponível.");const {data,error}=await db.rpc("protocol_fee_operational_readiness_v153",{m});if(error||!data)throw Error(municipalRpcMessage(error,"Prontidão financeira não confirmada."));return data as {municipalityId:string;financeStaff:number;amountCents:number|null;policyConfigured:boolean;bankState:string};}
+export async function municipalReurb<T=unknown>(m:string,a:string,payload:Record<string,unknown>={}):Promise<T>{if(!db||!isNeonBackend)throw Error("Banco institucional indisponível.");const {data,error}=await callMunicipalRpc("municipal_reurb_v157",a,()=>db.rpc("municipal_reurb_v157",{m,a,payload}));if(error||!data)throw Error(municipalRpcMessage(error,"Operação fundiária não confirmada."));return data as T;}
+export async function municipalService<T=unknown>(m:string,a:string,payload:Record<string,unknown>={}):Promise<T>{if(!db||!isNeonBackend)throw Error("Banco institucional indisponível.");const {data,error}=a.startsWith("protocol_fee_")?await db.rpc("municipal_protocol_fee_v141",{m,a:a.slice(13),payload:{module:"servicos",...payload}}):await callMunicipalRpc("municipal_service_v1",a,()=>db.rpc("municipal_service_v1",{m,a,payload}));if(error||!data)throw Error(municipalRpcMessage(error,"Operação não confirmada."));return data as T;}
 export async function applyMunicipalUnitTemplates(m:string,selected:string[]):Promise<{created:number;existing:number}>{if(!db||!isNeonBackend)throw Error("Banco institucional indisponível.");const {data,error}=await db.rpc("municipal_unit_templates_v105",{m,a:"apply",selected});if(error||!data)throw Error(municipalRpcMessage(error,"Criação de unidades não confirmada."));return data as {created:number;existing:number};}
-export async function municipalLicense<T=unknown>(m:string,a:string,payload:Record<string,unknown>={}):Promise<T>{if(!db||!isNeonBackend)throw Error("Banco institucional indisponível.");const {data,error}=await callMunicipalRpc("municipal_license_v97",a,()=>db.rpc("municipal_license_v97",{m,a,payload}));if(error||!data)throw Error(municipalRpcMessage(error,"Operação não confirmada."));return data as T;}
-export async function transferMunicipalServicePdf(municipalityId:string,documentId:string,operation:"upload"|"read",fileOrId:File|string,documentKind="complementar",module:"servicos"|"licencas"="servicos"){const result=await db?.auth?.getSession?.();const session=result?.data?.session;const token=session?.access_token||session?.accessToken||session?.token;if(!token)throw Error("Sessão expirada.");let extra:Record<string,unknown>;if(operation==="upload"&&typeof fileOrId!=="string"){if(fileOrId.size>3000000||!fileOrId.name.toLowerCase().endsWith(".pdf"))throw Error("Selecione um PDF de até 3 MB.");const bytes=new Uint8Array(await fileOrId.arrayBuffer());let raw="";for(let i=0;i<bytes.length;i+=16384)raw+=String.fromCharCode(...bytes.subarray(i,i+16384));extra={filename:fileOrId.name,base64:btoa(raw),documentKind};}else extra={attachmentId:fileOrId};const response=await fetch("/api/r2?action=service-pdf",{method:"POST",signal:AbortSignal.timeout(60000),cache:"no-store",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({municipalityId,documentId,operation,...extra})});if(!response.ok){const e=await response.json().catch(()=>null);throw Error(e?.error||"PDF indisponível.");}return operation==="read"?response.blob():response.json();}
+export async function municipalLicense<T=unknown>(m:string,a:string,payload:Record<string,unknown>={}):Promise<T>{if(!db||!isNeonBackend)throw Error("Banco institucional indisponível.");const {data,error}=a.startsWith("protocol_fee_")?await db.rpc("municipal_protocol_fee_v141",{m,a:a.slice(13),payload:{...payload,module:"licencas"}}):a==="workspace_bootstrap"?await readLicenseWorkspace(()=>db.rpc("municipal_license_workspace_v137",{m,payload}),()=>callMunicipalRpc("municipal_license_v97","context",()=>db.rpc("municipal_license_v97",{m,a:"context",payload:{}})),()=>callMunicipalRpc("municipal_license_v97","list",()=>db.rpc("municipal_license_v97",{m,a:"list",payload}))):await callMunicipalRpc("municipal_license_v97",a,()=>db.rpc("municipal_license_v97",{m,a,payload}));if(error||!data)throw Error(municipalRpcMessage(error,"Operação não confirmada."));return data as T;}
+export async function transferMunicipalServicePdf(municipalityId:string,documentId:string,operation:"upload"|"read",fileOrId:File|string,documentKind="complementar",module:"servicos"|"licencas"|"reurb"="servicos"){const result=await db?.auth?.getSession?.();const session=result?.data?.session;const token=session?.access_token||session?.accessToken||session?.token;return transferMunicipalPdfWithToken(token,municipalityId,documentId,operation,fileOrId,documentKind,module);}
 
 export async function municipalSignerDirectory<T=unknown>(municipalityId:string,search:string,offset=0):Promise<T>{return municipalTiWorkspace<T>(municipalityId,"recipients",{folder:"comunicacoes",directory:"signature",search,offset});}

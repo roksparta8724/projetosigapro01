@@ -1,12 +1,7 @@
+import { MUNICIPAL_PLAN_MODULES, MUNICIPAL_SCOPE_VERSION, containsPlanModule } from "@/lib/municipalPlanScope";
 import type { ClientPlanAssignment, PlanItem } from "@/lib/platform";
 
-export type PlanModuleName =
-  | "Protocolo digital"
-  | "Analise tecnica"
-  | "Financeiro"
-  | "Assinatura"
-  | "Configurações"
-  | "Acesso externo";
+export type PlanModuleName = (typeof MUNICIPAL_PLAN_MODULES)[number]["key"];
 
 export type PlanEntitlementState = {
   municipalityId: string;
@@ -29,14 +24,7 @@ function normalizeText(value: string) {
     .toLowerCase();
 }
 
-const canonicalModules: PlanModuleName[] = [
-  "Protocolo digital",
-  "Analise tecnica",
-  "Financeiro",
-  "Assinatura",
-  "Configurações",
-  "Acesso externo",
-];
+const canonicalModules: PlanModuleName[] = MUNICIPAL_PLAN_MODULES.map(module => module.key);
 
 export function canonicalPlanModule(value: string): PlanModuleName | null {
   const normalized = normalizeText(value);
@@ -101,6 +89,8 @@ export function resolvePlanEntitlements(input: {
 }
 
 export function planHasModule(state: PlanEntitlementState, module: PlanModuleName) {
+  const legacyModules: readonly PlanModuleName[] = ["Protocolo digital","Analise tecnica","Financeiro","Assinatura","Configurações","Acesso externo"];
+  if (!legacyModules.includes(module) && !containsPlanModule(state.plan?.modulesIncluded ?? [], MUNICIPAL_SCOPE_VERSION)) return false;
   return state.contractActive && state.modules.includes(module);
 }
 
