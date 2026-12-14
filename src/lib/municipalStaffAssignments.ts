@@ -12,7 +12,7 @@ export interface MunicipalStaffAssignment {
   departmentId: string;
   departmentName: string;
   departmentCode: string;
-  role: MunicipalStaffRole;
+  role: MunicipalStaffRole | "prefeitura_supervisor";
   isCurrent: boolean;
   isActive: boolean;
 }
