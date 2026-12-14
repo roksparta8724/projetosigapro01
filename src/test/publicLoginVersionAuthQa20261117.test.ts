@@ -7,7 +7,7 @@ describe("SIGAPRO — login sempre no build correto e autenticacao isolada", () 
   it("preview não serve HTML JS antigo nem autenticação antiga após novo deploy", () => {
     const sw = source("public/sigapro-sw.js");
     const navigation = sw.split("async function respondToNavigation(request, event) {")[1];
-    expect(sw).toContain('CACHE_VERSION = "sigapro-enterprise-v10"');
+    expect(sw).toContain('CACHE_VERSION = "sigapro-enterprise-v11"');
     expect(sw).toContain("const IS_SIGAPRO_PREVIEW =");
     expect(sw).toContain("const IS_MUTABLE_PREVIEW_ALIAS =");
     expect(navigation).toContain("if (IS_MUTABLE_APP_HOST || isIdentityRoute)");
