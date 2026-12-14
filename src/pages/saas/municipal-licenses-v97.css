@@ -77,3 +77,37 @@
 html.dark #root .sig-app-frame .sig-main-shell .ml116-protocol,#root .sig-app-frame[data-layout-mode="inverse-main"] .sig-main-shell .ml116-protocol{color:#8fd3ff!important;-webkit-text-fill-color:#8fd3ff!important}
 #root .sig-app-frame .sig-main-shell .ml116-protocol:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 @media(max-width:640px){#root .sig-app-frame .sig-main-shell .ml116-models,#root .sig-app-frame .sig-main-shell .ml116-attach{grid-template-columns:1fr}#root .sig-app-frame .sig-main-shell .ml116-attach .ml97-upload{width:100%;min-height:44px}#root .sig-app-frame .sig-main-shell .ml116-thread{padding:12px}}
+
+/* V215 — visual hierarchy for the existing municipal license workspace, without changing authorization. */
+#root .sig-app-frame .sig-main-shell .ml215-workspace{min-width:0}
+#root .sig-app-frame .sig-main-shell .ml215-hero{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:18px 20px;border:1px solid var(--sig-shared-border,#a9bbc9);border-radius:13px;background:var(--sig-shared-nav,#e5eef5);color:var(--sig-shared-ink,#173650)}
+#root .sig-app-frame .sig-main-shell .ml215-identity{display:flex;align-items:center;flex-wrap:wrap;gap:14px;min-width:0;flex:1 1 280px}
+#root .sig-app-frame .sig-main-shell .ml215-symbol{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;background:var(--sig-shared-item,#f6f9fc);border:1px solid var(--sig-shared-border,#a9bbc9);border-radius:12px;color:var(--sig-shared-ink,#173650)}
+#root .sig-app-frame .sig-main-shell .ml215-identity-text{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+#root .sig-app-frame .sig-main-shell .ml215-eyebrow{font-size:11px;font-weight:700;letter-spacing:.055em;text-transform:uppercase;color:var(--sig-shared-muted,#496379)}
+#root .sig-app-frame .sig-main-shell .ml215-identity-text>strong{font-size:20px;line-height:1.3;letter-spacing:-.025em;color:var(--sig-shared-ink,#173650)}
+#root .sig-app-frame .sig-main-shell .ml215-identity-text>span:last-child{font-size:13px;color:var(--sig-shared-muted,#496379)}
+#root .sig-app-frame .sig-main-shell .ml215-hero-actions,#root .sig-app-frame .sig-main-shell .ml215-file-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+#root .sig-app-frame .sig-main-shell .ml215-indicators{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#root .sig-app-frame .sig-main-shell .ml215-indicators>div{display:flex;align-items:center;gap:12px;min-width:0;padding:13px 15px;border:1px solid var(--sig-shared-border,#a9bbc9);border-radius:10px;background:var(--sig-shared-item,#f6f9fc);color:var(--sig-shared-ink,#173650)}
+#root .sig-app-frame .sig-main-shell .ml215-indicators svg{flex-shrink:0}
+#root .sig-app-frame .sig-main-shell .ml215-indicators span{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+#root .sig-app-frame .sig-main-shell .ml215-indicators small{font-size:11px;color:var(--sig-shared-muted,#496379)}
+#root .sig-app-frame .sig-main-shell .ml215-indicators strong{font-size:13px;font-weight:650}
+#root .sig-app-frame .sig-main-shell .ml215-nav{gap:6px;flex-wrap:wrap}
+#root .sig-app-frame .sig-main-shell .ml215-nav button{min-height:40px;padding:8px 12px;white-space:normal;text-align:center}
+#root .sig-app-frame .sig-main-shell .ml215-section-title{display:flex;align-items:flex-start;gap:10px;min-width:0;padding:4px 0 12px;color:var(--sig-shared-ink,#173650)}
+#root .sig-app-frame .sig-main-shell .ml215-section-title svg{flex-shrink:0;margin-top:2px}
+#root .sig-app-frame .sig-main-shell :is(.ml215-section-title,.ml215-official-copy) h3{font-size:16px;font-weight:700;line-height:1.4;margin:0;overflow-wrap:anywhere;color:var(--sig-shared-ink,#173650)}
+#root .sig-app-frame .sig-main-shell :is(.ml215-section-title,.ml215-official-copy,.ml215-resume-link) p{font-size:13px;line-height:1.5;margin:4px 0 0;color:var(--sig-shared-muted,#496379);overflow-wrap:anywhere}
+#root .sig-app-frame .sig-main-shell .ml215-summary .ml97-facts{padding:18px;gap:16px 24px;border-radius:12px}
+#root .sig-app-frame .sig-main-shell .ml215-summary .ml97-facts dt{font-size:12px}
+#root .sig-app-frame .sig-main-shell .ml215-summary .ml97-facts dd{font-size:14px;line-height:1.5;font-weight:600}
+#root .sig-app-frame .sig-main-shell .ml215-official{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;min-width:0;padding:20px;border:1px solid var(--sig-shared-border,#a9bbc9);border-radius:13px;background:var(--sig-shared-item,#f6f9fc);color:var(--sig-shared-ink,#173650)}
+#root .sig-app-frame .sig-main-shell .ml215-official-copy{flex:1 1 240px;min-width:0;display:grid;gap:4px}
+#root .sig-app-frame .sig-main-shell .ml215-unavailable{flex:1 1 100%;font-size:13px;overflow-wrap:anywhere}
+#root .sig-app-frame .sig-main-shell .ml215-issuance{margin-top:14px;padding:18px;border-radius:12px;border:1px solid var(--sig-shared-border,#a9bbc9);background:var(--sig-shared-item,#f6f9fc)}
+#root .sig-app-frame .sig-main-shell .ml215-emission>.ml97-note{margin-top:12px}
+#root .sig-app-frame .sig-main-shell .ml215-resume-link{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:14px;border:1px solid var(--sig-shared-border,#a9bbc9);border-radius:10px;background:var(--sig-shared-item,#f6f9fc)}
+#root .sig-app-frame .sig-main-shell :is(.ml215-hero-actions,.ml215-file-actions,.ml215-issuance,.ml215-resume-link) button{max-width:100%;height:auto;min-height:40px;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:640px){#root .sig-app-frame .sig-main-shell .ml215-indicators{grid-template-columns:1fr}#root .sig-app-frame .sig-main-shell .ml215-hero{padding:14px}#root .sig-app-frame .sig-main-shell :is(.ml215-hero-actions,.ml215-file-actions){width:100%}#root .sig-app-frame .sig-main-shell :is(.ml215-hero-actions,.ml215-file-actions) button{width:100%}#root .sig-app-frame .sig-main-shell .ml215-summary .ml97-facts{padding:14px}#root .sig-app-frame .sig-main-shell .ml215-official{padding:14px}#root .sig-app-frame .sig-main-shell .ml215-issuance{padding:14px}}
