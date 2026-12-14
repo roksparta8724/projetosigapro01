@@ -72,6 +72,7 @@ import { useMunicipality } from "@/hooks/useMunicipality";
 import { usePlatformData } from "@/hooks/usePlatformData";
 import {MunicipalIdentityPrefix} from "@/components/platform/MunicipalIdentityPrefix";
 import {useMunicipalIdentityBadges} from "@/hooks/useMunicipalAuthority";
+import {MunicipalLeadershipSummary,useOwnMunicipalLeadership} from "@/components/platform/MunicipalLeadershipSummary";
 import { usePlatformSession } from "@/hooks/usePlatformSession";
 import {municipalItCommand} from "@/integrations/backend/platform";
 import { useNotifications } from "@/hooks/useNotifications";
@@ -990,6 +991,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     return Array.from(groups.entries());
   }, [filteredSearchItems]);
 
+  const ownLeadership=useOwnMunicipalLeadership(session.municipalityId||session.tenantId||"",session.id,["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"].includes(session.role)&&session.id!=="unknown"&&(authenticatedProfileId===session.id||(!authenticatedProfileId&&authenticatedUserId===session.id)));
   const authorityIdentity=useMunicipalIdentityBadges(session.municipalityId||session.tenantId||"",session.id,isInternalRole(session.role)&&session.id!=="unknown"&&(authenticatedProfileId===session.id||(!authenticatedProfileId&&authenticatedUserId===session.id))?[session.id]:[],session.department||"").get(session.id);
   const fullUserName = displayProfile?.fullName?.trim() || session.name || "Usuário institucional";
   const displayUserName = formatDisplayText(fullUserName, "name", {
@@ -1701,6 +1703,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
                   {session.department ? <p data-personal-meta="true" className="mt-1 break-words text-xs text-white/75">{session.department}</p> : null}
                   {session.email ? <p data-personal-meta="true" className="mt-1 break-words text-xs text-white/75 [overflow-wrap:anywhere]" title={session.email}>{displaySessionEmail}</p> : null}
                 </DropdownMenuLabel>
+                <MunicipalLeadershipSummary result={ownLeadership} dark={true}/>
                 <MunicipalDepartmentSwitcher dark={true} />
                 <DropdownMenuSeparator className="bg-white/10" />
                 <DropdownMenuItem data-mobile-overflow-action="true" className="rounded-xl px-3 py-2.5 focus:bg-white/10" onSelect={() => setCommandOpen(true)}>
@@ -2421,6 +2424,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
                   </p>
                 </div>
 
+                <MunicipalLeadershipSummary result={ownLeadership} dark={darkTopbar}/>
                 <MunicipalDepartmentSwitcher dark={darkTopbar} />
                 <div className="mt-2 space-y-1">
                   <DropdownMenuItem
