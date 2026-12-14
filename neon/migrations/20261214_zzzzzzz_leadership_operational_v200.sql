@@ -158,6 +158,53 @@ CREATE OR REPLACE FUNCTION public.set_municipal_leadership_urbanism_v200(m uuid,
  RETURN public.list_municipal_department_leadership_v191(m,p);
  END $grant$;
 
+CREATE TABLE IF NOT EXISTS private.municipal_leadership_active_context_v200(
+ profile_id uuid PRIMARY KEY, municipality_id uuid NOT NULL, designation_id uuid NOT NULL, department_id uuid NOT NULL, base_department_id uuid, updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE private.municipal_leadership_active_context_v200 ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON private.municipal_leadership_active_context_v200 FROM PUBLIC,anonymous,authenticated;
+
+CREATE OR REPLACE FUNCTION private.restore_revoked_leadership_context_v200(p uuid,designation uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO pg_catalog,public,private SET row_security TO off AS $restore$
+ DECLARE c private.municipal_leadership_active_context_v200%rowtype; target public.profiles%rowtype; fallback public.departments%rowtype;
+ BEGIN
+ SELECT * INTO c FROM private.municipal_leadership_active_context_v200 WHERE profile_id=p AND designation_id=designation;
+ IF c.profile_id IS NULL THEN RETURN; END IF;
+ SELECT * INTO target FROM public.profiles WHERE id=p AND municipality_id=c.municipality_id FOR UPDATE;
+ IF target.role='prefeitura_supervisor' AND target.department_id=c.department_id THEN
+ SELECT * INTO fallback FROM public.departments WHERE id=c.base_department_id AND municipality_id=c.municipality_id AND is_active AND id<>c.department_id;
+ UPDATE public.profiles SET department_id=fallback.id,updated_at=now() WHERE id=p AND municipality_id=c.municipality_id;
+ UPDATE public.tenant_memberships tm SET department=fallback.name,updated_at=now() FROM public.roles r WHERE r.id=tm.role_id AND r.code::text='prefeitura_supervisor' AND tm.profile_id=p AND tm.tenant_id=c.municipality_id AND tm.is_active AND tm.deleted_at IS NULL;
+ END IF;
+ DELETE FROM private.municipal_leadership_active_context_v200 x WHERE x.profile_id=p AND x.designation_id=designation;
+ END $restore$;
+
+CREATE OR REPLACE FUNCTION private.leadership_revocation_v200() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO pg_catalog,public,private SET row_security TO off AS $revoke$
+ BEGIN
+ IF OLD.is_active AND NOT NEW.is_active THEN PERFORM private.restore_revoked_leadership_context_v200(OLD.profile_id,OLD.id); END IF;
+ RETURN NEW;
+ END $revoke$;
+
+CREATE OR REPLACE FUNCTION private.leadership_unit_change_v200() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO pg_catalog,public,private SET row_security TO off AS $unit$
+ DECLARE x record;
+ BEGIN
+ FOR x IN SELECT c.profile_id,c.designation_id FROM private.municipal_leadership_active_context_v200 c JOIN public.municipal_department_leadership_v191 l ON l.id=c.designation_id WHERE c.department_id=NEW.id AND c.municipality_id=NEW.municipality_id AND (NOT NEW.is_active OR (NEW.unit_type='secretaria' AND l.kind NOT IN('secretaria','secretaria_adjunta')) OR (NEW.unit_type='diretoria' AND l.kind NOT IN('diretoria','diretoria_adjunta'))) LOOP
+ PERFORM private.restore_revoked_leadership_context_v200(x.profile_id,x.designation_id);
+ END LOOP;
+ RETURN NEW;
+ END $unit$;
+
+REVOKE ALL ON FUNCTION private.restore_revoked_leadership_context_v200(uuid,uuid) FROM PUBLIC,anonymous,authenticated;
+
+REVOKE ALL ON FUNCTION private.leadership_revocation_v200() FROM PUBLIC,anonymous,authenticated;
+
+REVOKE ALL ON FUNCTION private.leadership_unit_change_v200() FROM PUBLIC,anonymous,authenticated;
+
+CREATE OR REPLACE TRIGGER leadership_revocation_v200 AFTER UPDATE OF is_active ON public.municipal_department_leadership_v191 FOR EACH ROW WHEN (OLD.is_active IS DISTINCT FROM NEW.is_active) EXECUTE FUNCTION private.leadership_revocation_v200();
+
+CREATE OR REPLACE TRIGGER leadership_unit_change_v200 AFTER UPDATE OF is_active,unit_type ON public.departments FOR EACH ROW WHEN (OLD.is_active IS DISTINCT FROM NEW.is_active OR OLD.unit_type IS DISTINCT FROM NEW.unit_type) EXECUTE FUNCTION private.leadership_unit_change_v200();
+
 CREATE OR REPLACE FUNCTION public.activate_municipal_leadership_context_v200(designation uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO pg_catalog,public,private SET row_security TO off AS $activate$
  DECLARE actor public.profiles%rowtype; link public.municipal_department_leadership_v191%rowtype; unit public.departments%rowtype;
  BEGIN
@@ -167,6 +214,8 @@ CREATE OR REPLACE FUNCTION public.activate_municipal_leadership_context_v200(des
  SELECT * INTO link FROM public.municipal_department_leadership_v191 WHERE id=designation AND profile_id=actor.id AND municipality_id=actor.municipality_id AND is_active FOR UPDATE;
  SELECT * INTO unit FROM public.departments WHERE id=link.department_id AND municipality_id=actor.municipality_id AND is_active;
  IF link.id IS NULL OR unit.id IS NULL OR (unit.unit_type='secretaria' AND link.kind NOT IN('secretaria','secretaria_adjunta')) OR (unit.unit_type='diretoria' AND link.kind NOT IN('diretoria','diretoria_adjunta')) THEN RAISE EXCEPTION 'Cargo revogado, incompatível ou fora da Prefeitura.' USING ERRCODE='42501'; END IF;
+ INSERT INTO private.municipal_leadership_active_context_v200(profile_id,municipality_id,designation_id,department_id,base_department_id) VALUES(actor.id,actor.municipality_id,link.id,unit.id,actor.department_id)
+ ON CONFLICT(profile_id) DO UPDATE SET municipality_id=excluded.municipality_id,designation_id=excluded.designation_id,department_id=excluded.department_id,base_department_id=CASE WHEN private.municipal_leadership_active_context_v200.municipality_id=excluded.municipality_id AND private.municipal_leadership_active_context_v200.department_id=actor.department_id THEN private.municipal_leadership_active_context_v200.base_department_id ELSE actor.department_id END,updated_at=now();
  UPDATE public.profiles SET department_id=unit.id,updated_at=now() WHERE id=actor.id AND municipality_id=actor.municipality_id AND role='prefeitura_supervisor';
  UPDATE public.tenant_memberships tm SET department=unit.name,updated_at=now() FROM public.roles r WHERE r.id=tm.role_id AND r.code::text='prefeitura_supervisor' AND tm.profile_id=actor.id AND tm.tenant_id=actor.municipality_id AND tm.is_active AND tm.deleted_at IS NULL;
  IF NOT FOUND THEN RAISE EXCEPTION 'Vínculo institucional não confirmado.' USING ERRCODE='42501'; END IF;
