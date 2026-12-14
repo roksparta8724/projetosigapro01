@@ -75,6 +75,7 @@ export function MunicipalDepartmentLeadershipEditor({municipalityId,profileId,de
    if(error)throw Error(error.message||"Não foi possível salvar.");
    setRows(parseLinks(data,municipalityId,profileId));
    window.dispatchEvent(new Event("sigapro:registry-department-links-updated"));
+   try{window.localStorage.setItem("sigapro:municipal-leadership:revision:"+municipalityId,String(Date.now()));}catch{/* focus revalidates */}
   }catch(e){setError(e instanceof Error?e.message:"Falha ao salvar.");}finally{setBusy(null);}
  };
  return <section data-department-leadership="true" className="min-w-0 rounded-[18px] border border-slate-200 bg-white text-slate-950 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
