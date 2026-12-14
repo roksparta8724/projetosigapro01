@@ -3720,6 +3720,12 @@ export async function listRemoteInternalMunicipalDepartments(municipalityId: str
   return (data ?? []).map((row) => mapMunicipalDepartment(row as Record<string, unknown>));
 }
 
+function notifyMunicipalOrganogramChanged(municipalityId:string){
+  if(typeof window==="undefined")return;
+  window.dispatchEvent(new CustomEvent("sigapro:municipal-organogram-updated",{detail:{municipalityId}}));
+  try{window.localStorage.setItem("sigapro:municipal-organogram:revision:"+municipalityId,Date.now()+":"+Math.random());}catch{/* refresh on focus remains available */}
+  window.dispatchEvent(new CustomEvent("sigapro:data-changed"));
+}
 export async function upsertRemoteMunicipalDepartment(input: {
   municipalityId: string;
   departmentId?: string | null;
@@ -3748,7 +3754,10 @@ export async function upsertRemoteMunicipalDepartment(input: {
     _is_active: input.isActive ?? true,
   });
   if (error) throw new Error(municipalUnitSaveError(error.message));
-  return mapMunicipalDepartment((data ?? {}) as Record<string, unknown>);
+  const saved=mapMunicipalDepartment((data ?? {}) as Record<string, unknown>);
+  if(!saved.id||saved.municipalityId!==input.municipalityId)throw Error("Unidade não confirmada pelo banco.");
+  notifyMunicipalOrganogramChanged(input.municipalityId);
+  return saved;
 }
 
 export async function assignRemoteProfileDepartment(input: {
@@ -5272,7 +5281,7 @@ export async function transferMunicipalCommunicationPdf(municipalityId:string,do
 export async function protocolFeeOperationalReadiness(m:string){if(!db||!isNeonBackend)throw Error("Banco institucional indisponível.");const {data,error}=await db.rpc("protocol_fee_operational_readiness_v153",{m});if(error||!data)throw Error(municipalRpcMessage(error,"Prontidão financeira não confirmada."));return data as {municipalityId:string;financeStaff:number;amountCents:number|null;policyConfigured:boolean;bankState:string};}
 export async function municipalReurb<T=unknown>(m:string,a:string,payload:Record<string,unknown>={}):Promise<T>{if(!db||!isNeonBackend)throw Error("Banco institucional indisponível.");const {data,error}=await callMunicipalRpc("municipal_reurb_v157",a,()=>db.rpc("municipal_reurb_v157",{m,a,payload}));if(error||!data)throw Error(municipalRpcMessage(error,"Operação fundiária não confirmada."));return data as T;}
 export async function municipalService<T=unknown>(m:string,a:string,payload:Record<string,unknown>={}):Promise<T>{if(!db||!isNeonBackend)throw Error("Banco institucional indisponível.");const {data,error}=a.startsWith("protocol_fee_")?await db.rpc("municipal_protocol_fee_v141",{m,a:a.slice(13),payload:{module:"servicos",...payload}}):await callMunicipalRpc("municipal_service_v1",a,()=>db.rpc("municipal_service_v1",{m,a,payload}));if(error||!data)throw Error(municipalRpcMessage(error,"Operação não confirmada."));return data as T;}
-export async function applyMunicipalUnitTemplates(m:string,selected:string[]):Promise<{created:number;existing:number}>{if(!db||!isNeonBackend)throw Error("Banco institucional indisponível.");const {data,error}=await db.rpc("municipal_unit_templates_v105",{m,a:"apply",selected});if(error||!data)throw Error(municipalRpcMessage(error,"Criação de unidades não confirmada."));return data as {created:number;existing:number};}
+export async function applyMunicipalUnitTemplates(m:string,selected:string[]):Promise<{created:number;existing:number}>{if(!db||!isNeonBackend)throw Error("Banco institucional indisponível.");const {data,error}=await db.rpc("municipal_unit_templates_v105",{m,a:"apply",selected});if(error||!data)throw Error(municipalRpcMessage(error,"Criação de unidades não confirmada."));notifyMunicipalOrganogramChanged(m);return data as {created:number;existing:number};}
 export async function municipalLicense<T=unknown>(m:string,a:string,payload:Record<string,unknown>={}):Promise<T>{if(!db||!isNeonBackend)throw Error("Banco institucional indisponível.");const {data,error}=a.startsWith("protocol_fee_")?await db.rpc("municipal_protocol_fee_v141",{m,a:a.slice(13),payload:{...payload,module:"licencas"}}):a==="workspace_bootstrap"?await readLicenseWorkspace(()=>db.rpc("municipal_license_workspace_v137",{m,payload}),()=>callMunicipalRpc("municipal_license_v97","context",()=>db.rpc("municipal_license_v97",{m,a:"context",payload:{}})),()=>callMunicipalRpc("municipal_license_v97","list",()=>db.rpc("municipal_license_v97",{m,a:"list",payload}))):await callMunicipalRpc("municipal_license_v97",a,()=>db.rpc("municipal_license_v97",{m,a,payload}));if(error||!data)throw Error(municipalRpcMessage(error,"Operação não confirmada."));return data as T;}
 export async function transferMunicipalServicePdf(municipalityId:string,documentId:string,operation:"upload"|"read",fileOrId:File|string,documentKind="complementar",module:"servicos"|"licencas"|"reurb"="servicos"){const result=await db?.auth?.getSession?.();const session=result?.data?.session;const token=session?.access_token||session?.accessToken||session?.token;return transferMunicipalPdfWithToken(token,municipalityId,documentId,operation,fileOrId,documentKind,module);}
 
