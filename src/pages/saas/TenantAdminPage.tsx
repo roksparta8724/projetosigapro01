@@ -42,6 +42,7 @@ import { MunicipalStaffAssignmentsEditor } from "@/components/platform/Municipal
 import {MunicipalIdentityPrefix} from "@/components/platform/MunicipalIdentityPrefix";
 import {useMunicipalIdentityBadges} from "@/hooks/useMunicipalAuthority";
 import {MunicipalAuthorityDesignationsEditor} from "@/components/platform/MunicipalAuthorityDesignationsEditor";
+import {MunicipalDepartmentLeadershipEditor} from "@/components/platform/MunicipalDepartmentLeadershipEditor";
 import {authorityUnitPresets} from "@/lib/municipalAuthorityDesignations";
 import { adjunctUnitTemplates, suggestMunicipalUnitCode, municipalUnitEditorType, changeMunicipalUnitEditorType } from "@/lib/municipalUnitCodes";
 import { isSwitchableMunicipalStaffRole } from "@/lib/municipalStaffAssignments";
@@ -1118,6 +1119,10 @@ export function TenantAdminPage() {
           {session.role === "prefeitura_admin" && effectiveScopeId && user.id!==session.id &&
             (isSwitchableMunicipalStaffRole(user.role)||user.role==="prefeitura_supervisor"||user.role==="prefeitura_admin") ? (
               <MunicipalAuthorityDesignationsEditor key={"authority-"+user.id} municipalityId={effectiveScopeId} profileId={user.id} departments={activeDepartments} supervisor={user.role==="prefeitura_supervisor"} currentDepartment={user.department || ""} onSelectDepartment={user.role==="prefeitura_supervisor"&&canManageAccount(user)?(unit)=>{if(savingUserId||unit.municipalityId!==effectiveScopeId||!unit.isActive)return;startEdit(user);setEditForm(current=>({...current,department:unit.name}));requestAnimationFrame(()=>document.getElementById("municipal-user-editor-"+user.id)?.scrollIntoView({block:"start"}));}:undefined} onOrganogram={()=>{navigate("/prefeitura?secao=organograma",{preventScrollReset:true});window.scrollTo({top:0,behavior:"instant"});}}/>
+            ) : null}
+          {session.role === "prefeitura_admin" && effectiveScopeId && user.id!==session.id &&
+            (isSwitchableMunicipalStaffRole(user.role)||user.role==="prefeitura_supervisor") ? (
+              <MunicipalDepartmentLeadershipEditor key={"leadership-"+user.id} municipalityId={effectiveScopeId} profileId={user.id} departments={activeDepartments}/>
             ) : null}
           {session.role === "prefeitura_admin" && effectiveScopeId &&
             isSwitchableMunicipalStaffRole(user.role) ? (
