@@ -74,12 +74,12 @@ export function CompactUserRegistry({
           <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-sm" aria-label={label}>
             <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-[0.09em] text-slate-600">
               <tr>
-                <th scope="col" className="w-[26%] px-4 py-3 font-semibold">Usuário</th>
-                <th scope="col" className="w-[20%] px-4 py-3 font-semibold">Perfil e acesso</th>
-                <th scope="col" className="w-[18%] px-4 py-3 font-semibold">Lotação</th>
-                <th scope="col" className="w-[12%] px-4 py-3 font-semibold">Situação</th>
-                <th scope="col" className="w-[14%] px-4 py-3 font-semibold">Último acesso</th>
-                <th scope="col" className="w-[10%] px-4 py-3 text-right font-semibold">Detalhes</th>
+                <th scope="col" className="w-[36%] px-3 py-3 font-semibold">Usuário</th>
+                <th scope="col" className="w-[16%] px-3 py-3 font-semibold">Perfil e acesso</th>
+                <th scope="col" className="w-[17%] px-3 py-3 font-semibold">Lotação</th>
+                <th scope="col" className="w-[9%] px-2 py-3 font-semibold">Situação</th>
+                <th scope="col" className="w-[12%] px-3 py-3 font-semibold">Último acesso</th>
+                <th scope="col" className="w-[10%] px-3 py-3 text-right font-semibold">Detalhes</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -91,8 +91,8 @@ export function CompactUserRegistry({
                 return (
                   <Fragment key={user.id}>
                     <tr data-sigapro-user-row="true" className="transition-colors hover:bg-sky-50/60">
-                      <td data-mobile-label="Usuário" className="max-w-0 px-4 py-3">
-                        <div className="flex min-w-0 items-center gap-3">
+                      <td data-mobile-label="Usuário" className="max-w-0 px-3 py-2.5">
+                        <div className="flex min-w-0 items-center gap-2.5">
                           <UserAvatar
                             authenticatedOwnerId={authorizedViewerId}
                             name={user.name}
@@ -105,34 +105,37 @@ export function CompactUserRegistry({
                             } : undefined}
                             size="md"
                             title={user.name || "Usuário"}
-                            className="!h-10 !w-10 border-white bg-slate-50 ring-1 ring-slate-200 shadow-sm"
+                            className="!h-9 !w-9 shrink-0 border-white bg-slate-50 ring-1 ring-slate-200 shadow-sm"
                             fallbackClassName="!bg-slate-100 !text-slate-700"
                           />
-                          <div className="min-w-0">
-                            <div className="flex min-w-0 items-center gap-1.5"><MunicipalIdentityPrefix badge={identityBadges?.get(user.id)}/><p className="min-w-0 font-semibold leading-snug text-foreground [overflow-wrap:anywhere]" title={user.name}>{user.name || "Usuário"}</p></div>
-                            <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]" title={user.email}>{user.email || "E-mail não informado"}</p>
+                          <div className="min-w-0 flex-1">
+                            <div data-user-registry-name="true" className="block min-w-0 max-w-full truncate font-semibold leading-5 text-foreground" title={user.name || "Usuário"}>{user.name || "Usuário"}</div>
+                            <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                              <MunicipalIdentityPrefix badge={identityBadges?.get(user.id)}/>
+                              <div data-user-registry-email="true" className="min-w-0 flex-1 truncate text-[11px] leading-5 text-muted-foreground" title={user.email || "E-mail não informado"}>{user.email || "E-mail não informado"}</div>
+                            </div>
                           </div>
                         </div>
                       </td>
-                      <td data-mobile-label="Perfil e acesso" className="max-w-0 px-4 py-3">
-                        <p className="font-medium leading-snug text-foreground [overflow-wrap:anywhere]" title={roleLabels[user.role] || user.role}>{roleLabels[user.role] || user.role}</p>
+                      <td data-mobile-label="Perfil e acesso" className="max-w-0 px-3 py-2.5">
+                        <p className="font-medium leading-snug text-foreground break-words" title={roleLabels[user.role] || user.role}>{roleLabels[user.role] || user.role}</p>
                         <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{accessLevelLabels[user.accessLevel] || "Sem nível"}</p>
                       </td>
-                      <td data-mobile-label="Lotação" className="max-w-0 px-4 py-3">
-                        <p className="text-muted-foreground [overflow-wrap:anywhere]" title={user.department || user.title || ""}>{user.department || user.title || "Não informada"}</p>
+                      <td data-mobile-label="Lotação" className="max-w-0 px-3 py-2.5">
+                        <p className="text-muted-foreground break-words" title={user.department || user.title || ""}>{user.department || user.title || "Não informada"}</p>
                       </td>
-                      <td data-mobile-label="Situação" className="px-4 py-3">
-                        <span data-registry-status={user.accountStatus} className={"inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold " + statusClass(user.accountStatus)}>
+                      <td data-mobile-label="Situação" className="px-2 py-2.5">
+                        <span data-registry-status={user.accountStatus} className={"inline-flex whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-semibold " + statusClass(user.accountStatus)}>
                           {statusText[user.accountStatus] || "Indefinido"}
                         </span>
                       </td>
-                      <td data-mobile-label="Último acesso" className="max-w-0 px-4 py-3">
-                        <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]" title={user.lastAccessAt || ""}>{user.lastAccessAt || "Não registrado"}</span>
+                      <td data-mobile-label="Último acesso" className="max-w-0 px-3 py-2.5">
+                        <span className="block text-xs leading-5 text-muted-foreground break-normal" title={user.lastAccessAt || ""}>{user.lastAccessAt || "Não registrado"}</span>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-3 py-2.5 text-right">
                         <button type="button" aria-expanded={expanded} aria-controls={rowId} title={"Detalhes de " + (user.name || "usuário")}
                           onClick={() => showDetails(user.id)}
-                          className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 hover:border-sky-300 hover:bg-sky-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600">
+                          className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-900 hover:border-sky-300 hover:bg-sky-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600">
                           {expanded ? "Recolher" : "Detalhes"}
                           <ChevronDown aria-hidden="true" className={"h-4 w-4 transition-transform " + (expanded ? "rotate-180" : "")} />
                         </button>
