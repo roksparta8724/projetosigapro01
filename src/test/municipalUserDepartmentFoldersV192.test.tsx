@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {cleanup,fireEvent,render,screen} from "@testing-library/react";
 import {afterEach,describe,expect,it,vi} from "vitest";
+import {readFileSync} from "node:fs";
 import {licensedRegistryDepartments,registryUsersForDepartment} from "@/lib/municipalRegistryDepartments";
 import type {PlanEntitlementState} from "@/lib/planEntitlements";
 import type {MunicipalDepartmentRecord} from "@/integrations/backend/platform";
@@ -19,6 +20,39 @@ describe("V192 — pastas municipais por contrato",()=>{
  it("reúne os usuários vinculados sem duplicidade",()=>{
   const users=[{id:"a"},{id:"b"}] as SessionUser[];
   expect(registryUsersForDepartment(users,departments[0],[{profileId:"a",departmentId:"adm"},{profileId:"a",departmentId:"adm"},{profileId:"b",departmentId:"prot"}])).toEqual([users[0]]);
+ });
+ it("V196 mantém contraste explícito nos estados selecionados e nos dois temas",()=>{
+  const css=readFileSync("src/index.css","utf8");
+  const section=css.slice(css.indexOf("/* V196 — municipal department folder contrast."));
+  expect(section).toContain('[data-user-department-folders="true"]');
+  expect(section).toContain('button[data-folder-control][aria-pressed="true"]');
+  expect(section).toContain('-webkit-text-fill-color:var(--folder-selected-ink)!important');
+  expect(section).toContain('input::placeholder');
+  expect(section).toContain(':focus-visible');
+  const luminance=(hex:string)=>{
+   const rgb=hex.slice(1).match(/../g)!.map(value=>parseInt(value,16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
+   return rgb[0]*0.2126+rgb[1]*0.7152+rgb[2]*0.0722;
+  };
+  const palettes=[...section.matchAll(/--folder-surface:#[0-9a-f]{6};[\s\S]*?--folder-focus:#[0-9a-f]{6};/g)].map(match=>Object.fromEntries([...match[0].matchAll(/--folder-([a-z-]+):(#[0-9a-f]{6});/g)].map(entry=>[entry[1],entry[2]])));
+  expect(palettes).toHaveLength(2);
+  for(const palette of palettes){
+   for(const [foreground,background] of [["ink","surface"],["secondary","surface"],["secondary","hover"],["ink","soft"],["selected-ink","selected"],["selected-ink","selected-hover"]]){
+    const a=luminance(palette[foreground]),b=luminance(palette[background]);
+    expect((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)).toBeGreaterThanOrEqual(4.5);
+   }
+  }
+ });
+ it("V196 expõe seleção sem depender apenas da cor e mantém contadores identificados",()=>{
+  const props={departments:departments.slice(0,2),links:[],users:[],onSelect:vi.fn(),loading:false,limit:4,registeredCount:2,error:"",onRetry:vi.fn()};
+  const view=render(<MunicipalUserDepartmentFolders {...props} selectedId={null}/>);
+  expect(screen.getByRole("button",{name:"Todos os usuários"})).toHaveAttribute("aria-pressed","true");
+  fireEvent.click(screen.getByRole("button",{name:/Departamentos/}));
+  const folder=screen.getByRole("button",{name:/Administração ADM/});
+  expect(folder).toHaveAttribute("data-folder-control","unit");
+  expect(folder.querySelector("[data-folder-count]")).not.toBeNull();
+  view.rerender(<MunicipalUserDepartmentFolders {...props} selectedId="adm"/>);
+  expect(folder).toHaveAttribute("aria-pressed","true");
+  expect(screen.getByRole("button",{name:"Todos os usuários"})).toHaveAttribute("aria-pressed","false");
  });
  it("mantém pastas recolhidas e seleciona unidades sem criar cadastros",()=>{
   const onSelect=vi.fn();
