@@ -1,7 +1,12 @@
 -- V193: cargos adjuntos na unidade existente, sem criar unidades ou conceder poderes.
 BEGIN;
-ALTER TABLE public.municipal_department_leadership_v191 ADD CONSTRAINT municipal_department_leadership_kind_v193_check CHECK (kind IN ('diretoria','secretaria','diretoria_adjunta','secretaria_adjunta'));
-ALTER TABLE public.municipal_department_leadership_v191 DROP CONSTRAINT municipal_department_leadership_v191_kind_check;
+DO $constraint$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.municipal_department_leadership_v191'::regclass AND conname='municipal_department_leadership_kind_v193_check') THEN
+  ALTER TABLE public.municipal_department_leadership_v191 ADD CONSTRAINT municipal_department_leadership_kind_v193_check CHECK (kind IN ('diretoria','secretaria','diretoria_adjunta','secretaria_adjunta'));
+ END IF;
+ ALTER TABLE public.municipal_department_leadership_v191 DROP CONSTRAINT IF EXISTS municipal_department_leadership_v191_kind_check;
+END $constraint$;
 CREATE OR REPLACE FUNCTION public.set_municipal_department_leadership_v191(m uuid,p uuid,d uuid,k text,enabled boolean)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO pg_catalog,public SET row_security TO off AS $set$
 DECLARE actor public.profiles%rowtype; target public.profiles%rowtype; unit public.departments%rowtype; changed uuid;
