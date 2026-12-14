@@ -102,7 +102,7 @@ export function MunicipalLeadershipSummary({result,dark}:{result:Result;dark:boo
    {canSwitch&&row.canManage?<DropdownMenuItem disabled={Boolean(transition)||row.isCurrent} onSelect={()=>void switchTo(row)} aria-label={(row.isCurrent?"Gestão ativa em ":"Atuar como "+labels[row.kind]+" em ")+row.departmentName} className={"flex min-w-0 items-center gap-2 rounded-lg px-0 py-1 data-[disabled]:opacity-100 "+ink}>
     <span className="min-w-0 flex-1"><span className={"block text-xs font-semibold "+ink}>{labels[row.kind]}</span><span className={"block break-words text-[11px] leading-4 "+muted}>{row.departmentName}</span>{row.urbanismAuthorized?<span className={"block text-[10px] "+muted}>Competência de Urbanismo</span>:null}</span>
     {row.isCurrent?<CheckCircle2 size={16} className="shrink-0 text-emerald-500"/>:<ChevronRight size={16} className="shrink-0"/>}
-   </DropdownMenuItem>:<><div className={"text-xs font-semibold "+ink}>{labels[row.kind]}</div><div className={"break-words text-[11px] leading-4 "+muted}>{row.departmentName}</div></>}
+   </DropdownMenuItem>:<><div className={"text-xs font-semibold "+ink}>{labels[row.kind]}</div><div className={"break-words text-[11px] leading-4 "+muted}>{row.departmentName}</div><div className={"text-[10px] font-medium "+muted}>Gestão pendente de autorização</div></>}
   </li>)}</ul>}
   <p className={"mt-2 text-[11px] leading-4 "+muted}>{canSwitch&&result.rows.some(row=>row.canManage)?"Selecione um cargo autorizado para atuar como gestor. A assinatura exige competência formal.":"Para atuar como gestor, o administrador deve autorizar a gestão no cadastro."}</p>
  </section>;

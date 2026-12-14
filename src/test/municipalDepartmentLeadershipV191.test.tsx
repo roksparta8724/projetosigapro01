@@ -81,6 +81,27 @@ describe("V191 — direção e secretaria por departamento",()=>{
   fireEvent.click(screen.getByRole("button",{name:"Recolher tudo"}));
   expect(secretaries).toHaveAttribute("aria-expanded","false");
  });
+ it("V204 exibe os cargos vinculados no organograma e confirma a gestão sem converter o perfil",async()=>{
+  const unit={id:"dep",municipalityId:"city",name:"Urbanismo",code:"URB",unitType:"departamento",isActive:true,sortOrder:0,parentDepartmentId:null} as MunicipalDepartmentRecord;
+  const link={id:"link",municipalityId:"city",profileId:"staff",departmentId:"dep",departmentName:"Urbanismo",kind:"diretoria",isActive:true,canConfigureMixed:true,managementAuthorized:false,canManage:false,urbanismEligible:true};
+  const onConfigureManager=vi.fn();const onOrganogram=vi.fn();
+  const confirm=vi.spyOn(window,"confirm").mockReturnValue(true);
+  try{
+   mock.rpc.mockResolvedValueOnce({data:[link],error:null}).mockResolvedValueOnce({data:[{...link,managementAuthorized:true,canManage:true}],error:null});
+   render(<MunicipalDepartmentLeadershipEditor municipalityId="city" profileId="staff" departments={[unit]} onConfigureManager={onConfigureManager} onOrganogram={onOrganogram}/>);
+   fireEvent.click(screen.getByRole("button",{name:/Cargos e funções do organograma/}));
+   expect(await screen.findByText("0 autorizado(s) · 1 pendente(s)")).toBeInTheDocument();
+   expect(screen.getByRole("button",{name:/^Diretorias/})).toHaveAttribute("aria-expanded","false");
+   fireEvent.click(screen.getByRole("button",{name:"Autorizar gestão em Urbanismo · Diretor"}));
+   await waitFor(()=>expect(mock.rpc).toHaveBeenCalledWith("set_municipal_leadership_management_v203",{m:"city",p:"staff",designation:"link",enabled:true}));
+   expect(await screen.findByText("Todos os cargos vinculados estão disponíveis para gestão.")).toBeInTheDocument();
+   expect(screen.getByRole("button",{name:"Revogar gestão em Urbanismo · Diretor"})).toBeInTheDocument();
+   expect(screen.getByRole("checkbox",{name:"Competência de Urbanismo"})).not.toBeChecked();
+   expect(onConfigureManager).not.toHaveBeenCalled();
+   fireEvent.click(screen.getByRole("button",{name:"Abrir organograma municipal"}));
+   expect(onOrganogram).toHaveBeenCalledTimes(1);
+  }finally{confirm.mockRestore();}
+ });
  it("V194 sincroniza apenas lotações correntes e preserva histórico",()=>{
   const sql=readFileSync("neon/migrations/20261214_zzzzz_organogram_live_labels_v194.sql","utf8");
   expect(sql).toContain("p.department_id=NEW.id");

@@ -40,7 +40,7 @@ export function MunicipalAuthorityDesignationsEditor({municipalityId,profileId,d
  return <section data-municipal-authority-designations="true" className="min-w-0 overflow-hidden rounded-[18px] border border-slate-200 bg-white text-slate-950 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
  <button type="button" aria-expanded={panelOpen} onClick={()=>setPanelOpen(old=>!old)} className="flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800">
   <Network size={19} className="shrink-0 text-sky-700 dark:text-sky-300"/>
-  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Organograma e autoridade institucional</span><span className="block text-xs text-slate-600 dark:text-slate-300">{rows===null?"Consultando vínculos…":activeRows.length+" designação(ões) ativa(s)"}{currentDepartment?" · "+currentDepartment:""}</span></span>
+  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Autoridade institucional — designações complementares</span><span className="block text-xs text-slate-600 dark:text-slate-300">{rows===null?"Consultando vínculos…":activeRows.length+" designação(ões) complementar(es)"}{currentDepartment?" · "+currentDepartment:""}</span></span>
   <ChevronDown size={17} className={"shrink-0 "+(panelOpen?"rotate-180":"")}/>
  </button>
  {panelOpen?<div className="space-y-3 border-t border-slate-200 p-3 dark:border-slate-700 sm:p-4">
