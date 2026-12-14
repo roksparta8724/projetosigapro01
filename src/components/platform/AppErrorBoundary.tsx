@@ -1,7 +1,7 @@
 import * as React from "react";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { isStaleChunkFailure, recoverStaleChunkOnce } from "@/lib/chunkRecovery";
+import { isStaleChunkFailure, recoverStaleChunkOnce, reloadCurrentRelease } from "@/lib/chunkRecovery";
 
 interface AppErrorBoundaryState {
   hasError: boolean;
@@ -73,7 +73,7 @@ export class AppErrorBoundary extends React.Component<React.PropsWithChildren, A
                 : this.state.message}
             </div>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Button type="button" onClick={() => window.location.reload()}>
+              <Button type="button" onClick={() => isStaleChunkFailure(this.state.message) ? reloadCurrentRelease() : window.location.reload()}>
                 {isStaleChunkFailure(this.state.message) ? "Recarregar versão atual" : "Atualizar Tela"}
               </Button>
               <Button type="button" variant="outline" onClick={() => (window.location.href = "/acesso")}>
