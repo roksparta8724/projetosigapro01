@@ -1158,7 +1158,7 @@ export function TenantAdminPage() {
             ) : null}
           {session.role === "prefeitura_admin" && effectiveScopeId && user.id!==session.id &&
             (isSwitchableMunicipalStaffRole(user.role)||user.role==="prefeitura_supervisor") ? (
-              <MunicipalDepartmentLeadershipEditor key={"leadership-"+user.id} municipalityId={effectiveScopeId} profileId={user.id} departments={activeDepartments}/>
+              <MunicipalDepartmentLeadershipEditor key={"leadership-"+user.id} municipalityId={effectiveScopeId} profileId={user.id} departments={activeDepartments} supervisor={user.role==="prefeitura_supervisor"} onConfigureManager={canManageAccount(user)?(unit,kind)=>{if(savingUserId||unit.municipalityId!==effectiveScopeId||!unit.isActive)return;startEdit(user);setEditForm(current=>({...current,role:"prefeitura_supervisor",profileLabel:kind==="diretoria"||kind==="diretoria_adjunta"?"Diretor Municipal":"Secretário Municipal",title:kind==="diretoria"?"Diretor Municipal":kind==="diretoria_adjunta"?"Diretor adjunto":kind==="secretaria"?"Secretário Municipal":"Secretário adjunto",accessLevel:"2",department:unit.name}));setEditStatusMessage("Confira o perfil de gestão e salve para habilitar a atuação na unidade. A competência de assinatura exige autorização separada.");requestAnimationFrame(()=>document.getElementById("municipal-user-editor-"+user.id)?.scrollIntoView({block:"start"}));}:undefined}/>
             ) : null}
           {session.role === "prefeitura_admin" && effectiveScopeId &&
             isSwitchableMunicipalStaffRole(user.role) ? (
