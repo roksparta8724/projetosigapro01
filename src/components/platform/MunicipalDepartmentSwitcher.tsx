@@ -37,13 +37,16 @@ export function MunicipalDepartmentSwitcher({ dark }: { dark: boolean }) {
         !isSwitchableMunicipalStaffRole(session.role) || session.accountStatus !== "active") {
       return () => { alive = false; };
     }
-    // No invented roles: only rows returned by the authenticated, scoped RPC.
-    void listRemoteMunicipalStaffAssignments()
-      .then((all) => { if (alive) { const scoped=getMunicipalAssignmentForAccount(all,session.id,municipalityId);setRowState({profileId:session.id,municipalityId,rows:scoped});
-        // Warm authorized route code, never data or permissions.
-        const paths=[...new Set(scoped.map(landingFor))]; void Promise.allSettled(paths.map(preloadLoginLanding)); } })
-      .catch(() => { if (alive) setRowState(null); });
-    return () => { alive = false; };
+    // Only authenticated, scoped assignments; refresh renamed units without switching context.
+    let epoch=0;
+    const refresh=()=>{const request=++epoch;void listRemoteMunicipalStaffAssignments()
+      .then((all)=>{if(alive&&request===epoch){const scoped=getMunicipalAssignmentForAccount(all,session.id,municipalityId);setRowState({profileId:session.id,municipalityId,rows:scoped});
+        const paths=[...new Set(scoped.map(landingFor))];void Promise.allSettled(paths.map(preloadLoginLanding));}})
+      .catch(()=>{if(alive&&request===epoch)setRowState(null);});};
+    const onChange=(event:Event)=>{if((event as CustomEvent<{municipalityId?:string}>).detail?.municipalityId===municipalityId)refresh();};
+    const onStorage=(event:StorageEvent)=>{if(event.key==="sigapro:municipal-organogram:revision:"+municipalityId)refresh();};
+    refresh();window.addEventListener("sigapro:municipal-organogram-updated",onChange);window.addEventListener("storage",onStorage);window.addEventListener("focus",refresh);
+    return()=>{alive=false;window.removeEventListener("sigapro:municipal-organogram-updated",onChange);window.removeEventListener("storage",onStorage);window.removeEventListener("focus",refresh);};
   }, [session.id,session.role,session.department,session.accountStatus,municipalityId]);
 
   if (!hasMunicipalAssignmentChoice(rows) || !isSwitchableMunicipalStaffRole(session.role) || session.accountStatus!=="active") return null;
