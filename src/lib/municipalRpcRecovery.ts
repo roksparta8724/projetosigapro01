@@ -11,6 +11,7 @@ const reads:Record<string,readonly string[]>={
  municipal_license_v97:["context","list","detail","read"],
  municipal_reurb_v157:["context","list","detail","read"],
  municipal_license_workspace_v137:["workspace_bootstrap"],
+ list_license_succession_queue_v210:["list"],
  municipal_ti_workspace_v1:["access","grant_list","list","doc_context","doc_processes","doc_professionals","doc_list","recipients","doc_detail"],
  municipal_it_command_v1:["list","detail"],
  municipal_communication_thread_v1:["external_list","list","detail"],
