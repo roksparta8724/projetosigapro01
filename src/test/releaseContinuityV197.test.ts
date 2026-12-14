@@ -1,7 +1,7 @@
 import {describe,it,expect} from "vitest";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
-import {releaseRecoveryUrl,withoutReleaseRecoveryParam,canRetryMissingChunk,isStaleChunkFailure} from "@/lib/chunkRecovery";
+import {releaseRecoveryUrl,withoutReleaseRecoveryParam,canRetryMissingChunk,isStaleChunkFailure,releaseEntryFromSources} from "@/lib/chunkRecovery";
 
 const origin="https://projetosigapro01-git-homologacao-example.vercel.app";
 const documentHtml=(entry:string)=>'<html><meta name="sigapro-static-app-document"><div id="root"></div><script type="module" src="'+entry+'"></script></html>';
@@ -28,6 +28,11 @@ describe("V197 — continuidade entre releases",()=>{
   expect(new URL(recovery).searchParams.get("__sigapro_release_recovery")).toBe("123");
   expect(withoutReleaseRecoveryParam(recovery)).toBe(href);
   expect(new URL(releaseRecoveryUrl(recovery,456)).searchParams.getAll("__sigapro_release_recovery")).toEqual(["456"]);
+ });
+ it("identifica o bundle JavaScript real do documento, sem aceitar módulos externos ou CSS",()=>{
+  expect(releaseEntryFromSources(["https://external.example/assets/index.js","/assets/index.css","/assets/index-currentA1.js"],origin)).toBe("/assets/index-currentA1.js");
+  expect(releaseEntryFromSources(["/assets/index-currentA1.mjs?x=1"],origin)).toBe("/assets/index-currentA1.mjs");
+  expect(releaseEntryFromSources(["/api/private.js","/assets/index.css"],origin)).toBe("");
  });
  it("não recarrega erros de permissão nem entra em loop",()=>{
   expect(isStaleChunkFailure(new Error("Acesso negado"),origin)).toBe(false);
