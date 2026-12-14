@@ -74,6 +74,27 @@ describe("SIGAPRO — regressão real de cards mobile, tablet e departamentos", 
     expect(sources.adaptive).toContain(".sig-finance-ledger__filters");
   });
 
+  it("prioriza a identidade e evita fragmentar nomes e e-mails em qualquer largura", () => {
+    expect(sources.users).toContain('w-[36%]');
+    expect(sources.users).toContain('data-user-registry-name="true"');
+    expect(sources.users).toContain('data-user-registry-email="true"');
+    expect(sources.users).toContain('title={user.name || "Usuário"}');
+    expect(sources.users).toContain('title={user.email || "E-mail não informado"}');
+    const css = postcss.parse(sources.adaptive);
+    let found = false;
+    css.walkRules(rule => {
+      if (rule.selector.includes("[data-user-registry-name]") && rule.selector.includes("[data-user-registry-email]")) {
+        const declarations = new Map<string,string>();
+        rule.walkDecls(decl => { declarations.set(decl.prop, decl.value); });
+        expect(declarations.get("white-space")).toBe("nowrap");
+        expect(declarations.get("text-overflow")).toBe("ellipsis");
+        expect(declarations.get("overflow-wrap")).toBe("normal");
+        found = true;
+      }
+    });
+    expect(found).toBe(true);
+  });
+
   it("preserva os mesmos registros, detalhes, paginação e acesso oficial", () => {
     expect(sources.portfolio).toContain('data-mobile-label="Prefeitura"');
     expect(sources.users).toContain('data-mobile-label="Usuário"');
