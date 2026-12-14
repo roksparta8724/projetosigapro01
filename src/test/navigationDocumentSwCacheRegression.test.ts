@@ -284,6 +284,33 @@ describe("SIGAPRO F5 — HTML público preparado pelo Service Worker", () => {
     expect(h.removed).not.toContain("sigapro-enterprise-v11:public-html");
   });
 
+  it("recupera somente bundles imutáveis da geração anterior, sem servir HTML ou caminhos mutáveis antigos", async () => {
+    const h = harness();
+    const old = await h.cachesMock.open("sigapro-enterprise-v10:assets");
+    const hashed = origin + "/assets/PortalFrame-BZ04PhkO.js";
+    const mutable = origin + "/assets/main.js";
+    const invalid = origin + "/assets/invalid-BC123456.js";
+    await old.put(hashed,new TestResponse("old hashed JS",{contentType:"application/javascript"}));
+    await old.put(mutable,new TestResponse("obsolete JS",{contentType:"application/javascript"}));
+    await old.put(invalid,new TestResponse("<html>invalid</html>"));
+    h.fetcher.mockImplementation(async () => new TestResponse("fresh JS",{contentType:"application/javascript"}));
+    async function asset(url:string){
+      let response:Promise<TestResponse>|undefined;
+      h.handlers.get("fetch")!({request:{method:"GET",mode:"cors",url},respondWith:(p:Promise<TestResponse>)=>{response=p;}});
+      return response!;
+    }
+    expect(await (await asset(hashed)).text()).toBe("old hashed JS");
+    expect(await (await asset(mutable)).text()).toBe("fresh JS");
+    expect(await (await asset(invalid)).text()).toBe("fresh JS");
+    expect(h.fetcher).toHaveBeenCalledTimes(2);
+    await h.cachesMock.open("sigapro-enterprise-v11:public-html");
+    const waits:Promise<unknown>[]=[];
+    h.handlers.get("message")!({data:{type:"SIGAPRO_CLEAR_STALE_APP_SHELL"},waitUntil:(p:Promise<unknown>)=>waits.push(p)});
+    await Promise.all(waits);
+    expect(h.removed).toEqual(["sigapro-enterprise-v11:public-html"]);
+    expect(h.stores.get("sigapro-enterprise-v10:assets")?.has(hashed)).toBe(true);
+  });
+
   it("preview de homologação ignora o documento em cache e carrega sempre a publicação atual", async () => {
     const qaOrigin = "https://projetosigapro01-git-fix-homolog-53807b-roksparta8724s-projects.vercel.app";
     const h = harness(qaOrigin);
