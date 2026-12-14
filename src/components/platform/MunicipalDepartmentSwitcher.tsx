@@ -28,13 +28,14 @@ export function MunicipalDepartmentSwitcher({ dark }: { dark: boolean }) {
   const transition = useMunicipalContextTransition(session.id);
   const busyId = transition?.assignmentId ?? null;
   const municipalityId = session.municipalityId || session.tenantId || "";
+  const canSwitchOperational = isSwitchableMunicipalStaffRole(session.role) || session.role === "prefeitura_supervisor";
   const rows = rowState?.profileId===session.id && rowState.municipalityId===municipalityId ? rowState.rows : [];
   const landingFor = (assignment:MunicipalStaffAssignment) => getSessionLandingPath({...session,role:assignment.role,department:assignment.departmentName,title:roleLabels[assignment.role]});
 
   useEffect(() => {
     let alive = true;
     if (!session.id || session.id === "unknown" || !municipalityId ||
-        !isSwitchableMunicipalStaffRole(session.role) || session.accountStatus !== "active") {
+        !canSwitchOperational || session.accountStatus !== "active") {
       return () => { alive = false; };
     }
     // Only authenticated, scoped assignments; refresh renamed units without switching context.
@@ -47,9 +48,9 @@ export function MunicipalDepartmentSwitcher({ dark }: { dark: boolean }) {
     const onStorage=(event:StorageEvent)=>{if(event.key==="sigapro:municipal-organogram:revision:"+municipalityId)refresh();};
     refresh();window.addEventListener("sigapro:municipal-organogram-updated",onChange);window.addEventListener("storage",onStorage);window.addEventListener("focus",refresh);
     return()=>{alive=false;window.removeEventListener("sigapro:municipal-organogram-updated",onChange);window.removeEventListener("storage",onStorage);window.removeEventListener("focus",refresh);};
-  }, [session.id,session.role,session.department,session.accountStatus,municipalityId]);
+  }, [session.id,session.role,session.department,session.accountStatus,municipalityId,canSwitchOperational]);
 
-  if (!hasMunicipalAssignmentChoice(rows) || !isSwitchableMunicipalStaffRole(session.role) || session.accountStatus!=="active") return null;
+  if (!hasMunicipalAssignmentChoice(rows) || !canSwitchOperational || session.accountStatus!=="active") return null;
 
   const switchTo = async (assignment: MunicipalStaffAssignment) => {
     if (busyId || !assignment.isActive || assignment.isCurrent || assignment.profileId!==session.id || assignment.municipalityId!==municipalityId) return;

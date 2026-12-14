@@ -60,7 +60,7 @@ export function MunicipalLeadershipSummary({result,dark}:{result:Result;dark:boo
  const navigate=useNavigate();
  const transition=useMunicipalContextTransition(session.id);
  const municipalityId=session.municipalityId||session.tenantId||"";
- const canSwitch=session.role==="prefeitura_supervisor"&&session.accountStatus==="active";
+ const canSwitch=(session.role==="prefeitura_supervisor"||["analista","financeiro","fiscal","setor_intersetorial"].includes(session.role))&&session.accountStatus==="active";
  const switchTo=async(row:LeadershipRow)=>{
   if(!db||!isNeonBackend||!canSwitch||!row.canManage||row.isCurrent||!row.isActive||row.profileId!==session.id||row.municipalityId!==municipalityId||transition)return;
   const client=db;
@@ -104,6 +104,6 @@ export function MunicipalLeadershipSummary({result,dark}:{result:Result;dark:boo
     {row.isCurrent?<CheckCircle2 size={16} className="shrink-0 text-emerald-500"/>:<ChevronRight size={16} className="shrink-0"/>}
    </DropdownMenuItem>:<><div className={"text-xs font-semibold "+ink}>{labels[row.kind]}</div><div className={"break-words text-[11px] leading-4 "+muted}>{row.departmentName}</div></>}
   </li>)}</ul>}
-  <p className={"mt-2 text-[11px] leading-4 "+muted}>{canSwitch?"Selecione a unidade para atuar como gestor. A assinatura exige competência formal.":"Para atuar como gestor, o administrador deve configurar o perfil de gestão no cadastro."}</p>
+  <p className={"mt-2 text-[11px] leading-4 "+muted}>{canSwitch&&result.rows.some(row=>row.canManage)?"Selecione um cargo autorizado para atuar como gestor. A assinatura exige competência formal.":"Para atuar como gestor, o administrador deve autorizar a gestão no cadastro."}</p>
  </section>;
 }
