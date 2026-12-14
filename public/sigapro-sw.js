@@ -184,11 +184,8 @@ async function precacheBootAssets(html) {
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SIGAPRO_CLEAR_STALE_APP_SHELL") {
     // Only public HTML and bundles are removed, never session or business data.
-    event.waitUntil(Promise.all([
-      caches.delete(NAVIGATION_CACHE),
-      // Retain immutable hashed assets used by other live tabs.
-      Promise.resolve(),
-    ]));
+    // Retain immutable hashed assets used by other live tabs.
+    event.waitUntil(caches.delete(NAVIGATION_CACHE));
     return;
   }
   if (!event.data || event.data.type !== "SIGAPRO_PRECACHE_USED_ASSETS") return;
@@ -208,9 +205,11 @@ self.addEventListener("message", (event) => {
  */
 // A reload can retain the live DOM only after comparing its actual entry
 // bundle to the current, verified HTML from the same origin. Fail closed.
-async function currentEntryFromNetwork() {
+async function currentEntryFromNetwork(event) {
   try {
-    const response = await fetchCurrentPublicDocument();
+    let preloaded;
+    try { preloaded = await event.preloadResponse; } catch { /* network fallback */ }
+    const response = preloaded ? preloaded.clone() : await fetchCurrentPublicDocument();
     if (!(await isVerifiedPublicAppDocument(response))) return null;
     return entryFromHtml(await response.text());
   } catch { return null; }
@@ -271,7 +270,7 @@ async function tryPreserveLiveQaDocument(event) {
       requested.origin !== current.origin) return false;
 
   if (requested.searchParams.has("__sigapro_release_recovery")) return false;
-  const [currentEntry,activeEntry]=await Promise.all([currentEntryFromNetwork(),clientEntry(client)]);
+  const [currentEntry,activeEntry]=await Promise.all([currentEntryFromNetwork(event),clientEntry(client)]);
   if (!currentEntry || currentEntry !== activeEntry) return false;
 
   // Explicit permission comes from the currently rendered React page, not
