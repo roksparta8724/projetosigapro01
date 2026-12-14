@@ -41,6 +41,29 @@ describe("V191 — direção e secretaria por departamento",()=>{
   expect(await screen.findByRole("button",{name:"Retirar Secretário adjunto em "+units[0].name})).toHaveAttribute("aria-pressed","true");
   expect(screen.queryByText("Unidade superior")).not.toBeInTheDocument();
  });
+ it("V194 reflete renomeação, inclusão e desativação mantendo o identificador da unidade",async()=>{
+  const unit={id:"sec",municipalityId:"city",name:"Saúde",code:"SAU",unitType:"secretaria",isActive:true,sortOrder:0,parentDepartmentId:null} as MunicipalDepartmentRecord;
+  mock.rpc.mockResolvedValue({data:[],error:null});
+  const view=render(<MunicipalDepartmentLeadershipEditor municipalityId="city" profileId="staff" departments={[unit]}/>);
+  fireEvent.click(screen.getByRole("button",{name:/Diretores e secretários por departamento/}));
+  fireEvent.click(await screen.findByRole("button",{name:/^Secretarias e secretários adjuntos/}));
+  expect(screen.getByRole("button",{name:"Designar Secretário adjunto em Saúde"})).toBeInTheDocument();
+  const renamed={...unit,name:"Saúde Pública"};
+  const extra={...unit,id:"edu",name:"Educação",code:"EDU"};
+  view.rerender(<MunicipalDepartmentLeadershipEditor municipalityId="city" profileId="staff" departments={[renamed,extra]}/>);
+  expect(screen.queryByRole("button",{name:"Designar Secretário adjunto em Saúde"})).not.toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"Designar Secretário adjunto em Saúde Pública"})).toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"Designar Secretário adjunto em Educação"})).toBeInTheDocument();
+  view.rerender(<MunicipalDepartmentLeadershipEditor municipalityId="city" profileId="staff" departments={[{...renamed,isActive:false},extra]}/>);
+  expect(screen.queryByRole("button",{name:"Designar Secretário adjunto em Saúde Pública"})).not.toBeInTheDocument();
+ });
+ it("V194 sincroniza apenas lotações correntes e preserva histórico",()=>{
+  const sql=readFileSync("neon/migrations/20261214_zzzzz_organogram_live_labels_v194.sql","utf8");
+  expect(sql).toContain("p.department_id=NEW.id");
+  expect(sql).toContain("tm.tenant_id=NEW.municipality_id");
+  expect(sql).toContain("tm.is_active AND tm.deleted_at IS NULL");
+  expect(sql).not.toMatch(/UPDATE public\.(processes|municipal_authority_designations|profiles)/i);
+ });
  it("mantém isolamento, auditoria e não concede poderes operacionais",()=>{
   const sql=readFileSync("neon/migrations/20261214_zz_department_leadership_v191.sql","utf8");
   expect(sql).toContain("actor.role<>'prefeitura_admin'");
