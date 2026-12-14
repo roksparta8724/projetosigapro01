@@ -11,6 +11,8 @@ describe("V200 — gestão real por unidade e competência separada",()=>{
   expect(activate).toContain("role='prefeitura_supervisor'");
   expect(activate).not.toContain("SET role=");
   expect(activate).toContain("base_department_id");
+  expect(sql).toContain("c.designation_id");
+  expect(sql).toContain("a.id=coalesce(");
   expect(sql).toContain("leadership_revocation_v200");
   expect(sql).toContain("leadership_unit_change_v200");
   expect(sql).toContain("REVOKE ALL ON FUNCTION public.activate_municipal_leadership_context_v200(uuid) FROM PUBLIC,anonymous");
