@@ -15,16 +15,23 @@ describe("V191 — direção e secretaria por departamento",()=>{
   render(<MunicipalDepartmentLeadershipEditor municipalityId="city" profileId="staff" departments={[unit]}/>);
   expect(mock.rpc).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button",{name:/Diretores e secretários por departamento/}));
+  fireEvent.click(await screen.findByRole("button",{name:/^Diretorias/}));
   fireEvent.click(await screen.findByRole("button",{name:"Designar Diretor em Urbanismo"}));
   await waitFor(()=>expect(mock.rpc).toHaveBeenCalledWith("set_municipal_department_leadership_v191",{m:"city",p:"staff",d:"dep",k:"diretoria",enabled:true}));
   expect(await screen.findByRole("button",{name:"Retirar Diretor em Urbanismo"})).toHaveAttribute("aria-pressed","true");
+  expect(screen.queryByRole("button",{name:"Designar Secretário em Urbanismo"})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:/^Secretarias e secretários adjuntos/}));
   expect(screen.getByRole("button",{name:"Designar Secretário em Urbanismo"})).toHaveAttribute("aria-pressed","false");
+  expect(screen.queryByRole("button",{name:"Retirar Diretor em Urbanismo"})).not.toBeInTheDocument();
  });
  it("V193 oferece titulares e adjuntos nas unidades superiores sem duplicar departamentos",async()=>{
   const units=["Obras e Serviços Públicos","Urbanismo e Obras","Saúde","Educação"].map((name,i)=>({id:"sec"+i,municipalityId:"city",name,code:"SEC"+i,unitType:"secretaria",isActive:true,sortOrder:i,parentDepartmentId:null} as MunicipalDepartmentRecord));
   mock.rpc.mockResolvedValueOnce({data:[],error:null}).mockResolvedValueOnce({data:[{id:"adj",municipalityId:"city",profileId:"staff",departmentId:"sec0",departmentName:units[0].name,kind:"secretaria_adjunta",isActive:true}],error:null});
   render(<MunicipalDepartmentLeadershipEditor municipalityId="city" profileId="staff" departments={units}/>);
   fireEvent.click(screen.getByRole("button",{name:/Diretores e secretários por departamento/}));
+  const folder=await screen.findByRole("button",{name:/^Secretarias e secretários adjuntos/});
+  expect(folder).toHaveAttribute("aria-expanded","false");
+  fireEvent.click(folder);
   for(const unit of units){
    expect(await screen.findByRole("button",{name:"Designar Secretário adjunto em "+unit.name})).toBeInTheDocument();
    expect(screen.getByRole("button",{name:"Designar Secretário em "+unit.name})).toBeInTheDocument();
