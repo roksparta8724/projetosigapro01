@@ -1021,7 +1021,9 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
       editorSize: DEFAULT_AVATAR_EDITOR_DIAMETER,
     };
   }, [topbarAvatarImageUrl, displayProfile?.avatarOffsetX, displayProfile?.avatarOffsetY, displayProfile?.avatarScale]);
-  const roleLabel = humanizeRoleLabel(userProfile?.professionalType?.trim() || roleLabels[session.role], "Usuário");
+  const activeLeadership=ownLeadership.rows.find(row=>row.isCurrent&&row.canManage);
+  const activeLeadershipTitle=activeLeadership?({diretoria:"Diretor",secretaria:"Secretário",diretoria_adjunta:"Diretor adjunto",secretaria_adjunta:"Secretário adjunto"} as const)[activeLeadership.kind]:null;
+  const roleLabel = humanizeRoleLabel(session.role==="prefeitura_supervisor"?(activeLeadershipTitle||session.profileLabel||roleLabels[session.role]):userProfile?.professionalType?.trim() || roleLabels[session.role], "Usuário");
   const displaySessionEmail = formatDisplayText(session.email, "email", {
     fallback: "E-mail não informado",
     maxLength: 30,
