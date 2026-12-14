@@ -22,6 +22,7 @@ describe("V191 — direção e secretaria por departamento",()=>{
   expect(screen.queryByRole("button",{name:"Designar Secretário em Urbanismo"})).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:/^Secretarias e secretários adjuntos/}));
   expect(screen.getByRole("button",{name:"Designar Secretário em Urbanismo"})).toHaveAttribute("aria-pressed","false");
+  fireEvent.click(screen.getByRole("button",{name:/^Diretorias/}));
   expect(screen.queryByRole("button",{name:"Retirar Diretor em Urbanismo"})).not.toBeInTheDocument();
  });
  it("V193 oferece titulares e adjuntos nas unidades superiores sem duplicar departamentos",async()=>{
@@ -56,6 +57,29 @@ describe("V191 — direção e secretaria por departamento",()=>{
   expect(screen.getByRole("button",{name:"Designar Secretário adjunto em Educação"})).toBeInTheDocument();
   view.rerender(<MunicipalDepartmentLeadershipEditor municipalityId="city" profileId="staff" departments={[{...renamed,isActive:false},extra]}/>);
   expect(screen.queryByRole("button",{name:"Designar Secretário adjunto em Saúde Pública"})).not.toBeInTheDocument();
+ });
+ it("V195 mantém secretarias acima das diretorias e exibe os cargos diretamente sem linhas de navegação vazias",async()=>{
+  const unit=(id:string,name:string,unitType:string,parentDepartmentId:string|null=null)=>({id,municipalityId:"city",name,code:id.toUpperCase(),unitType,isActive:true,sortOrder:0,parentDepartmentId} as MunicipalDepartmentRecord);
+  const departments=[unit("sec","Obras e Serviços Públicos","secretaria"),unit("dir","Gestão de Serviços Públicos","diretoria","sec"),unit("fisc","Fiscalização","departamento","dir"),unit("edu","Educação","secretaria")];
+  mock.rpc.mockResolvedValue({data:[],error:null});
+  render(<MunicipalDepartmentLeadershipEditor municipalityId="city" profileId="staff" departments={departments}/>);
+  fireEvent.click(screen.getByRole("button",{name:/Diretores e secretários por departamento/}));
+  const secretaries=await screen.findByRole("button",{name:/^Secretarias e secretários adjuntos/});
+  const directors=screen.getByRole("button",{name:/^Diretorias/});
+  expect(secretaries.compareDocumentPosition(directors)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(secretaries).toHaveAttribute("aria-expanded","false");
+  expect(directors).toHaveAttribute("aria-expanded","false");
+  fireEvent.click(directors);
+  expect(screen.getByRole("button",{name:"Designar Diretor em Gestão de Serviços Públicos"})).toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"Designar Diretor adjunto em Gestão de Serviços Públicos"})).toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"Designar Diretor em Fiscalização"})).toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:/Expandir Obras/})).not.toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"Designar Diretor em Obras e Serviços Públicos"})).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox",{name:"Pesquisar departamento para direção ou secretaria"}),{target:{value:"secretario adjunto educacao"}});
+  expect(screen.getByRole("button",{name:"Designar Secretário adjunto em Educação"})).toBeInTheDocument();
+  expect(directors).toHaveAttribute("aria-expanded","false");
+  fireEvent.click(screen.getByRole("button",{name:"Recolher tudo"}));
+  expect(secretaries).toHaveAttribute("aria-expanded","false");
  });
  it("V194 sincroniza apenas lotações correntes e preserva histórico",()=>{
   const sql=readFileSync("neon/migrations/20261214_zzzzz_organogram_live_labels_v194.sql","utf8");
