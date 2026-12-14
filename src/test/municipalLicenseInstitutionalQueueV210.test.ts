@@ -29,6 +29,6 @@ describe("V210 — fila institucional de sucessão",()=>{
   expect(sql).toContain("q.municipality_id=m AND q.resolved_at IS NULL");
   expect(sql).toContain("r.id,r.protocol_number,r.status,q.reason");
   expect(ui).toContain("Fila institucional de Urbanismo");
-  expect(ui).toContain('ctx.mode==="admin"&&<Button');
+  expect(ui).toContain('ctx.mode==="admin"||row.canOpen===true');
  });
 });
