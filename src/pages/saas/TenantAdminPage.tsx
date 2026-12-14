@@ -43,7 +43,7 @@ import {MunicipalUserDepartmentFolders} from "@/components/platform/MunicipalUse
 import {backendClient as registryDb} from "@/integrations/backend/databaseClient";
 import { MunicipalStaffAssignmentsEditor } from "@/components/platform/MunicipalStaffAssignmentsEditor";
 import {MunicipalIdentityPrefix} from "@/components/platform/MunicipalIdentityPrefix";
-import {useMunicipalIdentityBadges} from "@/hooks/useMunicipalAuthority";
+import {useMunicipalIdentityBadges,MUNICIPAL_AUTHORITY_UPDATED} from "@/hooks/useMunicipalAuthority";
 import {MunicipalAuthorityDesignationsEditor} from "@/components/platform/MunicipalAuthorityDesignationsEditor";
 import {MunicipalDepartmentLeadershipEditor} from "@/components/platform/MunicipalDepartmentLeadershipEditor";
 import {authorityUnitPresets} from "@/lib/municipalAuthorityDesignations";
@@ -551,7 +551,8 @@ export function TenantAdminPage() {
   useEffect(()=>{
     const refresh=()=>setRegistryLinksRefresh(v=>v+1);
     window.addEventListener("sigapro:registry-department-links-updated",refresh);
-    return()=>window.removeEventListener("sigapro:registry-department-links-updated",refresh);
+    window.addEventListener(MUNICIPAL_AUTHORITY_UPDATED,refresh);
+    return()=>{window.removeEventListener("sigapro:registry-department-links-updated",refresh);window.removeEventListener(MUNICIPAL_AUTHORITY_UPDATED,refresh);};
   },[]);
   useEffect(()=>{if(!planEntitlements.isResolving&&departmentLoaded&&selectedRegistryDepartment&&!selectedFolder)setSelectedRegistryDepartment(null);},[planEntitlements.isResolving,departmentLoaded,selectedRegistryDepartment,selectedFolder]);
   useEffect(() => {
