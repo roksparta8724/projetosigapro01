@@ -516,14 +516,21 @@ export function TenantAdminPage() {
       return () => { active = false; };
     }
     setDepartmentLoaded(false);
-    void listRemoteInternalMunicipalDepartments(effectiveScopeId)
-      .then((rows) => {
-        if (active) {setDepartments(rows);setDepartmentScope(session.id+":"+effectiveScopeId);setDepartmentLoaded(true);}
-      })
-      .catch((error) => {
-        if (active) setStatusMessage(error instanceof Error ? error.message : "Não foi possível carregar o organograma.");
-      });
-    return () => { active = false; };
+    let epoch=0;
+    const refresh=()=>{
+      const request=++epoch;
+      void listRemoteInternalMunicipalDepartments(effectiveScopeId)
+       .then(rows=>{if(active&&request===epoch){setDepartments(rows);setDepartmentScope(session.id+":"+effectiveScopeId);setDepartmentLoaded(true);}})
+       .catch(error=>{if(active&&request===epoch)setStatusMessage(error instanceof Error?error.message:"Não foi possível carregar o organograma.");});
+    };
+    const onChange=(event:Event)=>{if((event as CustomEvent<{municipalityId?:string}>).detail?.municipalityId!==effectiveScopeId)return;refresh();setMunicipalRegistryRefresh(v=>v+1);};
+    const onStorage=(event:StorageEvent)=>{if(event.key==="sigapro:municipal-organogram:revision:"+effectiveScopeId){refresh();setMunicipalRegistryRefresh(v=>v+1);}};
+    const onFocus=()=>{refresh();setMunicipalRegistryRefresh(v=>v+1);};
+    refresh();
+    window.addEventListener("sigapro:municipal-organogram-updated",onChange);
+    window.addEventListener("storage",onStorage);
+    window.addEventListener("focus",onFocus);
+    return()=>{active=false;window.removeEventListener("sigapro:municipal-organogram-updated",onChange);window.removeEventListener("storage",onStorage);window.removeEventListener("focus",onFocus);};
   }, [effectiveScopeId,session.id]);
 
   const activeDepartments = useMemo(
@@ -800,8 +807,6 @@ export function TenantAdminPage() {
       setDepartments(await listRemoteInternalMunicipalDepartments(effectiveScopeId));
       setTemplateSelection([]);
       setStatusMessage(result.created + " unidade(s) criada(s); " + result.existing + " já existente(s). Nenhuma lotação foi alterada.");
-      window.dispatchEvent(new CustomEvent("sigapro:municipal-organogram-updated", {detail:{municipalityId:effectiveScopeId}}));
-      window.dispatchEvent(new CustomEvent("sigapro:data-changed"));
     } catch (error) {
       setOrgError(true);
       setStatusMessage(error instanceof Error ? error.message : "Não foi possível aplicar os modelos.");
