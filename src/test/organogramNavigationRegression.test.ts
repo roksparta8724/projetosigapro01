@@ -19,6 +19,21 @@ describe("municipal organogram navigation", () => {
     expect(portal).toContain('"/prefeitura/organograma"');
   });
 
+  it("places the organogram before institutional roles and authorized departments in both profile menus", () => {
+    const mobile = portal.indexOf('data-mobile-overflow-action="true" data-profile-organogram="true"');
+    const desktop = portal.indexOf('<DropdownMenuItem data-profile-organogram="true"');
+    expect(mobile).toBeGreaterThan(0);
+    expect(desktop).toBeGreaterThan(mobile);
+    for (const start of [mobile, desktop]) {
+      const leadership = portal.indexOf("<MunicipalLeadershipSummary", start);
+      const departments = portal.indexOf("<MunicipalDepartmentSwitcher", start);
+      expect(leadership).toBeGreaterThan(start);
+      expect(departments).toBeGreaterThan(leadership);
+      expect(portal.slice(start, leadership)).toContain('navigate("/prefeitura/organograma")');
+    }
+    expect(portal.match(/data-profile-organogram="true"/g)).toHaveLength(2);
+  });
+
   it("keeps the dedicated route and the administration tab", () => {
     expect(app).toContain('path="/prefeitura/organograma"');
     expect(app).toContain("<MunicipalOrganizationPage />");

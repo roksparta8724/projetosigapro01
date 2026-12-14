@@ -1705,17 +1705,17 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
                   {session.department ? <p data-personal-meta="true" className="mt-1 break-words text-xs text-white/75">{session.department}</p> : null}
                   {session.email ? <p data-personal-meta="true" className="mt-1 break-words text-xs text-white/75 [overflow-wrap:anywhere]" title={session.email}>{displaySessionEmail}</p> : null}
                 </DropdownMenuLabel>
+                {showMunicipalOrganogramShortcut ? (
+                  <DropdownMenuItem data-mobile-overflow-action="true" data-profile-organogram="true" className="rounded-xl px-3 py-2.5 focus:bg-white/10" onSelect={() => navigate("/prefeitura/organograma")}>
+                    <Network className="mr-2 h-4 w-4" />Organograma
+                  </DropdownMenuItem>
+                ) : null}
                 <MunicipalLeadershipSummary result={ownLeadership} dark={true}/>
                 <MunicipalDepartmentSwitcher dark={true} />
                 <DropdownMenuSeparator className="bg-white/10" />
                 <DropdownMenuItem data-mobile-overflow-action="true" className="rounded-xl px-3 py-2.5 focus:bg-white/10" onSelect={() => setCommandOpen(true)}>
                   <Search className="mr-2 h-4 w-4" />Pesquisar
                 </DropdownMenuItem>
-                {showMunicipalOrganogramShortcut ? (
-                  <DropdownMenuItem data-mobile-overflow-action="true" className="rounded-xl px-3 py-2.5 focus:bg-white/10" onSelect={() => navigate("/prefeitura/organograma")}>
-                    <Network className="mr-2 h-4 w-4" />Organograma
-                  </DropdownMenuItem>
-                ) : null}
                 <DropdownMenuItem className="rounded-xl px-3 py-2.5 focus:bg-white/10" onClick={() => navigate("/perfil")}>
                   <UserRound className="mr-2 h-4 w-4" />Meu perfil
                 </DropdownMenuItem>
@@ -2426,6 +2426,11 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
                   </p>
                 </div>
 
+                {showMunicipalOrganogramShortcut ? (
+                  <DropdownMenuItem data-profile-organogram="true" className={cn("mt-2 cursor-pointer rounded-xl px-3 py-2.5 text-xs font-semibold", darkTopbar ? "text-slate-100 focus:bg-white/10 focus:text-white" : "text-slate-800 focus:bg-slate-100 focus:text-slate-950")} onSelect={() => navigate("/prefeitura/organograma")}>
+                    <Network className="mr-2 h-4 w-4 shrink-0" aria-hidden="true" />Organograma
+                  </DropdownMenuItem>
+                 ) : null}
                 <MunicipalLeadershipSummary result={ownLeadership} dark={darkTopbar}/>
                 <MunicipalDepartmentSwitcher dark={darkTopbar} />
                 <div className="mt-2 space-y-1">
