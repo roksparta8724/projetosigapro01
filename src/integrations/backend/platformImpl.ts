@@ -506,7 +506,7 @@ export async function loadRemotePlatformStore(focusProcessRouteKey?: string | nu
   // Batch exclusively for an authorized switch. Normal paginated queries
   // remain the fallback. Never reuse previous department data.
   let switchBatch:MunicipalStaffStoreBatch|null=null;
-  if(isNeonBackend && expectedAssignment && !focusProcessRouteKey){
+  if(isNeonBackend && expectedAssignment && expectedAssignment.role!=="prefeitura_supervisor" && !focusProcessRouteKey){
     try{
       const result=await db.rpc("municipal_staff_store_batch_v1",{_assignment_id:expectedAssignment.id});
       if(!result.error)switchBatch=parseMunicipalStaffStoreBatch(result.data,expectedAssignment);
