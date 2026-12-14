@@ -8,7 +8,7 @@ import {buildOrganizationRows} from "@/lib/municipalOrganizationTree";
 
 type Kind="diretoria"|"secretaria"|"diretoria_adjunta"|"secretaria_adjunta";
 type Folder="diretoria"|"secretaria";
-type Link={id:string;municipalityId:string;profileId:string;departmentId:string;departmentName:string;kind:Kind;isActive:boolean};
+type Link={id:string;municipalityId:string;profileId:string;departmentId:string;departmentName:string;kind:Kind;isActive:boolean;urbanismAuthorized?:boolean;canManage?:boolean;isCurrent?:boolean;urbanismEligible?:boolean};
 function parseLinks(value:unknown,m:string,p:string):Link[]{
  if(!Array.isArray(value))throw Error("Designações não confirmadas pelo banco.");
  const seen=new Set<string>();
@@ -23,7 +23,7 @@ function availableKinds(unit:MunicipalDepartmentRecord):Kind[]{
  if(unit.unitType==="diretoria")return ["diretoria","diretoria_adjunta"];
  return ["diretoria","secretaria"];
 }
-export function MunicipalDepartmentLeadershipEditor({municipalityId,profileId,departments}:{municipalityId:string;profileId:string;departments:MunicipalDepartmentRecord[]}){
+export function MunicipalDepartmentLeadershipEditor({municipalityId,profileId,departments,supervisor=false,onConfigureManager}:{municipalityId:string;profileId:string;departments:MunicipalDepartmentRecord[];supervisor?:boolean;onConfigureManager?:(unit:MunicipalDepartmentRecord,kind:Kind)=>void}){
  const [open,setOpen]=useState(false);
  const [rows,setRows]=useState<Link[]|null>(null);
  const [search,setSearch]=useState("");
@@ -43,7 +43,7 @@ export function MunicipalDepartmentLeadershipEditor({municipalityId,profileId,de
    const result=parseLinks(data,municipalityId,profileId);if(alive)setRows(result);
   }catch(e){if(alive)setError(e instanceof Error?e.message:"Falha ao consultar designações.");}})();
   return()=>{alive=false;};
- },[open,municipalityId,profileId,retry]);
+ },[open,municipalityId,profileId,retry,supervisor]);
  const local=departments.filter(d=>d.isActive&&d.municipalityId===municipalityId).sort((a,b)=>a.sortOrder-b.sortOrder||a.name.localeCompare(b.name,"pt-BR"));
  const tree=buildOrganizationRows(local);
  const kindsFor=(unit:MunicipalDepartmentRecord,group:Folder)=>availableKinds(unit).filter(kind=>kind===group||kind===group+"_adjunta");
@@ -68,6 +68,19 @@ export function MunicipalDepartmentLeadershipEditor({municipalityId,profileId,de
   setFolders(new Set(value.trim()? (["secretaria","diretoria"] as const).filter(group=>entriesFor(group,value).length>0):[]));
  };
  const toggleFolder=(group:Folder)=>setFolders(old=>{const next=new Set(old);if(next.has(group))next.delete(group);else next.add(group);return next;});
+ const changeCompetence=async(link:Link,enabled:boolean)=>{
+  if(busy||!rows||!db||!isNeonBackend)return;
+  if(enabled&&!window.confirm("Confirmar competência formal de Urbanismo para "+link.departmentName+"? A autorização permite decisão e assinatura somente no contexto competente."))return;
+  setBusy(link.id);setError("");
+  try{
+   const {data,error}=await db.rpc("set_municipal_leadership_urbanism_v200",{m:municipalityId,p:profileId,designation:link.id,enabled});
+   if(error)throw Error(error.message||"Competência não confirmada.");
+   setRows(parseLinks(data,municipalityId,profileId));
+   window.dispatchEvent(new Event("sigapro:municipal-authority-updated"));
+   window.dispatchEvent(new Event("sigapro:registry-department-links-updated"));
+   try{window.localStorage.setItem("sigapro:municipal-leadership:revision:"+municipalityId,String(Date.now()));}catch{/* revalidação ao retornar */}
+  }catch(e){setError(e instanceof Error?e.message:"Falha ao salvar competência.");}finally{setBusy(null);}
+ };
  const change=async(departmentId:string,kind:Kind,enabled:boolean)=>{
   if(busy||!rows||!db||!isNeonBackend)return;
   setBusy(departmentId+kind);setError("");
@@ -84,6 +97,7 @@ export function MunicipalDepartmentLeadershipEditor({municipalityId,profileId,de
   </button>
   {open?<div className="space-y-3 border-t border-slate-200 p-3 dark:border-slate-700">
    <div className="flex flex-wrap items-center gap-2"><div className="relative min-w-0 flex-[1_1_210px]"><Search size={15} className="pointer-events-none absolute left-3 top-3 text-slate-500 dark:text-slate-300"/><input aria-label="Pesquisar departamento para direção ou secretaria" value={search} onChange={e=>changeSearch(e.target.value)} placeholder="Buscar cargo, departamento ou sigla" className="h-10 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-9 text-xs text-slate-950 placeholder:text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-300"/>{search?<button type="button" aria-label="Limpar pesquisa" onClick={()=>changeSearch("")} className="absolute right-1 top-1 inline-flex h-8 w-8 items-center justify-center rounded-lg"><X size={15}/></button>:null}</div><Button type="button" variant="outline" size="sm" onClick={()=>changeSearch("")}>Recolher tudo</Button></div>
+   {rows!==null&&rows.some(r=>r.isActive)&&!supervisor?<div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-slate-900 dark:border-sky-800 dark:bg-sky-950 dark:text-slate-100"><strong>Perfil de gestão ainda não configurado.</strong> Selecione “Configurar gestão” no cargo desejado e confirme o cadastro do servidor. As lotações operacionais existentes não são apagadas.</div>:null}
    {rows===null&&!error?<p role="status" className="text-xs">Consultando designações…</p>:null}
    {rows!==null?<div className="space-y-2">{(["secretaria","diretoria"] as const).map(group=>{
     const entries=entriesFor(group);const Icon=group==="diretoria"?BriefcaseBusiness:Landmark;const title=group==="diretoria"?"Diretorias":"Secretarias e secretários adjuntos";
@@ -103,6 +117,11 @@ export function MunicipalDepartmentLeadershipEditor({municipalityId,profileId,de
         {parent?<div className="truncate text-[11px] leading-5 text-slate-600 dark:text-slate-300" title={parent}>{parent}</div>:null}
        </div>
        <div className="flex max-w-full flex-wrap gap-1.5">{kinds.map(kind=>{const linked=rows.some(r=>r.departmentId===unit.id&&r.kind===kind&&r.isActive);return <Button key={kind} type="button" variant={linked?"default":"outline"} size="sm" aria-pressed={linked} aria-label={(linked?"Retirar ":"Designar ")+labels[kind]+" em "+unit.name} disabled={Boolean(busy)} onClick={()=>void change(unit.id,kind,!linked)} className={"min-h-8 h-auto max-w-full whitespace-normal rounded-lg px-2.5 py-1.5 text-xs leading-4 "+(linked?"!bg-sky-800 !text-white":"!border-slate-300 !text-slate-900 dark:!border-slate-600 dark:!text-white")}>{busy===unit.id+kind?"Salvando…":linked?labels[kind]+" ✓":labels[kind]}</Button>})}</div>
+       {rows.filter(link=>link.departmentId===unit.id&&link.isActive&&kinds.includes(link.kind)).map(link=><div key={"management-"+link.id} className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-slate-700">
+        <span className="min-w-0 flex-1 text-[11px] font-medium text-slate-700 dark:text-slate-200">{labels[link.kind]} · {link.isCurrent?"Gestão na unidade atual":link.canManage?"Gestão disponível para seleção":"Perfil de gestão pendente"}</span>
+        {!link.canManage&&onConfigureManager?<Button type="button" size="sm" variant="outline" disabled={Boolean(busy)} onClick={()=>onConfigureManager(unit,link.kind)} className="h-8 rounded-lg">Configurar gestão</Button>:null}
+        {link.canManage&&(link.urbanismEligible||link.urbanismAuthorized)?<label className="flex min-w-0 items-center gap-2 text-[11px] font-semibold text-slate-800 dark:text-slate-100"><input type="checkbox" checked={link.urbanismAuthorized===true} disabled={Boolean(busy)} onChange={e=>void changeCompetence(link,e.target.checked)} className="h-4 w-4 shrink-0 accent-sky-700"/>Competência de Urbanismo</label>:null}
+       </div>)}
       </li>)}
       {entries.length===0?<li className="p-3 text-xs text-slate-600 dark:text-slate-300">Nenhum cargo disponível nesta pasta para a pesquisa.</li>:null}
       {entries.length>pages[group]*pageSize?<li className="p-2"><Button type="button" variant="outline" size="sm" className="w-full rounded-lg" onClick={()=>setPages(old=>({...old,[group]:old[group]+1}))}>Mostrar mais ({entries.length-pages[group]*pageSize})</Button></li>:null}
