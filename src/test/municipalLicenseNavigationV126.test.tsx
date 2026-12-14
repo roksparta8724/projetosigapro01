@@ -8,12 +8,14 @@ import {licenseCatalogTemplates} from "@/lib/municipalLicenses";
 const mock=vi.hoisted(()=>({
  session:{id:"professional",municipalityId:"city",tenantId:"city",role:"profissional_externo",department:"",name:"Profissional de teste"},
  rpc:vi.fn(),
+ successionQueue:vi.fn(),
 }));
 vi.mock("@/components/platform/PortalFrame",()=>({PortalFrame:({children}:{children:ReactNode})=><>{children}</>}));
 vi.mock("@/hooks/usePlatformSession",()=>({usePlatformSession:()=>({session:mock.session})}));
 vi.mock("@/hooks/usePlanEntitlements",()=>({usePlanEntitlements:()=>({canUseModule:()=>true,isResolving:false,isDenialConfirmed:false})}));
 vi.mock("@/integrations/backend/platform",()=>({
  municipalLicense:(...args:unknown[])=>mock.rpc(...args),
+ listLicenseSuccessionQueue:(...args:unknown[])=>mock.successionQueue(...args),
  transferMunicipalServicePdf:vi.fn(),confirmMunicipalLicensePublication:vi.fn(),municipalLicenseSandboxBank:vi.fn(),
 }));
 const catalog=licenseCatalogTemplates.map(x=>({...x,active:true,requiredKinds:["identificacao"],taxRequired:false}));
@@ -26,6 +28,7 @@ beforeEach(()=>{
  vi.spyOn(window,"scrollTo").mockImplementation(()=>{});
  mock.session.name="Profissional de teste";
  mock.rpc.mockReset();
+ mock.successionQueue.mockReset().mockResolvedValue({authorized:false,rows:[],total:0});
  mock.rpc.mockImplementation(async(_m:string,a:string,p:{id?:string})=>{
   if(a==="context")return {mode:"externo",workflow:"simplified",catalog,departments:[],authorities:[]};
   if(a==="detail")return makeDetail(p.id!,p.id==="second"?"Segundo expediente":"Primeiro expediente");
@@ -115,3 +118,14 @@ it("troca filtros sem remontar tabela, painel ou navegação, nem consultar de n
  expect(mock.rpc.mock.calls.filter(x=>x[1]==="list")).toHaveLength(1);
  expect(window.scrollTo).not.toHaveBeenCalled();
 });
+
+ it("V210: mostra o impedimento na fila institucional sem habilitar decisão do autor",async()=>{
+ mock.rpc.mockResolvedValue({context:{mode:"consulta",workflow:"simplified",catalog,departments:[],authorities:[]},list:null});
+ mock.successionQueue.mockResolvedValue({authorized:true,total:1,rows:[{id:"preserved",protocol_number:"PM-TESTE-001",status:"retorno",reason:"Aguarda autoridade distinta e competente.",reason_code:"participant_conflict",updated_at:"2026-12-14T12:00:00Z"}]});
+ render(<MemoryRouter initialEntries={["/prefeitura/alvaras"]}><Harness/></MemoryRouter>);
+ await screen.findByText("Fila institucional de Urbanismo");
+ expect(screen.getByText("PM-TESTE-001")).toBeInTheDocument();
+ expect(screen.getByText(/Aguarda autoridade distinta e competente/)).toBeInTheDocument();
+ expect(screen.queryByRole("button",{name:"Abrir expediente"})).not.toBeInTheDocument();
+ expect(screen.queryByRole("button",{name:"Deferir"})).not.toBeInTheDocument();
+ });
