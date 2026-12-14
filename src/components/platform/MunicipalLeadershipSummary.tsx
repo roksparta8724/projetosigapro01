@@ -63,13 +63,14 @@ export function MunicipalLeadershipSummary({result,dark}:{result:Result;dark:boo
  const canSwitch=session.role==="prefeitura_supervisor"&&session.accountStatus==="active";
  const switchTo=async(row:LeadershipRow)=>{
   if(!db||!isNeonBackend||!canSwitch||!row.canManage||row.isCurrent||!row.isActive||row.profileId!==session.id||row.municipalityId!==municipalityId||transition)return;
+  const client=db;
   const assignment:MunicipalStaffAssignment={id:row.id,profileId:row.profileId,municipalityId,departmentId:row.departmentId,departmentName:row.departmentName,departmentCode:row.departmentCode||"",role:"prefeitura_supervisor",isCurrent:false,isActive:true};
   const op=beginMunicipalContextTransition(assignment);
   if(!op)return;
   const destination=getSessionLandingPath({...session,role:"prefeitura_supervisor",department:row.departmentName,title:roleLabels.prefeitura_supervisor});
   const preloaded=preloadLoginLanding(destination).catch(()=>undefined);
   const confirm=async()=>{
-   const {data,error}=await db.rpc("list_municipal_department_leadership_v191",{m:municipalityId,p:session.id});
+   const {data,error}=await client.rpc("list_municipal_department_leadership_v191",{m:municipalityId,p:session.id});
    if(error)throw Error("Contexto de gestão não confirmado.");
    const verified=parseOwnLeadership(data,municipalityId,session.id).find(item=>item.id===row.id&&item.departmentId===row.departmentId&&item.canManage&&item.isCurrent);
    if(!verified)throw Error("Lotação de gestão não confirmada.");
@@ -82,7 +83,7 @@ export function MunicipalLeadershipSummary({result,dark}:{result:Result;dark:boo
    window.dispatchEvent(new Event("sigapro:registry-department-links-updated"));
   };
   try{
-   const {data,error}=await db.rpc("activate_municipal_leadership_context_v200",{designation:row.id});
+   const {data,error}=await client.rpc("activate_municipal_leadership_context_v200",{designation:row.id});
    if(error||data?.ok!==true||data?.profileId!==session.id||data?.municipalityId!==municipalityId||data?.departmentId!==row.departmentId||data?.role!=="prefeitura_supervisor")throw Error("Troca de gestão não confirmada.");
    await finish();
   }catch{
