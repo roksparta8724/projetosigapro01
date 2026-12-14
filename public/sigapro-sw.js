@@ -124,10 +124,15 @@ async function cacheFirst(request, cacheName) {
     if (safeAssetResponse(request, cached)) return cached;
     await cache.delete(request);
   }
-  // Previously cached immutable hashes remain valid for an older open tab.
-  const previous=await caches.open("sigapro-enterprise-v10:assets");
-  const retained=await previous.match(request);
-  if(retained&&safeAssetResponse(request,retained))return retained;
+  // Only content-hashed public JS/CSS can safely cross cache generations.
+  // Unversioned paths must never be recovered from an older deployment.
+  if (/^\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(?:m?js|css)$/i.test(new URL(request.url).pathname)) {
+    try {
+      const previous = await caches.open("sigapro-enterprise-v10:assets");
+      const retained = await previous.match(request);
+      if (retained && !retained.redirected && safeAssetResponse(request, retained)) return retained;
+    } catch { /* Unavailable old cache must not block network recovery. */ }
+  }
 
   const response = await fetch(request);
   if (safeAssetResponse(request, response)) {
@@ -183,8 +188,8 @@ async function precacheBootAssets(html) {
 // A solicitação não inclui credenciais, DOM, imagens, dados nem rotas privadas.
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SIGAPRO_CLEAR_STALE_APP_SHELL") {
-    // Only public HTML and bundles are removed, never session or business data.
-    // Retain immutable hashed assets used by other live tabs.
+    // Remove only the obsolete public HTML; keep immutable hashed assets
+    // used by other tabs. Never remove authentication or business data.
     event.waitUntil(caches.delete(NAVIGATION_CACHE));
     return;
   }
