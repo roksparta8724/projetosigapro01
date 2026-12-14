@@ -36,7 +36,9 @@ it("V91 mantém os componentes compartilhados compactos e os atalhos internos se
  expect(stat).toContain("min-h-[108px]");
  expect(metric).not.toContain("line-clamp-2");
  expect(metric).toContain("min-h-[120px]");
- expect(users).toContain('text-foreground [overflow-wrap:anywhere]" title={user.name}');
+ expect(users).toContain('data-user-registry-name="true"');
+ expect(users).toContain('truncate font-semibold leading-5 text-foreground');
+ expect(users).toContain('title={user.name || "Usuário"}');
  expect(users).toContain('data-sigapro-user-details-row="true"');
 });
 
