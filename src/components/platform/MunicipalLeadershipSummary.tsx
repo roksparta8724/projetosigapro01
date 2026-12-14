@@ -104,6 +104,6 @@ export function MunicipalLeadershipSummary({result,dark}:{result:Result;dark:boo
     {row.isCurrent?<CheckCircle2 size={16} className="shrink-0 text-emerald-500"/>:<ChevronRight size={16} className="shrink-0"/>}
    </DropdownMenuItem>:<><div className={"text-xs font-semibold "+ink}>{labels[row.kind]}</div><div className={"break-words text-[11px] leading-4 "+muted}>{row.departmentName}</div><div className={"text-[10px] font-medium "+muted}>Gestão pendente de autorização</div></>}
   </li>)}</ul>}
-  <p className={"mt-2 text-[11px] leading-4 "+muted}>{canSwitch&&result.rows.some(row=>row.canManage)?"Selecione um cargo autorizado para atuar como gestor. A assinatura exige competência formal.":"Para atuar como gestor, o administrador deve autorizar a gestão no cadastro."}</p>
+  <p className={"mt-2 text-[11px] leading-4 "+muted}>{canSwitch&&result.rows.some(row=>row.canManage)?"Selecione um cargo autorizado para atuar como gestor. A assinatura exige competência formal.":"Cargos indisponíveis exigem revisão do vínculo pelo administrador."}</p>
  </section>;
 }

@@ -19,7 +19,7 @@ describe("V189 — organograma de autoridades no cadastro",()=>{
   mock.save.mockResolvedValue([{id:"a",profileId:"staff",municipalityId:"city",departmentId:"dir",departmentName:"Diretoria de Urbanismo",departmentCode:"DIR-URB",kind:"diretoria",isActive:true,isPrimary:false,urbanismAuthorized:false}]);
   const select=vi.fn();
   render(<MunicipalAuthorityDesignationsEditor municipalityId="city" profileId="staff" departments={units} onOrganogram={vi.fn()} supervisor currentDepartment="Urbanismo" onSelectDepartment={select}/>);
-  const panel=screen.getByRole("button",{name:/Organograma e autoridade institucional/});
+  const panel=screen.getByRole("button",{name:/Autoridade institucional — designações complementares/});
   expect(panel).toHaveAttribute("aria-expanded","false");
   expect(screen.queryByRole("button",{name:"Designar Secretaria de Obras"})).not.toBeInTheDocument();
   fireEvent.click(panel);
