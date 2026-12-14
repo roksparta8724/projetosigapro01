@@ -1,3 +1,4 @@
+import {MunicipalDepartmentName} from "@/components/platform/MunicipalDepartmentName";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { preloadLoginLanding } from "@/lib/loginLandingAccess";
@@ -143,7 +144,7 @@ export function MunicipalDepartmentSwitcher({ dark }: { dark: boolean }) {
               : "min-h-11 cursor-pointer rounded-xl px-3 py-2.5 text-slate-800 focus:bg-slate-100 focus:text-slate-950 data-[disabled]:opacity-100"}>
             <Building2 className="mr-2 h-4 w-4 shrink-0" />
             <span className="min-w-0 flex-1">
-              <span data-department-name="true" className="block truncate text-xs font-semibold" title={item.departmentName}>{item.departmentName}</span>
+              <span data-department-name="true" className="block min-w-0 text-xs font-semibold" title={item.departmentName}><MunicipalDepartmentName code={item.departmentCode} name={item.departmentName} dark={dark}/></span>
               <span data-department-role="true" className={dark ? "mt-0.5 block text-[11px] text-slate-300" : "mt-0.5 block text-[11px] text-slate-500"}>
                 {roleLabels[item.role]}
               </span>

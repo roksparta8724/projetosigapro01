@@ -1,3 +1,4 @@
+import {MunicipalDepartmentName} from "@/components/platform/MunicipalDepartmentName";
 import {useEffect,useState} from "react";
 import {BriefcaseBusiness,CheckCircle2,ChevronRight} from "lucide-react";
 import {useNavigate} from "react-router-dom";
@@ -100,9 +101,9 @@ export function MunicipalLeadershipSummary({result,dark}:{result:Result;dark:boo
   <div className={"flex items-center gap-2 text-xs font-semibold "+ink}><BriefcaseBusiness size={15} className="shrink-0"/>Cargos institucionais {result.status==="ready"?"("+result.rows.length+")":""}</div>
   {result.status==="error"?<p role="status" className={"mt-2 text-xs "+muted}>Não foi possível consultar os cargos. A consulta será refeita automaticamente.</p>:<ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">{result.rows.map(row=><li key={row.id} className={"rounded-lg px-2 py-1.5 "+(dark?"bg-white/5":"bg-white")}>
    {canSwitch&&row.canManage?<DropdownMenuItem disabled={Boolean(transition)||row.isCurrent} onSelect={()=>void switchTo(row)} aria-label={(row.isCurrent?"Gestão ativa em ":"Atuar como "+labels[row.kind]+" em ")+row.departmentName} className={"flex min-w-0 items-center gap-2 rounded-lg px-0 py-1 data-[disabled]:opacity-100 "+ink}>
-    <span className="min-w-0 flex-1"><span className={"block text-xs font-semibold "+ink}>{labels[row.kind]}</span><span className={"block break-words text-[11px] leading-4 "+muted}>{row.departmentName}</span>{row.urbanismAuthorized?<span className={"block text-[10px] "+muted}>Competência de Urbanismo</span>:null}</span>
+    <span className="min-w-0 flex-1"><span className={"block text-xs font-semibold "+ink}>{labels[row.kind]}</span><span className={"block break-words text-[11px] leading-4 "+muted}><MunicipalDepartmentName code={row.departmentCode} name={row.departmentName} dark={dark}/></span>{row.urbanismAuthorized?<span className={"block text-[10px] "+muted}>Competência de Urbanismo</span>:null}</span>
     {row.isCurrent?<CheckCircle2 size={16} className="shrink-0 text-emerald-500"/>:<ChevronRight size={16} className="shrink-0"/>}
-   </DropdownMenuItem>:<><div className={"text-xs font-semibold "+ink}>{labels[row.kind]}</div><div className={"break-words text-[11px] leading-4 "+muted}>{row.departmentName}</div><div className={"text-[10px] font-medium "+muted}>Gestão pendente de autorização</div></>}
+   </DropdownMenuItem>:<><div className={"text-xs font-semibold "+ink}>{labels[row.kind]}</div><div className={"break-words text-[11px] leading-4 "+muted}><MunicipalDepartmentName code={row.departmentCode} name={row.departmentName} dark={dark}/></div><div className={"text-[10px] font-medium "+muted}>Gestão pendente de autorização</div></>}
   </li>)}</ul>}
   <p className={"mt-2 text-[11px] leading-4 "+muted}>{canSwitch&&result.rows.some(row=>row.canManage)?"Selecione um cargo autorizado para atuar como gestor. A assinatura exige competência formal.":"Cargos indisponíveis exigem revisão do vínculo pelo administrador."}</p>
  </section>;
