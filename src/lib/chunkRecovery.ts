@@ -8,13 +8,20 @@ const RELOAD_WINDOW_MS = 120_000;
 export const RELEASE_RECOVERY_PARAM = "__sigapro_release_recovery";
 let recoveryPending = false;
 
-export function currentReleaseEntry(): string {
-  if (typeof document === "undefined") return "";
-  const scripts = document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]');
-  for (const script of scripts) {
-    try { const url=new URL(script.src,window.location.origin); if(url.origin===window.location.origin&&url.pathname.startsWith("/assets/")&&/\\.m?js$/i.test(url.pathname))return url.pathname; } catch { /* not an app entry */ }
+export function releaseEntryFromSources(sources: readonly string[], origin: string): string {
+  for (const source of sources) {
+    try {
+      const url = new URL(source, origin);
+      if (url.origin === origin && url.pathname.startsWith("/assets/") && /\.m?js$/i.test(url.pathname)) return url.pathname;
+    } catch { /* not an app entry */ }
   }
   return "";
+}
+
+export function currentReleaseEntry(): string {
+  if (typeof document === "undefined" || typeof window === "undefined") return "";
+  const scripts = document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]');
+  return releaseEntryFromSources(Array.from(scripts, script => script.src), window.location.origin);
 }
 
 export function releaseRecoveryUrl(href:string,now:number):string {
@@ -63,7 +70,8 @@ export function canRetryMissingChunk(previous: string | null, route: string, now
 export function recoverStaleChunkOnce(error: unknown): boolean {
   if (!isStaleChunkFailure(error) || typeof window === "undefined") return false;
   if(recoveryPending)return true;
-  const route = window.location.pathname + window.location.search + window.location.hash;
+  const current = new URL(withoutReleaseRecoveryParam(window.location.href));
+  const route = current.pathname + current.search + current.hash;
   const now = Date.now();
   try {
     const previous = window.sessionStorage.getItem(ATTEMPT_KEY);
