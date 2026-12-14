@@ -21,7 +21,7 @@ function loadWorker() {
   runInNewContext(readFileSync(resolve(process.cwd(), "public/sigapro-sw.js"), "utf8"), {
     self,
     caches: {
-      keys: async () => ["sigapro-enterprise-v1:app", "sigapro-enterprise-v2:assets", "sigapro-enterprise-v3:assets", "sigapro-enterprise-v4:assets", "sigapro-enterprise-v5:assets", "sigapro-enterprise-v5:avatars", "sigapro-enterprise-v7:assets", "sigapro-enterprise-v8:assets", "sigapro-enterprise-v9:assets"],
+      keys: async () => ["sigapro-enterprise-v1:app", "sigapro-enterprise-v2:assets", "sigapro-enterprise-v3:assets", "sigapro-enterprise-v4:assets", "sigapro-enterprise-v5:assets", "sigapro-enterprise-v5:avatars", "sigapro-enterprise-v7:assets", "sigapro-enterprise-v8:assets", "sigapro-enterprise-v9:assets", "sigapro-enterprise-v10:assets", "sigapro-enterprise-v10:public-html"],
       delete: deleteCache,
       open: openCache,
     },
@@ -65,7 +65,9 @@ describe("service worker do SIGAPRO", () => {
     expect(worker.deleteCache).toHaveBeenCalledWith("sigapro-enterprise-v5:avatars");
     expect(worker.deleteCache).toHaveBeenCalledWith("sigapro-enterprise-v7:assets");
     expect(worker.deleteCache).toHaveBeenCalledWith("sigapro-enterprise-v8:assets");
-    expect(worker.deleteCache).not.toHaveBeenCalledWith("sigapro-enterprise-v9:assets");
+    expect(worker.deleteCache).toHaveBeenCalledWith("sigapro-enterprise-v9:assets");
+    expect(worker.deleteCache).toHaveBeenCalledWith("sigapro-enterprise-v10:public-html");
     expect(worker.deleteCache).not.toHaveBeenCalledWith("sigapro-enterprise-v10:assets");
+    expect(worker.deleteCache).not.toHaveBeenCalledWith("sigapro-enterprise-v11:assets");
   });
 });
