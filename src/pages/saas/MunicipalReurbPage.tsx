@@ -1,3 +1,4 @@
+import {HousingAuthorityStatus} from "@/components/platform/HousingAuthorityStatus";
 import {CrfSignature} from "@/components/platform/CrfSignature";
 import {SignatureReceipt} from "@/components/platform/SignatureReceipt";
 
@@ -23,7 +24,7 @@ import {reurbPhases,reurbDocumentLabels,reurbFeeLabels,reurbStages,reurbModality
 import "./municipal-reurb-v157.css";
 
 type Policy={authority_id:string;charge_specific:boolean;legal_basis:string;intake_extra?:string[];require_committee?:boolean};
-type Context={mode:"admin"|"externo"|"habitacao"|"protocolo"|"financeiro";configured:boolean;unitRegistered:boolean;parents:{id:string;name:string;code:string|null}[];policy:Policy|null;authorities:{id:string;name:string}[]};
+type Context={housingPendingV225?:{id:string;name:string;status:string}[];mode:"admin"|"externo"|"habitacao"|"protocolo"|"financeiro";configured:boolean;unitRegistered:boolean;parents:{id:string;name:string;code:string|null}[];policy:Policy|null;authorities:{id:string;name:string}[]};
 type CaseRow={workspace?:CaseWorkspaceMeta;id:string;applicant:string;nucleus:string;address:string;requested_modality:string;modality?:string|null;phase:string;protocol_number?:string|null;fee_state:string;updated_at:string};
 type ReurbCase=CaseRow&{registry_ref?:string;fee_cents?:number|null;fee_basis?:string|null;guide_reference?:string|null;registry_number?:string|null;registry_date?:string|null;classification_basis?:string|null;decision_basis?:string|null;intake_required?:string[];classification_required?:string[];title_instrument?:string|null};
 type Attachment={id:string;filename:string;document_kind:string;size_bytes:number;sha256:string};
@@ -69,7 +70,7 @@ function ReurbWorkspace({m,scope}:{m:string;scope:string}){
  {ctx?.mode==="admin"&&!id&&!creating&&!ctx.unitRegistered&&<HousingUnitSetup parents={ctx.parents} disabled={blocked} save={parentId=>void run(()=>action("create_unit",{parentId}))}/>}
  {ctx?.mode==="admin"&&!id&&!creating&&<InstitutionalFeePolicy m={m}/>}
  {ctx?.mode==="admin"&&!id&&!creating&&ctx.unitRegistered&&<PolicyEditor key={ctx.policy?.authority_id??"unconfigured"} context={ctx} disabled={blocked} save={payload=>void run(()=>action("save_policy",payload))}/>}
- {ctx?.mode==="admin"&&ctx.policy&&!ctx.authorities.some(q=>q.id===ctx.policy?.authority_id)&&<section role="status" className="reurb-panel"><strong>Designação de Habitação pendente</strong><p>{ctx.authorities.length?"A autoridade anterior não está habilitada. Escolha a nova autoridade na configuração da REURB.":"Não há supervisor ativo na unidade HAB. Confira a lotação e a situação do servidor antes de designar a autoridade."}</p></section>}
+ {ctx?.mode==="admin"&&!id&&!creating&&ctx.unitRegistered&&<HousingAuthorityStatus authorities={ctx.authorities} selected={ctx.policy?.authority_id} pending={ctx.housingPendingV225}/>} 
  {ctx&&!ctx.configured&&<section className="reurb-panel"><strong>Configuração municipal pendente</strong><p>O administrador precisa cadastrar a unidade HAB, designar a autoridade e registrar a base legal antes de abrir novos expedientes.</p>{ctx.mode==="admin"&&<Button asChild variant="outline" size="sm"><Link to="/prefeitura/organograma">Abrir organograma institucional</Link></Button>}</section>}
  {ctx&&creating&&!licensed&&<section className="reurb-panel"><p role="status">A abertura de REURB exige o módulo contratado.</p><Button variant="outline" onClick={()=>open("")}>Voltar aos expedientes</Button></section>}
  {ctx&&creating&&canCreate&&<section className="reurb-panel"><div className="reurb-section-head"><h2>Novo requerimento de instauração</h2><Button variant="outline" size="sm" onClick={()=>open("")} disabled={blocked}><ArrowLeft size={16}/> Voltar</Button></div><p>Informe o núcleo urbano informal. A modalidade indicada é uma solicitação; somente a autoridade municipal pode classificá-la.</p><form className="reurb-fields" onSubmit={e=>{e.preventDefault();void run(async()=>{if(!licensed)throw Error("Habitação e REURB não contratado.");if(!clientKey.current)clientKey.current=crypto.randomUUID();const r=await rpc<Mutation>("create",{...form,clientKey:clientKey.current});if(!r.ok||!r.id||!UUID.test(r.id))throw Error("Rascunho não confirmado.");setForm(initial);clientKey.current="";open(r.id);await list.refresh();});}}>
