@@ -5261,9 +5261,9 @@ export async function protocolFeeSandboxBank(municipalityId:string,module:"servi
  if(charge!==null&&(!charge||charge.municipality_id!==municipalityId||charge.module!==module||charge.request_id!==requestId))throw Error("Cobrança de teste fora do escopo.");
  return charge as LicenseSandboxCharge|null;
 }
-export async function confirmMunicipalLicensePublication(municipalityId:string,documentId:string,password:string,documentHash:string,note:string,validUntil:string){
+export async function confirmMunicipalLicensePublication(municipalityId:string,documentId:string,password:string,documentHash:string,note:string,validUntil:string,signatureMode:"institutional"|"external"="external"){
  const session=(await db?.auth?.getSession?.())?.data?.session;const token=session?.access_token||session?.accessToken||session?.token;if(!token)throw Error("Sessão expirada. Entre novamente.");
- const response=await fetch("/api/e-sign-artifact?action=municipal-license",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},cache:"no-store",body:JSON.stringify({municipalityId,documentId,password,documentHash,note,validUntil,consent:true})});const result=await response.json().catch(()=>null);if(!response.ok||result?.ok!==true)throw Error(result?.error||"Publicação não confirmada. Consulte a licença.");return result.result;
+ const response=await fetch("/api/e-sign-artifact?action=municipal-license",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},cache:"no-store",body:JSON.stringify({municipalityId,documentId,password,documentHash,note,validUntil,consent:true,signatureMode})});const result=await response.json().catch(()=>null);if(!response.ok||result?.ok!==true)throw Error(result?.error||"Publicação não confirmada. Consulte a licença.");return result.result;
 }
 export async function signMunicipalCommunication(municipalityId:string,documentId:string,password:string){
  const sessionResult=await db?.auth?.getSession?.();const session=sessionResult?.data?.session;

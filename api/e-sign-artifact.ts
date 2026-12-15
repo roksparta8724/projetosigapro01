@@ -417,16 +417,30 @@ export default async function handler(req: ApiReq, res: Res) {
       const municipalityId=typeof body.municipalityId==="string"?body.municipalityId:"";
       const documentId=typeof body.documentId==="string"?body.documentId:"";
       const password=typeof body.password==="string"?body.password:"";
+      const direct=body.signatureMode==="institutional";
+      if(body.signatureMode!==undefined&&!direct&&body.signatureMode!=="external"){json(res,400,{ok:false,error:"Modalidade de assinatura inválida."});return;}
       const documentHash=typeof body.documentHash==="string"?body.documentHash:"";const note=typeof body.note==="string"?body.note.trim():"";const validUntil=typeof body.validUntil==="string"?body.validUntil:"";
-      if(body.consent!==true||!/^[a-f0-9]{64}$/.test(documentHash)||note.length<5||note.length>5000||!/^\d{4}-\d{2}-\d{2}$/.test(validUntil)){json(res,400,{ok:false,error:"Confirme os dados, o PDF e a validade."});return;}
+      if(body.consent!==true||(!direct&&!/^[a-f0-9]{64}$/.test(documentHash))||note.length<5||note.length>5000||!/^\d{4}-\d{2}-\d{2}$/.test(validUntil)){json(res,400,{ok:false,error:"Confirme os dados, o PDF e a validade."});return;}
       if(!/^[0-9a-f-]{36}$/i.test(municipalityId)||!/^[0-9a-f-]{36}$/i.test(documentId)||!password||password.length>512){json(res,400,{ok:false,error:"Informe a senha da sua conta e o documento."});return;}
       const identity=await callDataApiRpc<{auth_subject?:string;email?:string;profile_id?:string;municipality_id?:string}>(bearer,"get_current_profile_context",{});
       const c=identity.payload;
       if(!identity.ok||!c?.auth_subject||!c.email||c.municipality_id!==municipalityId){json(res,identity.status>=500?503:403,{ok:false,code:"LICENSE_IDENTITY",error:"Não foi possível confirmar sua identidade municipal."});return;}
       const detail=await callDataApiRpc<{canIssue?:boolean;request?:{status?:string};attachments?:{id:string;document_kind:string;sha256:string;size_bytes:number}[]}>(bearer,"municipal_license_v97",{m:municipalityId,a:"detail",payload:{id:documentId}});
-      if(!detail.ok||detail.payload?.canIssue!==true||detail.payload?.request?.status!=="deferido"||!detail.payload?.attachments?.some(x=>x.document_kind==="licenca_assinada"&&x.sha256===documentHash)){json(res,detail.status>=500?503:403,{ok:false,code:"LICENSE_AUTHORIZATION",error:"Documento não autorizado para assinatura ou consulta indisponível. Confira o signatário e a situação."});return;}
+      if(!detail.ok||detail.payload?.canIssue!==true||detail.payload?.request?.status!=="deferido"||(direct?detail.payload?.attachments?.some(x=>x.document_kind==="licenca_assinada"):!detail.payload?.attachments?.some(x=>x.document_kind==="licenca_assinada"&&x.sha256===documentHash))){json(res,detail.status>=500?503:403,{ok:false,code:"LICENSE_AUTHORIZATION",error:"Documento não autorizado para assinatura ou consulta indisponível. Confira o signatário e a situação."});return;}
       const confirmed=await reauthenticateWithPassword(c.email,password);
       if(!confirmed.ok||confirmed.identity.id!==c.auth_subject){const unavailable=confirmed.status>=500||confirmed.status===429;json(res,unavailable?503:401,{ok:false,code:unavailable?"LICENSE_AUTH_UNAVAILABLE":"LICENSE_PASSWORD",error:unavailable?"Autenticação temporariamente indisponível.":"Senha incorreta ou identidade divergente. Nada foi assinado."});return;}
+      if(direct){
+        const epoch=String(Math.floor(Date.now()/1000));
+        type Snapshot=import("../server/municipal-license-signature.js").LicenseSignatureSnapshot;
+        const prepared=await callDataApiRpc<{snapshot?:Snapshot;snapshotHash?:string}>(bearer,"municipal_license_signature_v217",{m:municipalityId,a:"prepare",payload:{id:documentId,validUntil,note,reauthEpoch:epoch}});
+        const snapshot=prepared.payload?.snapshot,snapshotHash=prepared.payload?.snapshotHash;
+        if(!prepared.ok||!snapshot||!snapshotHash||snapshot.caseId!==documentId||snapshot.municipalityId!==municipalityId||snapshot.signerId!==c.profile_id){json(res,409,{ok:false,code:"LICENSE_SNAPSHOT",error:"Confira a validade, a autoridade e os dados oficiais da licença. Nenhum PDF publicado."});return;}
+        const {archiveSignedMunicipalLicense}=await import("../server/municipal-license-signature.js");
+        const original=await archiveSignedMunicipalLicense(req,snapshot,snapshotHash,normalizeOrigin(req),process.env.VERCEL_ENV!=="production");
+        const signed=await callDataApiRpc<Record<string,unknown>>(bearer,"municipal_license_signature_v217",{m:municipalityId,a:"publish",payload:{id:documentId,snapshot,snapshotHash,...original,note,validUntil,consent:true,serverSecret:key.secret,reauthEpoch:epoch,authSubject:c.auth_subject}});
+        if(!signed.ok||!signed.payload){json(res,signed.status>=500?503:409,{ok:false,code:"LICENSE_RECORD",error:"Emissão não confirmada. Consulte o expediente antes de repetir."});return;}
+        json(res,200,{ok:true,result:signed.payload});return;
+      }
       const attachment=detail.payload.attachments?.find(x=>x.document_kind==="licenca_assinada"&&x.sha256===documentHash);
       if(!attachment){json(res,409,{ok:false,code:"LICENSE_PDF_MISSING",error:"PDF final não localizado."});return;}
       const stored=await callDataApiRpc<{id:string;object_key:string;sha256:string;size_bytes:number;document_kind:string}>(bearer,"municipal_license_v97",{m:municipalityId,a:"read",payload:{id:documentId,attachmentId:attachment.id}});
