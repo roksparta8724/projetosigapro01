@@ -1,3 +1,4 @@
+import {CrfCopyButton} from "@/components/platform/CrfCopyButton";
 import {HousingAuthorityStatus} from "@/components/platform/HousingAuthorityStatus";
 import {CrfSignature} from "@/components/platform/CrfSignature";
 import {SignatureReceipt} from "@/components/platform/SignatureReceipt";
@@ -122,6 +123,7 @@ function CaseDetail({m,detail,mode,disabled,upload,download,act,onWorkspaceChang
  <section className="reurb-subpanel"><div className="reurb-section-head"><h3><Paperclip size={17}/> Documentos do expediente</h3><span className="reurb-tag">{detail.attachments.length} arquivo(s)</span></div>
  {mode!=="financeiro"&&required.length>0&&<div className="reurb-checklist">{required.map(k=><div key={k}><span className={done.has(k)?"text-emerald-600 dark:text-emerald-400":"text-muted-foreground"}>{done.has(k)?"✓":"○"}</span> {reurbDocumentLabels[k]}</div>)}</div>}
  {kinds.length>0&&<div className="reurb-upload"><label>Categoria<select className={selectStyle} value={chosenKind} onChange={e=>setDocKind(e.target.value)}>{kinds.map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label><label>PDF original (até 60 anexos de 3 MB)<input className="block w-full text-sm" type="file" multiple accept=".pdf,application/pdf" disabled={disabled} onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value="";upload(chosenKind,files);}}/></label></div>}
+ {detail.crfReceipt?.method==="password_reauthenticated_sigapro"&&<CrfCopyButton m={m} id={r.id} receiptId={detail.crfReceipt.id} protocol={r.protocol_number||r.id} disabled={disabled}/>}
  <MunicipalDocumentList key={r.id} documents={detail.attachments} labels={reurbDocumentLabels} disabled={disabled} onOpen={download} onDownload={doc=>download(doc,true)}/>
  {detail.crfReceipt&&<SignatureReceipt kind="CR" id={detail.crfReceipt.id} name={detail.crfReceipt.name} date={detail.crfReceipt.signedAt} protocol={r.protocol_number||""} hash={detail.crfReceipt.hash} external={detail.crfReceipt.method==="external_pdf_publication"}/>} </section>
  {detail.canSubmit&&<section className="reurb-subpanel"><InstitutionalFeeTreatmentCard m={m} module="reurb" id={r.id} documentsReady={missing.length===0} busy={disabled} onOpen={id=>{const doc=detail.attachments.find(d=>d.id===id);if(doc)download(doc);}}/><h3>Protocolar requerimento</h3><p>O protocolo oficial utiliza a mesma sequência municipal. A taxa, se aplicável, será definida após a classificação.</p><Button disabled={disabled||missing.length>0} onClick={()=>act("submit")}>Protocolar</Button></section>}

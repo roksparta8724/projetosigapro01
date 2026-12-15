@@ -364,6 +364,54 @@ export default async function handler(req: ApiReq, res: Res) {
     }catch{json(res,503,{ok:false,error:"Serviço de assinatura temporariamente indisponível."});}
     return;
   }
+  if(route.searchParams.get("action")==="municipal-reurb-copy"){
+    if(req.method!=="POST"){json(res,405,{ok:false,error:"Método não permitido."});return;}
+    try{
+      const bearer=readBearer(req),key=validateServerSecret();
+      if(!bearer||!normalizeOrigin(req)||!key.ok){json(res,403,{ok:false,error:"Acesso não confirmado."});return;}
+      const {municipalityId:m,documentId:id,receiptId}=await readJsonBody(req);
+      const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+      if(![m,id,receiptId].every(v=>typeof v==="string"&&uuid.test(v))||typeof m!=="string"||typeof receiptId!=="string"){
+        json(res,400,{ok:false,error:"Identificação da CRF inválida."});return;
+      }
+      const base={m,a:"crf_copy_v226",payload:{id,receiptId,serverSecret:key.secret}};
+      type CopySource={evidence:import("../server/reurb-signed-copy.js").CrfEvidence;attachmentId:string;objectKey:string;bytes:number};
+      const record=await callDataApiRpc<CopySource>(bearer,"municipal_reurb_v157",base);
+      const data=record.payload;
+      if(!record.ok||!data?.evidence||!uuid.test(data.attachmentId)||
+         data.objectKey!=="municipalities/"+m+"/service-pdfs/"+id+"/"+data.attachmentId+".pdf"||
+         data.evidence.verification_code!=="CR"+receiptId.replace(/-/g,"").toUpperCase()||
+         !Number.isSafeInteger(data.bytes)||data.bytes<6||data.bytes>3000000){
+        json(res,403,{ok:false,error:"A via assinada não está disponível para este expediente ou perfil."});return;
+      }
+      const {resolveServicePdfTarget}=await import("../server/municipal-license-storage.js");
+      const {assertStoredDocumentBytes}=await import("../server/document-storage-integrity.js");
+      const {renderCrfCopy}=await import("../server/reurb-signed-copy.js");
+      const target=await resolveServicePdfTarget(req,m,data.objectKey);
+      const chunks:Buffer[]=[];
+      try{
+        await assertStoredDocumentBytes(target.client,{bucket:target.bucket,objectKey:target.objectKey,expectedSha256:data.evidence.pdf_sha256,
+          expectedBytes:data.bytes,contentType:"application/pdf",maxBytes:3000000,requirePdf:true,collect:chunk=>chunks.push(chunk)});
+      }finally{target.client.destroy();}
+      const qa=process.env.VERCEL_ENV!=="production";
+      const origin=qa&&process.env.VERCEL_GIT_COMMIT_REF==="fix/homologacao-geral-sei-dashboard-bank-20261113"
+        ?"https://projetosigapro01-git-fix-homolog-53807b-roksparta8724s-projects.vercel.app"
+        :qa?normalizeOrigin(req):"https://sigapromunicipal.com.br";
+      const bytes=await renderCrfCopy(Buffer.concat(chunks),data.evidence,origin,qa);
+      const copyHash=createHash("sha256").update(bytes).digest("hex");
+      const registered=await callDataApiRpc<{ok:boolean}>(bearer,"municipal_reurb_v157",{...base,payload:{...base.payload,
+        originalHash:data.evidence.pdf_sha256,recordHash:data.evidence.artifact_hash,copyHash}});
+      if(!registered.ok||!registered.payload?.ok)throw Error("CRF_COPY_NOT_CONFIRMED");
+      res.statusCode=200;
+      res.setHeader("Content-Type","application/pdf");
+      res.setHeader("Cache-Control","private, no-store");
+      res.setHeader("X-Content-Type-Options","nosniff");
+      res.setHeader("Content-Disposition","attachment; filename=CRF-"+receiptId+".pdf");
+      res.setHeader("X-Sigapro-SHA256",copyHash);
+      res.end(bytes);
+    }catch{json(res,503,{ok:false,error:"Não foi possível gerar a via com assinatura. O original e o comprovante continuam disponíveis."});}
+    return;
+  }
   if (route.searchParams.get("action")==="municipal-reurb-crf") {
     if(req.method!=="POST"){json(res,405,{ok:false,error:"Método não permitido."});return;}
     try{

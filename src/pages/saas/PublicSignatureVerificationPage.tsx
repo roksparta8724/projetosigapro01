@@ -33,6 +33,7 @@ type VerificationResult = {
   artifact_version?: number;
   artifact_hash?: string;
   pdf_sha256?: string;
+  copy_hashes?: string[];
   completed_at?: string;
   protocol?: string;
   permit_number?: string;
@@ -282,7 +283,7 @@ export function PublicSignatureVerificationPage() {
                   </p>
                 </div>
 
-                {result?.pdf_sha256&&<VerifyPdf key={result.pdf_sha256} expected={result.pdf_sha256}/>}
+                {result?.pdf_sha256&&<VerifyPdf key={result.pdf_sha256} expected={result.pdf_sha256} copies={result.copy_hashes} crf={result.artifact_type==='reurb_crf'&&result.authentication==='password_reauthenticated_sigapro'}/>}
                 {signers.length > 0 ? (
                   <div className="rounded-2xl border border-slate-200 bg-white p-5">
                     <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-500">
@@ -314,23 +315,23 @@ export function PublicSignatureVerificationPage() {
   );
 }
 
-function VerifyPdf({expected}:{expected:string}) {
+function VerifyPdf({expected,copies,crf}:{expected:string;copies?:string[];crf:boolean}) {
   const [message,setMessage]=useState("");
   const [busy,setBusy]=useState(false);
   async function compare(file?:File) {
     setMessage("");
     if(!file)return;
-    if(file.size>3000000||file.size<5){setMessage("Escolha um PDF de até 3 MB.");return;}
+    if(file.size>(crf?4000000:3000000)||file.size<5){setMessage(crf?"Escolha um PDF de até 4 MB.":"Escolha um PDF de até 3 MB.");return;}
     setBusy(true);
     try {
       const bytes=await file.arrayBuffer();
       const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
-      setMessage(hash===expected?"O arquivo é idêntico ao PDF original.":"O arquivo é diferente do PDF original. Confira a versão selecionada.");
+      setMessage(hash===expected?"O arquivo é idêntico ao PDF original.":crf&&Array.isArray(copies)&&copies.includes(hash)?"O arquivo é idêntico à via da CRF com a folha de assinatura registrada no SIGAPRO.":crf?"O arquivo não corresponde ao original nem a uma via registrada nesta consulta. Se acabou de baixar a via, atualize a página e confira novamente.":"O arquivo é diferente do PDF original. Confira a versão selecionada.");
     }catch{setMessage("Não foi possível comparar o arquivo neste navegador.");}
     finally{setBusy(false);}
   }
   return <section className="grid min-w-0 gap-2 rounded-xl border p-4 text-sm">
-    <label className="grid min-w-0 gap-2 font-semibold">Comparar com o PDF original
+    <label className="grid min-w-0 gap-2 font-semibold">{crf?"Conferir CRF original ou via com assinatura":"Comparar com o PDF original"}
       <input className="w-full min-w-0" type="file" accept="application/pdf,.pdf" disabled={busy} onChange={e=>void compare(e.target.files?.[0])}/>
     </label>
     <p>A comparação ocorre no seu dispositivo, sem enviar o arquivo.</p>
