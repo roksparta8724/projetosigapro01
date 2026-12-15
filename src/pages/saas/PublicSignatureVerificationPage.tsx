@@ -32,6 +32,7 @@ type VerificationResult = {
   artifact_key?: string;
   artifact_version?: number;
   artifact_hash?: string;
+  pdf_sha256?: string;
   completed_at?: string;
   protocol?: string;
   permit_number?: string;
@@ -40,6 +41,10 @@ type VerificationResult = {
 };
 
 function artifactLabel(type?: string,kind?:string) {
+  if(type==="predial_certificate")return "Certidão de numeração predial";
+  if(type==="case_manifestation")return "Manifestação";
+  if(type==="reurb_crf")return "Certidão de Regularização Fundiária";
+  if(type==="habite_se_permit")return "Habite-se";
   if(type==="municipal_communication")return ({memorando:"Memorando",oficio:"Ofício",despacho:"Despacho"} as Record<string,string>)[kind??""]??"Comunicação oficial";
   if (type === "construction_permit") return "Alvará de Construção";
   if (type === "urban_analysis_checklist") return "Ficha de Análise Técnica";
@@ -226,10 +231,10 @@ export function PublicSignatureVerificationPage() {
                     <BadgeCheck className="mt-0.5 h-6 w-6 shrink-0 text-emerald-700" />
                     <div>
                       <p className="text-lg font-black text-emerald-950">
-                        {result?.artifact_type==="municipal_communication"?"Registro eletrônico localizado e íntegro":"Assinatura eletrônica válida"}
+                        {result?.artifact_type==="municipal_communication"?"Registro eletrônico localizado e íntegro":result?.authentication==="external_pdf_publication"?"Publicação confirmada":"Assinatura eletrônica válida"}
                       </p>
                       <p className="mt-1 text-sm leading-6 text-emerald-800">
-                        {result?.artifact_type==="municipal_communication"?("A evidência interna armazenada corresponde ao registro do expediente. "+(result.authentication==="password_reauth"?"Confirmação de identidade por senha registrada.":"Registro histórico, sem comprovação de reautenticação neste registro.")+" Modalidade: assinatura eletrônica interna do SIGAPRO (sem certificação ICP-Brasil). Esta consulta verifica o registro armazenado, não o arquivo PDF apresentado fora do sistema."): "A evidência apresentada corresponde a um documento assinado e registrado no SIGAPRO Municipal."}
+                        {result?.artifact_type==="municipal_communication"?("A evidência interna armazenada corresponde ao registro do expediente. "+(result.authentication==="password_reauth"?"Confirmação de identidade por senha registrada.":"Registro histórico, sem comprovação de reautenticação neste registro.")+" Modalidade: assinatura eletrônica interna do SIGAPRO (sem certificação ICP-Brasil). Esta consulta verifica o registro armazenado, não o arquivo PDF apresentado fora do sistema."):result?.authentication==="external_pdf_publication"?"A senha identifica quem publicou o PDF. Esta consulta não valida a assinatura externa.":result?.authentication==="password_reauthenticated_sigapro"?(result.artifact_type==="case_manifestation"?"Assinatura institucional por senha confirmada no registro. A consulta não verifica cópias em PDF.":"Assinatura institucional por senha confirmada no registro. Compare o PDF abaixo para conferir a cópia. A assinatura não é ICP-Brasil."): "A evidência apresentada corresponde a um documento assinado e registrado no SIGAPRO Municipal."}
                       </p>
                     </div>
                   </div>
@@ -261,7 +266,7 @@ export function PublicSignatureVerificationPage() {
                     <Fingerprint className="h-4 w-4" />
                     <span className="text-[10px] font-black uppercase tracking-[0.12em]">Evidência criptográfica</span>
                   </div>
-                  <p className="mt-3 font-mono text-sm font-bold text-emerald-300">
+                  <p className="mt-3 break-all font-mono text-sm font-bold text-emerald-300">
                     {result?.verification_code}
                   </p>
                   <p className="mt-2 break-all font-mono text-[11px] leading-5 text-slate-300">
@@ -272,6 +277,7 @@ export function PublicSignatureVerificationPage() {
                   </p>
                 </div>
 
+                {result?.pdf_sha256&&<VerifyPdf key={result.pdf_sha256} expected={result.pdf_sha256}/>}
                 {signers.length > 0 ? (
                   <div className="rounded-2xl border border-slate-200 bg-white p-5">
                     <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-500">
@@ -301,4 +307,29 @@ export function PublicSignatureVerificationPage() {
       </div>
     </main>
   );
+}
+
+function VerifyPdf({expected}:{expected:string}) {
+  const [message,setMessage]=useState("");
+  const [busy,setBusy]=useState(false);
+  async function compare(file?:File) {
+    setMessage("");
+    if(!file)return;
+    if(file.size>3000000||file.size<5){setMessage("Escolha um PDF de até 3 MB.");return;}
+    setBusy(true);
+    try {
+      const bytes=await file.arrayBuffer();
+      const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
+      setMessage(hash===expected?"O arquivo é idêntico ao PDF original.":"O arquivo é diferente do PDF original. Confira a versão selecionada.");
+    }catch{setMessage("Não foi possível comparar o arquivo neste navegador.");}
+    finally{setBusy(false);}
+  }
+  return <section className="grid min-w-0 gap-2 rounded-xl border p-4 text-sm">
+    <label className="grid min-w-0 gap-2 font-semibold">Comparar com o PDF original
+      <input className="w-full min-w-0" type="file" accept="application/pdf,.pdf" disabled={busy} onChange={e=>void compare(e.target.files?.[0])}/>
+    </label>
+    <p>A comparação ocorre no seu dispositivo, sem enviar o arquivo.</p>
+    <p className="break-all font-mono text-xs">SHA-256 do PDF · {expected}</p>
+    <p role="status" className="font-medium">{busy?"Comparando…":message}</p>
+  </section>;
 }

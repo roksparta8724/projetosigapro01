@@ -11,6 +11,13 @@ describe("Certidão institucional V184",()=>{
  expect(bytes.toString("latin1")).toContain("ICP-Brasil");
  expect(()=>renderPredialCertificate({...snapshot,documentType:"outro"},"a".repeat(64),true)).toThrow();
  });
+ it("vincula o QR à certidão no ambiente de emissão e mantém os bytes estáveis",()=>{
+   const render=()=>renderPredialCertificate(snapshot,"b".repeat(64),true,"https://qa.example.org");
+   const bytes=render();
+   expect(bytes.toString("latin1")).toContain("https://qa.example.org/v/NP"+snapshot.certificateId.replace(/-/g,""));
+   expect(bytes.equals(render())).toBe(true);
+   expect(()=>renderPredialCertificate(snapshot,"b".repeat(64),true,"http://qa.example.org")).toThrow();
+ });
  it("protege autoridade, cadastro, taxa, reautenticação e original imutável",()=>{
  const sql=readFileSync("neon/migrations/20261211_zzz_predial_certificate_v184.sql","utf8");
  for(const token of ["private.license_urbanism_authority_v182(m,p.id)","d.status='concluido'","x.iptu_code=d.inscription","bank_confirmed","reauthEpoch","snapshot_sha256","request_id uuid NOT NULL UNIQUE","object_path IS DISTINCT FROM"])expect(sql).toContain(token);

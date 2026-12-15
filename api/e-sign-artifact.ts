@@ -364,6 +364,55 @@ export default async function handler(req: ApiReq, res: Res) {
     }catch{json(res,503,{ok:false,error:"Serviço de assinatura temporariamente indisponível."});}
     return;
   }
+  if (route.searchParams.get("action")==="municipal-reurb-crf") {
+    if(req.method!=="POST"){json(res,405,{ok:false,error:"Método não permitido."});return;}
+    try{
+      const bearer=readBearer(req);
+      if(!bearer||!normalizeOrigin(req)){json(res,401,{ok:false,error:"Sessão não autorizada."});return;}
+      const body=await readJsonBody(req);
+      const m=typeof body.municipalityId==="string"?body.municipalityId:"",id=typeof body.documentId==="string"?body.documentId:"";
+      const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if(!uuid.test(m)||!uuid.test(id)){json(res,400,{ok:false,error:"Expediente inválido."});return;}
+      const {attachmentId,documentHash,signatureMode,password,consent,note}=body;
+      if(typeof attachmentId!=="string"||!uuid.test(attachmentId)||typeof documentHash!=="string"||!/^[a-f0-9]{64}$/.test(documentHash)
+         ||typeof password!=="string"||!password||password.length>512||consent!==true||typeof note!=="string"||note.trim().length<5||note.length>3000
+         ||(signatureMode!=="institutional"&&signatureMode!=="external")){
+        json(res,400,{ok:false,error:"Confira a CRF, o fundamento, a modalidade e sua senha."});return;
+      }
+      const detail=await callDataApiRpc<{request?:{phase:string};canDecide?:boolean;attachments?:{id:string;sha256:string;document_kind:string}[]}>(bearer,"municipal_reurb_v157",{m,a:"detail",payload:{id}});
+      if(!detail.ok||detail.payload?.canDecide!==true||detail.payload.request?.phase!=="aprovado"||
+       !detail.payload.attachments?.some(d=>d.id===attachmentId&&d.document_kind==="crf"&&d.sha256===documentHash)){
+        json(res,403,{ok:false,error:"CRF indisponível para assinatura nesta etapa ou perfil."});return;
+      }
+      const key=validateServerSecret();
+      if(!key.ok){json(res,503,{ok:false,error:"Serviço de assinatura indisponível."});return;}
+      getNeonAuthUrl();
+      const identity=await callDataApiRpc<{auth_subject?:string;email?:string;profile_id?:string;municipality_id?:string}>(bearer,"get_current_profile_context",{});
+      const c=identity.payload;
+      if(!identity.ok||!c?.auth_subject||!c.email||c.municipality_id!==m){json(res,403,{ok:false,error:"Identidade municipal não confirmada."});return;}
+      const confirmed=await reauthenticateWithPassword(c.email,password);
+      if(!confirmed.ok||confirmed.identity.id!==c.auth_subject){json(res,confirmed.status>=500||confirmed.status===429?503:401,{ok:false,error:"Não foi possível confirmar sua identidade. Nenhuma certidão assinada."});return;}
+      const epoch=String(Math.floor(Date.now()/1000));
+      const stored=await callDataApiRpc<{object_key:string;sha256:string;size_bytes:number}>(bearer,"municipal_reurb_v157",{m,a:"read",payload:{id,attachmentId}});
+      const doc=stored.payload;
+      if(!stored.ok||!doc||doc.sha256!==documentHash||doc.object_key!=="municipalities/"+m+"/service-pdfs/"+id+"/"+attachmentId+".pdf"
+        ||!Number.isSafeInteger(Number(doc.size_bytes))||Number(doc.size_bytes)<6||Number(doc.size_bytes)>3000000){
+        json(res,409,{ok:false,error:"O PDF mudou. Confira a CRF novamente."});return;
+      }
+      const {resolveServicePdfTarget}=await import("../server/municipal-license-storage.js");
+      const {assertStoredDocumentBytes}=await import("../server/document-storage-integrity.js");
+      const target=await resolveServicePdfTarget(req,m,doc.object_key);
+      try{
+        await assertStoredDocumentBytes(target.client,{bucket:target.bucket,objectKey:target.objectKey,expectedSha256:documentHash,
+          expectedBytes:Number(doc.size_bytes),contentType:"application/pdf",maxBytes:3000000,requirePdf:true});
+      }finally{target.client.destroy();}
+      const result=await callDataApiRpc<{ok?:boolean}>(bearer,"municipal_reurb_v157",{m,a:"issue_crf",
+        payload:{id,attachmentId,documentHash,signatureMode,note,consent:true,serverSecret:key.secret,authSubject:c.auth_subject,reauthEpoch:epoch}});
+      if(!result.ok||result.payload?.ok!==true){json(res,409,{ok:false,error:"Emissão não confirmada. Consulte a etapa, os anexos e a competência da autoridade."});return;}
+      json(res,200,{ok:true});
+    }catch{json(res,503,{ok:false,error:"Consulte o histórico antes de repetir a emissão da CRF."});}
+    return;
+  }
   if (route.searchParams.get("action")==="municipal-predial-certificate") {
     if(req.method!=="POST"){json(res,405,{ok:false,error:"Método não permitido."});return;}
     try{
@@ -399,7 +448,7 @@ export default async function handler(req: ApiReq, res: Res) {
       if(prepared.ok&&prepared.payload?.certificate){json(res,200,{ok:true,certificate:prepared.payload.certificate});return;}
       const snap=prepared.payload?.snapshot,hash=prepared.payload?.snapshotHash;
       if(!prepared.ok||!snap||!hash||snap.caseId!==id||snap.municipalityId!==m||snap.signerId!==c.profile_id){json(res,409,{ok:false,error:"Dados cadastrais ou autoridade não confirmados."});return;}
-      const original=await archivePredialCertificate(req,snap,hash,process.env.VERCEL_ENV!=="production");
+      const original=await archivePredialCertificate(req,snap,hash,process.env.VERCEL_ENV!=="production",normalizeOrigin(req));
       const saved=await callDataApiRpc<{certificate?:Certificate}>(bearer,"municipal_predial_certificate_v184",{m,a:"publish",payload:{id,snapshot:snap,snapshotHash:hash,...original,consent:true,serverSecret:key.secret,reauthEpoch:epoch,authSubject:c.auth_subject}});
       if(!saved.ok||!saved.payload?.certificate){json(res,409,{ok:false,error:"Emissão não confirmada. Consulte o expediente antes de repetir."});return;}
       json(res,200,{ok:true,certificate:saved.payload.certificate});
