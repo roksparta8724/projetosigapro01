@@ -1,6 +1,6 @@
-import {InstitutionalSignatureFields} from "@/components/platform/InstitutionalSignatureFields";
+import {CrfSignature} from "@/components/platform/CrfSignature";
 import {SignatureReceipt} from "@/components/platform/SignatureReceipt";
-import {databaseClient as db} from "@/integrations/backend/databaseClient";
+
 import {CaseWorkspaceMarkers,CaseWorkspaceFollowMenu,CaseUnitTabs,type CaseWorkspaceMeta} from "@/components/platform/CaseWorkspaceControls";
 import {MunicipalDocumentList} from "@/components/platform/MunicipalDocumentList";
 import {InstitutionalFeeTreatmentCard,InstitutionalFeePolicy} from "@/components/platform/InstitutionalFeeTreatment";
@@ -27,7 +27,7 @@ type Context={mode:"admin"|"externo"|"habitacao"|"protocolo"|"financeiro";config
 type CaseRow={workspace?:CaseWorkspaceMeta;id:string;applicant:string;nucleus:string;address:string;requested_modality:string;modality?:string|null;phase:string;protocol_number?:string|null;fee_state:string;updated_at:string};
 type ReurbCase=CaseRow&{registry_ref?:string;fee_cents?:number|null;fee_basis?:string|null;guide_reference?:string|null;registry_number?:string|null;registry_date?:string|null;classification_basis?:string|null;decision_basis?:string|null;intake_required?:string[];classification_required?:string[];title_instrument?:string|null};
 type Attachment={id:string;filename:string;document_kind:string;size_bytes:number;sha256:string};
-type Detail={crfReceipt?:{id:string;attachmentId:string;hash:string;name:string;signedAt:string;method:string}|null;request:ReurbCase;canSubmit:boolean;canReview:boolean;canDecide:boolean;canFinance:boolean;canUpload:boolean;allowedUploadKinds:string[];attachments:Attachment[];events:{id:number;actor_name:string;action:string;detail:string;created_at:string}[]};
+type Detail={handover?:{previousId:string;nextId:string;name:string}|null;crfReceipt?:{id:string;attachmentId:string;hash:string;name:string;signedAt:string;method:string}|null;request:ReurbCase;canSubmit:boolean;canReview:boolean;canDecide:boolean;canFinance:boolean;canUpload:boolean;allowedUploadKinds:string[];attachments:Attachment[];events:{id:number;actor_name:string;action:string;detail:string;created_at:string}[]};
 type Mutation={ok:boolean;id?:string};
 const initial={applicant:"",nucleus:"",address:"",registryRef:"",requestedModality:"a_classificar"};
 const selectStyle="w-full min-w-0 rounded-md border border-border bg-background p-2 text-sm";
@@ -69,6 +69,7 @@ function ReurbWorkspace({m,scope}:{m:string;scope:string}){
  {ctx?.mode==="admin"&&!id&&!creating&&!ctx.unitRegistered&&<HousingUnitSetup parents={ctx.parents} disabled={blocked} save={parentId=>void run(()=>action("create_unit",{parentId}))}/>}
  {ctx?.mode==="admin"&&!id&&!creating&&<InstitutionalFeePolicy m={m}/>}
  {ctx?.mode==="admin"&&!id&&!creating&&ctx.unitRegistered&&<PolicyEditor key={ctx.policy?.authority_id??"unconfigured"} context={ctx} disabled={blocked} save={payload=>void run(()=>action("save_policy",payload))}/>}
+ {ctx?.mode==="admin"&&ctx.policy&&!ctx.authorities.some(q=>q.id===ctx.policy?.authority_id)&&<section role="status" className="reurb-panel"><strong>Designação de Habitação pendente</strong><p>{ctx.authorities.length?"A autoridade anterior não está habilitada. Escolha a nova autoridade na configuração da REURB.":"Não há supervisor ativo na unidade HAB. Confira a lotação e a situação do servidor antes de designar a autoridade."}</p></section>}
  {ctx&&!ctx.configured&&<section className="reurb-panel"><strong>Configuração municipal pendente</strong><p>O administrador precisa cadastrar a unidade HAB, designar a autoridade e registrar a base legal antes de abrir novos expedientes.</p>{ctx.mode==="admin"&&<Button asChild variant="outline" size="sm"><Link to="/prefeitura/organograma">Abrir organograma institucional</Link></Button>}</section>}
  {ctx&&creating&&!licensed&&<section className="reurb-panel"><p role="status">A abertura de REURB exige o módulo contratado.</p><Button variant="outline" onClick={()=>open("")}>Voltar aos expedientes</Button></section>}
  {ctx&&creating&&canCreate&&<section className="reurb-panel"><div className="reurb-section-head"><h2>Novo requerimento de instauração</h2><Button variant="outline" size="sm" onClick={()=>open("")} disabled={blocked}><ArrowLeft size={16}/> Voltar</Button></div><p>Informe o núcleo urbano informal. A modalidade indicada é uma solicitação; somente a autoridade municipal pode classificá-la.</p><form className="reurb-fields" onSubmit={e=>{e.preventDefault();void run(async()=>{if(!licensed)throw Error("Habitação e REURB não contratado.");if(!clientKey.current)clientKey.current=crypto.randomUUID();const r=await rpc<Mutation>("create",{...form,clientKey:clientKey.current});if(!r.ok||!r.id||!UUID.test(r.id))throw Error("Rascunho não confirmado.");setForm(initial);clientKey.current="";open(r.id);await list.refresh();});}}>
@@ -92,10 +93,11 @@ function HousingUnitSetup({parents,disabled,save}:{parents:Context["parents"];di
  return <section className="reurb-panel"><h2>Cadastrar unidade de Habitação</h2><p>Escolha a unidade superior conforme o organograma legal da Prefeitura. O cadastro usa o procedimento institucional existente e respeita o limite do contrato.</p><form className="reurb-fields" onSubmit={e=>{e.preventDefault();if(confirmed)save(parent);}}><label>Unidade superior<select className={selectStyle} value={parent} onChange={e=>{setParent(e.target.value);setConfirmed(false);}}><option value="">Unidade independente</option>{parents.map(d=><option key={d.id} value={d.id}>{d.code?d.code+" · ":""}{d.name}</option>)}</select></label><label className="reurb-check"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Confirmo a posição no organograma municipal.</label><div className="reurb-wide"><Button disabled={disabled||!confirmed}>Cadastrar Habitação — HAB</Button></div></form></section>;
 }
 function PolicyEditor({context,disabled,save}:{context:Context;disabled:boolean;save:(payload:Record<string,unknown>)=>void}){
- const [authority,setAuthority]=useState(context.policy?.authority_id??""),[charge,setCharge]=useState(context.policy?.charge_specific??false),[basis,setBasis]=useState(context.policy?.legal_basis??""),[intakeExtra,setIntakeExtra]=useState<string[]>(context.policy?.intake_extra??[]),[requireCommittee,setRequireCommittee]=useState(context.policy?.require_committee??false);
- return <details className="reurb-panel"><summary className="cursor-pointer font-semibold">Configuração da competência e da taxa</summary><form className="reurb-fields mt-4" onSubmit={e=>{e.preventDefault();save({authorityId:authority,chargeSpecific:charge,legalBasis:basis,intakeExtra,requireCommittee});}}><label>Autoridade designada<select className={selectStyle} required value={authority} onChange={e=>setAuthority(e.target.value)}><option value="">Selecione a autoridade</option>{context.authorities.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label className="reurb-check"><input type="checkbox" checked={charge} onChange={e=>setCharge(e.target.checked)}/> Aplicar taxa geral de protocolo na REURB-E, somente com previsão legal</label><label className="reurb-wide">Fundamento legal e ato de designação<textarea className={selectStyle} required minLength={5} maxLength={2000} value={basis} onChange={e=>setBasis(e.target.value)}/></label><fieldset className="reurb-wide reurb-subpanel"><legend className="font-semibold">Documentos adicionais da abertura</legend>{["foto_aerea","lista_requerentes","matricula","representacao","iptu"].map(k=><label className="reurb-check" key={k}><input type="checkbox" checked={intakeExtra.includes(k)} onChange={e=>setIntakeExtra(old=>e.target.checked?[...old,k]:old.filter(x=>x!==k))}/>{reurbDocumentLabels[k]}</label>)}<label className="reurb-check"><input type="checkbox" checked={requireCommittee} onChange={e=>setRequireCommittee(e.target.checked)}/> Exigir manifestação do Comitê na classificação</label><p className="text-xs text-muted-foreground">As exigências são congeladas nos novos rascunhos. Selecione somente as previstas no procedimento municipal.</p></fieldset><p className="reurb-wide text-sm text-muted-foreground">A REURB-S permanece sem cobrança neste fluxo. O sistema não presume incidência nem realiza emissão bancária automática. A classificação municipal antecede a definição da taxa.</p><div className="reurb-wide"><Button disabled={disabled||!context.authorities.length}>Salvar configuração</Button></div></form></details>;
+ const [authority,setAuthority]=useState(context.authorities.find(q=>q.id===context.policy?.authority_id)?.id??""),[charge,setCharge]=useState(context.policy?.charge_specific??false),[basis,setBasis]=useState(context.policy?.legal_basis??""),[intakeExtra,setIntakeExtra]=useState<string[]>(context.policy?.intake_extra??[]),[requireCommittee,setRequireCommittee]=useState(context.policy?.require_committee??false);
+ return <details className="reurb-panel"><summary className="cursor-pointer font-semibold">Configuração da competência e da taxa</summary><form className="reurb-fields mt-4" onSubmit={e=>{e.preventDefault();save({authorityId:authority,chargeSpecific:charge,legalBasis:basis,intakeExtra,requireCommittee});}}><label>Autoridade designada<select className={selectStyle} required value={authority} onChange={e=>setAuthority(e.target.value)}><option value="">Selecione a autoridade</option>{context.authorities.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label className="reurb-check"><input type="checkbox" checked={charge} onChange={e=>setCharge(e.target.checked)}/> Aplicar taxa geral de protocolo na REURB-E, somente com previsão legal</label><label className="reurb-wide">Fundamento legal e ato de designação<textarea className={selectStyle} required minLength={5} maxLength={2000} value={basis} onChange={e=>setBasis(e.target.value)}/></label><fieldset className="reurb-wide reurb-subpanel"><legend className="font-semibold">Documentos adicionais da abertura</legend>{["foto_aerea","lista_requerentes","matricula","representacao","iptu"].map(k=><label className="reurb-check" key={k}><input type="checkbox" checked={intakeExtra.includes(k)} onChange={e=>setIntakeExtra(old=>e.target.checked?[...old,k]:old.filter(x=>x!==k))}/>{reurbDocumentLabels[k]}</label>)}<label className="reurb-check"><input type="checkbox" checked={requireCommittee} onChange={e=>setRequireCommittee(e.target.checked)}/> Exigir manifestação do Comitê na classificação</label><p className="text-xs text-muted-foreground">As exigências são congeladas nos novos rascunhos. Selecione somente as previstas no procedimento municipal.</p></fieldset><p className="reurb-wide text-sm text-muted-foreground">A REURB-S permanece sem cobrança neste fluxo. O sistema não presume incidência nem realiza emissão bancária automática. A classificação municipal antecede a definição da taxa.</p><div className="reurb-wide"><Button disabled={disabled||!authority||!context.authorities.some(q=>q.id===authority)}>Salvar configuração</Button></div></form></details>;
 }
 function CaseDetail({m,detail,mode,disabled,upload,download,act,onWorkspaceChanged,runSignature}:{runSignature:(task:()=>Promise<void>)=>Promise<void>;m:string;detail:Detail;onWorkspaceChanged:()=>Promise<void>;mode:Context["mode"];disabled:boolean;upload:(kind:string,files:File[])=>void;download:(doc:Attachment,save?:boolean)=>void;act:(a:string,payload?:Record<string,unknown>)=>void}){
+ const [transferReason,setTransferReason]=useState("");
  const r=detail.request;const [note,setNote]=useState(""),[modality,setModality]=useState(r.requested_modality==="S"?"S":r.requested_modality==="E"?"E":""),[docKind,setDocKind]=useState(""),[attachment,setAttachment]=useState(""),[reference,setReference]=useState(""),[amount,setAmount]=useState(""),[registryNumber,setRegistryNumber]=useState(""),[registryDate,setRegistryDate]=useState(""),[risk,setRisk]=useState(""),[environment,setEnvironment]=useState(""),[infrastructure,setInfrastructure]=useState(""),[instrument,setInstrument]=useState("");
  const done=new Set(detail.attachments.map(d=>d.document_kind));
  const required=r.phase==="rascunho"?r.intake_required??reurbRequiredFor(r.phase):r.phase==="requerimento"?r.classification_required??reurbRequiredFor(r.phase):r.phase==="projeto"?[...reurbRequiredFor(r.phase),...(risk==="sim"?["estudo_risco"]:[]),...(environment==="sim"?["estudo_ambiental"]:[]),...(infrastructure==="sim"?["cronograma","termo_compromisso"]:[])]:r.phase==="aprovado"?["crf",...(["legitimacao_fundiaria","legitimacao_posse"].includes(r.title_instrument??"")?["ocupantes"]:[])]:reurbRequiredFor(r.phase);
@@ -126,62 +128,14 @@ function CaseDetail({m,detail,mode,disabled,upload,download,act,onWorkspaceChang
  {r.phase==="projeto"&&<div className="reurb-fields">{([{label:"Estudo de risco",value:risk,set:setRisk},{label:"Estudo ambiental",value:environment,set:setEnvironment},{label:"Obras de infraestrutura",value:infrastructure,set:setInfrastructure}]).map(x=><label key={x.label}>{x.label}<select className={selectStyle} value={x.value} onChange={e=>x.set(e.target.value)}><option value="">Analisar aplicabilidade</option><option value="sim">Exigível</option><option value="nao">Não aplicável, justificar</option></select></label>)}</div>}{r.phase==="decisao"&&detail.canDecide&&<label>Instrumento de titulação<select className={selectStyle} value={instrument} onChange={e=>setInstrument(e.target.value)}><option value="">Selecione para aprovar</option><option value="legitimacao_fundiaria">Legitimação fundiária</option><option value="legitimacao_posse">Legitimação de posse</option><option value="outro">Outro instrumento legal (descrever no fundamento)</option></select></label>}{r.phase==="crf"&&<div className="reurb-fields"><label>Número do registro efetivado<Input value={registryNumber} onChange={e=>setRegistryNumber(e.target.value)}/></label><label>Data do registro<Input type="date" value={registryDate} onChange={e=>setRegistryDate(e.target.value)}/></label></div>}
  <div className="reurb-actions">{r.phase==="requerimento"&&detail.canDecide&&<Button disabled={!canAction||!modality} onClick={()=>act("classify",{modality,note})}>Classificar requerimento</Button>}{["processamento","projeto","saneamento"].includes(r.phase)&&detail.canReview&&<Button disabled={!canAction||(r.phase==="processamento"&&!["not_due","documented_payment"].includes(r.fee_state))} onClick={()=>act("advance",{note,projectConditions:{risk:risk==="sim",environment:environment==="sim",infrastructure:infrastructure==="sim"}})}>{actionName}</Button>}{r.phase==="decisao"&&detail.canDecide&&<><Button disabled={!canAction||!instrument} onClick={()=>act("approve",{note,titleInstrument:instrument})}>Registrar aprovação</Button><Button variant="outline" disabled={!canAction} onClick={()=>act("reject",{note})}>Registrar indeferimento</Button></>}{r.phase==="aprovado"&&detail.canDecide&&<CrfSignature key={JSON.stringify([m,r.id,note,detail.attachments.map(x=>x.id)])} m={m} id={r.id} files={detail.attachments.filter(x=>x.document_kind==="crf")} note={note} ready={canAction} disabled={disabled} download={download} run={runSignature} refresh={onWorkspaceChanged}/>}{r.phase==="crf"&&detail.canReview&&<Button disabled={!canAction||!registryNumber||!registryDate} onClick={()=>act("register_cartorio",{note,registryNumber,registryDate})}>Confirmar registro imobiliário</Button>}</div>
  <p className="text-xs text-muted-foreground">Registre os atos efetivamente realizados. A anexação não constitui assinatura eletrônica, notificação legal ou registro cartorial automático.</p></section>}
+ {mode==="admin"&&detail.handover&&<section className="reurb-subpanel grid gap-3">
+   <h3>Substituição de autoridade</h3>
+   <p>O expediente ainda está atribuído à autoridade anterior. A transferência para <strong>{detail.handover.name}</strong> preserva os atos anteriores e registra a mudança no histórico.</p>
+   <label className="grid gap-1">Motivo e referência do ato de designação
+     <textarea value={transferReason} className={selectStyle} disabled={disabled} maxLength={1000} onChange={e=>setTransferReason(e.target.value)}/>
+   </label>
+   <Button type="button" disabled={disabled||transferReason.trim().length<5} onClick={()=>act("reassign_authority",{previousId:detail.handover?.previousId,nextId:detail.handover?.nextId,phase:r.phase,note:transferReason.trim()})}>Transferir este expediente</Button>
+ </section>}
  <section className="reurb-subpanel"><h3>Histórico de movimentações</h3><div className="reurb-history">{detail.events.map(e=><div key={e.id}><strong>{e.actor_name}</strong><span>{displayDate(e.created_at)}</span><p>{e.detail}</p></div>)}</div></section></div>;
 }
 
-function CrfSignature({m,id,files,note,ready,disabled,download,run,refresh}:{
-  m:string;id:string;files:Attachment[];note:string;ready:boolean;disabled:boolean;
-  download:(doc:Attachment,save?:boolean)=>void;
-  run:(task:()=>Promise<void>)=>Promise<void>;refresh:()=>Promise<void>;
-}) {
-  const [selection,select]=useState(files.length===1?files[0].id:"");
-  const [external,setExternal]=useState(false);
-  const [password,setPassword]=useState("");
-  const [consent,setConsent]=useState(false);
-  const file=files.find(x=>x.id===selection);
-  function reset(){setConsent(false);setPassword("");}
-  async function sign(){
-    if(!ready||!file||disabled||!consent||!password)return;
-    reset();
-    const session=(await db?.auth?.getSession?.())?.data?.session;
-    const token=session?.access_token||session?.accessToken||session?.token;
-    if(!token)throw Error("Sessão expirada.");
-    const response=await fetch("/api/e-sign-artifact?action=municipal-reurb-crf",{
-      method:"POST",cache:"no-store",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
-      body:JSON.stringify({municipalityId:m,documentId:id,attachmentId:file.id,documentHash:file.sha256,
-        signatureMode:external?"external":"institutional",note,password,consent:true})
-    }).catch(()=>null);
-    const result=await response?.json().catch(()=>null);
-    if(!response?.ok||result?.ok!==true){
-      if(!response||response.status>=500||response.status===409||!result)await refresh();
-      throw Error(result?.error||"Confira o histórico antes de repetir a operação.");
-    }
-    await refresh();
-  }
-  return <fieldset disabled={disabled} className="grid min-w-0 w-full gap-3 rounded-lg border border-border p-4 text-sm">
-    <legend className="px-1 font-semibold">Assinatura da CRF</legend>
-    <label className="grid gap-1">Modalidade
-      <select value={external?"external":"institutional"} onChange={e=>{reset();setExternal(e.target.value==="external");}}>
-        <option value="institutional">Assinar com senha institucional</option>
-        <option value="external">Publicar PDF assinado externamente</option>
-      </select>
-    </label>
-    <p>{external?"Baixe o PDF, assine fora do sistema e anexe a versão assinada como CRF. A senha confirma a publicação. O SIGAPRO não valida a assinatura externa.":"Anexe a CRF em PDF e confira a versão abaixo. Sua assinatura eletrônica ficará vinculada a esse arquivo, com comprovante separado."}</p>
-    {files.length>0&&<label className="grid min-w-0 gap-1">Arquivo definitivo
-      <select className="w-full min-w-0" value={selection} onChange={e=>{reset();select(e.target.value);}}>
-        <option value="">Escolha a versão</option>
-        {files.map(x=><option key={x.id} value={x.id}>{x.filename} · {x.sha256.slice(0,12)}</option>)}
-      </select>
-    </label>}
-    {file&&<>
-      <small className="break-all">SHA-256 · {file.sha256}</small>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" onClick={()=>download(file)}>Conferir PDF</Button>
-        <Button type="button" variant="outline" onClick={()=>download(file,true)}>Baixar PDF</Button>
-      </div>
-      {!ready&&<p>Confira os documentos obrigatórios e preencha o fundamento antes de confirmar.</p>}
-      <InstitutionalSignatureFields password={password} consent={consent} disabled={disabled||!ready} setPassword={setPassword} setConsent={setConsent} statement={external?"Conferi a assinatura externa e autorizo a publicação deste PDF.":"Conferi o PDF e assino eletronicamente esta CRF."}/>
-      <Button type="button" disabled={!ready||!consent||!password} onClick={()=>void run(sign)}>{external?"Registrar CRF oficial assinada":"Assinar e emitir CRF"}</Button>
-    </>}
-  </fieldset>;
-}
