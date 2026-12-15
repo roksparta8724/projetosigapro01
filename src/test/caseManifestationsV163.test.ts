@@ -27,7 +27,11 @@ describe("Comunicação assinada vinculada V163",()=>{
    expect(source).toContain("<CaseManifestations");
   }
   const source=read("src/components/platform/CaseManifestations.tsx");
-  expect(source).toContain('type="password"');
+  expect(source).toContain("<InstitutionalSignatureFields");
+  const fields=read("src/components/platform/InstitutionalSignatureFields.tsx");
+  expect(fields).toContain('type="password"');
+  expect(fields).toContain('autoComplete="current-password"');
+  expect(fields).toContain('checked={consent}');
   expect(source).toContain("key.current||=crypto.randomUUID()");
   expect(source).toContain("Não constitui PDF com assinatura ICP-Brasil incorporada");
  });
