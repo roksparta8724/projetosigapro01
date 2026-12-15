@@ -15,7 +15,7 @@ const HASH=/^[a-f0-9]{64}$/;
 const MAX=3000000;
 const digest=(b:Uint8Array)=>createHash("sha256").update(b).digest("hex");
 const date=(v?:string|null)=>v&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v.split("-").reverse().join("/"):"—";
-const clean=(v:unknown)=>String(v??"").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"").replace(/[^\u0009\u000a\u000d\u0020-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d\u2022]/gu,"?");
+const clean=(value:unknown)=>Array.from(String(value??"")).map(char=>{const n=char.codePointAt(0)??0;if(n===9||n===10||n===13)return char;if(n<32)return "";return n<=255||[8211,8212,8216,8217,8220,8221,8226].includes(n)?char:"?";}).join("");
 export function drawVerificationQr(pdf:jsPDF,url:string,x:number,y:number,size:number){
  // Use the same QR encoder as the browser, rendering its integer module runs as PDF vectors.
  const markup=renderToStaticMarkup(createElement(QRCodeSVG,{value:url,level:"M",size:128,marginSize:4,bgColor:"#ffffff",fgColor:"#111827"}));

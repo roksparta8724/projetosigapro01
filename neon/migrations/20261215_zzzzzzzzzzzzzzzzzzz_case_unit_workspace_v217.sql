@@ -36,7 +36,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog','public','p
  WHEN 'finance' THEN phase IN('retorno','concluido','indeferido') AND (phase IN('concluido','indeferido') OR r.fee_snapshot_v140->>'required' IS DISTINCT FROM 'true' OR coalesce(r.fee_review_v140->>'status','') IN('documented_payment','exempt'))
  WHEN 'authority' THEN phase='concluido' AND EXISTS(SELECT 1 FROM private.predial_certificate_v184 c WHERE c.municipality_id=m AND c.request_id=rid)
  ELSE false END)
- WHEN 'reurb' THEN EXISTS(SELECT 1 FROM public.municipal_reurb_cases_v157 r WHERE r.id=rid AND r.municipality_id=m AND r.phase=phase AND r.protocol_number IS NOT NULL AND CASE mode
+ WHEN 'reurb' THEN EXISTS(SELECT 1 FROM public.municipal_reurb_cases_v157 r WHERE r.id=rid AND r.municipality_id=m AND r.phase=$5 AND r.protocol_number IS NOT NULL AND CASE mode
  WHEN 'protocolo' THEN phase NOT IN('rascunho','requerimento')
  WHEN 'habitacao' THEN phase IN('registrado','indeferido')
  WHEN 'financeiro' THEN r.fee_state IN('not_due','documented_payment') AND phase NOT IN('rascunho','requerimento')
@@ -46,7 +46,7 @@ $f$;
 CREATE OR REPLACE FUNCTION private.case_workspace_hidden_v217(m uuid,k text,rid uuid,actor uuid,dep uuid,phase text,mode text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog','public','private' SET row_security TO 'off' AS $f$
  SELECT private.case_workspace_actor_v217(m,actor,dep,mode) AND private.case_workspace_can_stop_v217(m,k,rid,dep,phase,mode) AND EXISTS(
- SELECT 1 FROM private.case_unit_follow_v217 f WHERE f.municipality_id=m AND f.entity_kind=k AND f.entity_id=rid AND f.department_id=dep AND f.phase=phase AND f.stopped)
+ SELECT 1 FROM private.case_unit_follow_v217 f WHERE f.municipality_id=m AND f.entity_kind=k AND f.entity_id=rid AND f.department_id=dep AND f.phase=$6 AND f.stopped)
 $f$;
 CREATE OR REPLACE FUNCTION private.case_workspace_meta_v217(m uuid,k text,rid uuid,actor uuid,dep uuid,phase text,mode text) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog','public','private' SET row_security TO 'off' AS $f$
