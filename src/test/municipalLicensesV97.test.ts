@@ -35,7 +35,9 @@ describe("V97 licenciamento municipal",()=>{
  });
  it("não fabrica pagamento ou assinatura e separa as telas",()=>{
  expect(sql).toContain("comprovação da taxa ou fundamento da dispensa");
- expect(ui).toContain("não substitui a assinatura criptográfica do PDF");
+ expect(ui).toContain("Não equivale a assinatura criptográfica ICP-Brasil incorporada ao arquivo");
+ expect(ui).toContain("Assinar eletronicamente no SIGAPRO");
+ expect(ui).toContain("Anexar PDF assinado externamente");
  expect(ui).toContain("Catálogo de serviços");
  expect(ui).toContain("Fila de licenciamento");
  expect(ui).toContain("Configuração municipal");

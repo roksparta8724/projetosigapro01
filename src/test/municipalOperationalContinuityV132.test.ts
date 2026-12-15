@@ -13,7 +13,7 @@ describe("Continuidade do candidato à entrega — filas municipais",()=>{
  it.each(["Acesso não autorizado","Sessão expirada","permission denied","Consulta não confirmada.","HTTP 403","Erro desconhecido"])("descarta em caso de acesso negado ou resposta ambígua: %s",message=>expect(canRetainMunicipalQueue(Error(message))).toBe(false));
  it("isola fila de serviço por filtro, página, arquivo e contexto e bloqueia ações não confirmadas",()=>{
   const s=read("MunicipalServicesPage");
-  expect(s).toContain("JSON.stringify([query,offset,archiveView,ctx?.mode])");
+  expect(s).toContain("JSON.stringify([query,offset,archiveView,ctx?.mode,unitArchive])");
   expect(s).toContain("const visibleRows=currentList?rows:[]");
   expect(s).toContain("const listActionsBlocked=busy||listLoading||listFailed||!currentList");
   expect(s).toContain('if(!canRetainMunicipalQueue(e)){setRows([]);setConfirmedListScope("");}');

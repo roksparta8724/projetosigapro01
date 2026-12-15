@@ -23,7 +23,7 @@ export function drawVerificationQr(pdf:jsPDF,url:string,x:number,y:number,size:n
  const paths=[...markup.matchAll(/<path\b[^>]*\bd="([^"]+)"[^>]*>/g)];
  const n=Number(vb?.[1]);const d=paths.at(-1)?.[1]??"";
  if(!Number.isInteger(n)||n<21||n!==Number(vb?.[2])||!d)throw Error("LICENSE_QR_INVALID");
- const runs=[...d.matchAll(/M(\d+)\s+(\d+)h(\d+)v1H(\d+)z/g)];
+ const runs=[...d.matchAll(/M(\d+)(?:\s+|,\s*)(\d+)\s*h(\d+)v1H(\d+)z/g)];
  if(!runs.length||runs.map(r=>r[0]).join("")!==d)throw Error("LICENSE_QR_PATH_INVALID");
  const unit=size/n;pdf.setFillColor(255,255,255);pdf.rect(x,y,size,size,"F");pdf.setFillColor(17,24,39);
  for(const r of runs){const [left,top,w,back]=r.slice(1).map(Number);if(left!==back||w<1||left+w>n||top>=n)throw Error("LICENSE_QR_RUN_INVALID");pdf.rect(x+left*unit,y+top*unit,w*unit,unit,"F");}
