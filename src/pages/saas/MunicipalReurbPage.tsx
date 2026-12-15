@@ -1,3 +1,4 @@
+import {InstitutionalSignatureFields} from "@/components/platform/InstitutionalSignatureFields";
 import {SignatureReceipt} from "@/components/platform/SignatureReceipt";
 import {databaseClient as db} from "@/integrations/backend/databaseClient";
 import {CaseWorkspaceMarkers,CaseWorkspaceFollowMenu,CaseUnitTabs,type CaseWorkspaceMeta} from "@/components/platform/CaseWorkspaceControls";
@@ -179,8 +180,7 @@ function CrfSignature({m,id,files,note,ready,disabled,download,run,refresh}:{
         <Button type="button" variant="outline" onClick={()=>download(file,true)}>Baixar PDF</Button>
       </div>
       {!ready&&<p>Confira os documentos obrigatórios e preencha o fundamento antes de confirmar.</p>}
-      <label><input type="checkbox" disabled={!ready} checked={consent} onChange={e=>setConsent(e.target.checked)}/> {external?"Conferi a assinatura externa e autorizo a publicação deste PDF.":"Conferi o PDF e assino eletronicamente esta CRF."}</label>
-      <label className="grid gap-1">Senha institucional<Input type="password" autoComplete="current-password" disabled={!ready} value={password} onChange={e=>setPassword(e.target.value)}/></label>
+      <InstitutionalSignatureFields password={password} consent={consent} disabled={disabled||!ready} setPassword={setPassword} setConsent={setConsent} statement={external?"Conferi a assinatura externa e autorizo a publicação deste PDF.":"Conferi o PDF e assino eletronicamente esta CRF."}/>
       <Button type="button" disabled={!ready||!consent||!password} onClick={()=>void run(sign)}>{external?"Registrar CRF oficial assinada":"Assinar e emitir CRF"}</Button>
     </>}
   </fieldset>;

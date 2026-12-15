@@ -144,6 +144,11 @@ export function PublicSignatureVerificationPage() {
       else setSearchParams({});
       return;
     }
+    if (/^[A-F0-9]{32}$/.test(normalized)) {
+      const licenseCode = normalized.toLowerCase().replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+      navigate("/verificar-alvara?codigo=" + licenseCode);
+      return;
+    }
     navigate(`/v/${encodeURIComponent(normalized)}`);
   };
 
@@ -182,7 +187,7 @@ export function PublicSignatureVerificationPage() {
                 <Input
                   value={inputCode}
                   onChange={(event) => setInputCode(event.target.value)}
-                  placeholder="Digite o código impresso no documento"
+                  placeholder="Código de assinatura ou de alvará"
                   className="h-11 rounded-xl bg-white font-mono uppercase"
                   autoComplete="off"
                 />
