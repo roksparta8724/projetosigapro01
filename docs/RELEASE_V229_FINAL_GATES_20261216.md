@@ -1,67 +1,110 @@
-# SIGAPRO — liberação controlada V229 (16/12/2026)
+# SIGAPRO — relatório técnico de liberação V229 (16/12/2026)
 
-Este registro é um **diagnóstico de bloqueios**, não uma autorização de produção.
-Escopo congelado: nenhuma mudança estética, nenhum dado de homologação em produção
-e nenhum pagamento de teste no ambiente oficial.
+**Não é autorização para produção.** Escopo fixo: base V229, commit `7fc61bb8668a5d1456c42358739bcbd3cdd6e310`, PR #199; oficial V133, commit `70ff5952dd43b75617f7ac351c611a640e26d17c`. PRs V230 (#212) e V231 (#214) continuam independentes.
 
-## Origem e destino confirmados
+## Saneamento autorizado do Neon e cópias verificadas
 
-- Produção Vercel: `sigapromunicipal.com.br`, `main`, V133, SHA `70ff5952dd43b75617f7ac351c611a640e26d17c`; último deploy de produção confirmado READY.
-- Candidato da homologação: V229, SHA `7fc61bb8668a5d1456c42358739bcbd3cdd6e310`, PR #199 em rascunho.
-- Projeto Neon: `red-sunset-21120522`; banco **`sigapro_migration_stage_20260923`**, não `neondb`.
-- Branch Neon PROD: `br-summer-surf-b4s88rv5`; QA: `br-solitary-sound-b4xlbvs6`. Não trocar endpoints.
-- PRs V230 (Excel, #212) e V231 (listas, #214) são mudanças independentes; não incluí-las silenciosamente na V229.
+Projeto `red-sunset-21120522`, banco correto `sigapro_migration_stage_20260923`.
 
-## Evidências read-only verificadas em 16/12
+- Produção inalterada: `production` (`br-summer-surf-b4s88rv5`).
+- Homologação inalterada: `qa-dam-original-isolado-20261021` (`br-solitary-sound-b4xlbvs6`).
+- **Rehearsal novo:** `sigapro-v229-preprod-rehearsal-20261216` (`br-nameless-breeze-b4efx1cb`), originado da produção; READY, compute `ep-purple-fire-b4bzo809`.
+- **Backup novo, intacto:** `sigapro-backup-pre-v229-20261216-fresh` (`br-sparkling-recipe-b4y69og5`), originado da produção, READY, **sem compute**. O plano atual não permite `protected:true`; nunca deletá-lo no saneamento.
+- Branches antigos comprovadamente ociosos e removidos com autorização do proprietário: `pre-restore-arturerfarm2-20261009` (archived, sem filhos/compute) e `predeploy-backup-20261009-final` (archived, sem filhos/compute). As cópias V127, V174 e a recuperação específica de Arthur foram preservadas.
 
-| Verificação | QA | Produção |
-| --- | ---: | ---: |
-| Preflight legado `docs/municipal-release-schema-preflight.sql` | 29/29 | 29/29 |
-| Preflight V229 `docs/release-v229-new-modules-preflight.sql` | 14/14 | 0/14 |
-| Tabelas/views listadas em todos os schemas não sistêmicos | 273 | 231 |
-| Rotinas públicas (funções + procedures) | 1199 | 1147 |
-| Rotinas privadas (funções + procedures) | 103 | 51 |
+## Ensaio de migrações na cópia, sem alterar produção
 
-Diferenças: **42 objetos de tabela/view exclusivos de QA** e **1 objeto de
-backup interno exclusivo da produção**. Isso NÃO significa executar 42
-`CREATE TABLE`: as migrações possuem dependências, alterações de funções,
-políticas, triggers e ajustes de autorização. Nem todas as diferenças devem ser
-replicadas: existem objetos explícitos de QA e dados fictícios.
+Das 56 entradas da pasta `neon/migrations` entre V137 e V228, **50 scripts completos** e **8/9 instruções do V154** foram executados sem falhas na branch isolada. A função antiga `public.municipal_protocol_fee_v141` incluída no V154 foi omitida no ensaio tardio para **não sobrescrever a definição mais recente V216**, já aplicada. O resultado dessa definição coincidiu com QA via MD5. Os scripts bancários V147, V149, V150, V153, V154, seu guard e V155 foram ensaiados sem habilitar provedores reais.
 
-O acesso inicial à QA via SQL teve falha de autenticação no endpoint implícito;
-o diagnóstico **read-only** funcionou com o compute específico da QA,
-`ep-misty-breeze-b4ri8ig0`. Não houve rotação de chaves nem alteração da QA.
+**Atenção à reprodução:** o ensaio foi realizado por lotes e com ordenação parcial distinta da ordem canônica. Para a operação oficial, usar o conjunto sequencial **revisado**, ensaiar a ordem final numa cópia nova ou restaurada do estado de produção, e não executar o V154 sobre a V216 sem o tratamento de versão. Este relatório registra sucesso da *estrutura final ensaiada*, não valida uma receita de deploy ainda não ensaiada ponta a ponta.
 
-## Bloqueio de ensaio
+### Manifesto candidato, em ordem de dependências e versões (NÃO executável automaticamente)
 
-A tentativa de criar **uma cópia nova da produção**, denominada
-`sigapro-v229-preprod-rehearsal-20261216`, foi recusada pelo Neon
-com **HTTP 422: branches limit exceeded**. A cópia NÃO foi criada.
-Não apagar, restaurar por cima, reaproveitar nem modificar backups/branches
-históricas para liberar espaço sem decisão expressa do proprietário.
-Não ensaiar DDL ou migrações na produção.
+```text
+neon/migrations/20261208_municipal_license_workspace_v137.sql
+neon/migrations/20261208_zz_municipal_predial_finance_v140.sql
+neon/migrations/20261208_zzz_unified_protocol_fee_v141.sql
+neon/migrations/20261208_zzzz_prod_receipt_reconciliation_v147.sql
+neon/migrations/20261208_zzzzz_protocol_fee_proof_once_v149.sql
+neon/migrations/20261208_zzzzzz_protocol_fee_notifications_v150.sql
+neon/migrations/20261208_zzzzzzzz_protocol_fee_routing_v153.sql
+neon/migrations/20261208_zzzzzzzzz_protocol_fee_bank_settlement_v154.sql
+neon/migrations/20261208_zzzzzzzzzz_protocol_fee_bank_receipt_guard_v154.sql
+neon/migrations/20261208_zzzzzzzzzzz_protocol_fee_staff_assignments_v155.sql
+neon/migrations/20261208_zzzzzzzzzzzz_reurb_workspace_v157.sql
+neon/migrations/20261209_reurb_document_limit_v157.sql
+neon/migrations/20261209_zz_municipal_product_scope_v158.sql
+neon/migrations/20261209_zzz_institutional_unit_scope_v160.sql
+neon/migrations/20261209_zzzz_documental_addon_v161.sql
+neon/migrations/20261209_zzzzz_case_manifestation_v163.sql
+neon/migrations/20261209_zzzzzz_issuance_dependency_v164.sql
+neon/migrations/20261209_zzzzzzz_verified_document_review_v170.sql
+neon/migrations/20261209_zzzzzzz_commercial_copy_refresh_v171.sql
+neon/migrations/20261209_zzzzzzzz_historical_plan_guard_v172.sql
+neon/migrations/20261209_zzzzzzzzz_citizen_fiscal_scope_v173.sql
+neon/migrations/20261209_zzzzzzzzzz_fiscal_readiness_v174.sql
+neon/migrations/20261210_finance_policy_readiness_v175.sql
+neon/migrations/20261210_protocol_draft_read_v176.sql
+neon/migrations/20261211_zz_urbanism_license_authority_v182.sql
+neon/migrations/20261211_zzz_predial_certificate_v184.sql
+neon/migrations/20261211_zzzz_bank_instrument_integrity_v185.sql
+neon/migrations/20261214_zz_department_leadership_v191.sql
+neon/migrations/20261214_zzz_registry_department_links_v192.sql
+neon/migrations/20261214_zzzz_leadership_adjunct_v193.sql
+neon/migrations/20261214_zzzzz_organogram_live_labels_v194.sql
+neon/migrations/20261214_zzzzzz_leadership_self_read_v198.sql
+neon/migrations/20261214_zzzzzzz_leadership_operational_v200.sql
+neon/migrations/20261214_zzzzzzzz_leadership_context_exact_v202.sql
+neon/migrations/20261214_zzzzzzzzz_mixed_management_v203.sql
+neon/migrations/20261214_zzzzzzzzzz_leadership_single_authorization_v205.sql
+neon/migrations/20261214_zzzzzzzzzzz_license_institutional_succession_v209.sql
+neon/migrations/20261214_zzzzzzzzzzzz_license_succession_queue_v210.sql
+neon/migrations/20261214_zzzzzzzzzzzzz_license_ti_succession_v211.sql
+neon/migrations/20261214_zzzzzzzzzzzzzz_license_administrative_origin_v212.sql
+neon/migrations/20261214_zzzzzzzzzzzzzzz_license_unit_confirmation_v213.sql
+neon/migrations/20261214_zzzzzzzzzzzzzzzz_license_unit_context_v214.sql
+neon/migrations/20261214_zzzzzzzzzzzzzzzzz_municipal_fee_treatment_v216.sql
+neon/migrations/20261215_zzzzzzzzzzzzzzzzzz_license_direct_signature_v217.sql
+neon/migrations/20261215_zzzzzzzzzzzzzzzzzzz_case_unit_workspace_v217.sql
+neon/migrations/20261215_zzzzzzzzzzzzzzzzzzzz_license_queue_finance_v219.sql
+neon/migrations/20261215_zzzzzzzzzzzzzzzzzzzzz_predial_counter_review_v220.sql
+neon/migrations/20261215_zzzzzzzzzzzzzzzzzzzzzz_unified_signatures_v221.sql
+neon/migrations/20261215_zzzzzzzzzzzzzzzzzzzzzzz_reurb_handover_v224.sql
+neon/migrations/20261215_zzzzzzzzzzzzzzzzzzzzzzzz_housing_status_v225.sql
+neon/migrations/20261215_zzzzzzzzzzzzzzzzzzzzzzzzz_crf_copy_v226.sql
+```
 
-## Sequência estritamente necessária para liberar
+### Excluídos da proposta de produção
 
-1. Disponibilizar **uma branch nova e isolada criada a partir da produção atual**
-   mediante ampliação temporária de limite ou escolha expressa de branch
-   descartável que possa ser removida. Preservar todos os backups ainda necessários.
-2. Criar backup fresco da produção, com verificação de recuperação, inclusive
-   arquivos originais em R2; registrar identificadores sem expor segredos.
-3. Examinar e aplicar na **cópia isolada**, em ordem de dependências e transações
-   revisadas, SOMENTE migrações aprovadas para produção. Não executar cegamente
-   a pasta inteira; revisar especialmente mudanças de taxas institucionais V216,
-   assinaturas V217/V221, REURB V157/V224/V226 e rotinas financeiras.
-4. Executar ambos os preflights no banco de ensaio. Corrigir somente erros
-   reproduzidos; preservar histórico, índices, vínculos e dados originais. Validar
-   competências de Urbanismo e vedar emissão automática por TI/Admin.
-5. Confirmar ensaio autenticado com a mesma versão e perfis críticos, assinatura
-   e documento original com SHA; obter as evidências privadas dos 16 controles
-   em `scripts/qa-commercial-acceptance.mjs --enforce`.
-6. Só então programar a migração oficial revisada, conferir permissões e guias
-   reais com operadores autorizados, publicar **build de produção** e testar os
-   fluxos críticos. Manter backup e rollback coordenado de app + banco.
+```text
+neon/migrations/20261208_zzzzzzz_protocol_fee_sandbox_v152.sql
+neon/migrations/20261210_qa_boleto_webhook_settlement_v177.sql
+neon/migrations/20261211_payment_resolver_test_status_v178.sql
+neon/migrations/20261215_zzzzzzzzzzzzzzzzzzzzzzzzzz_qa_pending_settlement_v227.sql
+neon/migrations/20261216_verify_license_publication_v228.sql
+```
 
-**Bloqueios atuais:** branch de ensaio indisponível; migrações da V229 não
-ensaiadas em cópia da produção atual; aceite privado e visual autenticado
-incompletos. **Nenhum deploy ou migração oficial autorizado por este documento.**
+V152 é um ledger explicitamente sandbox; V177/V227 são scripts de QA; V178 atualiza status de teste; V228 é uma verificação, não deve ser confundida com mudança de esquema. A decisão final sobre qualquer uma dessas entradas exige revisão específica — não copiar dados de QA.
+
+## Evidências objetivas
+
+| Controle | QA | Cópia de ensaio | Produção atual |
+| --- | ---: | ---: | ---: |
+| Preflight existente `municipal-release-schema-preflight.sql` | 29/29 | 29/29 | 29/29 |
+| Preflight novo `release-v229-new-modules-preflight.sql` | 14/14 | 14/14 | 0/14 |
+
+- **11/11 definições críticas** comparadas por MD5 idênticas entre ensaio e QA: alvarás, assinaturas, REURB, serviços, taxas, consolidação bancária, recebedores e controle de recibos.
+- **Dados preexistentes preservados no ensaio:** processos 3/3, guias 6/6, alvarás 0/0, serviços 0/0 e municípios 2/2 em relação à produção, na consulta de verificação. Nenhuma linha fictícia foi transplantada da QA.
+- Tabelas com RLS do REURB e do recibo bancário, e ausência de permissões diretas `authenticated`/`anonymous` nas tabelas privadas críticas, verificadas. Tabelas privadas sem RLS permanecem no schema privado com acesso direto negado.
+- O ensaio possui **zero conexões ativas de provedores bancários (produção ou teste)** e nenhum comprovante bancário V154. O ensaio não prova conciliação real ou emissão automática de guia.
+- Análise ampla de 1.302 rotinas QA vs 1.270 na cópia: **33 rotinas presentes só em QA**, majoritariamente teste/sandbox; uma função antiga só na cópia; **12 definições comuns divergentes**, incluindo guia original, assinaturas legadas e leitura de legislação. Essas diferenças **ainda exigem revisão de causa e impacto**. Não copiar automaticamente funções de QA.
+
+## Pendências estritamente necessárias para publicar
+
+1. Rever os 12 hashes divergentes e a integração financeira, com atenção à impossibilidade de conciliação real sem credenciais/instrumento contratado. Nenhuma ativação bancária fictícia.
+2. Validar a **ordem reprodutível** de execução das migrações no esquema de produção atual, com rollback planejado; confirmar restauração do backup Neon e dos originais no R2. A cópia de backup criada não substitui **teste de restauração**.
+3. Validar somente as jornadas autenticadas críticas que ainda não tenham evidência aprovada para o mesmo SHA: competência Urbanismo/TI/Admin, troca de perfil, assinatura institucional, documentos, protocolo, REURB e emissão.
+4. Atender aos 16 controles e evidências privadas em `scripts/qa-commercial-acceptance.mjs --enforce`; não considerar CI/build equivalente a homologação real.
+5. Somente depois fazer migração oficial coordenada com deploy Vercel de produção, healthcheck, verificação de domínio e estratégia de retorno.
+
+**Proibido até aceite:** publicar V229 no domínio oficial, aplicar DDL em produção, copiar registros QA para produção, habilitar cobranças reais sem acordo bancário e inventar prova de restauração/assinatura.
