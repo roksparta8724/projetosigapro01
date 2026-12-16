@@ -14,7 +14,7 @@ Projeto `red-sunset-21120522`, banco correto `sigapro_migration_stage_20260923`.
 
 ## Ensaio de migrações na cópia, sem alterar produção
 
-Das 56 entradas da pasta `neon/migrations` entre V137 e V228, **50 scripts completos** e **8/9 instruções do V154** foram executados sem falhas na branch isolada. A função antiga `public.municipal_protocol_fee_v141` incluída no V154 foi omitida no ensaio tardio para **não sobrescrever a definição mais recente V216**, já aplicada. O resultado dessa definição coincidiu com QA via MD5. Os scripts bancários V147, V149, V150, V153, V154, seu guard e V155 foram ensaiados sem habilitar provedores reais.
+Das 56 entradas da pasta `neon/migrations` entre V137 e V228, **52 scripts completos** e **8/9 instruções do V154** foram executados sem falhas na branch isolada. A função antiga `public.municipal_protocol_fee_v141` incluída no V154 foi omitida no ensaio tardio para **não sobrescrever a definição mais recente V216**, já aplicada. O resultado dessa definição coincidiu com QA via MD5. Os scripts bancários V147, V149, V150, V153, V154, seu guard e V155 foram ensaiados sem habilitar provedores reais.
 
 **Atenção à reprodução:** o ensaio foi realizado por lotes e com ordenação parcial distinta da ordem canônica. Para a operação oficial, usar o conjunto sequencial **revisado**, ensaiar a ordem final numa cópia nova ou restaurada do estado de produção, e não executar o V154 sobre a V216 sem o tratamento de versão. Este relatório registra sucesso da *estrutura final ensaiada*, não valida uma receita de deploy ainda não ensaiada ponta a ponta.
 
@@ -45,6 +45,7 @@ neon/migrations/20261209_zzzzzzzzz_citizen_fiscal_scope_v173.sql
 neon/migrations/20261209_zzzzzzzzzz_fiscal_readiness_v174.sql
 neon/migrations/20261210_finance_policy_readiness_v175.sql
 neon/migrations/20261210_protocol_draft_read_v176.sql
+neon/migrations/20261211_payment_resolver_test_status_v178.sql
 neon/migrations/20261211_zz_urbanism_license_authority_v182.sql
 neon/migrations/20261211_zzz_predial_certificate_v184.sql
 neon/migrations/20261211_zzzz_bank_instrument_integrity_v185.sql
@@ -72,6 +73,7 @@ neon/migrations/20261215_zzzzzzzzzzzzzzzzzzzzzz_unified_signatures_v221.sql
 neon/migrations/20261215_zzzzzzzzzzzzzzzzzzzzzzz_reurb_handover_v224.sql
 neon/migrations/20261215_zzzzzzzzzzzzzzzzzzzzzzzz_housing_status_v225.sql
 neon/migrations/20261215_zzzzzzzzzzzzzzzzzzzzzzzzz_crf_copy_v226.sql
+neon/migrations/20261216_verify_license_publication_v228.sql
 ```
 
 ### Excluídos da proposta de produção
@@ -79,12 +81,10 @@ neon/migrations/20261215_zzzzzzzzzzzzzzzzzzzzzzzzz_crf_copy_v226.sql
 ```text
 neon/migrations/20261208_zzzzzzz_protocol_fee_sandbox_v152.sql
 neon/migrations/20261210_qa_boleto_webhook_settlement_v177.sql
-neon/migrations/20261211_payment_resolver_test_status_v178.sql
 neon/migrations/20261215_zzzzzzzzzzzzzzzzzzzzzzzzzz_qa_pending_settlement_v227.sql
-neon/migrations/20261216_verify_license_publication_v228.sql
 ```
 
-V152 é um ledger explicitamente sandbox; V177/V227 são scripts de QA; V178 atualiza status de teste; V228 é uma verificação, não deve ser confundida com mudança de esquema. A decisão final sobre qualquer uma dessas entradas exige revisão específica — não copiar dados de QA.
+V152 é um ledger explicitamente sandbox; V177/V227 são scripts de QA. **V178** foi incluída após confirmar que preserva o resolvedor e adiciona o status do teste do provedor; **V228** foi incluída após confirmar que atualiza a verificação pública assinada do alvará, não sendo apenas SELECT. As duas foram aplicadas no ensaio e suas definições MD5 coincidem com QA. Não copiar dados de QA.
 
 ## Evidências objetivas
 
@@ -97,7 +97,7 @@ V152 é um ledger explicitamente sandbox; V177/V227 são scripts de QA; V178 atu
 - **Dados preexistentes preservados no ensaio:** processos 3/3, guias 6/6, alvarás 0/0, serviços 0/0 e municípios 2/2 em relação à produção, na consulta de verificação. Nenhuma linha fictícia foi transplantada da QA.
 - Tabelas com RLS do REURB e do recibo bancário, e ausência de permissões diretas `authenticated`/`anonymous` nas tabelas privadas críticas, verificadas. Tabelas privadas sem RLS permanecem no schema privado com acesso direto negado.
 - O ensaio possui **zero conexões ativas de provedores bancários (produção ou teste)** e nenhum comprovante bancário V154. O ensaio não prova conciliação real ou emissão automática de guia.
-- Análise ampla de 1.302 rotinas QA vs 1.270 na cópia: **33 rotinas presentes só em QA**, majoritariamente teste/sandbox; uma função antiga só na cópia; **12 definições comuns divergentes**, incluindo guia original, assinaturas legadas e leitura de legislação. Essas diferenças **ainda exigem revisão de causa e impacto**. Não copiar automaticamente funções de QA.
+- Análise ampla de 1.302 rotinas QA vs 1.270 na cópia: **33 rotinas presentes só em QA**, majoritariamente teste/sandbox; uma função antiga só na cópia; **10 definições comuns divergentes**, incluindo permissões legadas de guia original, assinaturas e leitura de legislação; duas diferenças relevantes foram eliminadas com V178 e V228. Essas diferenças **ainda exigem revisão de causa e impacto**. Não copiar automaticamente funções de QA.
 
 ## Pendências estritamente necessárias para publicar
 
