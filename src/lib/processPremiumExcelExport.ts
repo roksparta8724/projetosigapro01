@@ -213,7 +213,7 @@ export function buildPremiumProcessWorkbook(
       'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
       '<bookViews><workbookView activeTab="0"/></bookViews>' +
       '<sheets><sheet name="Controle de Processos" sheetId="1" r:id="rId1"/></sheets>' +
-      '<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">Controle de Processos!$1:$6</definedName></definedNames></workbook>' },
+      '<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">\'Controle de Processos\'!$1:$6</definedName></definedNames></workbook>' },
     { name: "xl/_rels/workbook.xml.rels", contents: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
