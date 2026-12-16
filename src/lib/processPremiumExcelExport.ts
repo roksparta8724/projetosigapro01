@@ -19,16 +19,32 @@ const xml = (value: unknown) => String(value ?? "")
   .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 
 const encode = (str: string) => new TextEncoder().encode(str);
-const columns: Array<{ header: string; width: number; text: (p: ProcessRecord) => string }> = [
+
+/** Dates stay on their local calendar day; malformed values remain visible text. */
+const excelDueDate = (input: string | undefined): number | null => {
+  const value = String(input ?? "").trim();
+  const br = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s|$)/.exec(value);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[T ]|$)/.exec(value);
+  if (!br && !iso) return null;
+  const year = Number(br ? br[3] : iso![1]);
+  const month = Number(br ? br[2] : iso![2]);
+  const day = Number(br ? br[1] : iso![3]);
+  if (year < 1900 || year > 9999) return null;
+  const utc = Date.UTC(year, month - 1, day);
+  const check = new Date(utc);
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null;
+  return Math.round(utc / 86_400_000) + 25569;
+};
+const columns: Array<{ header: string; width: number; text: (p: ProcessRecord) => string | number }> = [
   { header: "Nº DO PROCESSO", width: 23, text: p => formatOfficialProcessNumber(p.protocol) },
   { header: "ASSUNTO / PROCESSO", width: 43, text: p => formatOfficialProcessTitle({ title: p.title, type: p.type }) },
   { header: "INTERESSADO", width: 34, text: p => p.ownerName || "Não informado" },
   { header: "ETAPA ATUAL", width: 24, text: p => statusLabel(p.status) },
   { header: "UNIDADE ATUAL", width: 31, text: p => p.processControl?.currentFolder || p.dispatches?.[0]?.to || "Não informada" },
   { header: "RESPONSÁVEL", width: 32, text: p => p.analysis?.assignedTo || p.technicalLead || "Não atribuído" },
-  { header: "PRAZO", width: 17, text: p => p.sla?.dueDate || "Sem prazo" },
+  { header: "PRAZO", width: 17, text: p => excelDueDate(p.sla?.dueDate) ?? (p.sla?.dueDate || "Sem prazo") },
   { header: "PENDÊNCIAS", width: 36, text: p => (p.requirements || []).filter(r => r.status === "aberta" || r.status === "respondida").map(r => r.title || "Exigência").join(" | ") || "Nenhuma" },
-  { header: "GUIAS PENDENTES", width: 19, text: p => String(processPendingGuideCount(p)) },
+  { header: "GUIAS PENDENTES", width: 19, text: p => processPendingGuideCount(p) },
   { header: "MARCADORES", width: 36, text: p => (p.tags || []).map(tag => parseMarker(tag).label).join(" | ") || "Nenhum" },
   { header: "SLA", width: 21, text: p => p.sla?.breached ? "Prazo vencido" : typeof p.sla?.hoursRemaining === "number" && p.sla.hoursRemaining <= 12 ? "Atenção ao prazo" : "Regular" },
 ];
@@ -37,7 +53,10 @@ const colName = (i: number): string => {
   while (n) { n--; output = String.fromCharCode(65 + n % 26) + output; n = Math.floor(n / 26); }
   return output;
 };
-const cell = (col: number, row: number, value: string, style: number) => {
+const cell = (col: number, row: number, value: string | number, style: number) => {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return '<c r="' + colName(col) + row + '" s="' + style + '" t="n"><v>' + value + '</v></c>';
+  }
   return '<c r="' + colName(col) + row + '" s="' + style +
     '" t="inlineStr"><is><t xml:space="preserve">' + xml(value) + '</t></is></c>';
 };
@@ -50,11 +69,11 @@ function worksheetXml(rows: readonly ProcessRecord[], generatedAt: Date, scope: 
     '<row r="3" ht="28" customHeight="1">' +
       cell(0, 3, 'Relatório operacional  •  ' + scope + '  •  Gerado em ' + time, 2) + '</row>',
     '<row r="4" ht="27" customHeight="1">' +
-      cell(0, 4, 'PROCESSOS EXPORTADOS', 6) + cell(2, 4, String(rows.length), 7) +
+      cell(0, 4, 'PROCESSOS EXPORTADOS', 6) + cell(2, 4, rows.length, 7) +
       cell(4, 4, 'GUIAS PENDENTES', 6) +
-      cell(6, 4, String(rows.reduce((total, p) => total + processPendingGuideCount(p), 0)), 7) +
+      cell(6, 4, rows.reduce((total, p) => total + processPendingGuideCount(p), 0), 7) +
       cell(8, 4, 'COM PRAZO VENCIDO', 6) +
-      cell(10, 4, String(rows.filter(p => p.sla?.breached).length), 7) + '</row>',
+      cell(10, 4, rows.filter(p => p.sla?.breached).length, 7) + '</row>',
     '<row r="6" ht="32" customHeight="1">' +
       columns.map((c, i) => cell(i, 6, c.header, 3)).join("") + '</row>',
   ];
@@ -70,11 +89,12 @@ function worksheetXml(rows: readonly ProcessRecord[], generatedAt: Date, scope: 
     ));
     const height = Math.max(35, Math.min(186, 16 * maxLines + 12));
     rowXml.push('<row r="' + y + '" ht="' + height + '" customHeight="1">' +
-      values.map((value, i) => cell(i, y, value, style)).join("") + '</row>');
+      values.map((value, i) => cell(i, y, value, i === 6 ? (index % 2 === 0 ? 8 : 9) : style)).join("") + '</row>');
   });
   const end = Math.max(6, rows.length + 6);
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' +
     '<dimension ref="A1:K' + end + '"/>' +
     '<sheetViews><sheetView showGridLines="0" workbookViewId="0">' +
     '<pane ySplit="6" topLeftCell="A7" activePane="bottomLeft" state="frozen"/>' +
@@ -88,13 +108,16 @@ function worksheetXml(rows: readonly ProcessRecord[], generatedAt: Date, scope: 
     '<autoFilter ref="A6:K' + end + '"/>' +
     '<mergeCells count="6"><mergeCell ref="A1:K2"/><mergeCell ref="A3:K3"/>' +
     '<mergeCell ref="A4:B4"/><mergeCell ref="C4:D4"/><mergeCell ref="E4:F4"/><mergeCell ref="G4:H4"/></mergeCells>' +
+    '<printOptions horizontalCentered="1" gridLines="0"/>' +
     '<pageMargins left="0.3" right="0.3" top="0.55" bottom="0.55" header="0.2" footer="0.2"/>' +
-    '<pageSetup orientation="landscape" fitToWidth="1"/>' +
+    '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' +
+    '<headerFooter><oddFooter>&amp;LSIGAPRO | Controle de Processos&amp;RPágina &amp;P de &amp;N</oddFooter></headerFooter>' +
     '</worksheet>';
 }
 
 const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
   '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+  '<numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/></numFmts>' +
   '<fonts count="5"><font><sz val="10"/><name val="Aptos"/><color rgb="FF1A3048"/></font>' +
   '<font><b/><sz val="19"/><name val="Aptos Display"/><color rgb="FFFFFFFF"/></font>' +
   '<font><sz val="11"/><name val="Aptos"/><color rgb="FF33607D"/></font>' +
@@ -109,7 +132,7 @@ const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
   '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' +
   '<border><left/><right/><top/><bottom style="hair"><color rgb="FFD3E1EB"/></bottom><diagonal/></border></borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  '<cellXfs count="8">' +
+  '<cellXfs count="10">' +
   '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
   '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" indent="1"/></xf>' +
   '<xf numFmtId="0" fontId="2" fillId="5" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" indent="1"/></xf>' +
@@ -118,6 +141,8 @@ const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
   '<xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1" indent="1"/></xf>' +
   '<xf numFmtId="0" fontId="4" fillId="5" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" indent="1"/></xf>' +
   '<xf numFmtId="0" fontId="4" fillId="5" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" horizontal="center"/></xf>' +
+  '<xf numFmtId="164" fontId="0" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center" wrapText="1" indent="1"/></xf>' +
+  '<xf numFmtId="164" fontId="0" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center" wrapText="1" indent="1"/></xf>' +
   '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
   '</styleSheet>';
 
@@ -187,7 +212,8 @@ export function buildPremiumProcessWorkbook(
       '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
       'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
       '<bookViews><workbookView activeTab="0"/></bookViews>' +
-      '<sheets><sheet name="Controle de Processos" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+      '<sheets><sheet name="Controle de Processos" sheetId="1" r:id="rId1"/></sheets>' +
+      '<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">Controle de Processos!$1:$6</definedName></definedNames></workbook>' },
     { name: "xl/_rels/workbook.xml.rels", contents: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
