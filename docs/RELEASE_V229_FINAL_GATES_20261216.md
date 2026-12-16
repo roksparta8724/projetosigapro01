@@ -10,13 +10,18 @@ Projeto `red-sunset-21120522`, banco correto `sigapro_migration_stage_20260923`.
 - Homologação inalterada: `qa-dam-original-isolado-20261021` (`br-solitary-sound-b4xlbvs6`).
 - **Rehearsal novo:** `sigapro-v229-preprod-rehearsal-20261216` (`br-nameless-breeze-b4efx1cb`), originado da produção; READY, compute `ep-purple-fire-b4bzo809`.
 - **Backup novo, intacto:** `sigapro-backup-pre-v229-20261216-fresh` (`br-sparkling-recipe-b4y69og5`), originado da produção, READY, **sem compute**. O plano atual não permite `protected:true`; nunca deletá-lo no saneamento.
-- Branches antigos comprovadamente ociosos e removidos com autorização do proprietário: `pre-restore-arturerfarm2-20261009` (archived, sem filhos/compute) e `predeploy-backup-20261009-final` (archived, sem filhos/compute). As cópias V127, V174 e a recuperação específica de Arthur foram preservadas.
+- Branches antigas comprovadamente ociosas e removidas com autorização do proprietário: `pre-restore-arturerfarm2-20261009`, `predeploy-backup-20261009-final` e `sigapro-backup-pre-release-20261104` (arquivadas, sem filhos ou compute). As cópias V127, V174 e a recuperação específica de Arthur foram preservadas.
+- **Restauração de teste do backup fresco:** `sigapro-v229-recovery-canonical-qa-20261216` (`br-weathered-king-b42d6yot`), filha do backup `br-sparkling-recipe-b4y69og5`, READY. Foi criada sem substituir nem modificar a origem ou a produção.
 
-## Ensaio de migrações na cópia, sem alterar produção
+## Ensaios de migração e recuperação — sem alterar produção
 
-Das 56 entradas da pasta `neon/migrations` entre V137 e V228, **52 scripts originais completos**, **8/9 instruções do V154** e **um patch adicional de autorização (V229)** foram executados sem falhas na branch isolada. A função antiga `public.municipal_protocol_fee_v141` incluída no V154 foi omitida no ensaio tardio para **não sobrescrever a definição mais recente V216**, já aplicada. O resultado dessa definição coincidiu com QA via MD5. Os scripts bancários V147, V149, V150, V153, V154, seu guard e V155 foram ensaiados sem habilitar provedores reais.
+**Primeiro ensaio:** realizado em cópia direta da produção, com 52 migrações completas, V154 com 8/9 instruções (a antiga redefinição V141 omitida por ter sido aplicado V216 antes) e patch de autorização. Serviu para identificar e proteger as dependências.
 
-**Atenção à reprodução:** o ensaio foi realizado por lotes e com ordenação parcial distinta da ordem canônica. Para a operação oficial, usar o conjunto sequencial **revisado**, ensaiar a ordem final numa cópia nova ou restaurada do estado de produção, e não executar o V154 sobre a V216 sem o tratamento de versão. Este relatório registra sucesso da *estrutura final ensaiada*, não valida uma receita de deploy ainda não ensaiada ponta a ponta.
+**Ensaio definitivo reproduzível:** foi criada uma segunda cópia **a partir do backup fresco**, antes de qualquer migração. Ela apresentou os mesmos totais da produção: **3 processos, 6 guias, 2 municípios e 0 alvarás**. Na cópia restaurada foram executados os **54 arquivos do manifesto abaixo, na ordem definida e com todas as instruções de V154, sem nenhuma falha**. A V216 foi executada depois da V154, como previsto, e o patch de autorização V229 ficou por último. Os scripts de QA e sandbox explicitamente excluídos não foram executados.
+
+As instruções foram agrupadas em transações atômicas de lotes sequenciais. O resultado final reproduziu os objetos e as **16 definições críticas** da homologação por hash MD5. O resultado estrutural foi **29/29 + 14/14**. Não houve cópia de linhas fictícias, pagamento real ou mudança no ambiente oficial.
+
+Esse ensaio demonstra recuperação de **dados estruturados do Neon via branch de backup** e aplicação sequencial do manifesto no clone. Não comprova sozinho recuperação de objetos Cloudflare R2, autenticação, funcionamento do navegador, webhook real nem plano completo de rollback operacional.
 
 ### Manifesto candidato, em ordem de dependências e versões (NÃO executável automaticamente)
 
@@ -94,11 +99,25 @@ V152 é um ledger explicitamente sandbox; V177/V227 são scripts de QA. **V178**
 | Preflight existente `municipal-release-schema-preflight.sql` | 29/29 | 29/29 | 29/29 |
 | Preflight novo `release-v229-new-modules-preflight.sql` | 14/14 | 14/14 | 0/14 |
 
-- **11/11 definições críticas** comparadas por MD5 idênticas entre ensaio e QA: alvarás, assinaturas, REURB, serviços, taxas, consolidação bancária, recebedores e controle de recibos.
+- **16/16 definições críticas** comparadas por MD5 idênticas entre a cópia restaurada em ordem canônica e QA: alvarás, assinaturas, REURB, serviços, taxas, consolidação bancária, recebedores, validação pública e autorização de baixa manual.
 - **Dados preexistentes preservados no ensaio:** processos 3/3, guias 6/6, alvarás 0/0, serviços 0/0 e municípios 2/2 em relação à produção, na consulta de verificação. Nenhuma linha fictícia foi transplantada da QA.
 - Tabelas com RLS do REURB e do recibo bancário, e ausência de permissões diretas `authenticated`/`anonymous` nas tabelas privadas críticas, verificadas. Tabelas privadas sem RLS permanecem no schema privado com acesso direto negado.
 - O ensaio possui **zero conexões ativas de provedores bancários (produção ou teste)** e nenhum comprovante bancário V154. O ensaio não prova conciliação real ou emissão automática de guia.
-- Análise ampla de 1.302 rotinas QA vs 1.270 na cópia: **33 rotinas presentes só em QA**, majoritariamente teste/sandbox; uma função antiga só na cópia; **8 definições comuns divergentes**, incluindo permissões legadas de guia original, assinaturas e leitura de legislação; quatro diferenças relevantes foram eliminadas com V178, V228 e a correção seletiva das duas funções de baixa manual de guias. Essas diferenças **ainda exigem revisão de causa e impacto**. Não copiar automaticamente funções de QA.
+- Análise ampla de 1.302 rotinas QA vs 1.270 na cópia: **33 rotinas presentes só em QA**, majoritariamente teste/sandbox; uma função antiga só na cópia; **8 definições comuns divergentes**, incluindo permissões legadas de guia original, assinaturas e leitura de legislação; quatro diferenças relevantes foram eliminadas com V178, V228 e a correção seletiva das duas funções de baixa manual de guias. Essas oito diferenças foram **revisadas e classificadas**; ver seção abaixo. Não copiar automaticamente funções de QA.
+
+
+## Revisão das oito divergências legadas — decisão de menor risco
+
+1. `assert_dam_document_archiver_v2`: QA admite bypass auxiliar `qa_pending_dam_municipal_staff_access_v1`; cópia oficial exige permissão real de processo. **Manter variante oficial**.
+2. `get_payment_guide_original_v1`: mesmo bypass explícito somente de QA. **Manter variante oficial**.
+3. `get_signature_context_v1`: QA permite perfis administrativos extras assinar; cópia oficial não permite administradores sem competência. **Manter variante oficial**.
+4. `snapshot_payment_guide_collection_v1`: cópia oficial rejeita parâmetros bancários predefinidos pelo solicitante se não existir configuração ativa; QA é menos restritiva. **Manter variante oficial**.
+5. `freeze_payment_guide_document_v1`: regex PIX com comparação de maiúsculas/minúsculas distinta. A variante oficial é mais estrita; **não ampliar aceitação sem evidência de PIX legítimo rejeitado**.
+6. `list_visible_dispatch_authors_v1`: mesma filtragem de identidade e autorização, diferença textual/aliases. **Sem alteração necessária**.
+7. `list_visible_process_event_authors_v1`: mesma composição de eventos, autorização e filtro, diferença de redação SQL. **Sem alteração necessária**.
+8. `register_urban_legislation_document_v1`: diferença apenas na frase da mensagem de erro, não na condição de acesso. **Sem alteração necessária**.
+
+**Resultado:** nenhuma das oito exige copiar código da QA para produção; não são oito defeitos pendentes. Para segurança máxima, preservar o comportamento restritivo da produção e validar as jornadas reais na versão candidata.
 
 ## Correção de autorização de baixa manual, apenas em ensaio
 
@@ -108,10 +127,9 @@ O patch foi aplicado e **reaplicado com sucesso somente na branch de ensaio**; S
 
 ## Pendências estritamente necessárias para publicar
 
-1. Rever as 8 definições legadas ainda divergentes e a integração financeira, com atenção à impossibilidade de conciliação real sem credenciais/instrumento contratado. Nenhuma ativação bancária fictícia.
-2. Validar a **ordem reprodutível** de execução das migrações no esquema de produção atual, com rollback planejado; confirmar restauração do backup Neon e dos originais no R2. A cópia de backup criada não substitui **teste de restauração**.
-3. Validar somente as jornadas autenticadas críticas que ainda não tenham evidência aprovada para o mesmo SHA: competência Urbanismo/TI/Admin, troca de perfil, assinatura institucional, documentos, protocolo, REURB e emissão.
-4. Atender aos 16 controles e evidências privadas em `scripts/qa-commercial-acceptance.mjs --enforce`; não considerar CI/build equivalente a homologação real.
-5. Somente depois fazer migração oficial coordenada com deploy Vercel de produção, healthcheck, verificação de domínio e estratégia de retorno.
+1. **Aceite financeiro e documental real:** verificar banco/guia/webhook, PDFs originais, assinaturas, R2 e recuperação dos arquivos. Não ativar conexão bancária fictícia: o clone possui **zero conexões live**.
+2. **Jornadas autenticadas ainda sem evidência por SHA:** competência Urbanismo/TI/Admin, login, troca de perfil, assinatura institucional, documentos, protocolo e REURB. Reutilizar as aprovações anteriores que sejam válidas.
+3. **Controle institucional:** preencher evidências privadas dos 16 itens de `scripts/qa-commercial-acceptance.mjs --enforce`, com aprovação do responsável habilitado; CI/build não substitui este aceite.
+4. **Publicação coordenada somente após aceite:** confirmar backup/R2/rollback completos, aplicar no Neon PROD o manifesto **na ordem ensaiada**, fazer build Vercel com variáveis de produção, conferir domínio, permissões e saúde; reverter se qualquer gate falhar.
 
 **Proibido até aceite:** publicar V229 no domínio oficial, aplicar DDL em produção, copiar registros QA para produção, habilitar cobranças reais sem acordo bancário e inventar prova de restauração/assinatura.
