@@ -41,7 +41,10 @@ describe("V231 — listas municipais compartilhadas",()=>{
   expect(screen.getByText("Marcador")).toBeInTheDocument();
   expect(screen.getByText("REURB-S")).toBeInTheDocument();
   expect(screen.getByText("Registrado")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button",{name:"Abrir PM-2026-00006"}));
+  const open=screen.getByRole("button",{name:"Abrir"});
+  expect(open).toHaveAttribute("title","Abrir PM-2026-00006");
+  expect(open).toHaveAttribute("aria-description","Protocolo PM-2026-00006");
+  fireEvent.click(open);
   expect(onOpen).toHaveBeenCalledOnce();
  });
  it("evita inventar marcador na consulta sem permissão e mantém a fila vazia explícita",()=>{
