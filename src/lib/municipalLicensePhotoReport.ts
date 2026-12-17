@@ -7,7 +7,7 @@ export async function buildLicensePhotoReport(files:readonly File[],protocol:str
  const {jsPDF}=await import("jspdf");
  const doc=new jsPDF({unit:"mm",format:"a4",compress:true});
  const navy:[number,number,number]=[19,48,71],teal:[number,number,number]=[7,100,91];
- const clean=(v:string)=>String(v||"").replace(/[\x00-\x1f\x7f]/g," ").replace(/\s+/g," ").trim();
+ const clean=(v:string)=>Array.from(String(v||""),ch=>{const n=ch.charCodeAt(0);return n<32||n===127?" ":ch;}).join("").replace(/\s+/g," ").trim();
  const protocolSafe=clean(protocol),addressSafe=clean(address);
  for(let i=0;i<files.length;i++){
   const file=files[i];let bitmap:ImageBitmap;
