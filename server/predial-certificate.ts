@@ -29,7 +29,8 @@ export function renderPredialCertificate(
  if(base.protocol!=="https:"||base.username||base.password)throw Error("CERTIFICATE_ORIGIN_INVALID");
  const code="NP"+s.certificateId.replace(/-/g,"").toUpperCase();
  const link=new URL("/v/"+code,base).href;
- // Keep searchable PDF text and existing byte-level legal-warning checks.\n const pdf=new jsPDF({format:"a4",unit:"mm"});
+ // Keep searchable PDF text and existing byte-level legal-warning checks.
+ const pdf=new jsPDF({format:"a4",unit:"mm"});
  pdf.setCreationDate(new Date(s.signedAt));pdf.setFileId(hash.slice(0,32).toUpperCase());
  pdf.setProperties({title:"Certidão de Numeração Predial — "+s.protocol,
    author:"SIGAPRO Municipal",subject:"Certidão institucional com confirmação eletrônica"});
