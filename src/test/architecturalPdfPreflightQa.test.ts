@@ -228,7 +228,8 @@ describe("SIGAPRO QA — preflight técnico do PDF com controle de custo e autor
 
   it("libera somente a leitura local em produção e preserva os controles contra envio externo",()=>{
     const api=file("server/ai-project-extract.ts");
-    expect(api).toContain('const externalAiDisabled=process.env.VERCEL_ENV!=="preview" && !productionPdfAiOptIn()');
+    expect(api).toContain('const externalAiDisabled=!aiLicensed||(process.env.VERCEL_ENV!=="preview" && !productionPdfAiOptIn())');
+    expect(api).toContain('!nativeTextRequested&&!await externalUrbanAiLicensed(req,tenant)');
     expect(api).toContain('if(process.env.VERCEL_ENV!=="preview" && !productionPdfAiOptIn() && !nativeTextRequested)');
     expect(api).toContain('if((textRequested||openaiVisualRequested||geminiQaRequested) && process.env.VERCEL_ENV!=="preview")');
     expect(api).toContain('nativeTextAvailable:(process.env.VERCEL_ENV==="preview"||process.env.VERCEL_ENV==="production")&&documentReady===true');
@@ -241,4 +242,29 @@ describe("SIGAPRO QA — preflight técnico do PDF com controle de custo e autor
     expect(api).toContain('return json(res,403,{error:"Leitura reservada ao analista municipal autenticado."})');
   });
 
+});
+
+describe("V151 — seleção explícita do fornecedor de leitura",()=>{
+ const credentials={SIGAPRO_AI_PDF_ENABLED:"true",ANTHROPIC_API_KEY:"fake-claude-test-credential-no-network",OPENAI_API_KEY:"fake-openai-test-credential-no-network",SIGAPRO_GEMINI_QA_API_KEY:"fake-gemini-test-credential-no-network",SIGAPRO_GEMINI_QA_ENABLED:"true"};
+ it.each(["claudee","unrecognized","gemini"])("não troca provedor de PDF explícito %s por outro",selected=>{
+  expect(resolveVisualPdfProvider(config({...credentials,SIGAPRO_AI_PDF_PROVIDER:selected})).enabled).toBe(false);
+ });
+ it("reserva Gemini ao modo experimental explícito e conserva a política local",()=>{
+  const env={...credentials,SIGAPRO_AI_PDF_PROVIDER:"gemini"};
+  const allowed=resolveVisualPdfProvider(config(env),"gemini_qa");
+  expect(allowed.enabled&&allowed.provider.kind).toBe("gemini");
+  expect(resolveVisualPdfProvider(config({...env,SIGAPRO_AI_PDF_EXTERNAL_POLICY:"local_only"}),"gemini_qa").enabled).toBe(false);
+ });
+ it("preserva seleções válidas sem exigir credencial de fornecedor concorrente",()=>{
+  const claude=resolveVisualPdfProvider(config({...credentials,SIGAPRO_AI_PDF_PROVIDER:"claude"}));
+  const openai=resolveVisualPdfProvider(config({...credentials,SIGAPRO_AI_PDF_PROVIDER:"openai"}));
+  expect(claude.enabled&&claude.provider.kind).toBe("claude");
+  expect(openai.enabled&&openai.provider.kind).toBe("openai");
+ });
+ it("nega modalidade incompatível antes de recuperar o PDF e consultar o fornecedor",()=>{
+  const api=file("server/ai-project-extract.ts");
+  expect(api).toContain('openaiVisualRequested?available.provider.kind!=="openai"');
+  expect(api).toContain('geminiQaRequested?available.provider.kind!=="gemini"');
+  expect(api.indexOf('code:"AI_MODE_PROVIDER_MISMATCH"')).toBeLessThan(api.indexOf('const pdf=await pdfBytes'));
+ });
 });

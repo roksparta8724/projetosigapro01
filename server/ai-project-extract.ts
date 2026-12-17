@@ -126,6 +126,14 @@ async function pdfBytes(req:Req,tenant:string,key:string,expectedHash:string|nul
     throw new Error("STORAGE_UNAVAILABLE");
   }finally{for(const s of sources)s.client.destroy();}
 }
+async function externalUrbanAiLicensed(req:Req,municipalityId:string){
+  try{
+    const result=await callDataApiRpc<{contractActive?:boolean;modules?:unknown}>(req,"municipality_plan_entitlements_v1",{_municipality_id:municipalityId});
+    if(!result.ok||result.payload?.contractActive!==true||!Array.isArray(result.payload.modules))return false;
+    const modules=result.payload.modules.filter((item):item is string=>typeof item==="string").map(item=>item.normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase());
+    return modules.includes("escopo municipal v1")&&modules.includes("analise urbanistica com ia");
+  }catch{return false;}
+}
 export default async function handler(req:Req,res:Res){
   if(req.method==="GET"){
     if(!sameOrigin(req))return json(res,403,{error:"Origem não autorizada."});
@@ -140,17 +148,18 @@ export default async function handler(req:Req,res:Res){
       !["analista","prefeitura_supervisor"].includes(String(user.role||""))||
       (user.tenant_id&&user.tenant_id!==user.municipality_id))
       return json(res,403,{error:"Consulta reservada ao analista municipal."});
-    const externalAiDisabled=process.env.VERCEL_ENV!=="preview" && !productionPdfAiOptIn();
+    const aiLicensed=await externalUrbanAiLicensed(req,String(user.municipality_id));
+    const externalAiDisabled=!aiLicensed||(process.env.VERCEL_ENV!=="preview" && !productionPdfAiOptIn());
     const available=externalAiDisabled
       ?{enabled:false as const,provider:null,message:"Provedor externo não habilitado na produção."}
       :resolveVisualPdfProvider(readEnv);
     // The fallback is an opt-in only for this QA preview and is text-only.
     // This check does not transmit the PDF, expose credentials or charge usage.
-    const textAlternative=process.env.VERCEL_ENV==="preview"
+    const textAlternative=aiLicensed&&process.env.VERCEL_ENV==="preview"
       ?resolveVisualPdfProvider(readEnv,"cloudflare_text"):null;
-    const advancedVisual=process.env.VERCEL_ENV==="preview"
+    const advancedVisual=aiLicensed&&process.env.VERCEL_ENV==="preview"
       ?resolveVisualPdfProvider(readEnv,"openai_visual"):null;
-    const freeVisual=process.env.VERCEL_ENV==="preview"
+    const freeVisual=aiLicensed&&process.env.VERCEL_ENV==="preview"
       ?resolveVisualPdfProvider(readEnv,"gemini_qa"):null;
     // Preview-only, read-only readiness check. It applies the EXACT same
     // municipal/document/technical-stage authorization as POST, without
@@ -194,7 +203,7 @@ export default async function handler(req:Req,res:Res){
           :"O documento ainda não está liberado para análise técnica. Confira a triagem, a versão válida e as permissões do analista.",
       message:available.enabled
         ?"SIGAPRO IA habilitado para o tipo de leitura configurado."
-        :"Leitura Local disponível após validar a versão do PDF; análise visual externa ainda não habilitada.",
+        :!aiLicensed?"Leitura Local disponível; o módulo de IA urbanística externa não está contratado ou não foi confirmado.":"Leitura Local disponível após validar a versão do PDF; análise visual externa ainda não habilitada.",
       providerConfiguredOnly:true,
       billingVerified:false,
       textAlternativeAvailable:textAlternative?.enabled===true,
@@ -245,6 +254,7 @@ export default async function handler(req:Req,res:Res){
       (user.tenant_id&&user.tenant_id!==user.municipality_id))
       return json(res,403,{error:"Leitura reservada ao analista municipal autenticado."});
     const tenant=String(user.municipality_id);
+    if(!nativeTextRequested&&!await externalUrbanAiLicensed(req,tenant))return json(res,403,{code:"AI_PLAN_SCOPE",error:"IA urbanística externa não contratada ou não confirmada. Utilize a Leitura Local."});
     const doc=await verifiedDocument(req,tenant,processId,documentId);
     if(!doc)return json(res,403,{
       error:"O projeto não está liberado para análise técnica neste município."
@@ -264,7 +274,9 @@ export default async function handler(req:Req,res:Res){
     if(!nativeTextRequested&&available.enabled&&
       (privateTextRequested?available.provider.kind!=="private":
         textRequested?available.provider.kind!=="cloudflare":
-        ["private","cloudflare"].includes(available.provider.kind)))
+        openaiVisualRequested?available.provider.kind!=="openai":
+        geminiQaRequested?available.provider.kind!=="gemini":
+        !["claude","openai"].includes(available.provider.kind)))
       return json(res,409,{code:"AI_MODE_PROVIDER_MISMATCH",error:"Selecione a modalidade correspondente ao provedor configurado. Nenhum documento foi transmitido."});
     const territorialContext=await inspectProcessTerritory(req,tenant,processId);
     const baseline=await callDataApiRpc<unknown>(req,"get_urban_process_legal_baseline_v1",{_process_id:processId});

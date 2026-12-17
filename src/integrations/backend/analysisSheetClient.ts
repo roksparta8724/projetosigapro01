@@ -65,3 +65,9 @@ export async function writeOfficialAnalysisSheet(
   }
   return revision;
 }
+
+/** Collaboration on the sheet is not authorization to sign its technical act. */
+export async function canSignOfficialTechnicalAnalysis(processId: string): Promise<boolean> {
+  const { data, error } = await backendClient.rpc("can_sign_assigned_analysis_v1", { _process_id: processId });
+  return !error && data === true;
+}

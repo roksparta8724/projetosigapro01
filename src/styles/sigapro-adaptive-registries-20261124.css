@@ -256,3 +256,25 @@ html body #root .sig-main-shell :is([data-sigapro-portfolio-registry="compact"],
 }
 
 html body #root [data-layout-mode="inverse-main"] .sig-main-shell :is([data-sigapro-portfolio-registry="compact"],[data-sigapro-user-registry="compact"]) tr td span[data-registry-status] {color:var(--registry-status-ink)!important;-webkit-text-fill-color:var(--registry-status-ink)!important;}
+
+/* V190: a identidade ocupa a coluna inteira; nunca fragmentar nome ou e-mail. */
+html body #root .sig-main-shell [data-sigapro-user-registry="compact"] tr[data-sigapro-user-row="true"] :is([data-user-registry-name],[data-user-registry-email]) {
+  min-width:0!important; max-width:100%; overflow:hidden!important;
+  white-space:nowrap!important; text-overflow:ellipsis!important;
+  overflow-wrap:normal!important; word-break:normal!important;
+}
+html body #root .sig-main-shell [data-sigapro-user-registry="compact"] tr[data-sigapro-user-row="true"] [data-municipal-identity-prefix] {
+  white-space:nowrap!important; overflow:hidden!important; text-overflow:ellipsis!important;
+}
+html body #root .sig-main-shell [data-sigapro-user-registry="compact"] tr[data-sigapro-user-row="true"] span[data-registry-status] {
+  white-space:nowrap!important; overflow-wrap:normal!important; word-break:normal!important;
+}
+html body #root :is([data-layout-mode="inverse-main"],.dark) .sig-main-shell [data-sigapro-user-registry="compact"] tr[data-sigapro-user-row="true"] [data-user-registry-name] {color:#f0f8ff!important;-webkit-text-fill-color:#f0f8ff!important;}
+html body #root :is([data-layout-mode="inverse-main"],.dark) .sig-main-shell [data-sigapro-user-registry="compact"] tr[data-sigapro-user-row="true"] [data-user-registry-email] {color:#c9e1f2!important;-webkit-text-fill-color:#c9e1f2!important;}
+@container sigapro-users (max-width: 920px) {
+  html body #root .sig-main-shell [data-sigapro-user-registry="compact"] tr[data-sigapro-user-row="true"] {
+    gap:2px 12px; padding:10px 12px; border-radius:12px; box-shadow:none;
+  }
+  html body #root .sig-main-shell [data-sigapro-user-registry="compact"] tr[data-sigapro-user-row="true"] > td {padding:4px 0;}
+  html body #root .sig-main-shell [data-sigapro-user-registry="compact"] tr[data-sigapro-user-row="true"] > td:first-child {padding-bottom:8px;}
+}

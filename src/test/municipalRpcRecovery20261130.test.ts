@@ -1,5 +1,5 @@
 import {describe,it,expect,vi} from "vitest";
-import {callMunicipalRpc,isMunicipalSchemaCacheError,municipalRpcMessage} from "@/lib/municipalRpcRecovery";
+import {callMunicipalRpc,isMunicipalSchemaCacheError,municipalRpcMessage,readLicenseWorkspace} from "@/lib/municipalRpcRecovery";
 const stale={data:null,error:{code:"PGRST202",message:"Could not find the function in the schema cache"}};
 const ok={data:{mode:"externo"},error:null};
 describe("Recuperação segura da API municipal",()=>{
@@ -33,5 +33,37 @@ describe("Recuperação do expediente sem repetir gravações",()=>{
   const denied=vi.fn().mockResolvedValue({data:null,error:{code:"42501",message:"permission denied"}});
   await callMunicipalRpc("municipal_communication_thread_v1","detail",denied);
   expect(denied).toHaveBeenCalledOnce();
+ });
+});
+
+describe("V139 — recuperação da consulta inicial de Alvarás",()=>{
+ it("usa uma única chamada quando a API atual está disponível",async()=>{
+  const data={context:{mode:"fiscal"},list:{rows:[],hasMore:false}};
+  const combined=vi.fn().mockResolvedValue({data,error:null}),context=vi.fn(),list=vi.fn();
+  expect(await readLicenseWorkspace(combined,context,list)).toEqual({data,error:null});
+  expect(combined).toHaveBeenCalledOnce();expect(context).not.toHaveBeenCalled();expect(list).not.toHaveBeenCalled();
+ });
+ it("recupera somente o cache ausente sem pintar fila intermediária",async()=>{
+  const context=vi.fn().mockResolvedValue({data:{mode:"protocolo"},error:null});
+  const list=vi.fn().mockResolvedValue({data:{rows:[],hasMore:false},error:null});
+  expect(await readLicenseWorkspace(vi.fn().mockResolvedValue(stale),context,list)).toEqual({data:{context:{mode:"protocolo"},list:{rows:[],hasMore:false}},error:null});
+  expect(context).toHaveBeenCalledOnce();expect(list).toHaveBeenCalledOnce();
+ });
+ it("perfil de consulta nunca carrega fila",async()=>{
+  const list=vi.fn();const data={mode:"consulta",catalog:[]};
+  expect(await readLicenseWorkspace(vi.fn().mockResolvedValue(stale),vi.fn().mockResolvedValue({data,error:null}),list)).toEqual({data:{context:data,list:null},error:null});
+  expect(list).not.toHaveBeenCalled();
+ });
+ it("não tenta contornar acesso negado, no endpoint novo ou antigo",async()=>{
+  const denied={data:null,error:{code:"42501",message:"permission denied"}};
+  const context=vi.fn().mockResolvedValue(denied),list=vi.fn();
+  expect(await readLicenseWorkspace(vi.fn().mockResolvedValue(denied),context,list)).toEqual(denied);
+  expect(context).not.toHaveBeenCalled();
+  expect(await readLicenseWorkspace(vi.fn().mockResolvedValue(stale),context,list)).toEqual(denied);
+  expect(list).not.toHaveBeenCalled();
+ });
+ it("não apresenta dados fictícios quando a fila falha",async()=>{
+  const denied={data:null,error:{code:"42501",message:"permission denied"}};
+  expect(await readLicenseWorkspace(vi.fn().mockResolvedValue(stale),vi.fn().mockResolvedValue(ok),vi.fn().mockResolvedValue(denied))).toEqual(denied);
  });
 });

@@ -70,3 +70,50 @@ html body #root [data-premium-design="institutional-v3"][data-layout-mode] .sig-
 html body #root [data-premium-design="institutional-v3"][data-layout-mode] .sig-main-shell .sig-section-nav :is(button,a):is([data-nav-active="true"],[data-premium-nav-active="true"]) svg:not([data-sigapro-icon-paint="filled"]) :is(path,line,polyline,polygon,circle,rect,ellipse):not([stroke="none"]) {
   stroke:#ffffff!important;
 }
+
+/* V136 — institutional sidebar hover, independent of the selected route.
+   Fine-pointer only: no sticky simulated hover on phones or tablets.
+   Paint-only changes preserve geometry and scroll position. */
+@media (hover: hover) and (pointer: fine) {
+  html body #root [data-sidebar-surface="dark"] .sig-sidebar-panel :is(.sig-sidebar-item,.sig-sidebar-subitem)[data-sidebar-active="false"]:hover {
+    background-color:#20445c!important;
+    background-image:none!important;
+    border-color:#507991!important;
+    color:#ffffff!important;
+    -webkit-text-fill-color:#ffffff!important;
+    box-shadow:inset 0 0 0 1px rgba(180,219,241,.07)!important;
+    --sig-nav-icon-ink:#ffffff;
+  }
+  html body #root [data-sidebar-surface="dark"] .sig-sidebar-panel :is(.sig-sidebar-item,.sig-sidebar-subitem)[data-sidebar-active="false"]:hover :is(.sig-sidebar-label,.sig-sidebar-child-label,.sig-sidebar-label>span) {
+    color:#ffffff!important;
+    -webkit-text-fill-color:#ffffff!important;
+  }
+  html body #root [data-sidebar-surface="dark"] .sig-sidebar-panel .sig-sidebar-item[data-sidebar-active="false"]:hover .sig-sidebar-icon {
+    background-color:#305970!important;
+    border-color:#5a829a!important;
+  }
+  html body #root [data-sidebar-surface="light"] .sig-sidebar-panel :is(.sig-sidebar-item,.sig-sidebar-subitem)[data-sidebar-active="false"]:hover {
+    background-color:#dcebf5!important;
+    background-image:none!important;
+    border-color:#9cbdd2!important;
+    color:#123e59!important;
+    -webkit-text-fill-color:#123e59!important;
+    box-shadow:inset 0 0 0 1px rgba(18,62,89,.04)!important;
+  }
+  html body #root [data-sidebar-surface="light"] .sig-sidebar-panel :is(.sig-sidebar-item,.sig-sidebar-subitem)[data-sidebar-active="false"]:hover :is(.sig-sidebar-label,.sig-sidebar-child-label,.sig-sidebar-label>span) {
+    color:#123e59!important;
+    -webkit-text-fill-color:#123e59!important;
+  }
+  html body #root [data-sidebar-surface="light"] .sig-sidebar-panel .sig-sidebar-item[data-sidebar-active="false"]:hover .sig-sidebar-icon {
+    background-color:#edf5fa!important;
+    border-color:#99b9cf!important;
+  }
+  html body #root [data-sidebar-surface] .sig-sidebar-panel :is(.sig-sidebar-item,.sig-sidebar-subitem)[data-sidebar-active="false"] {
+    transition-property:background-color,border-color,color,box-shadow!important;
+    transition-duration:120ms!important;
+    transition-timing-function:ease-out!important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body #root [data-sidebar-surface] .sig-sidebar-panel :is(.sig-sidebar-item,.sig-sidebar-subitem)[data-sidebar-active="false"] {transition:none!important;}
+}

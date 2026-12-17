@@ -28,7 +28,7 @@ describe("SIGAPRO — falta de chunk PortalFrame após atualização Vercel", ()
   });
 
   it("usa network-first em domínios oficiais e cache do HTML apenas em preview imutável", () => {
-    expect(sw).toContain('CACHE_VERSION = "sigapro-enterprise-v10"');
+    expect(sw).toContain('CACHE_VERSION = "sigapro-enterprise-v11"');
     expect(sw).toContain("const IS_MUTABLE_APP_HOST = !IS_SIGAPRO_PREVIEW || IS_MUTABLE_PREVIEW_ALIAS;");
     expect(sw).toContain('if (IS_MUTABLE_APP_HOST || isIdentityRoute)');
     expect(sw).toContain("await event.preloadResponse");

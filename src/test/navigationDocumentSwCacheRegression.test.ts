@@ -24,9 +24,10 @@ class TestResponse {
   async text() { return this.body; }
 }
 
-function appHtml(release: string) {
+const entryPath = "/assets/index-currentA1.js";
+function appHtml(release: string, entry = entryPath) {
   return new TestResponse(
-    '<!doctype html><html><head><meta name="sigapro-static-app-document" content="v1" /></head><body><div id="root"></div>' + release + "</body></html>",
+    '<!doctype html><html><head><meta name="sigapro-static-app-document" content="v1" /><script type="module" src="' + entry + '"></script></head><body><div id="root"></div>' + release + "</body></html>",
   );
 }
 
@@ -39,6 +40,7 @@ function harness(originOverride = origin) {
   let liveClientUrl = originOverride + "/prefeitura";
   let liveActualRoute = originOverride + "/prefeitura";
   let liveClientAllowed = false;
+  let liveEntry: string | null = entryPath;
   const liveMessages: string[] = [];
   class TestMessageChannel {
     port1: { onmessage: ((event: { data: { type: string; eligible: boolean; location: string } }) => void) | null; close: () => void };
@@ -52,6 +54,7 @@ function harness(originOverride = origin) {
     type: "window", get url() { return liveClientUrl; },
     postMessage: (data: { type: string; location: string }, ports?: { postMessage: (payload: unknown) => void }[]) => {
       liveMessages.push(data.type);
+      if (data.type === "SIGAPRO_RELEASE_ENTRY_PROBE") ports?.[0]?.postMessage({ entry: liveEntry });
       if (data.type === "SIGAPRO_LIVE_RELOAD_PROBE" && ports?.[0]) {
         ports[0].postMessage({
           type: "SIGAPRO_LIVE_RELOAD_ELIGIBLE",
@@ -138,7 +141,8 @@ function harness(originOverride = origin) {
   return {
     install, activate, navigate, fetcher, navigationPreloadEnable, removed,
     stores, handlers, cachesMock, liveMessages,
-    setLiveClient: (documentUrl: string, allowed: boolean, currentRoute = documentUrl) => {
+    setLiveClient: (documentUrl: string, allowed: boolean, currentRoute = documentUrl, entry: string | null = entryPath) => {
+      liveEntry = entry;
       liveClientUrl = documentUrl;
       liveActualRoute = currentRoute;
       liveClientAllowed = allowed;
@@ -150,7 +154,7 @@ describe("SIGAPRO F5 — HTML público preparado pelo Service Worker", () => {
   it("prepara documento na instalação e usa HTML atual da rede nos domínios de produção", async () => {
     const h = harness();
     await h.install();
-    expect(h.stores.get("sigapro-enterprise-v10:public-html")?.has(indexUrl)).toBe(true);
+    expect(h.stores.get("sigapro-enterprise-v11:public-html")?.has(indexUrl)).toBe(true);
     const count = h.fetcher.mock.calls.length;
     h.fetcher.mockImplementation(async () => appHtml("release-B"));
     const result = await h.navigate(origin + "/prefeitura");
@@ -174,7 +178,7 @@ describe("SIGAPRO F5 — HTML público preparado pelo Service Worker", () => {
   it("não intercepta URLs de APIs, PDFs, downloads ou assets diretos", async () => {
     const h = harness();
     await h.install();
-    const cache = h.stores.get("sigapro-enterprise-v10:public-html")!;
+    const cache = h.stores.get("sigapro-enterprise-v11:public-html")!;
     for (const path of [
       "/api/profile-avatar-open?user=1",
       "/api/municipality-logo-open?tenant=2",
@@ -208,7 +212,7 @@ describe("SIGAPRO F5 — HTML público preparado pelo Service Worker", () => {
       const h = harness();
       h.fetcher.mockImplementation(async () => response);
       await h.install();
-      expect(h.stores.get("sigapro-enterprise-v10:public-html")?.size ?? 0).toBe(0);
+      expect(h.stores.get("sigapro-enterprise-v11:public-html")?.size ?? 0).toBe(0);
     }
   });
 
@@ -233,7 +237,7 @@ describe("SIGAPRO F5 — HTML público preparado pelo Service Worker", () => {
     });
     await h.install();
 
-    const assets = h.stores.get("sigapro-enterprise-v10:assets")!;
+    const assets = h.stores.get("sigapro-enterprise-v11:assets")!;
     expect([...assets.keys()]).toEqual([
       origin + "/assets/start-a.js",
       origin + "/assets/start-b.css",
@@ -261,7 +265,9 @@ describe("SIGAPRO F5 — HTML público preparado pelo Service Worker", () => {
 
   it("preserva a geração imediatamente anterior de chunks na produção e invalida as antigas", async () => {
     const h = harness();
+    await h.cachesMock.open("sigapro-enterprise-v10:assets");
     await h.cachesMock.open("sigapro-enterprise-v9:assets");
+    await h.cachesMock.open("sigapro-enterprise-v10:public-html");
     await h.cachesMock.open("sigapro-enterprise-v8:assets");
     await h.cachesMock.open("sigapro-enterprise-v7:assets");
     await h.cachesMock.open("sigapro-enterprise-v6:assets");
@@ -272,15 +278,44 @@ describe("SIGAPRO F5 — HTML público preparado pelo Service Worker", () => {
     expect(h.removed).toContain("sigapro-enterprise-v6:assets");
     expect(h.removed).toContain("sigapro-enterprise-v7:assets");
     expect(h.removed).toContain("sigapro-enterprise-v8:assets");
-    expect(h.removed).not.toContain("sigapro-enterprise-v9:assets");
-    expect(h.removed).not.toContain("sigapro-enterprise-v10:public-html");
+    expect(h.removed).toContain("sigapro-enterprise-v9:assets");
+    expect(h.removed).toContain("sigapro-enterprise-v10:public-html");
+    expect(h.removed).not.toContain("sigapro-enterprise-v10:assets");
+    expect(h.removed).not.toContain("sigapro-enterprise-v11:public-html");
+  });
+
+  it("recupera somente bundles imutáveis da geração anterior, sem servir HTML ou caminhos mutáveis antigos", async () => {
+    const h = harness();
+    const old = await h.cachesMock.open("sigapro-enterprise-v10:assets");
+    const hashed = origin + "/assets/PortalFrame-BZ04PhkO.js";
+    const mutable = origin + "/assets/main.js";
+    const invalid = origin + "/assets/invalid-BC123456.js";
+    await old.put(hashed,new TestResponse("old hashed JS",{contentType:"application/javascript"}));
+    await old.put(mutable,new TestResponse("obsolete JS",{contentType:"application/javascript"}));
+    await old.put(invalid,new TestResponse("<html>invalid</html>"));
+    h.fetcher.mockImplementation(async () => new TestResponse("fresh JS",{contentType:"application/javascript"}));
+    async function asset(url:string){
+      let response:Promise<TestResponse>|undefined;
+      h.handlers.get("fetch")!({request:{method:"GET",mode:"cors",url},respondWith:(p:Promise<TestResponse>)=>{response=p;}});
+      return response!;
+    }
+    expect(await (await asset(hashed)).text()).toBe("old hashed JS");
+    expect(await (await asset(mutable)).text()).toBe("fresh JS");
+    expect(await (await asset(invalid)).text()).toBe("fresh JS");
+    expect(h.fetcher).toHaveBeenCalledTimes(2);
+    await h.cachesMock.open("sigapro-enterprise-v11:public-html");
+    const waits:Promise<unknown>[]=[];
+    h.handlers.get("message")!({data:{type:"SIGAPRO_CLEAR_STALE_APP_SHELL"},waitUntil:(p:Promise<unknown>)=>waits.push(p)});
+    await Promise.all(waits);
+    expect(h.removed).toEqual(["sigapro-enterprise-v11:public-html"]);
+    expect(h.stores.get("sigapro-enterprise-v10:assets")?.has(hashed)).toBe(true);
   });
 
   it("preview de homologação ignora o documento em cache e carrega sempre a publicação atual", async () => {
     const qaOrigin = "https://projetosigapro01-git-fix-homolog-53807b-roksparta8724s-projects.vercel.app";
     const h = harness(qaOrigin);
     await h.install();
-    const cache = h.stores.get("sigapro-enterprise-v10:public-html");
+    const cache = h.stores.get("sigapro-enterprise-v11:public-html");
     expect(cache?.get(qaOrigin + "/index.html")).toBeDefined();
     h.fetcher.mockImplementation(async () => appHtml("release-B"));
     const result = await h.navigate(qaOrigin + "/acesso");
@@ -318,7 +353,7 @@ describe("SIGAPRO F5 — HTML público preparado pelo Service Worker", () => {
 
     allowCacheValidation?.();
     await Promise.all(result.background);
-    const cached = h.stores.get("sigapro-enterprise-v10:public-html")
+    const cached = h.stores.get("sigapro-enterprise-v11:public-html")
       ?.get(qaOrigin + "/index.html");
     expect(await cached?.text()).toContain("release-live");
   });
@@ -342,7 +377,7 @@ describe("SIGAPRO F5 — HTML público preparado pelo Service Worker", () => {
 
     allowCacheDisk?.();
     await Promise.all(result.background);
-    expect(await h.stores.get("sigapro-enterprise-v10:public-html")
+    expect(await h.stores.get("sigapro-enterprise-v11:public-html")
       ?.get(qaOrigin + "/index.html")?.text()).toContain("release-no-disk-wait");
   });
 
@@ -357,7 +392,7 @@ describe("SIGAPRO F5 — HTML público preparado pelo Service Worker", () => {
     expect(await result.response.text()).toContain("release-B");
     expect(h.fetcher).toHaveBeenCalledTimes(before);
     await Promise.all(result.background);
-    expect(await h.stores.get("sigapro-enterprise-v10:public-html")?.get(qaOrigin + "/index.html")?.text()).toContain("release-B");
+    expect(await h.stores.get("sigapro-enterprise-v11:public-html")?.get(qaOrigin + "/index.html")?.text()).toContain("release-B");
   });
 
   it("reutiliza HTML validado em hostname imutável sem aguardar rede travada", async () => {
@@ -380,7 +415,7 @@ describe("SIGAPRO F5 — HTML público preparado pelo Service Worker", () => {
     const result = await h.navigate(alias + "/prefeitura");
     expect(await result.response.text()).toContain("release-C");
     await Promise.all(result.background);
-    expect(await h.stores.get("sigapro-enterprise-v10:public-html")?.get(alias + "/index.html")?.text()).toContain("release-C");
+    expect(await h.stores.get("sigapro-enterprise-v11:public-html")?.get(alias + "/index.html")?.text()).toContain("release-C");
   });
 
   it("aceita a PRIMEIRA recarga após troca SPA quando Client.url ainda é a página anterior", async () => {
@@ -400,9 +435,22 @@ describe("SIGAPRO F5 — HTML público preparado pelo Service Worker", () => {
 
     expect(result.response.status).toBe(204);
     expect(h.liveMessages).toEqual([
-      "SIGAPRO_LIVE_RELOAD_PROBE", "SIGAPRO_LIVE_RELOAD_REFRESH",
+      "SIGAPRO_RELEASE_ENTRY_PROBE", "SIGAPRO_LIVE_RELOAD_PROBE", "SIGAPRO_LIVE_RELOAD_REFRESH",
     ]);
-    expect(h.fetcher).toHaveBeenCalledTimes(initialRequests);
+    expect(h.fetcher).toHaveBeenCalledTimes(initialRequests + 1);
+  });
+
+  it("entrega a nova publicação quando a aba ainda usa o bundle anterior", async () => {
+    const alias = "https://projetosigapro01-git-fix-homolog-53807b-roksparta8724s-projects.vercel.app";
+    const h = harness(alias);
+    const path = alias + "/prefeitura?secao=usuarios";
+    h.setLiveClient(path, true, path, "/assets/index-old1234.js");
+    const fresh = appHtml("release-new");
+    const result = await h.navigate(path, Promise.resolve(fresh), {reload:true,clientId:"live-client"});
+    expect(result.response.status).toBe(200);
+    expect(await result.response.text()).toContain("release-new");
+    expect(h.liveMessages).toEqual(["SIGAPRO_RELEASE_ENTRY_PROBE"]);
+    await Promise.all(result.background);
   });
 
   it("rejeita cliente de outra origem mesmo que o canal declare sessão válida", async () => {
@@ -429,8 +477,8 @@ describe("SIGAPRO F5 — HTML público preparado pelo Service Worker", () => {
     const result = await h.navigate(path, undefined, { reload: true, clientId: "live-client" });
     expect(result.response.status).toBe(204);
     expect(await result.response.text()).toBeNull();
-    expect(h.liveMessages).toEqual(["SIGAPRO_LIVE_RELOAD_PROBE", "SIGAPRO_LIVE_RELOAD_REFRESH"]);
-    expect(h.fetcher).toHaveBeenCalledTimes(previousRequests);
+    expect(h.liveMessages).toEqual(["SIGAPRO_RELEASE_ENTRY_PROBE", "SIGAPRO_LIVE_RELOAD_PROBE", "SIGAPRO_LIVE_RELOAD_REFRESH"]);
+    expect(h.fetcher).toHaveBeenCalledTimes(previousRequests + 1);
     expect(result.background).toHaveLength(0);
   });
 
@@ -444,7 +492,7 @@ describe("SIGAPRO F5 — HTML público preparado pelo Service Worker", () => {
     const result = await h.navigate(path, undefined, { reload: true, clientId: "live-client" });
     expect(result.response.status).toBe(200);
     expect(await result.response.text()).toContain("real-native-reload");
-    expect(h.liveMessages).toEqual(["SIGAPRO_LIVE_RELOAD_PROBE"]);
+    expect(h.liveMessages).toEqual(["SIGAPRO_RELEASE_ENTRY_PROBE", "SIGAPRO_LIVE_RELOAD_PROBE"]);
   });
 
   it("não converte em atualização interna as visitas de outra rota, recargas forçadas ou acessos públicos", async () => {
@@ -465,7 +513,7 @@ describe("SIGAPRO F5 — HTML público preparado pelo Service Worker", () => {
     }
     // The SPA path mismatch legitimately sends one PROBE and is denied by
     // the mounted React route. Login is excluded without probing at all.
-    expect(h.liveMessages).toEqual(["SIGAPRO_LIVE_RELOAD_PROBE"]);
+    expect(h.liveMessages).toEqual(["SIGAPRO_RELEASE_ENTRY_PROBE", "SIGAPRO_LIVE_RELOAD_PROBE"]);
   });
 
 });

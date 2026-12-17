@@ -82,4 +82,19 @@ describe("Guia de homologação A4 — alinhamento de linhas e bordas",()=>{
     expect(html).not.toContain('data-dam-pix="sandbox"');
     expect(html).toMatch(/\.dam-receipt-right \.dam-receipt-row-value\s*\{[^}]*white-space:\s*normal/);
   });
+  it("mantém as bordas do cabeçalho, corpo, rodapé e tesouraria na mesma coordenada",()=>{
+    const html=buildGuiaRecolhimentoOficialHtml(guide,{autoPrint:false});
+    expect(html).toMatch(/\.dam-receipt-center\s*\{[^}]*border-right:\s*1px solid #000000/);
+    expect(html.match(/\.dam-receipt-right\s*\{[^}]*\}/)?.[0]).not.toContain("border-left");
+    expect(html).toMatch(/\.dam-footer-area\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) 58mm/);
+    expect(html).toMatch(/\.dam-final-area\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) 58mm/);
+    expect(html).toContain('class="dam-receipt-value-text">'+qaCode+'</span>');
+    expect(html.match(/\.dam-receipt-right \.dam-receipt-row-value\s*\{[^}]*\}/)?.[0]).not.toContain("overflow: hidden");
+  });
+  it("informa vencimento ausente sem criar uma data fictícia",()=>{
+    const html=buildGuiaRecolhimentoOficialHtml({...guide,guia:{...guide.guia,vencimento:undefined}},{autoPrint:false});
+    expect(html).toContain('class="dam-receipt-value-text">Não informado</span>');
+    expect(html).toContain("NÃO PAGAR");
+  });
+
 });

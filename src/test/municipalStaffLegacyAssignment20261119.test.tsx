@@ -40,6 +40,10 @@ describe("SIGAPRO — designação de departamentos com uma conta", () => {
   it("não confunde lotação legada com vínculo do banco nem bloqueia a primeira autorização", async () => {
     render(<MunicipalStaffAssignmentsEditor municipalityId="city"
       profileId="staff-1" currentDepartment="Urbanismo" departments={departments} />);
+    const available = await screen.findByRole("button", { name: /Departamentos disponíveis/ });
+    expect(available).toHaveAttribute("aria-expanded","false");
+    expect(screen.queryByRole("button", { name: "Autorizar Urbanismo" })).not.toBeInTheDocument();
+    fireEvent.click(available);
     expect(await screen.findByText("Lotação antiga — autorize para vincular")).toBeInTheDocument();
     const allow = screen.getByRole("button", { name: "Autorizar Urbanismo" });
     expect(allow).toBeEnabled();
@@ -50,6 +54,8 @@ describe("SIGAPRO — designação de departamentos com uma conta", () => {
         municipalityId: "city", profileId: "staff-1", departmentId: "urban", enabled: true,
       });
     });
+    await screen.findByText("Departamento autorizado. O profissional poderá escolhê-lo com o mesmo login.");
+    fireEvent.click(screen.getByRole("button", {name:/Departamentos autorizados/}));
     expect(await screen.findByRole("button", { name: "Retirar Urbanismo" })).toBeDisabled();
     expect(screen.getByText("Autorizado para troca")).toBeInTheDocument();
   });
@@ -62,10 +68,15 @@ describe("SIGAPRO — designação de departamentos com uma conta", () => {
     }];
     render(<MunicipalStaffAssignmentsEditor municipalityId="city"
       profileId="staff-1" currentDepartment="Urbanismo" departments={departments} />);
+    const available = await screen.findByRole("button", {name:/Departamentos disponíveis/});
+    expect(available).toHaveAttribute("aria-expanded","false");
+    fireEvent.click(available);
     const allow = await screen.findByRole("button", { name: "Autorizar Financeiro" });
     fireEvent.click(allow);
     await waitFor(() => expect(mock.rows).toHaveLength(2));
-    expect(screen.getByRole("button", { name: "Retirar Urbanismo" })).toBeEnabled();
+    await screen.findByText("Departamento autorizado. O profissional poderá escolhê-lo com o mesmo login.");
+    fireEvent.click(screen.getByRole("button", {name:/Departamentos autorizados/}));
+    expect(await screen.findByRole("button", { name: "Retirar Urbanismo" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Retirar Financeiro" })).toBeEnabled();
   });
 });

@@ -8,7 +8,7 @@ export function loginTransportMessage(error:unknown):string{
 export function isTransientLoginTransport(error:unknown):boolean{
  const message=loginTransportMessage(error);
  const name=error&&typeof error==="object"&&"name" in error?String(error.name):"";
- return name==="AbortError"||name==="TimeoutError"||/\babort(?:ed)?\b|\btimeout\b|timed out|failed to fetch|networkerror|network request failed|load failed|econnreset/i.test(message);
+ return name==="AbortError"||name==="TimeoutError"||name==="RemoteStoreContextPendingError"||/\babort(?:ed)?\b|\btimeout\b|timed out|failed to fetch|networkerror|network request failed|load failed|econnreset/i.test(message);
 }
 export function safeLoginError(error:unknown):string{
  const message=loginTransportMessage(error);

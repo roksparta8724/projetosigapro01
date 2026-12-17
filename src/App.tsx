@@ -123,6 +123,7 @@ const ExternalHistoryPage = lazy(() => import("@/pages/saas/ExternalHistoryPage"
 const ExternalMessagesPage = lazy(() => import("@/pages/saas/ExternalMessagesPage").then((module) => ({ default: module.ExternalMessagesPage })));
 const OwnerPortalPage = lazy(() => import("@/pages/saas/OwnerPortalPage").then((module) => ({ default: module.OwnerPortalPage })));
 const MunicipalLicensesPage = lazy(()=>import("@/pages/saas/MunicipalLicensesPage").then(module=>({default:module.MunicipalLicensesPage})));
+const MunicipalReurbPage = lazy(()=>import("@/pages/saas/MunicipalReurbPage").then(module=>({default:module.MunicipalReurbPage})));
 const MunicipalServicesPage = lazy(()=>import("@/pages/saas/MunicipalServicesPage").then(module=>({default:module.MunicipalServicesPage})));
 const ProtocolarProjetoPage = lazy(() => import("@/pages/saas/ProtocolarProjetoPage").then((module) => ({ default: module.ProtocolarProjetoPage })));
 const ProcessDetailPage = lazy(() => import("@/pages/saas/ProcessDetailPage").then((module) => ({ default: module.ProcessDetailPage })));
@@ -145,6 +146,7 @@ const AiAssistantPage = lazy(() => import("@/pages/saas/AiAssistantPage").then((
 // It prevents a second lazy download gap after the session has been resolved.
 function preloadCurrentInternalRoute(pathname: string): Promise<unknown> | null {
   pathname = normalizeRoutePreloadPath(pathname);
+  if (["/externo/habitacao","/prefeitura/habitacao"].includes(pathname)) return import("@/pages/saas/MunicipalReurbPage");
   if (["/externo/alvaras","/prefeitura/alvaras"].includes(pathname)) return import("@/pages/saas/MunicipalLicensesPage");
   if (["/prefeitura/fiscalizacao/atendimentos","/externo/fiscalizacao"].includes(pathname)) return import("@/pages/saas/CitizenFiscalChannelPage");
   if (["/prefeitura/servicos","/prefeitura/fiscalizacao","/prefeitura/cadastro-imobiliario","/externo/servicos"].includes(pathname)) return import("@/pages/saas/MunicipalServicesPage");
@@ -468,6 +470,8 @@ const AppRoutes = () => {
         <Route path="/prefeitura/cadastro-imobiliario" element={<PermissionRoute permission="manage_own_profile"><MunicipalServicesPage/></PermissionRoute>}/>
         <Route path="/externo/alvaras" element={<PermissionRoute permission="manage_own_profile" allowedRoles={["profissional_externo","property_owner","proprietario_consulta"]}><PlanModuleRoute module="Acesso externo"><MunicipalLicensesPage/></PlanModuleRoute></PermissionRoute>}/>
         <Route path="/prefeitura/alvaras" element={<PermissionRoute permission="manage_own_profile" allowedRoles={["prefeitura_admin","prefeitura_supervisor","setor_intersetorial","fiscal","analista","financeiro"]}><MunicipalLicensesPage/></PermissionRoute>}/>
+        <Route path="/prefeitura/habitacao" element={<PermissionRoute permission="manage_own_profile" allowedRoles={["prefeitura_admin","prefeitura_supervisor","setor_intersetorial","fiscal","analista","financeiro"]}><MunicipalReurbPage/></PermissionRoute>}/>
+        <Route path="/externo/habitacao" element={<PermissionRoute permission="manage_own_profile" allowedRoles={["profissional_externo","property_owner","proprietario_consulta"]}><PlanModuleRoute module="Acesso externo"><MunicipalReurbPage/></PlanModuleRoute></PermissionRoute>}/>
         <Route path="/externo/servicos" element={<PermissionRoute permission="view_own_processes"><MunicipalServicesPage/></PermissionRoute>}/>
         <Route
           path="/prefeitura/protocolos/novo"

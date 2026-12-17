@@ -4,6 +4,7 @@ export const externalTabs = [
   { value: "habite-se", label: "Habite-se", helper: "Novo protocolo independente", route: "/externo/habite-se" },
   { value: "numeracao", label: "Numeração predial", helper: "Solicitações administrativas", route: "/externo/servicos" },
   { value: "alvaras", label: "Alvarás e licenças", helper: "Eventos, comércio e autorizações", route: "/externo/alvaras" },
+  { value: "habitacao", label: "Regularização fundiária", helper: "REURB e acompanhamento", route: "/externo/habitacao" },
   { value: "pagamentos", label: "Pagamentos", helper: "Guias e pendências", route: "/externo/pagamentos" },
   { value: "historico", label: "Histórico", helper: "Movimentações", route: "/externo/historico" },
   { value: "mensagens", label: "Mensagens", helper: "Proprietários vinculados", route: "/externo/mensagens" },

@@ -1,19 +1,21 @@
 import type {ReactNode} from "react";
 import {act,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {MemoryRouter,useNavigate} from "react-router-dom";
-import {beforeEach,describe,expect,it,vi} from "vitest";
+import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import {MunicipalLicensesPage} from "@/pages/saas/MunicipalLicensesPage";
 import {licenseCatalogTemplates} from "@/lib/municipalLicenses";
 
 const mock=vi.hoisted(()=>({
  session:{id:"professional",municipalityId:"city",tenantId:"city",role:"profissional_externo",department:"",name:"Profissional de teste"},
  rpc:vi.fn(),
+ successionQueue:vi.fn(),
 }));
 vi.mock("@/components/platform/PortalFrame",()=>({PortalFrame:({children}:{children:ReactNode})=><>{children}</>}));
 vi.mock("@/hooks/usePlatformSession",()=>({usePlatformSession:()=>({session:mock.session})}));
 vi.mock("@/hooks/usePlanEntitlements",()=>({usePlanEntitlements:()=>({canUseModule:()=>true,isResolving:false,isDenialConfirmed:false})}));
 vi.mock("@/integrations/backend/platform",()=>({
  municipalLicense:(...args:unknown[])=>mock.rpc(...args),
+ listLicenseSuccessionQueue:(...args:unknown[])=>mock.successionQueue(...args),
  transferMunicipalServicePdf:vi.fn(),confirmMunicipalLicensePublication:vi.fn(),municipalLicenseSandboxBank:vi.fn(),
 }));
 const catalog=licenseCatalogTemplates.map(x=>({...x,active:true,requiredKinds:["identificacao"],taxRequired:false}));
@@ -23,15 +25,44 @@ const makeDetail=(id:string,title:string)=>({
 });
 function Harness(){const navigate=useNavigate();return <><button onClick={()=>navigate("/externo/alvaras?secao=detalhe&id=second")}>Abrir segundo teste</button><MunicipalLicensesPage/></>}
 beforeEach(()=>{
+ vi.spyOn(window,"scrollTo").mockImplementation(()=>{});
  mock.session.name="Profissional de teste";
  mock.rpc.mockReset();
+ mock.successionQueue.mockReset().mockResolvedValue({authorized:false,rows:[],total:0});
  mock.rpc.mockImplementation(async(_m:string,a:string,p:{id?:string})=>{
   if(a==="context")return {mode:"externo",workflow:"simplified",catalog,departments:[],authorities:[]};
   if(a==="detail")return makeDetail(p.id!,p.id==="second"?"Segundo expediente":"Primeiro expediente");
   throw Error("RPC inesperada: "+a);
  });
 });
+afterEach(()=>{vi.restoreAllMocks();});
 describe("V126 — continuidade real de formulário e isolamento de expediente",()=>{
+ it("V134: resolver competência de consulta não reposiciona a página nem exibe fila provisória",async()=>{
+  let resolve:(value:unknown)=>void=()=>{};const pending=new Promise(r=>{resolve=r;});mock.rpc.mockImplementation(()=>pending);
+  render(<MemoryRouter initialEntries={["/prefeitura/alvaras"]}><Harness/></MemoryRouter>);
+  const nav=screen.getByRole("navigation",{name:"Seções de alvarás"});
+  const panel=document.querySelector(".sig-v135-primary-panel");expect(panel).not.toBeNull();
+  expect(nav).toHaveAttribute("aria-busy","true");expect(screen.queryByRole("button",{name:"Fila de licenciamento"})).not.toBeInTheDocument();
+  await act(async()=>resolve({context:{mode:"consulta",workflow:"simplified",catalog,departments:[],authorities:[]},list:null}));
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Catálogo de serviços"})).toBeEnabled());
+  expect(document.querySelector(".sig-v135-primary-panel")).toBe(panel);
+  expect(screen.getByRole("navigation",{name:"Seções de alvarás"})).toBe(nav);expect(window.scrollTo).not.toHaveBeenCalled();
+  expect(mock.rpc.mock.calls.filter(x=>x[1]==="workspace_bootstrap")).toHaveLength(1);expect(mock.rpc.mock.calls.filter(x=>x[1]==="list")).toHaveLength(0);
+ });
+ it("V135: abre a fila em uma única confirmação sem pintar lista vazia intermediária",async()=>{
+  let resolveList:(value:unknown)=>void=()=>{};const pending=new Promise(r=>{resolveList=r;});
+  mock.rpc.mockImplementation(async(_m:string,a:string)=>{if(a==="workspace_bootstrap")return pending;throw Error("RPC inesperada");});
+  render(<MemoryRouter initialEntries={["/prefeitura/alvaras"]}><Harness/></MemoryRouter>);
+  const panel=document.querySelector(".sig-v135-primary-panel");
+  await waitFor(()=>expect(mock.rpc.mock.calls.filter(x=>x[1]==="workspace_bootstrap")).toHaveLength(1));
+  expect(screen.queryByText("Nenhuma solicitação encontrada para os filtros atuais.")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"Fila de licenciamento"})).not.toBeInTheDocument();
+  await act(async()=>resolveList({context:{mode:"protocolo",workflow:"simplified",catalog,departments:[],authorities:[]},list:{rows:[],hasMore:false}}));
+  await screen.findByText("Nenhuma solicitação encontrada para os filtros atuais.");
+  expect(document.querySelector(".sig-v135-primary-panel")).toBe(panel);
+  expect(mock.rpc.mock.calls.filter(x=>x[1]==="workspace_bootstrap")).toHaveLength(1);expect(mock.rpc.mock.calls.filter(x=>x[1]==="list"||x[1]==="context")).toHaveLength(0);
+  expect(window.scrollTo).not.toHaveBeenCalled();
+ });
  it("mantém a mesma caixa de texto e seu valor quando o nome do perfil é atualizado",async()=>{
   const view=()=> <MemoryRouter initialEntries={["/externo/alvaras?secao=novo&tipo=evento"]}><Harness/></MemoryRouter>;
   const {rerender}=render(view());
@@ -65,3 +96,36 @@ describe("V126 — continuidade real de formulário e isolamento de expediente",
   expect(screen.queryByDisplayValue("Edição do primeiro")).not.toBeInTheDocument();
  });
 });
+
+it("troca filtros sem remontar tabela, painel ou navegação, nem consultar de novo ao selecionar o filtro ativo",async()=>{
+ let resolveList:(value:unknown)=>void=()=>{};
+ mock.rpc.mockImplementation(async(_m:string,a:string)=>{
+  if(a==="workspace_bootstrap")return {context:{mode:"protocolo",workflow:"simplified",catalog,departments:[],authorities:[]},list:{rows:[],hasMore:false}};
+  if(a==="list")return new Promise(r=>{resolveList=r;});
+  throw Error("RPC inesperada "+a);
+ });
+ render(<MemoryRouter initialEntries={["/prefeitura/alvaras"]}><Harness/></MemoryRouter>);
+ const empty=await screen.findByText("Nenhuma solicitação encontrada para os filtros atuais.");
+ const stateRow=empty.closest("tr"),table=screen.getByRole("table",{name:"Fila de licenciamento"}),panel=document.querySelector(".sig-v135-primary-panel");
+ fireEvent.click(screen.getByRole("button",{name:/^Triagem$/}));
+ await waitFor(()=>expect(mock.rpc.mock.calls.filter(x=>x[1]==="list")).toHaveLength(1));
+ expect(table).toBe(screen.getByRole("table",{name:"Fila de licenciamento"}));
+ expect(document.querySelector(".sig-v135-primary-panel")).toBe(panel);
+ expect(document.querySelector('[data-sigapro-queue-state="loading"]')).toBe(stateRow);
+ await act(async()=>resolveList({rows:[],hasMore:false}));
+ expect((await screen.findByText("Nenhuma solicitação encontrada para os filtros atuais.")).closest("tr")).toBe(stateRow);
+ fireEvent.click(screen.getByRole("button",{name:/^Triagem$/}));
+ expect(mock.rpc.mock.calls.filter(x=>x[1]==="list")).toHaveLength(1);
+ expect(window.scrollTo).not.toHaveBeenCalled();
+});
+
+ it("V210: mostra o impedimento na fila institucional sem habilitar decisão do autor",async()=>{
+ mock.rpc.mockResolvedValue({context:{mode:"consulta",workflow:"simplified",catalog,departments:[],authorities:[]},list:null});
+ mock.successionQueue.mockResolvedValue({authorized:true,total:1,rows:[{id:"preserved",protocol_number:"PM-TESTE-001",status:"retorno",reason:"Aguarda autoridade distinta e competente.",reason_code:"participant_conflict",updated_at:"2026-12-14T12:00:00Z"}]});
+ render(<MemoryRouter initialEntries={["/prefeitura/alvaras"]}><Harness/></MemoryRouter>);
+ await screen.findByText("Fila institucional de Urbanismo");
+ expect(screen.getByText("PM-TESTE-001")).toBeInTheDocument();
+ expect(screen.getByText(/Aguarda autoridade distinta e competente/)).toBeInTheDocument();
+ expect(screen.queryByRole("button",{name:"Abrir expediente"})).not.toBeInTheDocument();
+ expect(screen.queryByRole("button",{name:"Deferir"})).not.toBeInTheDocument();
+ });

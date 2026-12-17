@@ -5,7 +5,7 @@ import {GetObjectCommand,type S3Client} from "@aws-sdk/client-s3";
  * Bounds are checked before GET and while reading. No document bytes are logged.
  * Works with the platform R2 and a server-resolved municipal S3 object. */
 export async function assertStoredDocumentBytes(client:S3Client,input:{
- bucket:string;objectKey:string;expectedSha256:string;expectedBytes:number;contentType:string;maxBytes:number;requirePdf?:boolean;
+ bucket:string;objectKey:string;expectedSha256:string;expectedBytes:number;contentType:string;maxBytes:number;requirePdf?:boolean;collect?:(chunk:Buffer)=>void;
 }){
  if(!input.bucket||!input.objectKey||!/^[a-f0-9]{64}$/.test(input.expectedSha256)||
     !Number.isSafeInteger(input.expectedBytes)||input.expectedBytes<1||
@@ -26,6 +26,7 @@ export async function assertStoredDocumentBytes(client:S3Client,input:{
    if(total>input.expectedBytes||total>input.maxBytes)throw Error("DOCUMENT_STORAGE_SIZE_MISMATCH");
    if(input.requirePdf&&first.length<5)first=Buffer.concat([first,bytes.subarray(0,5-first.length)]);
    hash.update(bytes);
+   input.collect?.(bytes);
   }
   const sha256=hash.digest("hex");
   if(total!==input.expectedBytes||sha256!==input.expectedSha256||

@@ -55,6 +55,26 @@ async function connect<T>(fn:(client:Db)=>Promise<T>):Promise<T>{
   return await fn(client);
  }finally{await client.end()}
 }
+/** Read-only activation preflight. No guide, receipt or credential is read or written. */
+export const PROD_BANK_CONTRACT_SQL = `SELECT
+ current_user::text AS role_name,
+ COALESCE(has_function_privilege(current_user,to_regprocedure('public.mp_prod_webhook_connection_v1(uuid)'),'EXECUTE'),false) AS connection_rpc,
+ COALESCE(has_function_privilege(current_user,to_regprocedure('public.mp_prod_record_accredited_order_v1(uuid,text,text,text,text,text,text,text,text,text,text,text,numeric,numeric,numeric,numeric,boolean)'),'EXECUTE'),false) AS settlement_rpc,
+ COALESCE(has_function_privilege(current_user,to_regprocedure('public.mp_prod_signed_receipt_for_guide_v147(uuid,uuid,text,text)'),'EXECUTE'),false) AS receipt_rpc,
+ COALESCE(has_any_column_privilege(current_user,to_regclass('public.mp_prod_signed_order_receipts_v1'),'SELECT,INSERT,UPDATE'),true) AS direct_receipt_access,
+ COALESCE(has_table_privilege(current_user,to_regclass('public.mp_prod_signed_order_receipts_v1'),'DELETE,TRUNCATE'),true) AS direct_receipt_delete`;
+
+export async function assertProdBankContract(db:Pick<Db,"query">){
+ const result=await db.query(PROD_BANK_CONTRACT_SQL,[]);
+ const row=result.rows[0];
+ if(result.rows.length!==1||row?.role_name!=="sigapro_prod_webhook_worker"||
+   row.connection_rpc!==true||row.settlement_rpc!==true||row.receipt_rpc!==true||
+   row.direct_receipt_access!==false||row.direct_receipt_delete!==false)
+  throw Error("PROD_BANK_RECONCILIATION_CONTRACT_NOT_READY");
+}
+export async function assertProdBankReconciliationReady(){
+ await connect(assertProdBankContract);
+}
 async function readJson(req:Req,max:number){
  if(req.body!==undefined){
   const str=JSON.stringify(req.body);
@@ -103,6 +123,25 @@ async function credit(client:Db,input:{
  if(!x||typeof x.status!=="string")throw new Error("NO_BANK_AUDIT");
  return {status:String(x.status),settled:x.settled===true};
 }
+export function standaloneProtocolFeeReference(reference:string){return /^SIGAPRO-AVULSO-V154-(servicos|licencas)-[a-f0-9]{32}$/.test(reference);}
+export async function assertStandaloneFeeWorker(db:Pick<Db,"query">){
+ const r=await db.query(`SELECT
+ COALESCE(has_function_privilege(current_user,to_regprocedure('public.protocol_fee_signed_settlement_v154(uuid,text,text,text,text,text,jsonb)'),'EXECUTE'),false) AS can_settle,
+ COALESCE(has_any_column_privilege(current_user,to_regclass('public.protocol_fee_bank_receipts_v154'),'SELECT,INSERT,UPDATE'),true) AS direct_receipt,
+ COALESCE(has_table_privilege(current_user,to_regclass('public.protocol_fee_bank_receipts_v154'),'DELETE,TRUNCATE'),true) AS direct_receipt_delete,
+ COALESCE(has_any_column_privilege(current_user,to_regclass('public.municipal_protocol_fee_v141'),'INSERT,UPDATE'),true) AS direct_fee_write,
+ COALESCE(has_table_privilege(current_user,to_regclass('public.municipal_protocol_fee_v141'),'DELETE,TRUNCATE'),true) AS direct_fee_delete`,[]);
+ const row=r.rows[0];
+ if(r.rows.length!==1||row?.can_settle!==true||row.direct_receipt!==false||row.direct_receipt_delete!==false||row.direct_fee_write!==false||row.direct_fee_delete!==false)throw Error("STANDALONE_WORKER_CONTRACT_NOT_READY");
+}
+async function creditStandaloneFee(db:Db,input:{municipalityId:string;orderId:string;requestId:string;notificationId:string;payloadHash:string;observation:Awaited<ReturnType<typeof fetchMunicipalMpOrder>>}){
+ await assertStandaloneFeeWorker(db);
+ const o=input.observation;
+ const result=await db.query("SELECT public.protocol_fee_signed_settlement_v154($1::uuid,$2::text,$3::text,$4::text,$5::text,$6::text,$7::jsonb) AS outcome",[input.municipalityId,input.orderId,o.paymentId||"",input.requestId,input.notificationId,input.payloadHash,JSON.stringify(o)]);
+ const x=result.rows[0]?.outcome as Record<string,unknown>|undefined;
+ if(!x||typeof x.status!=="string")throw Error("NO_STANDALONE_BANK_AUDIT");
+ return {status:x.status,settled:x.settled===true};
+}
 async function callback(req:Req,res:Res){
  const url=new URL(req.url||"/","https://sigapro.prod.invalid");
  const tenant=url.searchParams.get("municipality_id")||"";
@@ -129,6 +168,11 @@ async function callback(req:Req,res:Res){
    let o;try{o=await fetchMunicipalMpOrder(valid.orderId,auth.accessToken)}
    catch{return {http:503,code:"BANK_FETCH_UNAVAILABLE"}}
    if(!o.fetched)return {http:503,code:"BANK_FETCH_UNAVAILABLE"};
+   if(standaloneProtocolFeeReference(o.reference)){
+    if(process.env.SIGAPRO_PROD_PROTOCOL_FEE_RECONCILIATION_ENABLED!=="true")return {http:503,code:"STANDALONE_RECONCILIATION_NOT_ENABLED"};
+    const result=await creditStandaloneFee(db,{municipalityId:tenant,orderId:valid.orderId,requestId:reqid,notificationId:String(notice.id||reqid).slice(0,128),payloadHash:sourceHash,observation:o});
+    return {http:result.status==="awaiting_original_pdf"?503:200,code:result.status,settled:result.settled};
+   }
    const result=await credit(db,{municipalityId:tenant,orderId:valid.orderId,
     paymentId:o.paymentId||"",requestId:reqid,
     notificationId:String(notice.id||reqid).slice(0,128),
@@ -166,10 +210,10 @@ async function reconcileAfterPdf(req:Req,res:Res){
    const auth=await secrets(db,municipalityId);
    if(!auth)return send(res,503,{ok:false,code:"MUNICIPAL_PROD_BANK_NOT_ACTIVE"});
    const prior=await db.query(
-    `SELECT request_id,notification_id,payload_sha256 FROM public.mp_prod_signed_order_receipts_v1
-    WHERE municipality_id=$1::uuid AND guide_id=$2::uuid AND order_id=$3::text
-      AND payment_id=$4::text AND signature_verified=true
-    ORDER BY received_at DESC LIMIT 1`,
+    // Use a scoped RPC, not a direct SELECT on mp_prod_signed_order_receipts_v1.
+    // The restricted worker must not receive general financial-table access.
+    `SELECT request_id,notification_id,payload_sha256
+     FROM public.mp_prod_signed_receipt_for_guide_v147($1::uuid,$2::uuid,$3::text,$4::text)`,
     [municipalityId,guide.id,guide.bank_reference,guide.bank_payment_id]);
    const event=prior.rows[0];
    if(!event)return send(res,409,{ok:false,code:"SIGNED_BANK_EVENT_REQUIRED"});

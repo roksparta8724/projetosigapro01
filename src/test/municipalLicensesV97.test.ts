@@ -35,7 +35,9 @@ describe("V97 licenciamento municipal",()=>{
  });
  it("não fabrica pagamento ou assinatura e separa as telas",()=>{
  expect(sql).toContain("comprovação da taxa ou fundamento da dispensa");
- expect(ui).toContain("não substitui a assinatura criptográfica do PDF");
+ expect(ui).toContain("Não equivale a assinatura criptográfica ICP-Brasil incorporada ao arquivo");
+ expect(ui).toContain("Assinar eletronicamente no SIGAPRO");
+ expect(ui).toContain("Anexar PDF assinado externamente");
  expect(ui).toContain("Catálogo de serviços");
  expect(ui).toContain("Fila de licenciamento");
  expect(ui).toContain("Configuração municipal");
@@ -95,7 +97,21 @@ describe("V126 — estabilidade das páginas e isolamento das consultas",()=>{
    expect(css).toContain(".ml97-queue,.fisc-list-body,.registry-list-body");
    expect(css).toContain("transition-duration:0ms!important;");
    expect(css).toContain("min-inline-size:0;max-inline-size:100%");
-   expect(ui).toContain('aria-busy={loading}');
+   expect(ui).toContain('aria-busy={loading||contextLoading}');
    expect(ui).toContain('role="alert"');
+ });
+});
+
+describe("V137 leitura única e cabeçalho permanente",()=>{
+ it("delegates authorization to the original RPC without new privilege escalation",()=>{
+  const sql=read("neon/migrations/20261208_municipal_license_workspace_v137.sql");
+  expect(sql).toContain("SECURITY INVOKER");
+  expect(sql).toContain("public.municipal_license_v97(m,'context'");
+  expect(sql).toContain("public.municipal_license_v97(m,'list'");
+  expect(sql).toContain("FROM PUBLIC, anonymous");
+  expect(sql).not.toContain("SECURITY DEFINER");
+  expect(ui).toContain('rpc<{context:Context;list:');
+  expect(ui).toContain('title="Alvarás e Licenças" hideSectionHeader');
+  expect(ui).toContain('key="operational-main" title="Atendimento municipal"');
  });
 });

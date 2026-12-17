@@ -1,3 +1,4 @@
+import { currentQaPreview } from "./qa-runtime-scope.js";
 import { assertStoredDocumentBytes } from "./document-storage-integrity.js";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { DeleteObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
@@ -238,6 +239,28 @@ function isPublicMunicipalLegislationObject(objectKey: string) {
   );
 }
 
+// Reserved fictitious counter-protocol fixture. Never redirect historical documents.
+export function qaProtocolFixtureStorage(objectKey: string, municipalityId: string, env = process.env) {
+  const uuid = "[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
+  const pattern = new RegExp("^municipalities/(" + uuid + ")/protocols/" + uuid + "/" + uuid + "-SIGAPRO-QA-UI-ROUNDTRIP\\.pdf$", "i");
+  const match = pattern.exec(objectKey);
+  if (!match) return null;
+  const endpoint = String(env.SIGAPRO_QA_RECOVERY_R2_ENDPOINT || "").trim();
+  const bucket = String(env.SIGAPRO_QA_RECOVERY_R2_BUCKET || "").trim();
+  const accessKeyId = String(env.SIGAPRO_QA_RECOVERY_R2_ACCESS_KEY_ID || "").trim();
+  const secretAccessKey = String(env.SIGAPRO_QA_RECOVERY_R2_SECRET_ACCESS_KEY || "").trim();
+  if (!currentQaPreview(env) || match[1].toLowerCase() !== municipalityId.toLowerCase() ||
+      municipalityId.toLowerCase() !== "49dac0b6-6352-4744-9aab-9ff91c59d970" ||
+      env.SIGAPRO_QA_RECOVERY_R2_ENABLED !== "true" ||
+      !/^https:\/\/[a-f0-9]{32}\.r2\.cloudflarestorage\.com\/?$/.test(endpoint) ||
+      bucket !== "sigapro-qa-recovery-homolog" || !env.R2_BUCKET_DOCUMENTOS || bucket === env.R2_BUCKET_DOCUMENTOS ||
+      !env.R2_ACCESS_KEY_ID || !env.R2_SECRET_ACCESS_KEY || !accessKeyId || !secretAccessKey ||
+      accessKeyId === env.R2_ACCESS_KEY_ID || secretAccessKey === env.R2_SECRET_ACCESS_KEY) {
+    throw new Error("Anexo fictício exclusivo da homologação: armazenamento isolado indisponível.");
+  }
+  return {endpoint,bucket,accessKeyId,secretAccessKey};
+}
+
 export async function resolveMunicipalDocumentTarget(
   req: ApiReq,
   municipalityId: string,
@@ -247,6 +270,13 @@ export async function resolveMunicipalDocumentTarget(
   if (!municipalityId) return null;
   const sigaproDocumentBucket = readEnv("R2_BUCKET_DOCUMENTOS") || "sigapro-documentos";
   if (requestedBucket !== sigaproDocumentBucket) return null;
+  const qaFixture = qaProtocolFixtureStorage(logicalObjectKey, municipalityId);
+  if (qaFixture) {
+    if (!readBearer(req)) throw new Error("Autenticação necessária para o teste de anexos.");
+    const { endpoint, bucket, accessKeyId, secretAccessKey } = qaFixture;
+    const config: MunicipalStorageConnection = { provider: "sigapro_r2", status: "active", base_path: "" };
+    return { client: new S3Client({region:"auto",endpoint,credentials:{accessKeyId,secretAccessKey},maxAttempts:1}), bucket, objectKey: logicalObjectKey, logicalObjectKey, config };
+  }
 
   const publicLegislation = isPublicMunicipalLegislationObject(logicalObjectKey);
 

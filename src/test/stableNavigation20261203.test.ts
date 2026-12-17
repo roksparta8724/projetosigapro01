@@ -31,3 +31,15 @@ describe("SIGAPRO — estabilidade da navegação global",()=>{
   expect(page).toContain("setListConfirmed(true)");
  });
 });
+
+it("aplica uma regra única de estabilidade a todas as superfícies compartilhadas, inclusive subpáginas",()=>{
+ const css=readFileSync("src/styles/sigapro-stable-navigation-20261203.css","utf8");
+ expect(css).toContain('[data-section-panel],[data-sigapro-process-control]');
+ expect(css).toContain('tr.sig-municipal-queue-state{height:64px;min-block-size:64px');
+ expect(css).not.toContain(".sig-v134-registry-pending .sig-municipal-empty");
+ expect(css).toContain('.municipal-list-body.sig-v134-static-status{min-block-size:84px');
+ expect(css).toContain('[aria-busy]{animation:none!important;transition-property:none!important;}');
+ const registry=readFileSync("src/components/platform/MunicipalRecordRegistry.tsx","utf8");
+ expect(registry).toContain('key="queue-state"');
+ expect(registry).toContain('data-sigapro-queue-state={busy?"loading":notice?"unconfirmed":"empty"}');
+});

@@ -38,10 +38,14 @@ import { usePlanCapacityLive } from "@/hooks/usePlanCapacityLive";
 import { paginateMunicipalItems } from "@/lib/municipalListPagination";
 import {hasPrematureAnalysisStage,isAdministrativelyClosed,isVerifiedTechnicalAnalysis} from "@/lib/processOperationalIntegrity";
 import { CompactUserRegistry } from "@/components/platform/CompactUserRegistry";
+import {licensedRegistryDepartments,registryUsersForDepartment,type RegistryDepartmentLink} from "@/lib/municipalRegistryDepartments";
+import {MunicipalUserDepartmentFolders} from "@/components/platform/MunicipalUserDepartmentFolders";
+import {backendClient as registryDb} from "@/integrations/backend/databaseClient";
 import { MunicipalStaffAssignmentsEditor } from "@/components/platform/MunicipalStaffAssignmentsEditor";
 import {MunicipalIdentityPrefix} from "@/components/platform/MunicipalIdentityPrefix";
-import {useMunicipalIdentityBadges} from "@/hooks/useMunicipalAuthority";
+import {useMunicipalIdentityBadges,MUNICIPAL_AUTHORITY_UPDATED} from "@/hooks/useMunicipalAuthority";
 import {MunicipalAuthorityDesignationsEditor} from "@/components/platform/MunicipalAuthorityDesignationsEditor";
+import {MunicipalDepartmentLeadershipEditor} from "@/components/platform/MunicipalDepartmentLeadershipEditor";
 import {authorityUnitPresets} from "@/lib/municipalAuthorityDesignations";
 import { adjunctUnitTemplates, suggestMunicipalUnitCode, municipalUnitEditorType, changeMunicipalUnitEditorType } from "@/lib/municipalUnitCodes";
 import { isSwitchableMunicipalStaffRole } from "@/lib/municipalStaffAssignments";
@@ -470,6 +474,9 @@ export function TenantAdminPage() {
   const [historyPage, setHistoryPage] = useState(1);
   const [segment, setSegment] = useState<UserSegment>("todos");
   const [userPage, setUserPage] = useState(1);
+  const [selectedRegistryDepartment,setSelectedRegistryDepartment]=useState<string|null>(null);
+  const [registryDepartmentLinks,setRegistryDepartmentLinks]=useState<{scope:string;rows:RegistryDepartmentLink[]|null;error:string}>({scope:"",rows:null,error:""});
+  const [registryLinksRefresh,setRegistryLinksRefresh]=useState(0);
 
   // A direct link, browser back/forward, or copied URL must always display the
   // requested overview subpage instead of a previously selected operational tab.
@@ -509,14 +516,21 @@ export function TenantAdminPage() {
       return () => { active = false; };
     }
     setDepartmentLoaded(false);
-    void listRemoteInternalMunicipalDepartments(effectiveScopeId)
-      .then((rows) => {
-        if (active) {setDepartments(rows);setDepartmentScope(session.id+":"+effectiveScopeId);setDepartmentLoaded(true);}
-      })
-      .catch((error) => {
-        if (active) setStatusMessage(error instanceof Error ? error.message : "Não foi possível carregar o organograma.");
-      });
-    return () => { active = false; };
+    let epoch=0;
+    const refresh=()=>{
+      const request=++epoch;
+      void listRemoteInternalMunicipalDepartments(effectiveScopeId)
+       .then(rows=>{if(active&&request===epoch){setDepartments(rows);setDepartmentScope(session.id+":"+effectiveScopeId);setDepartmentLoaded(true);}})
+       .catch(error=>{if(active&&request===epoch)setStatusMessage(error instanceof Error?error.message:"Não foi possível carregar o organograma.");});
+    };
+    const onChange=(event:Event)=>{if((event as CustomEvent<{municipalityId?:string}>).detail?.municipalityId!==effectiveScopeId)return;refresh();setMunicipalRegistryRefresh(v=>v+1);};
+    const onStorage=(event:StorageEvent)=>{if(event.key==="sigapro:municipal-organogram:revision:"+effectiveScopeId){refresh();setMunicipalRegistryRefresh(v=>v+1);}};
+    const onFocus=()=>{refresh();setMunicipalRegistryRefresh(v=>v+1);};
+    refresh();
+    window.addEventListener("sigapro:municipal-organogram-updated",onChange);
+    window.addEventListener("storage",onStorage);
+    window.addEventListener("focus",onFocus);
+    return()=>{active=false;window.removeEventListener("sigapro:municipal-organogram-updated",onChange);window.removeEventListener("storage",onStorage);window.removeEventListener("focus",onFocus);};
   }, [effectiveScopeId,session.id]);
 
   const activeDepartments = useMemo(
@@ -524,20 +538,45 @@ export function TenantAdminPage() {
     [departments,departmentScope,session.id,effectiveScopeId],
   );
 
+  const registryFolderScope=session.id+":"+effectiveScopeId;
+  const registryFolders=useMemo(()=>planEntitlements.isResolving?[]:licensedRegistryDepartments(activeDepartments,planEntitlements),[activeDepartments,planEntitlements]);
+  const selectedFolder=registryFolders.find(d=>d.id===selectedRegistryDepartment);
+  const folderLinks=registryDepartmentLinks.scope===registryFolderScope?registryDepartmentLinks.rows:null;
+  const folderError=registryDepartmentLinks.scope===registryFolderScope?registryDepartmentLinks.error:"";
+  useEffect(()=>{setSelectedRegistryDepartment(null);},[registryFolderScope]);
+  useEffect(()=>{
+    if(workspaceView!=="usuarios"||!effectiveScopeId||!municipalRegistryConfirmed||!registryDb)return;
+    let alive=true;
+    setRegistryDepartmentLinks(old=>old.scope===registryFolderScope?{...old,error:""}:{scope:registryFolderScope,rows:null,error:""});
+    void (async()=>{try{
+      const {data,error}=await registryDb.rpc("list_municipal_registry_department_links_v192",{m:effectiveScopeId});
+      if(error||!Array.isArray(data)||data.some(item=>!item||typeof item.profileId!=="string"||typeof item.departmentId!=="string"))throw Error("Não foi possível confirmar os vínculos dos departamentos.");
+      if(alive)setRegistryDepartmentLinks({scope:registryFolderScope,rows:data as RegistryDepartmentLink[],error:""});
+    }catch(e){if(alive)setRegistryDepartmentLinks({scope:registryFolderScope,rows:null,error:e instanceof Error?e.message:"Falha ao consultar vínculos."});}})();
+    return()=>{alive=false;};
+  },[workspaceView,effectiveScopeId,registryFolderScope,municipalRegistryConfirmed,municipalRegistryRefresh,registryLinksRefresh]);
+  useEffect(()=>{
+    const refresh=()=>setRegistryLinksRefresh(v=>v+1);
+    window.addEventListener("sigapro:registry-department-links-updated",refresh);
+    window.addEventListener(MUNICIPAL_AUTHORITY_UPDATED,refresh);
+    return()=>{window.removeEventListener("sigapro:registry-department-links-updated",refresh);window.removeEventListener(MUNICIPAL_AUTHORITY_UPDATED,refresh);};
+  },[]);
+  useEffect(()=>{if(!planEntitlements.isResolving&&departmentLoaded&&selectedRegistryDepartment&&!selectedFolder)setSelectedRegistryDepartment(null);},[planEntitlements.isResolving,departmentLoaded,selectedRegistryDepartment,selectedFolder]);
   useEffect(() => {
     setUserPage(1);
-  }, [search, segment, statusFilter, roleFilter, effectiveScopeId]);
+  }, [search, segment, statusFilter, roleFilter, effectiveScopeId,selectedRegistryDepartment]);
 
   const filteredUsers = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return tenantUsers.filter((user) => {
+    const candidates=selectedFolder?(folderLinks?registryUsersForDepartment(tenantUsers,selectedFolder,folderLinks):[]):tenantUsers;
+    return candidates.filter((user) => {
       if (!matchesSegment(user, segment)) return false;
       if (statusFilter !== "todos" && user.accountStatus !== statusFilter) return false;
       if (roleFilter !== "todos" && user.role !== roleFilter) return false;
       if (!term) return true;
       return [user.name, user.email, user.title, user.department, user.userType].filter(Boolean).some((value) => value?.toLowerCase().includes(term));
     });
-  }, [roleFilter, search, segment, statusFilter, tenantUsers]);
+  }, [roleFilter, search, segment, statusFilter, tenantUsers,selectedFolder,folderLinks]);
 
   const visibleIdentityIds=useMemo(()=>session.role==="prefeitura_admin"&&workspaceView==="usuarios"?paginateMunicipalItems(filteredUsers,userPage,20).items.map(user=>user.id):[],[filteredUsers,userPage,session.role,workspaceView]);
   const identityBadges=useMunicipalIdentityBadges(effectiveScopeId||"",session.id,visibleIdentityIds,String(municipalRegistryRefresh));
@@ -768,8 +807,6 @@ export function TenantAdminPage() {
       setDepartments(await listRemoteInternalMunicipalDepartments(effectiveScopeId));
       setTemplateSelection([]);
       setStatusMessage(result.created + " unidade(s) criada(s); " + result.existing + " já existente(s). Nenhuma lotação foi alterada.");
-      window.dispatchEvent(new CustomEvent("sigapro:municipal-organogram-updated", {detail:{municipalityId:effectiveScopeId}}));
-      window.dispatchEvent(new CustomEvent("sigapro:data-changed"));
     } catch (error) {
       setOrgError(true);
       setStatusMessage(error instanceof Error ? error.message : "Não foi possível aplicar os modelos.");
@@ -1023,6 +1060,7 @@ export function TenantAdminPage() {
           {isEditing ? (
             <div
               data-municipal-user-editor="true"
+              id={"municipal-user-editor-"+user.id}
               className="grid gap-3 rounded-[22px] border border-sky-200 bg-sky-50/40 p-4 lg:grid-cols-2 2xl:grid-cols-3"
             >
               <div className="space-y-2">
@@ -1115,8 +1153,12 @@ export function TenantAdminPage() {
           ) : null}
 
           {session.role === "prefeitura_admin" && effectiveScopeId && user.id!==session.id &&
+            (isSwitchableMunicipalStaffRole(user.role)||user.role==="prefeitura_supervisor") ? (
+              <MunicipalDepartmentLeadershipEditor key={"leadership-"+user.id} municipalityId={effectiveScopeId} profileId={user.id} departments={activeDepartments} supervisor={user.role==="prefeitura_supervisor"} onOrganogram={()=>{navigate("/prefeitura?secao=organograma",{preventScrollReset:true});window.scrollTo({top:0,behavior:"instant"});}} onConfigureManager={canManageAccount(user)?(unit,kind)=>{if(savingUserId||unit.municipalityId!==effectiveScopeId||!unit.isActive)return;startEdit(user);setEditForm(current=>({...current,role:"prefeitura_supervisor",profileLabel:kind==="diretoria"||kind==="diretoria_adjunta"?"Diretor Municipal":"Secretário Municipal",title:kind==="diretoria"?"Diretor Municipal":kind==="diretoria_adjunta"?"Diretor adjunto":kind==="secretaria"?"Secretário Municipal":"Secretário adjunto",accessLevel:"2",department:unit.name}));setEditStatusMessage("Confira o perfil de gestão e salve para habilitar a atuação na unidade. A competência de assinatura exige autorização separada.");requestAnimationFrame(()=>document.getElementById("municipal-user-editor-"+user.id)?.scrollIntoView({block:"start"}));}:undefined}/>
+            ) : null}
+          {session.role === "prefeitura_admin" && effectiveScopeId && user.id!==session.id &&
             (isSwitchableMunicipalStaffRole(user.role)||user.role==="prefeitura_supervisor"||user.role==="prefeitura_admin") ? (
-              <MunicipalAuthorityDesignationsEditor key={"authority-"+user.id} municipalityId={effectiveScopeId} profileId={user.id} departments={activeDepartments} supervisor={user.role==="prefeitura_supervisor"} onOrganogram={()=>{navigate("/prefeitura?secao=organograma",{preventScrollReset:true});window.scrollTo({top:0,behavior:"instant"});}}/>
+              <MunicipalAuthorityDesignationsEditor key={"authority-"+user.id} municipalityId={effectiveScopeId} profileId={user.id} departments={activeDepartments} supervisor={user.role==="prefeitura_supervisor"} currentDepartment={user.department || ""} onSelectDepartment={user.role==="prefeitura_supervisor"&&canManageAccount(user)?(unit)=>{if(savingUserId||unit.municipalityId!==effectiveScopeId||!unit.isActive)return;startEdit(user);setEditForm(current=>({...current,department:unit.name}));requestAnimationFrame(()=>document.getElementById("municipal-user-editor-"+user.id)?.scrollIntoView({block:"start"}));}:undefined} onOrganogram={()=>{navigate("/prefeitura?secao=organograma",{preventScrollReset:true});window.scrollTo({top:0,behavior:"instant"});}}/>
             ) : null}
           {session.role === "prefeitura_admin" && effectiveScopeId &&
             isSwitchableMunicipalStaffRole(user.role) ? (
@@ -1670,10 +1712,10 @@ export function TenantAdminPage() {
                   <span className="text-sky-100">Administradores <strong className="ml-1 font-semibold tabular-nums text-white">{municipalRegistryConfirmed ? tenantUsers.filter((user) => user.role === "prefeitura_admin").length : "—"}</strong></span>
                   <span className="text-sky-100">Bloqueados <strong className="ml-1 font-semibold tabular-nums text-white">{municipalRegistryConfirmed ? tenantUsers.filter((user) => user.accountStatus === "blocked").length : "—"}</strong></span>
                 </div>
-                <Tabs value={segment} onValueChange={(value) => setSegment(value as UserSegment)}><TabsList className="flex h-auto min-w-0 flex-wrap justify-start gap-2 rounded-2xl bg-slate-100 p-1.5 dark:bg-slate-800"><TabsTrigger value="todos">Todos</TabsTrigger><TabsTrigger value="administradores">Administradores</TabsTrigger><TabsTrigger value="analistas">Analistas</TabsTrigger><TabsTrigger value="financeiro">Financeiro</TabsTrigger><TabsTrigger value="fiscal">Fiscal</TabsTrigger><TabsTrigger value="externos">Externos</TabsTrigger><TabsTrigger value="outros">Outros</TabsTrigger></TabsList></Tabs><div className="grid gap-3 xl:grid-cols-[minmax(0,1.58fr)_minmax(220px,0.74fr)_minmax(220px,0.74fr)] 2xl:grid-cols-[minmax(0,1.72fr)_minmax(236px,0.78fr)_minmax(236px,0.78fr)] xl:items-center"><div className="relative"><Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar nome, e-mail, setor ou categoria" className="h-11 rounded-2xl pl-10.5" /></div><Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as "todos" | AccountStatus)}><SelectTrigger className="h-11 rounded-2xl"><SelectValue placeholder="Status" /></SelectTrigger><SelectContent><SelectItem value="todos">Todos os status</SelectItem><SelectItem value="active">Ativo</SelectItem><SelectItem value="blocked">Bloqueado</SelectItem><SelectItem value="inactive">Inativo</SelectItem></SelectContent></Select><Select value={roleFilter} onValueChange={(value) => setRoleFilter(value as "todos" | UserRole)}><SelectTrigger className="h-11 rounded-2xl"><SelectValue placeholder="Perfil" /></SelectTrigger><SelectContent><SelectItem value="todos">Todos os perfis</SelectItem>{tenantRoles.map((role) => <SelectItem key={role} value={role}>{roleLabels[role]}</SelectItem>)}</SelectContent></Select></div>
+                <MunicipalUserDepartmentFolders key={registryFolderScope} departments={registryFolders} links={folderLinks} users={tenantUsers} selectedId={selectedFolder?.id??null} onSelect={id=>{setSelectedRegistryDepartment(id);setSegment("todos");setRoleFilter("todos");setStatusFilter("todos");setSearch("");}} loading={planEntitlements.isResolving||!departmentLoaded} planName={planEntitlements.plan?.name} limit={planEntitlements.maxDepartments} registeredCount={activeDepartments.length} error={folderError} onRetry={()=>setRegistryLinksRefresh(v=>v+1)}/><Tabs value={segment} onValueChange={(value) => setSegment(value as UserSegment)}><TabsList className="flex h-auto min-w-0 flex-wrap justify-start gap-2 rounded-2xl bg-slate-100 p-1.5 dark:bg-slate-800"><TabsTrigger value="todos">Todos</TabsTrigger><TabsTrigger value="administradores">Administradores</TabsTrigger><TabsTrigger value="analistas">Analistas</TabsTrigger><TabsTrigger value="financeiro">Financeiro</TabsTrigger><TabsTrigger value="fiscal">Fiscal</TabsTrigger><TabsTrigger value="externos">Externos</TabsTrigger><TabsTrigger value="outros">Outros</TabsTrigger></TabsList></Tabs><div className="grid gap-3 xl:grid-cols-[minmax(0,1.58fr)_minmax(220px,0.74fr)_minmax(220px,0.74fr)] 2xl:grid-cols-[minmax(0,1.72fr)_minmax(236px,0.78fr)_minmax(236px,0.78fr)] xl:items-center"><div className="relative"><Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar nome, e-mail, setor ou categoria" className="h-11 rounded-2xl pl-10.5" /></div><Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as "todos" | AccountStatus)}><SelectTrigger className="h-11 rounded-2xl"><SelectValue placeholder="Status" /></SelectTrigger><SelectContent><SelectItem value="todos">Todos os status</SelectItem><SelectItem value="active">Ativo</SelectItem><SelectItem value="blocked">Bloqueado</SelectItem><SelectItem value="inactive">Inativo</SelectItem></SelectContent></Select><Select value={roleFilter} onValueChange={(value) => setRoleFilter(value as "todos" | UserRole)}><SelectTrigger className="h-11 rounded-2xl"><SelectValue placeholder="Perfil" /></SelectTrigger><SelectContent><SelectItem value="todos">Todos os perfis</SelectItem>{tenantRoles.map((role) => <SelectItem key={role} value={role}>{roleLabels[role]}</SelectItem>)}</SelectContent></Select></div>
                 {(!delegatedTi||municipalRegistryConfirmed)&&<CompactUserRegistry users={filteredUsers} page={userPage}
                   onPageChange={setUserPage}
-                  filterKey={[segment, statusFilter, roleFilter, search, effectiveScopeId || ""].join(":")}
+                  filterKey={[segment, statusFilter, roleFilter, search, effectiveScopeId || "",selectedRegistryDepartment||""].join(":")}
                   getAvatarProfile={(user) => getUserProfile(user.id, user.email) ?? null}
                   identityBadges={identityBadges}
                   renderDetails={renderUserCard}

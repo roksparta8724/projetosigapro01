@@ -315,7 +315,7 @@ function drawSignature(
     }
     if (signature.evidenceHash) {
       pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(4.25);
+      pdf.setFontSize(5.5);
       textColor(pdf, color.muted);
       pdf.text(`SHA-256: ${compactHash(signature.evidenceHash)}`, x + 4, y + 24.5);
     }
@@ -330,7 +330,7 @@ function drawSignature(
       pdf.roundedRect(qrX - 1.15, qrY - 1.15, qrSize + 2.3, qrSize + 5.3, 1.5, 1.5, "FD");
       pdf.addImage(verificationQrDataUrl, "PNG", qrX, qrY, qrSize, qrSize);
       pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(3.15);
+      pdf.setFontSize(4.3);
       textColor(pdf, color.navy);
       pdf.text("QR DA ASSINATURA", qrX + qrSize / 2, qrY + qrSize + 2.05, {
         align: "center",
@@ -1144,7 +1144,7 @@ export async function buildConstructionPermitPdfBlob({
   draw(pdf, color.line);
   pdf.line(margin, pageHeight - 6.8, pageWidth - margin, pageHeight - 6.8);
   pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(4.45);
+  pdf.setFontSize(5.8);
   textColor(pdf, color.muted);
   pdf.text(
     (municipalityName || "Prefeitura Municipal") +

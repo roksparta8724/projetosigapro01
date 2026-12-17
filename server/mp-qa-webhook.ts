@@ -151,8 +151,12 @@ export async function recordAndMaybeSettleQa(
        paymentId:observation.paymentId,receiptId:receipt.receipt_id,
      }))return {code:String(receipt.status),http:200,settled:false};
 
+     // Provider GET determines the instrument; legacy PIX keeps its own ledger gate.
+     const settlementRpc=observation.paymentMethod==="boleto"
+       ?"public.mp_qa_boleto_webhook_settle_v177"
+       :"public.mp_qa_webhook_settle_v1";
      const settled=await db.query(
-       `SELECT public.mp_qa_webhook_settle_v1(
+       `SELECT ${settlementRpc}(
          $1::uuid,$2::uuid,$3::text,$4::text,$5::numeric,$6::text,
          $7::text,$8::text,$9::numeric,$10::numeric) AS result`,[
         receipt.receipt_id,municipalityId,orderId,observation.paymentId,

@@ -24,9 +24,11 @@ describe("SIGAPRO — mesa de análise premium a partir do vídeo QA04",()=>{
     expect(analysis).toContain('data-sigapro-pdf-synced-zoom={Math.round(zoom*100)}');
     expect(analysis).toContain("page=");
     expect(analysis).toContain("zoom=");
-    expect(analysis).toContain('key={accessUrl}');
+    expect(analysis).toContain('key={previewUrl}');
     expect(analysis).toContain('src={previewUrl}');
-    expect(analysis).not.toContain('key={previewUrl}');
+    expect(analysis).toContain('createDocumentPdfPage(currentPdf, page)');
+    expect(analysis).toContain('pageCount');
+    expect(analysis).toContain('loadedPreviewUrl === previewUrl');
     expect(analysis).not.toContain('view=FitH');
     expect(analysis).toContain('onGoToPage={(nextPage)');
     expect(reader).toContain('data-sigapro-ai-go-to-page={row.page}');

@@ -17,7 +17,8 @@ import {
   Store,
   Archive,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useScopedSilentResource } from "@/hooks/useScopedSilentResource";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -198,53 +199,15 @@ export function ProtocolDeskPage() {
   const [protocolActionBusy, setProtocolActionBusy] = useState("");
   const [markerFilter, setMarkerFilter] = useState("todos");
   const [section, setSection] = useState<ProtocolSection>("fila");
-  const [pendingPreprotocolPayments, setPendingPreprotocolPayments] = useState<
-    PendingPreprotocolPayment[]
-  >([]);
-  const [preprotocolPaymentsLoading, setPreprotocolPaymentsLoading] = useState(false);
-  const [preprotocolPaymentsError, setPreprotocolPaymentsError] = useState("");
-
-  const refreshPreprotocolPayments = useCallback(async () => {
-    if (!effectiveScopeId) {
-      setPendingPreprotocolPayments([]);
-      return;
-    }
-
-    setPreprotocolPaymentsLoading(true);
-    try {
-      const items = await listRemotePendingPreprotocolPayments();
-      setPendingPreprotocolPayments(items);
-      setPreprotocolPaymentsError("");
-    } catch (error) {
-      setPreprotocolPaymentsError(
-        error instanceof Error
-          ? error.message
-          : "Não foi possível atualizar os pré-protocolos aguardando pagamento.",
-      );
-    } finally {
-      setPreprotocolPaymentsLoading(false);
-    }
-  }, [effectiveScopeId]);
-
-  useEffect(() => {
-    void refreshPreprotocolPayments();
-
-    const refreshWhenVisible = () => {
-      if (document.visibilityState === "visible") {
-        void refreshPreprotocolPayments();
-      }
-    };
-
-    const timer = window.setInterval(refreshWhenVisible, 8000);
-    window.addEventListener("focus", refreshWhenVisible);
-    document.addEventListener("visibilitychange", refreshWhenVisible);
-
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refreshWhenVisible);
-      document.removeEventListener("visibilitychange", refreshWhenVisible);
-    };
-  }, [refreshPreprotocolPayments]);
+  const paymentScopeKey = effectiveScopeId && session.id !== "unknown"
+    ? JSON.stringify([effectiveScopeId, session.id, session.role, session.department])
+    : null;
+  const preprotocolResource = useScopedSilentResource(paymentScopeKey, listRemotePendingPreprotocolPayments);
+  const pendingPreprotocolPayments = preprotocolResource.data ?? [];
+  const preprotocolPaymentsLoading = preprotocolResource.loading;
+  const preprotocolPaymentsError = preprotocolResource.error;
+  const refreshPreprotocolPayments = preprotocolResource.refresh;
+  const paymentSummaryConfirmed = remoteSyncedForCurrentUser && preprotocolResource.confirmed;
 
   const protocolMarkerLinks = useMemo(
     () =>
@@ -1259,9 +1222,10 @@ export function ProtocolDeskPage() {
             </button>
             <button type="button" onClick={() => setSection("pagamentos")}
               className="group flex min-w-[95px] flex-1 flex-col items-start px-3 py-1 text-left transition-colors hover:bg-[#eef6fb] focus-visible:rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600"
-              title="Consultar pagamentos de protocolo pendentes">
-              <span className="text-lg font-extrabold leading-5 tabular-nums text-[#113e5b]">{!remoteSyncedForCurrentUser || preprotocolPaymentsLoading || Boolean(preprotocolPaymentsError) ? "—" : pendingProtocolPayments.length + pendingPreprotocolPayments.length}</span>
+              title={preprotocolPaymentsError ? "Consulta indisponível. Exibindo a última leitura confirmada, quando disponível." : "Consultar pagamentos de protocolo pendentes"}>
+              <span className="text-lg font-extrabold leading-5 tabular-nums text-[#113e5b]">{paymentSummaryConfirmed ? pendingProtocolPayments.length + pendingPreprotocolPayments.length : "—"}</span>
               <span className="mt-1 text-[11px] font-semibold leading-4 text-[#4d657a]">Guias pendentes</span>
+              {preprotocolPaymentsError && <span className="text-[10px] leading-4 font-medium text-amber-800" role="status">{preprotocolResource.confirmed ? "Última leitura" : "Consulta indisponível"}</span>}
             </button>
           </div>
           <Button asChild className="h-10 shrink-0 rounded-lg bg-[#124c70] px-4 text-xs font-bold !text-white hover:bg-[#0b3957]">
@@ -1724,7 +1688,7 @@ export function ProtocolDeskPage() {
                 <div className="space-y-4">
                   {preprotocolPaymentsError ? (
                     <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800">
-                      {preprotocolPaymentsError}
+                      {preprotocolResource.confirmed ? "Última leitura confirmada preservada. " : "Consulta ainda não confirmada. "}{preprotocolPaymentsError}
                     </div>
                   ) : null}
 
@@ -1864,7 +1828,7 @@ export function ProtocolDeskPage() {
                     </div>
                   ) : null}
 
-                  {!preprotocolPaymentsLoading &&
+                  {paymentSummaryConfirmed && !preprotocolPaymentsError &&
                   pendingPreprotocolPayments.length === 0 &&
                   pendingProtocolPayments.length === 0 ? (
                     <div className="rounded-2xl border border-dashed border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
@@ -1883,12 +1847,9 @@ export function ProtocolDeskPage() {
                 <div className="space-y-3">
                   <AlertCard
                     title="Aguardando pagamento"
-                    description={`${
-                      pendingPreprotocolPayments.length +
-                      pendingProtocolPayments.length
-                    } guia(s) inicial(is) aguardam confirmação.`}
+                    description={paymentSummaryConfirmed ? `${pendingPreprotocolPayments.length + pendingProtocolPayments.length} guia(s) inicial(is) aguardam confirmação.${preprotocolPaymentsError ? " Última leitura confirmada." : ""}` : "Aguardando consulta confirmada das guias."}
                     tone={
-                      pendingPreprotocolPayments.length +
+                      !paymentSummaryConfirmed || preprotocolPaymentsError ? "default" : pendingPreprotocolPayments.length +
                         pendingProtocolPayments.length >
                       0
                         ? "warning"

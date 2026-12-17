@@ -1,0 +1,8 @@
+import {describe,it,expect} from "vitest";import {readFileSync} from "node:fs";
+const sql=readFileSync("neon/migrations/20261214_zzzzzzzzzzzzzzzzz_municipal_fee_treatment_v216.sql","utf8");
+const ui=readFileSync("src/components/platform/InstitutionalFeeTreatment.tsx","utf8");
+describe("V216 — tratamento institucional por escopo e prova",()=>{
+ it("exige CNPJ institucional, declaração, prova vinculada e contexto operacional",()=>{expect(sql).toContain("declared IS DISTINCT FROM cnpj");expect(sql).toContain("p.id");expect(sql).toContain("public.municipal_ti_active_sector_v1(m,p.id) IS NULL");expect(sql).toContain("prior.request_id IS NULL");expect(sql).toContain("f.request_id IS NULL");expect(sql).toContain("x.sha256=t.proof_hash");});
+ it("registra não incidência, não simula pagamento e não altera guias anteriores",()=>{expect(sql).toContain("0,scopes->>(mod||':protocolo'),'not_due'");expect(sql).toContain("institutional_non_incidence");expect(sql).toContain("private.fee_scope_basis_v216(m,'reurb',c.id,'reurb:protocolo') IS NULL");expect(sql).toContain("private.fee_scope_basis_v216(m,'servicos',d.id,'servicos:taxa')");expect(sql).not.toContain("UPDATE public.payment_guides SET paid=true");});
+ it("expõe configuração por taxa e registro com comprovação",()=>{expect(ui).toContain("CNPJ do requerente municipal");expect(ui).toContain("Confirmei o documento original");expect(ui).toContain("Não representa pagamento.");expect(ui).toContain("Cadastre o CNPJ institucional");});
+});

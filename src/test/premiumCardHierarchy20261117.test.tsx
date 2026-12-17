@@ -33,7 +33,9 @@ describe("SIGAPRO — um só cabeçalho institucional, sem cards azuis aninhados
     expect(protocol).toContain('remoteSyncedForCurrentUser ? processes.length : "—"');
     expect(protocol).toContain('remoteSyncedForCurrentUser ? queueItems.length : "—"');
     expect(protocol).toContain('remoteSyncedForCurrentUser ? incompleteProtocols.length : "—"');
-    expect(protocol).toContain('preprotocolPaymentsLoading || Boolean(preprotocolPaymentsError)');
+    expect(protocol).toContain('const paymentSummaryConfirmed = remoteSyncedForCurrentUser && preprotocolResource.confirmed');
+    expect(protocol).toContain('paymentSummaryConfirmed ? pendingProtocolPayments.length + pendingPreprotocolPayments.length : "—"');
+    expect(protocol).not.toContain('preprotocolPaymentsLoading || Boolean(preprotocolPaymentsError)');
     expect(protocol).toContain('pendingProtocolPayments.length + pendingPreprotocolPayments.length');
     for (const tab of ["todos","fila","documentos","pagamentos"]) {
       expect(protocol).toContain(`onClick={() => setSection("${tab}")}`);

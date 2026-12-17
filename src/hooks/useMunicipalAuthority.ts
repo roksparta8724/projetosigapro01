@@ -11,8 +11,10 @@ export function useMunicipalIdentityBadges(municipalityId:string,viewerId:string
   if(!municipalityId||!viewerId||viewerId==="unknown"||!ids.length)return;
   let active=true;let epoch=0;
   const refresh=()=>{const request=++epoch;void listRemoteMunicipalIdentityBadges(municipalityId,ids).then(rows=>{if(active&&request===epoch)setState({scope,contextKey,rows});}).catch(()=>{if(active&&request===epoch)setState({scope,contextKey,rows:[]});});};
-  refresh();window.addEventListener(MUNICIPAL_AUTHORITY_UPDATED,refresh);window.addEventListener("focus",refresh);
-  return()=>{active=false;window.removeEventListener(MUNICIPAL_AUTHORITY_UPDATED,refresh);window.removeEventListener("focus",refresh);};
+  const onOrg=(event:Event)=>{if((event as CustomEvent<{municipalityId?:string}>).detail?.municipalityId===municipalityId)refresh();};
+  const onStorage=(event:StorageEvent)=>{if(event.key==="sigapro:municipal-organogram:revision:"+municipalityId)refresh();};
+  refresh();window.addEventListener(MUNICIPAL_AUTHORITY_UPDATED,refresh);window.addEventListener("focus",refresh);window.addEventListener("sigapro:municipal-organogram-updated",onOrg);window.addEventListener("storage",onStorage);
+  return()=>{active=false;window.removeEventListener(MUNICIPAL_AUTHORITY_UPDATED,refresh);window.removeEventListener("focus",refresh);window.removeEventListener("sigapro:municipal-organogram-updated",onOrg);window.removeEventListener("storage",onStorage);};
  },[municipalityId,viewerId,idKey,scope,contextKey]);
  return useMemo(()=>new Map((state?.scope===scope?state.rows.filter(row=>state.contextKey===contextKey||row.fixed):[]).map(row=>[row.profileId,row])),[scope,state,contextKey]);
 }

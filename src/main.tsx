@@ -1,7 +1,7 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
-import { recoverStaleChunkOnce } from "./lib/chunkRecovery";
+import { currentReleaseEntry, recoverStaleChunkOnce, withoutReleaseRecoveryParam, RELEASE_RECOVERY_PARAM } from "./lib/chunkRecovery";
 import "./index.css";
 import "./styles/surface-polarity.css";
 import "./styles/premium-navigation-contrast.css";
@@ -30,12 +30,26 @@ import "./styles/sigapro-external-payments-v96.css";
 import "./styles/sigapro-mobile-identity-v98.css";
 import "./styles/sigapro-responsive-workspace-v129.css";
 
+// Remove only the internal recovery marker before persisting route continuity.
+if(new URL(window.location.href).searchParams.has(RELEASE_RECOVERY_PARAM)){
+  window.history.replaceState(window.history.state,"",withoutReleaseRecoveryParam(window.location.href));
+}
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.addEventListener("message",event=>{
+    if(event.data?.type==="SIGAPRO_RELEASE_ENTRY_PROBE"&&event.ports[0]){
+      event.ports[0].postMessage({entry:currentReleaseEntry()});
+    }
+  });
+}
+
 // Vite emits this event if a lazy screen points at a chunk removed by a
 // newer deployment. Recover ONCE without exposing session data or showing
 // the previous release's broken PortalFrame module error.
 window.addEventListener("vite:preloadError", (event: Event) => {
   const payload = (event as Event & { payload?: unknown }).payload;
-  if (recoverStaleChunkOnce(payload)) event.preventDefault();
+  // Keep the rejected lazy import visible to the boundary; swallowing it can
+  // resolve React.lazy with an undefined module and cause a second error.
+  recoverStaleChunkOnce(payload);
 });
 
 const CONTINUITY_KEY = "sigapro.refresh.continuity.v1";

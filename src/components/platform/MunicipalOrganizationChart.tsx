@@ -94,6 +94,7 @@ export function MunicipalOrganizationChart({
   onAddChild,
   members = [],
   expandRoots = false,
+  includeInactive = false,
 }: {
   departments: MunicipalDepartmentRecord[];
   emptyMessage?: string;
@@ -101,8 +102,9 @@ export function MunicipalOrganizationChart({
   onAddChild?: (parentId:string)=>void;
   members?: readonly {id:string;name:string;department:string}[];
   expandRoots?: boolean;
+  includeInactive?: boolean;
 }) {
-  const active = useMemo(()=>departments.filter(item=>item.isActive).sort((a,b)=>a.sortOrder-b.sortOrder||a.name.localeCompare(b.name,"pt-BR")),[departments]);
+  const active = useMemo(()=>departments.filter(item=>includeInactive||item.isActive).sort((a,b)=>a.sortOrder-b.sortOrder||a.name.localeCompare(b.name,"pt-BR")),[departments,includeInactive]);
   const rows = useMemo(()=>buildOrganizationRows(active),[active]);
   const [query,setQuery]=useState("");
   const [expanded,setExpanded]=useState<Set<string>>(()=>new Set());
@@ -167,7 +169,7 @@ export function MunicipalOrganizationChart({
                   <span data-organogram-level-badge="true" data-org-hierarchy-tone={hierarchyTone} data-organogram-code-surface={depth===0?"blue":undefined} data-contrast-surface={depth===0?"dark":undefined} className="sig-org-hierarchy-code inline-flex min-h-7 min-w-[54px] shrink-0 items-center justify-center rounded-md px-2 py-1 text-[12px] font-extrabold" title={identity.label}><strong data-organogram-code-text={depth===0?"true":undefined}>{acronym}</strong></span>
                   <span data-organogram-name="true" className={"min-w-0 break-words text-sm text-foreground [overflow-wrap:anywhere] "+(depth===0?"font-bold":"font-medium")}>{department.name}</span>
                 </div>
-                <div data-organogram-level-label="true" className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"><span>{identity.label}</span>{childCount>0&&<span>· {childCount} {childCount===1?"subunidade":"subunidades"}</span>}{staff.length>0&&<span>· {staff.length} {staff.length===1?"servidor":"servidores"}</span>}{detached&&<span className="font-semibold text-amber-700 dark:text-amber-300">· Vínculo a revisar</span>}</div>
+                <div data-organogram-level-label="true" className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"><span>{identity.label}</span>{!department.isActive&&<span className="font-medium">· Referência institucional (não operacional)</span>}{childCount>0&&<span>· {childCount} {childCount===1?"subunidade":"subunidades"}</span>}{staff.length>0&&<span>· {staff.length} {staff.length===1?"servidor":"servidores"}</span>}{detached&&<span className="font-semibold text-amber-700 dark:text-amber-300">· Vínculo a revisar</span>}</div>
               </div>
               {(onAddChild||onEdit)&&<div data-organogram-unit-actions="true" className="flex shrink-0 items-center gap-1">
                 {onAddChild&&<button type="button" aria-label={"Adicionar unidade em "+department.name} title="Adicionar unidade subordinada" onClick={()=>onAddChild(department.id)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Plus size={16}/></button>}

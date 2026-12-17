@@ -84,3 +84,27 @@ describe("SIGAPRO R2: production authentication and private URL policy", () => {
     expect(requests[1]).toContain("/rpc/is_master");
   });
 });
+
+import { qaProtocolFixtureStorage } from "../../server/municipal-storage";
+
+describe("QA: isolated authenticated protocol fixture storage", () => {
+  const tenant = "49dac0b6-6352-4744-9aab-9ff91c59d970";
+  const key = `municipalities/${tenant}/protocols/2244ccaa-1111-4111-8111-123456abcdef/3234ccaa-1111-4111-8111-123456abcdef-SIGAPRO-QA-UI-ROUNDTRIP.pdf`;
+  const env = {
+    VERCEL_ENV:"preview", VERCEL_GIT_COMMIT_REF:"fix/homologacao-geral-sei-dashboard-bank-20261113",
+    VITE_SIGAPRO_NEON_ISOLATED:"true", VITE_NEON_DATA_API_URL:"https://ep-misty-breeze-b4ri8ig0.apirest.c-6.us-east-2.aws.neon.tech/sigapro_migration_stage_20260923/rest/v1",
+    SIGAPRO_QA_RECOVERY_R2_ENABLED:"true", SIGAPRO_QA_RECOVERY_R2_ENDPOINT:"https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.r2.cloudflarestorage.com",
+    SIGAPRO_QA_RECOVERY_R2_BUCKET:"sigapro-qa-recovery-homolog", SIGAPRO_QA_RECOVERY_R2_ACCESS_KEY_ID:"qa-id", SIGAPRO_QA_RECOVERY_R2_SECRET_ACCESS_KEY:"qa-secret",
+    R2_BUCKET_DOCUMENTOS:"sigapro-documentos", R2_ACCESS_KEY_ID:"official-id", R2_SECRET_ACCESS_KEY:"official-secret",
+  };
+  it("routes only the reserved fictitious document, preserving ordinary keys", () => {
+    expect(qaProtocolFixtureStorage(key,tenant,env)).toMatchObject({bucket:"sigapro-qa-recovery-homolog",accessKeyId:"qa-id"});
+    expect(qaProtocolFixtureStorage(key.replace("SIGAPRO-QA-UI-ROUNDTRIP","ordinary"),tenant,env)).toBeNull();
+  });
+  it("fails closed outside the exact QA branch, with shared secrets or when storage is unavailable", () => {
+    for (const invalid of [{...env,VERCEL_ENV:"production"}, {...env,VERCEL_GIT_COMMIT_REF:"main"}, {...env,SIGAPRO_QA_RECOVERY_R2_ENABLED:"false"}, {...env,SIGAPRO_QA_RECOVERY_R2_BUCKET:"sigapro-documentos"}, {...env,SIGAPRO_QA_RECOVERY_R2_SECRET_ACCESS_KEY:"official-secret"}]) {
+      expect(() => qaProtocolFixtureStorage(key,tenant,invalid)).toThrow(/isolado/);
+    }
+    expect(() => qaProtocolFixtureStorage(key,"11111111-1111-4111-8111-111111111111",env)).toThrow(/isolado/);
+  });
+});

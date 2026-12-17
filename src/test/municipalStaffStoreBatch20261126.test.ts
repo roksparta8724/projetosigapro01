@@ -18,6 +18,6 @@ describe("Leitura agrupada da troca de departamento",()=>{
  it("retains RLS, exact current assignment, overflow fallback and direct-read pagination",()=>{
   const sql=readFileSync("neon/migrations/20261126_zzzzzzz_municipal_staff_store_batch_v1.sql","utf8");
   expect(sql).toContain("SECURITY INVOKER");expect(sql).toContain("row_security");expect(sql).toContain("LIMIT 501");expect(sql).toContain("FROM PUBLIC, anonymous");expect(sql).toContain("j->>'isCurrent'");
-  const api=readFileSync("src/integrations/backend/platformImpl.ts","utf8");expect(api).toContain("if(isNeonBackend && expectedAssignment && !focusProcessRouteKey)");expect(api).toContain('db.rpc("municipal_staff_store_batch_v1"');expect(api).toContain("switchBatch ? Promise.resolve({data:switchBatch[key],error:null}) : load()");
+  const api=readFileSync("src/integrations/backend/platformImpl.ts","utf8");expect(api).toContain('if(isNeonBackend && expectedAssignment && expectedAssignment.role!=="prefeitura_supervisor" && !focusProcessRouteKey)');expect(api).toContain('db.rpc("municipal_staff_store_batch_v1"');expect(api).toContain("switchBatch ? Promise.resolve({data:switchBatch[key],error:null}) : load()");
  });
 });

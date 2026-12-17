@@ -12,7 +12,7 @@ export interface MunicipalStaffAssignment {
   departmentId: string;
   departmentName: string;
   departmentCode: string;
-  role: MunicipalStaffRole;
+  role: MunicipalStaffRole | "prefeitura_supervisor";
   isCurrent: boolean;
   isActive: boolean;
 }
@@ -51,4 +51,11 @@ export function getMunicipalAssignmentForAccount(
   return assignments.filter((item) =>
     item.profileId === profileId && item.municipalityId === municipalityId && item.isActive
   );
+}
+
+/** A single authorized alternative must remain selectable if the active context
+ * no longer corresponds to any assignment. Never grant or restore a revoked row. */
+export function hasMunicipalAssignmentChoice(rows: MunicipalStaffAssignment[]): boolean {
+  const authorized = rows.filter((row) => row.isActive);
+  return authorized.some((row) => !row.isCurrent);
 }

@@ -211,6 +211,18 @@ describe("SIGAPRO QA — recibo bancário e baixa testáveis sem provedor real",
       1.23,"accredited","processed","accredited",1.23,1.23,
     ]);
   });
+  it("boleto acreditado usa a RPC específica, sem tentar a baixa PIX",async()=>{
+    const db={query:vi.fn()
+      .mockResolvedValueOnce({rows:[{receipt}]})
+      .mockResolvedValueOnce({rows:[{result:{status:"settled_qa",matched:true}}]})};
+    const out=await recordAndMaybeSettleQa(db,{
+      ...input,observation:{...input.observation,paymentMethod:"boleto"},
+    });
+    expect(out).toEqual({code:"settled_qa",http:200,settled:true});
+    expect(db.query).toHaveBeenCalledTimes(2);
+    expect(db.query.mock.calls[1][0]).toContain("mp_qa_boleto_webhook_settle_v177");
+    expect(db.query.mock.calls[1][0]).not.toContain("mp_qa_webhook_settle_v1");
+  });
   it("PDF original ausente devolve 503; a conta nunca confirma por atalho",async()=>{
     const db={query:vi.fn()
       .mockResolvedValueOnce({rows:[{receipt}]})

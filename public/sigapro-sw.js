@@ -10,7 +10,7 @@
  * previamente verificada é entregue de imediato, e revalidada em segundo plano.
  * Recargas que ignoram o Service Worker continuam sendo recargas nativas.
  */
-const CACHE_VERSION = "sigapro-enterprise-v10";
+const CACHE_VERSION = "sigapro-enterprise-v11";
 const ASSET_CACHE = `${CACHE_VERSION}:assets`;
 const NAVIGATION_CACHE = `${CACHE_VERSION}:public-html`;
 const DOCUMENT_URL = new URL("/index.html", self.location.origin).href;
@@ -29,7 +29,7 @@ const IS_MUTABLE_APP_HOST = !IS_SIGAPRO_PREVIEW || IS_MUTABLE_PREVIEW_ALIAS;
 const KEEP_CACHES = new Set([
   ASSET_CACHE,
   NAVIGATION_CACHE,
-  ...(IS_SIGAPRO_PREVIEW ? [] : ["sigapro-enterprise-v9:assets"]),
+  "sigapro-enterprise-v10:assets",
 ]);
 
 function isPublicAppDocument(response) {
@@ -124,6 +124,15 @@ async function cacheFirst(request, cacheName) {
     if (safeAssetResponse(request, cached)) return cached;
     await cache.delete(request);
   }
+  // Only content-hashed public JS/CSS can safely cross cache generations.
+  // Unversioned paths must never be recovered from an older deployment.
+  if (/^\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(?:m?js|css)$/i.test(new URL(request.url).pathname)) {
+    try {
+      const previous = await caches.open("sigapro-enterprise-v10:assets");
+      const retained = await previous.match(request);
+      if (retained && !retained.redirected && safeAssetResponse(request, retained)) return retained;
+    } catch { /* Unavailable old cache must not block network recovery. */ }
+  }
 
   const response = await fetch(request);
   if (safeAssetResponse(request, response)) {
@@ -179,11 +188,9 @@ async function precacheBootAssets(html) {
 // A solicitação não inclui credenciais, DOM, imagens, dados nem rotas privadas.
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SIGAPRO_CLEAR_STALE_APP_SHELL") {
-    // Only public HTML and bundles are removed, never session or business data.
-    event.waitUntil(Promise.all([
-      caches.delete(NAVIGATION_CACHE),
-      caches.delete(ASSET_CACHE),
-    ]));
+    // Remove only the obsolete public HTML; keep immutable hashed assets
+    // used by other tabs. Never remove authentication or business data.
+    event.waitUntil(caches.delete(NAVIGATION_CACHE));
     return;
   }
   if (!event.data || event.data.type !== "SIGAPRO_PRECACHE_USED_ASSETS") return;
@@ -201,6 +208,39 @@ self.addEventListener("message", (event) => {
  * No DOM, credentials, pages, profiles or documents enter SW storage.
  * Hard reloads/unsupported browsers/auth failures use the normal navigation.
  */
+// A reload can retain the live DOM only after comparing its actual entry
+// bundle to the current, verified HTML from the same origin. Fail closed.
+async function currentEntryFromNetwork(event) {
+  try {
+    let preloaded;
+    try { preloaded = await event.preloadResponse; } catch { /* network fallback */ }
+    const response = preloaded ? preloaded.clone() : await fetchCurrentPublicDocument();
+    if (!(await isVerifiedPublicAppDocument(response))) return null;
+    return entryFromHtml(await response.text());
+  } catch { return null; }
+}
+function entryFromHtml(html) {
+  const tags = html.match(/<script\b[^>]*>/gi) || [];
+  for (const tag of tags) {
+    if (!/\btype\s*=\s*["']module["']/i.test(tag)) continue;
+    const source = tag.match(/\bsrc\s*=\s*["']([^"']+)["']/i)?.[1];
+    if (source && isPublicVersionedAsset(source)) return new URL(source,self.location.origin).pathname;
+  }
+  return null;
+}
+async function clientEntry(client) {
+  return new Promise(resolve=>{
+    const channel=new MessageChannel();
+    const timer=setTimeout(()=>{channel.port1.close();resolve(null);},450);
+    channel.port1.onmessage=event=>{
+      clearTimeout(timer);channel.port1.close();
+      const value=event.data?.entry;
+      resolve(typeof value==="string"&&isPublicVersionedAsset(value)?new URL(value,self.location.origin).pathname:null);
+    };
+    try{client.postMessage({type:"SIGAPRO_RELEASE_ENTRY_PROBE"},[channel.port2]);}
+    catch{clearTimeout(timer);channel.port1.close();resolve(null);}
+  });
+}
 async function tryPreserveLiveQaDocument(event) {
   const request = event.request;
   const activeClientId = event.replacesClientId || event.clientId;
@@ -233,6 +273,10 @@ async function tryPreserveLiveQaDocument(event) {
   // React client over the one-time MessageChannel below.
   if (requested.origin !== self.location.origin ||
       requested.origin !== current.origin) return false;
+
+  if (requested.searchParams.has("__sigapro_release_recovery")) return false;
+  const [currentEntry,activeEntry]=await Promise.all([currentEntryFromNetwork(event),clientEntry(client)]);
+  if (!currentEntry || currentEntry !== activeEntry) return false;
 
   // Explicit permission comes from the currently rendered React page, not
   // from a cached authentication claim in the Service Worker.

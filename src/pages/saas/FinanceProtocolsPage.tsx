@@ -106,7 +106,10 @@ function guideKindLabel(kind: PaymentGuideKind) {
   return "Aprovação / Alvará";
 }
 
-export function FinanceProtocolsPage() {
+import {MunicipalPredialFinance} from "./MunicipalPredialFinance";
+import {UnifiedProtocolFinance} from "./UnifiedProtocolFinance";
+export function FinanceProtocolsPage(){const [params]=useSearchParams();return params.get("secao")==="taxa-protocolo"?<UnifiedProtocolFinance/>:params.get("secao")==="servicos"?<MunicipalPredialFinance/>:<ProjectFinanceProtocols/>;}
+function ProjectFinanceProtocols() {
   const { session } = usePlatformSession();
   const [searchParams] = useSearchParams();
   const {
@@ -462,11 +465,7 @@ export function FinanceProtocolsPage() {
           title="Protocolos, lançamentos e conciliação por processo"
           description="O Financeiro mantém todos os protocolos ativos no radar e acompanha a contabilidade individual de cada processo. A taxa inicial continua sob responsabilidade do Protocolo, mas permanece visível para controle financeiro."
           icon={Landmark}
-          actions={
-            <Button asChild variant="outline" className="rounded-full">
-              <Link to="/prefeitura/financeiro">Voltar ao Financeiro</Link>
-            </Button>
-          }
+          actions={<div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to="/prefeitura/financeiro/protocolos?secao=taxa-protocolo">Taxas iniciais de protocolo</Link></Button><Button asChild variant="outline"><Link to="/prefeitura/financeiro/protocolos?secao=servicos">Taxas de serviços</Link></Button><Button asChild variant="outline"><Link to="/prefeitura/alvaras?secao=solicitacoes">Taxas de alvarás</Link></Button><Button asChild variant="outline" className="rounded-full"><Link to="/prefeitura/financeiro">Voltar ao Financeiro</Link></Button></div>}
         />
 
         {financialStatus ? (

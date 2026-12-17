@@ -43,6 +43,10 @@ describe("SIGAPRO operational launch quality — 13 Nov 2026", () => {
     const app = source("src/App.tsx");
     expect(app).toContain('document.addEventListener("pointerover", prefetchLink');
     expect(app).toContain('document.addEventListener("focusin", prefetchLink)');
-    expect(app).toContain("warmUtilityRoutes");
+    expect(app).toContain("preloadCurrentInternalRoute(anchor.pathname) ?? preloadCurrentPublicRoute(anchor.pathname)");
+    expect(app).toContain("const stopWarmup = scheduleIdleWorkspacePreload(");
+    expect(app).toContain("stopWarmup();");
+    expect(app).toContain('document.removeEventListener("pointerover", prefetchLink)');
+    expect(app).toContain('document.removeEventListener("focusin", prefetchLink)');
   });
 });

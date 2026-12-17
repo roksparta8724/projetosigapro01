@@ -553,5 +553,11 @@ export const licenseModeLabels:Record<string,string>={admin:"Administração",pr
 export function missingLicenseDocuments(required:readonly string[],attachments:readonly {document_kind?:string}[]){return required.filter(id=>!attachments.some(a=>a.document_kind===id));}
 export function licenseDate(value?:string|null){if(!value)return "—";if(/^\d{4}-\d{2}-\d{2}$/.test(value))return value.split("-").reverse().join("/");const date=new Date(value);return Number.isFinite(date.getTime())?date.toLocaleDateString("pt-BR"):"Data não informada";}
 
-export function licenseDisplayStatus(row:{status:string;lifecycle_v99?:string;valid_until?:string}){if(row.status!=="emitido")return row.status;if(row.lifecycle_v99==="revoked")return "cassado";if(row.lifecycle_v99==="suspended")return "suspenso";const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date());return row.valid_until&&row.valid_until<today?"vencido":"emitido";}
+export function licenseDisplayStatus(row:{status:string;lifecycle_v99?:string;valid_until?:string;tax_required?:boolean;fee_review_status?:string|null;fee_review_v100?:{status?:string}|null}){
+ if(row.status==="retorno" && row.tax_required===true){
+  const review=row.fee_review_v100?.status??row.fee_review_status;
+  if(review==="rejected")return "comprovante_recusado";
+  if(review!=="documented_payment" && review!=="exempt")return "conferencia_financeira";
+ }
+ if(row.status!=="emitido")return row.status;if(row.lifecycle_v99==="revoked")return "cassado";if(row.lifecycle_v99==="suspended")return "suspenso";const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date());return row.valid_until&&row.valid_until<today?"vencido":"emitido";}
 Object.assign(licenseStatusLabels,{cassado:"Cassado",suspenso:"Suspenso",vencido:"Vencido"});

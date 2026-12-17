@@ -96,3 +96,9 @@
 .sig-municipal-registry .sig-registry-number-meta:empty,.sig-municipal-registry .mc-expedient-marker-items:empty{display:none}
 @container municipal-registry (min-width:710px) and (max-width:880px){.sig-municipal-registry .sig-municipal-table[data-document-type=true] .sig-municipal-type-col{width:96px}}
 @container municipal-registry (max-width:709px){.sig-municipal-registry .sig-municipal-table tbody td{padding:0}.sig-municipal-registry .sig-municipal-table[data-document-type=true] .sig-municipal-type-col{width:auto}.sig-municipal-registry .sig-municipal-table .sig-municipal-type-col{grid-column:1/-1}.sig-municipal-registry .sig-municipal-table th.sig-municipal-marker-col svg{display:none}}
+
+/* V143 — expediente: metadado editorial, sem cápsula decorativa. */
+.sig-municipal-registry .sig-registry-number-meta:has(.sig-communication-document-count){margin-top:4px;min-width:0}
+.sig-municipal-registry .sig-communication-document-count{display:inline-flex;align-items:center;gap:4px;max-width:100%;min-width:0;font-size:11px;font-weight:500;line-height:1.35;color:hsl(var(--muted-foreground));background:transparent;border:0;padding:0;box-shadow:none}
+.sig-municipal-registry .sig-communication-document-count svg{flex:0 0 12px;width:12px;height:12px;color:inherit}
+.sig-municipal-registry .sig-communication-document-count span{min-width:0;overflow-wrap:normal;white-space:normal}

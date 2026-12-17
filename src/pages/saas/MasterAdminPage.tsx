@@ -34,7 +34,7 @@ import { loadMunicipalityCatalog } from "@/integrations/backend/municipality";
 import {
   assignRemoteProfileDepartment,
   linkExistingUserToMunicipalityAdmin,
-  listRemoteMunicipalDepartments,
+  listRemoteInternalMunicipalDepartments,
   saveRemoteInstitutionSettings,
   upsertRemoteInstitution,
   upsertRemoteMunicipalDepartment,
@@ -188,6 +188,7 @@ export function MasterAdminPage() {
     description: "",
     email: "",
     phone: "",
+    isOperational: false,
   });
   const [assignmentUserId, setAssignmentUserId] = useState("");
   const [assignmentUserSearch, setAssignmentUserSearch] = useState("");
@@ -244,11 +245,11 @@ export function MasterAdminPage() {
     setAssignmentUserId("");
     setAssignmentDepartmentId("");
     setAssignmentUserSearch("");
-    setOrgForm({ name: "", unitType: "departamento", parentDepartmentId: "", description: "", email: "", phone: "" });
+    setOrgForm({ name: "", unitType: "departamento", parentDepartmentId: "", description: "", email: "", phone: "", isOperational: false });
     if (!selectedTenantId) {
       return () => { active = false; };
     }
-    void listRemoteMunicipalDepartments(selectedTenantId)
+    void listRemoteInternalMunicipalDepartments(selectedTenantId)
       .then((rows) => {
         if (active) { setMasterDepartments(rows); setDepartmentScopeId(selectedTenantId); }
       })
@@ -283,13 +284,17 @@ export function MasterAdminPage() {
       : choices;
   }, [activeTenantUsers, assignmentUserId, assignmentUserSearch]);
 
+  const institutionalMasterDepartments = useMemo(
+    () => departmentScopeId === selectedTenantId ? [...masterDepartments].sort((a,b)=>a.sortOrder-b.sortOrder||a.name.localeCompare(b.name,"pt-BR")) : [],
+    [masterDepartments, departmentScopeId, selectedTenantId],
+  );
   const activeMasterDepartments = useMemo(
     () => departmentScopeId === selectedTenantId ? masterDepartments.filter((item) => item.isActive).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "pt-BR")) : [],
     [masterDepartments, departmentScopeId, selectedTenantId],
   );
   const rootMasterDepartments = useMemo(
-    () => activeMasterDepartments.filter((item) => !item.parentDepartmentId),
-    [activeMasterDepartments],
+    () => institutionalMasterDepartments.filter((item) => !item.parentDepartmentId),
+    [institutionalMasterDepartments],
   );
   const knownAdministrativeUsers = useMemo(() => sessionUsers.filter((user) => ["prefeitura_admin", "master_admin", "master_ops", "prefeitura_supervisor"].includes(user.role)), [sessionUsers]);
   const availableKnownUsers = useMemo(() => {
@@ -361,7 +366,7 @@ export function MasterAdminPage() {
   const handleMasterCreateDepartment = async (event: FormEvent) => {
     event.preventDefault();
     if (!activeTenant || !selectedTenantId || departmentScopeId !== selectedTenantId || !orgForm.name.trim() || orgBusy) return;
-    if (orgForm.parentDepartmentId && !activeMasterDepartments.some((item) => item.id === orgForm.parentDepartmentId)) {
+    if (orgForm.parentDepartmentId && !institutionalMasterDepartments.some((item) => item.id === orgForm.parentDepartmentId)) {
       setStatusMessage("A unidade superior não pertence à Prefeitura selecionada.");
       return;
     }
@@ -376,11 +381,12 @@ export function MasterAdminPage() {
         description: orgForm.description.trim(),
         email: orgForm.email.trim(),
         phone: orgForm.phone.trim(),
-        sortOrder: activeMasterDepartments.length * 10 + 10,
+        sortOrder: institutionalMasterDepartments.length * 10 + 10,
+        isActive: orgForm.isOperational,
       });
-      const rows = await listRemoteMunicipalDepartments(selectedTenantId);
+      const rows = await listRemoteInternalMunicipalDepartments(selectedTenantId);
       setMasterDepartments(rows);
-      setOrgForm({ name: "", unitType: "departamento", parentDepartmentId: "", description: "", email: "", phone: "" });
+      setOrgForm({ name: "", unitType: "departamento", parentDepartmentId: "", description: "", email: "", phone: "", isOperational: false });
       setStatusMessage(`Organograma de ${activeTenant?.name || "Prefeitura"} atualizado.`);
     } catch (error) {
       setStatusMessage(error instanceof Error ? error.message : "Não foi possível salvar a unidade.");
@@ -1385,21 +1391,21 @@ export function MasterAdminPage() {
               <div data-organogram-column="directory">
                 <MasterOrganogramPanel
                   title={`Organograma • ${activeTenant.name}`}
-                  description="Estrutura administrativa e unidades vinculadas."
+                  description="Organograma completo. Somente as unidades operacionais ativas consomem a capacidade contratada."
                   icon={Network}
                   actions={<Button type="button" variant="outline" disabled={orgBusy} onClick={() => openMasterSection("carteira")}>Trocar Prefeitura</Button>}
                 >
                   <div data-organogram-directory-body="true">
                     {departmentScopeId !== selectedTenantId ? (
                       <p role="status" className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm !text-slate-800">Organograma ainda não confirmado. As alterações estão bloqueadas até a consulta ser concluída.</p>
-                    ) : activeMasterDepartments.length === 0 ? (
+                    ) : institutionalMasterDepartments.length === 0 ? (
                       <div className="rounded-[24px] border border-dashed border-slate-300 bg-slate-50 p-6 text-sm leading-6 text-slate-600">
                         Esta Prefeitura ainda não possui organograma cadastrado.
                       </div>
                     ) : rootMasterDepartments.length === 0 ? (
                       <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm !text-amber-950">Há unidades cadastradas, mas nenhuma unidade principal está disponível. Revise os vínculos da estrutura municipal.</p>
                     ) : (
-                      <MasterOrganogramDirectory units={activeMasterDepartments} users={activeTenantUsers} />
+                      <MasterOrganogramDirectory units={institutionalMasterDepartments} users={activeTenantUsers} />
                     )}
                   </div>
                 </MasterOrganogramPanel>
@@ -1470,7 +1476,7 @@ export function MasterAdminPage() {
                         <SelectTrigger className="h-11 rounded-2xl"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="__root">Nível principal</SelectItem>
-                          {activeMasterDepartments.map((department) => <SelectItem key={department.id} value={department.id}>{department.name}</SelectItem>)}
+                          {institutionalMasterDepartments.map((department) => <SelectItem key={department.id} value={department.id}>{department.name}</SelectItem>)}
                         </SelectContent>
                       </Select>
                     </div>
@@ -1486,6 +1492,7 @@ export function MasterAdminPage() {
                       <Label>Telefone</Label>
                       <Input value={orgForm.phone} onChange={(event) => setOrgForm((current) => ({ ...current, phone: event.target.value }))} />
                     </div>
+                    <label className="flex items-start gap-3 rounded-xl border border-border p-3 text-sm"><input type="checkbox" className="mt-1" checked={orgForm.isOperational} onChange={event=>setOrgForm(current=>({...current,isOperational:event.target.checked}))}/><span><strong className="block">Ativar unidade operacional</strong><span className="text-muted-foreground">Desmarcado: somente referência institucional, sem liberar lotação operacional nem consumir a cota de unidades. A ativação depende do contrato.</span></span></label>
                     <Button type="submit" data-organogram-command="primary" data-shared-action="primary" disabled={orgBusy || departmentScopeId !== selectedTenantId || !orgForm.name.trim()} className="h-11 w-full rounded-xl">
                       {orgBusy ? "Salvando..." : "Adicionar unidade"}
                     </Button>

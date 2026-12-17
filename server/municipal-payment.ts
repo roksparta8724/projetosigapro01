@@ -1,4 +1,5 @@
 import {readBankJson} from "./bank-json-response.js";
+import {parseMercadoPagoMethods} from "./bank-provider-contract.js";
 import {
   createCipheriv,
   createDecipheriv,
@@ -238,33 +239,7 @@ export async function testMercadoPagoToken(accessToken: string) {
     );
   }
 
-  if (!Array.isArray(payload)) throw new Error("O provedor retornou um formato de resposta inválido.");
-  const rows = payload;
-  const methods = rows
-    .map((row) => {
-      const source =
-        row && typeof row === "object"
-          ? (row as Record<string, unknown>)
-          : {};
-      return {
-        id: String(source.id || ""),
-        name: String(source.name || source.id || ""),
-        type: String(source.payment_type_id || ""),
-      };
-    })
-    .filter((row) => row.id);
-
-  const boletoAvailable = methods.some(
-      (method) =>
-        method.id.toLowerCase() === "boleto" ||
-        (method.type.toLowerCase() === "ticket" &&
-          /boleto/i.test(`${method.id} ${method.name}`)),
-    );
-  const pixAvailable = methods.some(
-      (method) =>
-        method.id.toLowerCase() === "pix" ||
-        /pix/i.test(`${method.id} ${method.name}`),
-    );
+  const {methods,boletoAvailable,pixAvailable}=parseMercadoPagoMethods(payload);
   if (!boletoAvailable && !pixAvailable) throw new Error("Nenhum meio de arrecadação suportado foi confirmado pelo provedor.");
   return { ok:true,boletoAvailable,pixAvailable,methods };
 }

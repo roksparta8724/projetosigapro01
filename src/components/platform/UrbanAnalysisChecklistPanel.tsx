@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { jsPDF } from "jspdf";
 import { usePlatformData } from "@/hooks/usePlatformData";
 import { uploadFileToStorage } from "@/integrations/r2/storage";
-import { readOfficialAnalysisSheet, writeOfficialAnalysisSheet } from "@/integrations/backend/analysisSheetClient";
+import { canSignOfficialTechnicalAnalysis, readOfficialAnalysisSheet, writeOfficialAnalysisSheet } from "@/integrations/backend/analysisSheetClient";
 import { isSignedAnalysisArchiveDocument, signedAnalysisArchiveLabel } from "@/lib/signedAnalysisArchive";
 import {
   AlertTriangle,
@@ -519,6 +519,19 @@ export function UrbanAnalysisChecklistPanel({
   const [notice, setNotice] = useState("");
   const [officialRevision, setOfficialRevision] = useState<number | null>(null);
   const [officialSheetLoading, setOfficialSheetLoading] = useState(true);
+  const [technicalAuthority, setTechnicalAuthority] = useState<{ key: string; allowed: boolean } | null>(null);
+  const isTechnicalRole = ["analista", "analyst"].includes(session.role);
+  const technicalAuthorityKey = JSON.stringify([process.id, session.id, session.role, process.analysis?.assignedProfileId, process.analysis?.assignedTo, readOnly]);
+  useEffect(() => {
+    let active = true;
+    setTechnicalAuthority(null);
+    if (!readOnly && isTechnicalRole) {
+      void canSignOfficialTechnicalAnalysis(process.id)
+        .then(allowed => { if (active) setTechnicalAuthority({ key: technicalAuthorityKey, allowed }); })
+        .catch(() => { if (active) setTechnicalAuthority({ key: technicalAuthorityKey, allowed: false }); });
+    }
+    return () => { active = false; };
+  }, [process.id, technicalAuthorityKey, readOnly, isTechnicalRole]);
   const [draftSaveBusy, setDraftSaveBusy] = useState(false);
   const [signatureDialog, setSignatureDialog] = useState<"technical" | "director" | null>(null);
   const [signaturePassword, setSignaturePassword] = useState("");
@@ -781,7 +794,8 @@ export function UrbanAnalysisChecklistPanel({
     !readOnly &&
     !officialSheetLoading &&
     officialRevision !== null &&
-    ["master_admin", "master_ops", "analista", "analyst"].includes(session.role);
+    isTechnicalRole &&
+    technicalAuthority?.key === technicalAuthorityKey && technicalAuthority.allowed;
   const isDirectorProfile =
     /diretor|diretora|director/i.test(session.role || "") ||
     /diretor|diretora/i.test(session.title || "");

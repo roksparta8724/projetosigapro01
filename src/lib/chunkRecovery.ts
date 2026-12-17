@@ -5,6 +5,36 @@
  */
 const ATTEMPT_KEY = "sigapro.release-chunk-recovery.v1";
 const RELOAD_WINDOW_MS = 120_000;
+export const RELEASE_RECOVERY_PARAM = "__sigapro_release_recovery";
+let recoveryPending = false;
+
+export function releaseEntryFromSources(sources: readonly string[], origin: string): string {
+  for (const source of sources) {
+    try {
+      const url = new URL(source, origin);
+      if (url.origin === origin && url.pathname.startsWith("/assets/") && /\.m?js$/i.test(url.pathname)) return url.pathname;
+    } catch { /* not an app entry */ }
+  }
+  return "";
+}
+
+export function currentReleaseEntry(): string {
+  if (typeof document === "undefined" || typeof window === "undefined") return "";
+  const scripts = document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]');
+  return releaseEntryFromSources(Array.from(scripts, script => script.src), window.location.origin);
+}
+
+export function releaseRecoveryUrl(href:string,now:number):string {
+  const url=new URL(href);url.searchParams.set(RELEASE_RECOVERY_PARAM,String(now));return url.href;
+}
+export function withoutReleaseRecoveryParam(href:string):string {
+  const url=new URL(href);url.searchParams.delete(RELEASE_RECOVERY_PARAM);return url.href;
+}
+export function reloadCurrentRelease():void {
+  if(typeof window==="undefined")return;
+  // A new document URL cannot be retained by the legacy reload-to-204 handshake.
+  window.location.replace(releaseRecoveryUrl(window.location.href,Date.now()));
+}
 
 export function isStaleChunkFailure(
   error: unknown,
@@ -39,13 +69,16 @@ export function canRetryMissingChunk(previous: string | null, route: string, now
 
 export function recoverStaleChunkOnce(error: unknown): boolean {
   if (!isStaleChunkFailure(error) || typeof window === "undefined") return false;
-  const route = window.location.pathname + window.location.search + window.location.hash;
+  if(recoveryPending)return true;
+  const current = new URL(withoutReleaseRecoveryParam(window.location.href));
+  const route = current.pathname + current.search + current.hash;
   const now = Date.now();
   try {
     const previous = window.sessionStorage.getItem(ATTEMPT_KEY);
     if (!canRetryMissingChunk(previous, route, now)) return false;
     // If storage is inaccessible, fail closed rather than risk a reload loop.
     window.sessionStorage.setItem(ATTEMPT_KEY, JSON.stringify({ route, at: now }));
+    recoveryPending = true;
   } catch {
     return false;
   }
@@ -60,6 +93,6 @@ export function recoverStaleChunkOnce(error: unknown): boolean {
 
   // Give the worker a brief opportunity to discard public stale HTML first.
   // Normal F5 navigation is otherwise untouched, avoiding the old white flash.
-  window.setTimeout(() => window.location.reload(), 120);
+  window.setTimeout(reloadCurrentRelease, 120);
   return true;
 }

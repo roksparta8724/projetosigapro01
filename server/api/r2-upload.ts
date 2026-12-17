@@ -545,7 +545,7 @@ export default async function handler(req: Req, res: Res) {
       const documentBucket = readEnv("R2_BUCKET_DOCUMENTOS") || "sigapro-documentos";
       // Quando a Prefeitura usa armazenamento próprio, os bytes deixam de consumir
       // a franquia física do R2 do SIGAPRO. As demais regras contratuais continuam.
-      if (!municipalTarget || bucket !== documentBucket) {
+      if (!municipalTarget || municipalTarget.config?.provider !== "s3_compatible" || bucket !== documentBucket) {
         const { capability, increment } =
           getR2UploadEntitlement(bucket, buffer.byteLength, avatarUpload);
         const entitlement = await callDataApiRpc(req, "assert_municipality_entitlement_v1", {

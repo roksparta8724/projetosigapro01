@@ -11461,3 +11461,99 @@ html body #root .sig-section-nav .sig-nav-item-helper{font-size:11.5px!important
 @media(max-width:1279px){html body #root .sig-premium-topbar[data-account-dock="true"] .sig-topbar-brand-subtitle{font-size:9px!important;letter-spacing:.015em!important}}
 @media(max-width:1023px){html body #root .sig-premium-topbar[data-account-dock="true"] .sig-topbar-brand-copy{max-width:260px!important}html body #root .sig-premium-topbar[data-account-dock="true"] .sig-topbar-brand-title{font-size:13px!important}html body #root .sig-premium-topbar[data-account-dock="true"] .sig-topbar-brand-subtitle{font-size:8.5px!important;line-height:1.18!important;letter-spacing:0!important;overflow-wrap:break-word!important}}
 @media(max-width:420px){html body #root .sig-premium-topbar[data-account-dock="true"] .sig-topbar-brand-cluster{gap:6px!important}html body #root .sig-premium-topbar[data-account-dock="true"] .sig-topbar-brand-subtitle{font-size:8px!important;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden!important}}
+
+/* V196 — municipal department folder contrast. Explicit paired colors, scoped
+   to this component: institutional global typography must not repaint actions. */
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] {
+  --folder-surface:#ffffff;
+  --folder-ink:#152b43;
+  --folder-secondary:#475569;
+  --folder-line:#cbd5e1;
+  --folder-input-line:#64748b;
+  --folder-soft:#eaf2f8;
+  --folder-hover:#e1edf6;
+  --folder-accent:#075985;
+  --folder-selected:#075985;
+  --folder-selected-hover:#06476b;
+  --folder-selected-ink:#ffffff;
+  --folder-focus:#0369a1;
+  background:var(--folder-surface)!important;
+  border-color:var(--folder-line)!important;
+  color:var(--folder-ink)!important;
+  -webkit-text-fill-color:var(--folder-ink)!important;
+}
+html body #root :is([data-layout-mode="inverse-main"],.dark) .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] {
+  --folder-surface:#14283b;
+  --folder-ink:#f1f5f9;
+  --folder-secondary:#c3d5e5;
+  --folder-line:#526b82;
+  --folder-input-line:#8ca4b9;
+  --folder-soft:#233c52;
+  --folder-hover:#304e65;
+  --folder-accent:#9bdcff;
+  --folder-selected:#075985;
+  --folder-selected-hover:#06476b;
+  --folder-selected-ink:#ffffff;
+  --folder-focus:#9bdcff;
+}
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] :is(div,ul,li) {border-color:var(--folder-line)!important;}
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] :is(p,[role="status"],[role="alert"],[data-folder-meta]) {
+  color:var(--folder-secondary)!important;
+  -webkit-text-fill-color:var(--folder-secondary)!important;
+}
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] button[data-folder-control] {
+  color:var(--folder-ink)!important;
+  -webkit-text-fill-color:var(--folder-ink)!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  opacity:1!important;
+}
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] button[data-folder-control] :is(span,svg) {
+  color:var(--folder-ink)!important;
+  -webkit-text-fill-color:var(--folder-ink)!important;
+  opacity:1!important;
+}
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] button[data-folder-control] svg,
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] [data-folder-icon] {stroke:currentColor!important;}
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] button[data-folder-control] [data-folder-meta] {
+  color:var(--folder-secondary)!important;
+  -webkit-text-fill-color:var(--folder-secondary)!important;
+}
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] button[data-folder-control="unit"] [data-folder-icon="unit"],
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] [data-folder-icon="search"] {color:var(--folder-accent)!important;opacity:1!important;}
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] button[data-folder-control] [data-folder-count] {
+  background:var(--folder-soft)!important;
+  color:var(--folder-ink)!important;
+  -webkit-text-fill-color:var(--folder-ink)!important;
+}
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] button[data-folder-control="all"],
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] button[data-folder-control="secondary"] {
+  background:var(--folder-soft)!important;
+  border:1px solid var(--folder-line)!important;
+}
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] button[data-folder-control]:hover:not(:disabled) {background:var(--folder-hover)!important;}
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] button[data-folder-control][aria-pressed="true"] {
+  background:var(--folder-selected)!important;
+  border-color:var(--folder-selected)!important;
+  color:var(--folder-selected-ink)!important;
+  -webkit-text-fill-color:var(--folder-selected-ink)!important;
+}
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] button[data-folder-control][aria-pressed="true"]:hover:not(:disabled) {background:var(--folder-selected-hover)!important;}
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] button[data-folder-control][aria-pressed="true"] :is(span,svg,[data-folder-meta],[data-folder-count],[data-folder-icon]) {
+  color:var(--folder-selected-ink)!important;
+  -webkit-text-fill-color:var(--folder-selected-ink)!important;
+  opacity:1!important;
+}
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] button[data-folder-control][aria-pressed="true"] [data-folder-count] {background:var(--folder-selected-hover)!important;}
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] button[data-folder-control]:disabled:not([aria-pressed="true"]) {color:var(--folder-secondary)!important;-webkit-text-fill-color:var(--folder-secondary)!important;cursor:default;}
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] input {
+  color:var(--folder-ink)!important;
+  -webkit-text-fill-color:var(--folder-ink)!important;
+  background:var(--folder-surface)!important;
+  border-color:var(--folder-input-line)!important;
+}
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] input::placeholder {color:var(--folder-secondary)!important;-webkit-text-fill-color:var(--folder-secondary)!important;opacity:1!important;}
+html body #root .sig-main-shell .sig-municipal-admin-stable [data-user-department-folders="true"] :is(button[data-folder-control],input):focus-visible {
+  outline:2px solid var(--folder-focus)!important;
+  outline-offset:2px!important;
+}

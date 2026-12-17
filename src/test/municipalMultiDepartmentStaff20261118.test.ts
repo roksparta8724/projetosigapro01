@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { getMunicipalAssignmentForAccount, isSwitchableMunicipalStaffRole, parseMunicipalStaffAssignments } from "@/lib/municipalStaffAssignments";
+import { getMunicipalAssignmentForAccount, hasMunicipalAssignmentChoice, isSwitchableMunicipalStaffRole, parseMunicipalStaffAssignments } from "@/lib/municipalStaffAssignments";
 
 const sql=readFileSync("neon/migrations/20261118_municipal_multi_department_staff_v1.sql","utf8");
 const portal=readFileSync("src/components/platform/PortalFrame.tsx","utf8");
@@ -28,6 +28,17 @@ describe("SIGAPRO — um login, múltiplas lotações com permissão real",()=>{
     expect(getMunicipalAssignmentForAccount(own,"other","municipality-1")).toHaveLength(1);
     expect(getMunicipalAssignmentForAccount(own,"user-1","another")).toHaveLength(0);
   });
+  it("mantém disponível a única lotação autorizada quando a lotação atual não consta dos vínculos ativos",()=>{
+    const current=parseMunicipalStaffAssignments([department("1")]);
+    const alternative=parseMunicipalStaffAssignments([department("2")]);
+    expect(hasMunicipalAssignmentChoice([])).toBe(false);
+    expect(hasMunicipalAssignmentChoice(current)).toBe(false);
+    expect(hasMunicipalAssignmentChoice(alternative)).toBe(true);
+    expect(hasMunicipalAssignmentChoice([...current,...alternative])).toBe(true);
+    expect(hasMunicipalAssignmentChoice([{...alternative[0],isActive:false}])).toBe(false);
+    expect(hasMunicipalAssignmentChoice(getMunicipalAssignmentForAccount(alternative,"other","municipality-1"))).toBe(false);
+    expect(switcher).toContain("!assignment.isActive || assignment.isCurrent");
+  });
   it("a concessão é feita exclusivamente pelo administrador da mesma prefeitura",()=>{
     expect(sql).toContain("v_actor_role='prefeitura_admin' AND v_actor_municipality=_municipality_id");
     expect(sql).toContain("IF v_actor=_profile_id THEN RAISE EXCEPTION");
@@ -51,7 +62,7 @@ describe("SIGAPRO — um login, múltiplas lotações com permissão real",()=>{
   });
   it("topbar fica único; seletor não faz login, reload, mudança de senha ou troca de identidade",()=>{
     expect(portal).toContain("<MunicipalDepartmentSwitcher dark={darkTopbar} />");
-    expect(switcher).toContain("if (rows.length < 2 ||");
+    expect(switcher).toContain("if (!hasMunicipalAssignmentChoice(rows) ||");
     expect(switcher).not.toContain("window.location.reload");
     expect(switcher).not.toContain("signOut");
     expect(switcher).not.toContain("signIn");

@@ -1,3 +1,4 @@
+import {MunicipalDepartmentName} from "@/components/platform/MunicipalDepartmentName";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { preloadLoginLanding } from "@/lib/loginLandingAccess";
@@ -15,6 +16,7 @@ import { DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/co
 import { getSessionLandingPath, roleLabels } from "@/lib/platform";
 import {
   getMunicipalAssignmentForAccount,
+  hasMunicipalAssignmentChoice,
   isSwitchableMunicipalStaffRole,
   type MunicipalStaffAssignment,
 } from "@/lib/municipalStaffAssignments";
@@ -27,28 +29,32 @@ export function MunicipalDepartmentSwitcher({ dark }: { dark: boolean }) {
   const transition = useMunicipalContextTransition(session.id);
   const busyId = transition?.assignmentId ?? null;
   const municipalityId = session.municipalityId || session.tenantId || "";
+  const canSwitchOperational = isSwitchableMunicipalStaffRole(session.role) || session.role === "prefeitura_supervisor";
   const rows = rowState?.profileId===session.id && rowState.municipalityId===municipalityId ? rowState.rows : [];
   const landingFor = (assignment:MunicipalStaffAssignment) => getSessionLandingPath({...session,role:assignment.role,department:assignment.departmentName,title:roleLabels[assignment.role]});
 
   useEffect(() => {
     let alive = true;
     if (!session.id || session.id === "unknown" || !municipalityId ||
-        !isSwitchableMunicipalStaffRole(session.role) || session.accountStatus !== "active") {
+        !canSwitchOperational || session.accountStatus !== "active") {
       return () => { alive = false; };
     }
-    // No invented roles: only rows returned by the authenticated, scoped RPC.
-    void listRemoteMunicipalStaffAssignments()
-      .then((all) => { if (alive) { const scoped=getMunicipalAssignmentForAccount(all,session.id,municipalityId);setRowState({profileId:session.id,municipalityId,rows:scoped});
-        // Warm authorized route code, never data or permissions.
-        const paths=[...new Set(scoped.map(landingFor))]; void Promise.allSettled(paths.map(preloadLoginLanding)); } })
-      .catch(() => { if (alive) setRowState(null); });
-    return () => { alive = false; };
-  }, [session.id,session.role,session.department,session.accountStatus,municipalityId]);
+    // Only authenticated, scoped assignments; refresh renamed units without switching context.
+    let epoch=0;
+    const refresh=()=>{const request=++epoch;void listRemoteMunicipalStaffAssignments()
+      .then((all)=>{if(alive&&request===epoch){const scoped=getMunicipalAssignmentForAccount(all,session.id,municipalityId);setRowState({profileId:session.id,municipalityId,rows:scoped});
+        const paths=[...new Set(scoped.map(landingFor))];void Promise.allSettled(paths.map(preloadLoginLanding));}})
+      .catch(()=>{if(alive&&request===epoch)setRowState(null);});};
+    const onChange=(event:Event)=>{if((event as CustomEvent<{municipalityId?:string}>).detail?.municipalityId===municipalityId)refresh();};
+    const onStorage=(event:StorageEvent)=>{if(event.key==="sigapro:municipal-organogram:revision:"+municipalityId)refresh();};
+    refresh();window.addEventListener("sigapro:municipal-organogram-updated",onChange);window.addEventListener("storage",onStorage);window.addEventListener("focus",refresh);
+    return()=>{alive=false;window.removeEventListener("sigapro:municipal-organogram-updated",onChange);window.removeEventListener("storage",onStorage);window.removeEventListener("focus",refresh);};
+  }, [session.id,session.role,session.department,session.accountStatus,municipalityId,canSwitchOperational]);
 
-  if (rows.length < 2 || !isSwitchableMunicipalStaffRole(session.role) || session.accountStatus!=="active") return null;
+  if (!hasMunicipalAssignmentChoice(rows) || !canSwitchOperational || session.accountStatus!=="active") return null;
 
   const switchTo = async (assignment: MunicipalStaffAssignment) => {
-    if (busyId || assignment.isCurrent || assignment.profileId!==session.id || assignment.municipalityId!==municipalityId) return;
+    if (busyId || !assignment.isActive || assignment.isCurrent || assignment.profileId!==session.id || assignment.municipalityId!==municipalityId) return;
     const operation = beginMunicipalContextTransition(assignment);
     if (!operation) return;
     const destination=landingFor(assignment);
@@ -138,7 +144,7 @@ export function MunicipalDepartmentSwitcher({ dark }: { dark: boolean }) {
               : "min-h-11 cursor-pointer rounded-xl px-3 py-2.5 text-slate-800 focus:bg-slate-100 focus:text-slate-950 data-[disabled]:opacity-100"}>
             <Building2 className="mr-2 h-4 w-4 shrink-0" />
             <span className="min-w-0 flex-1">
-              <span data-department-name="true" className="block truncate text-xs font-semibold" title={item.departmentName}>{item.departmentName}</span>
+              <span data-department-name="true" className="block min-w-0 text-xs font-semibold" title={item.departmentName}><MunicipalDepartmentName code={item.departmentCode} name={item.departmentName} dark={dark}/></span>
               <span data-department-role="true" className={dark ? "mt-0.5 block text-[11px] text-slate-300" : "mt-0.5 block text-[11px] text-slate-500"}>
                 {roleLabels[item.role]}
               </span>
