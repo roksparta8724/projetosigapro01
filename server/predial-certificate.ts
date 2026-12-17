@@ -58,20 +58,18 @@ export function renderPredialCertificate(
   return height;
  }
  header();
- if(qa){pdf.setTextColor(...documentPalette.warning);pdf.setFont("helvetica","bold");pdf.setFontSize(8.7);
-  pdf.text("HOMOLOGAÇÃO — DOCUMENTO FICTÍCIO, SEM VALIDADE ADMINISTRATIVA",18,82);}
  pdf.setFont("helvetica","normal");pdf.setFontSize(10);ink();
  const lead="Certifica-se, conforme conferência cadastral e conclusão do requerimento, "+
   "a numeração predial identificada a seguir.";
  const leadLines=pdf.splitTextToSize(lead,174) as string[];
- pdf.text(leadLines,18,qa?93:85,{lineHeightFactor:1.22});
- let y=(qa?93:85)+leadLines.length*5.3+8;
+ pdf.text(leadLines,18,85,{lineHeightFactor:1.22});
+ let y=85+leadLines.length*5.3+8;
  const first=Math.max(
   field(18,y,84,"Requerente",s.applicant),
   field(108,y,84,"Inscrição imobiliária",s.inscription),
  );
- y+=first+5;
- y+=field(18,y,174,"Endereço do imóvel",s.address)+5;
+ y+=first+3;
+ y+=field(18,y,174,"Endereço do imóvel",s.address)+3;
  y+=field(18,y,174,"Numeração predial conferida",s.number,true);
  // Longer fields continue on a new A4 sheet instead of reducing fonts or
  // colliding with the verification/footnote section.
