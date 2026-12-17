@@ -270,7 +270,7 @@ function drawSignatureBox(
 
   if (official && verificationCode) {
     pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(4.45);
+    pdf.setFontSize(5.5);
     textColor(pdf, color.green);
     pdf.text(`Código: ${verificationCode}`, x + 3, y + 21.4);
   }
@@ -560,12 +560,12 @@ export async function buildHabiteSePermitPdfBlob({
   pdf.roundedRect(margin, y, contentWidth, 18.5, 2, 2, "FD");
 
   pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(5.2);
+  pdf.setFontSize(6.4);
   textColor(pdf, emitted ? color.green : color.navy);
   pdf.text(emitted ? "VALIDAÇÃO ELETRÔNICA DO DOCUMENTO" : "CONTROLE DE EMISSÃO", margin + 3, y + 4);
 
   pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(4.75);
+  pdf.setFontSize(5.8);
   textColor(pdf, color.muted);
   pdf.text(
     `Processo: ${process.protocol} • Alvará: ${permit.permitNumber} • Situação: ${statusLabel}`,
@@ -585,7 +585,7 @@ export async function buildHabiteSePermitPdfBlob({
   draw(pdf, color.line);
   pdf.line(margin, pageHeight - 6.8, pageWidth - margin, pageHeight - 6.8);
   pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(4.45);
+  pdf.setFontSize(5.8);
   textColor(pdf, color.muted);
   pdf.text(
     `${officialMunicipalityName} • Documento oficial gerado pelo SIGAPRO Municipal`,
