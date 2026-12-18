@@ -48,10 +48,10 @@ function ReurbWorkspace({m,scope}:{m:string;scope:string}){
  const [error,setError]=useState(""),[success,setSuccess]=useState(""),[busy,setBusy]=useState(false),[progress,setProgress]=useState("");
  const lock=useRef(false),clientKey=useRef("");
  const rpc=useCallback(<T,>(a:string,payload:Record<string,unknown>={})=>municipalReurb<T>(m,a,payload),[m]);
- const context=useScopedSilentResource(m?scope+":context":null,async()=>{const r=await rpc<Context>("context");if(!["admin","externo","habitacao","protocolo","financeiro"].includes(r.mode)||typeof r.configured!=="boolean"||typeof r.unitRegistered!=="boolean"||!Array.isArray(r.parents)||!Array.isArray(r.authorities))throw Error("Acesso à Habitação não confirmado.");return r;},30000);
+ const context=useScopedSilentResource(m?scope+":context":null,async()=>{const r=await rpc<Context>("context");if(!["admin","externo","habitacao","protocolo","financeiro"].includes(r.mode)||typeof r.configured!=="boolean"||typeof r.unitRegistered!=="boolean"||!Array.isArray(r.parents)||!Array.isArray(r.authorities))throw Error("Acesso à Habitação não confirmado.");return r;},30000,30000);
  const ctx=safeSnapshot(context);
- const list=useScopedSilentResource(ctx?scope+":list:"+JSON.stringify([search,offset,unitArchive]):null,async()=>{const r=await rpc<{rows:CaseRow[]}>("list",{search,offset,unitArchived:unitArchive});if(!Array.isArray(r.rows))throw Error("Consulta não confirmada.");return r;},30000);
- const detailResource=useScopedSilentResource(ctx&&id?scope+":detail:"+id:null,async()=>{const r=await rpc<Detail>("detail",{id});if(r.request?.id!==id||!Array.isArray(r.attachments)||!Array.isArray(r.events)||!Array.isArray(r.allowedUploadKinds))throw Error("Expediente não confirmado.");return r;},30000);
+ const list=useScopedSilentResource(ctx?scope+":list:"+JSON.stringify([search,offset,unitArchive]):null,async()=>{const r=await rpc<{rows:CaseRow[]}>("list",{search,offset,unitArchived:unitArchive});if(!Array.isArray(r.rows))throw Error("Consulta não confirmada.");return r;},30000,30000);
+ const detailResource=useScopedSilentResource(ctx&&id?scope+":detail:"+id:null,async()=>{const r=await rpc<Detail>("detail",{id});if(r.request?.id!==id||!Array.isArray(r.attachments)||!Array.isArray(r.events)||!Array.isArray(r.allowedUploadKinds))throw Error("Expediente não confirmado.");return r;},30000,30000);
  const visible=safeSnapshot(list)?.rows??[];const detail=safeSnapshot(detailResource);
  const blocked=busy||!!context.error||!ctx;const detailBlocked=blocked||!!detailResource.error||!detail;
  const plan=usePlanEntitlements();

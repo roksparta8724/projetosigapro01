@@ -2,6 +2,31 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 type Snapshot<T> = { key: string; data?: T; error: string };
 type Active = { key: string; refresh: (urgent?: boolean) => Promise<void> };
+type ConfirmedCache = { data: unknown; expiresAt: number };
+
+const confirmedCache = new Map<string, ConfirmedCache>();
+const MAX_CONFIRMED_CACHE_ENTRIES = 32;
+
+function cachedValue<T>(key: string, cacheMs: number): T | undefined {
+  if (cacheMs <= 0) return undefined;
+  const entry = confirmedCache.get(key);
+  if (!entry) return undefined;
+  if (entry.expiresAt <= Date.now()) { confirmedCache.delete(key); return undefined; }
+  confirmedCache.delete(key);
+  confirmedCache.set(key, entry);
+  return entry.data as T;
+}
+
+function cacheConfirmed<T>(key: string, data: T, cacheMs: number) {
+  if (cacheMs <= 0) return;
+  confirmedCache.delete(key);
+  confirmedCache.set(key, { data, expiresAt: Date.now() + cacheMs });
+  while (confirmedCache.size > MAX_CONFIRMED_CACHE_ENTRIES) {
+    const oldest = confirmedCache.keys().next().value as string | undefined;
+    if (!oldest) break;
+    confirmedCache.delete(oldest);
+  }
+}
 
 /** Keep the last confirmed read visible during revalidation, never across
  * account/municipality changes. An explicit refresh during a read is queued. */
@@ -9,6 +34,7 @@ export function useScopedSilentResource<T>(
   key: string | null,
   load: () => Promise<T>,
   intervalMs = 8000,
+  cacheMs = 0,
 ) {
   const [snapshot, setSnapshot] = useState<Snapshot<T> | null>(null);
   const active = useRef<Active | null>(null);
@@ -21,7 +47,8 @@ export function useScopedSilentResource<T>(
     let pending = false;
     let flight: Promise<void> | null = null;
     let lastCompleted = 0;
-    setSnapshot({ key, error: "" });
+    const cached = cachedValue<T>(key, cacheMs);
+    setSnapshot({ key, data: cached, error: "" });
     const run = (urgent = false): Promise<void> => {
       if (disposed) return Promise.resolve();
       if (flight) { if (urgent) pending = true; return flight; }
@@ -31,6 +58,7 @@ export function useScopedSilentResource<T>(
           pending = false;
           try {
             const data = await loadRef.current();
+            cacheConfirmed(key, data, cacheMs);
             if (!disposed) setSnapshot({ key, data, error: "" });
           } catch (cause) {
             if (!disposed) {
@@ -61,7 +89,7 @@ export function useScopedSilentResource<T>(
       window.removeEventListener("sigapro:data-changed", onMutation);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [key, intervalMs]);
+  }, [key, intervalMs, cacheMs]);
 
   const refresh = useCallback(() => {
     const current = active.current;
