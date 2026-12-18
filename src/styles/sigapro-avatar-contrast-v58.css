@@ -1,0 +1,33 @@
+/* Avatar placeholders are fixed-light identity surfaces, not theme text.
+   Keep the foreground and background paired even inside dark cards, menus
+   and custom municipal themes. Never target the actual photo/crop surface. */
+html body #root [data-avatar-fallback="true"][data-contrast-surface="light"],
+html body #root [data-premium-design][data-layout-mode] .sig-main-shell [data-avatar-fallback="true"][data-contrast-surface="light"],
+html body #root [data-layout-mode] .sig-main-shell [data-municipal-user-card="true"] [data-municipal-user-header="true"] [data-avatar-fallback="true"][data-contrast-surface="light"]{
+ background:#e8eef5!important;
+ background-image:none!important;
+ color:#10243a!important;
+ -webkit-text-fill-color:#10243a!important;
+ font-weight:800!important;
+ text-shadow:none!important;
+ opacity:1!important;
+ filter:none!important;
+ color-scheme:light;
+}
+html body #root [data-avatar-fallback="true"][data-contrast-surface="light"] :is(strong,span,small,svg),
+html body #root [data-premium-design][data-layout-mode] .sig-main-shell [data-avatar-fallback="true"][data-contrast-surface="light"] :is(strong,span,small,svg),
+html body #root [data-layout-mode] .sig-main-shell [data-municipal-user-card="true"] [data-municipal-user-header="true"] [data-avatar-fallback="true"][data-contrast-surface="light"] :is(strong,span,small,svg){
+ color:#10243a!important;
+ -webkit-text-fill-color:#10243a!important;
+ text-shadow:none!important;
+ opacity:1!important;
+ filter:none!important;
+}
+html body #root [data-avatar-initials="true"]{
+ font-size:inherit;
+ line-height:1;
+ font-weight:800!important;
+ letter-spacing:.01em;
+ font-variant-numeric:normal;
+}
+html body #root [data-avatar-fallback="true"] svg{stroke:currentColor!important}

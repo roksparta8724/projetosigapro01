@@ -18,20 +18,20 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "sig-ui-card rounded-[22px] border border-dashed border-slate-200 bg-slate-50 px-6 py-9 text-center shadow-sm",
+        "sig-ui-card min-w-0 rounded-xl border border-dashed border-border bg-muted/30 px-4 py-5 text-center [overflow-wrap:anywhere]",
         className,
       )}
     >
-      <div className="sig-section-icon mx-auto flex h-12 w-12 items-center justify-center rounded-[15px] border border-slate-200 bg-white text-[#2563eb] shadow-[0_8px_18px_rgba(15,23,42,0.06)]">
+      <div className="sig-section-icon mx-auto flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-primary">
         <Icon className="h-5 w-5" />
       </div>
-      <p className="mt-4 text-sm font-semibold text-slate-950">{title}</p>
-      <p className="mx-auto mt-2 max-w-[46ch] text-sm leading-6 text-slate-500">{description}</p>
-      {action ? <div className="mt-4 flex justify-center">{action}</div> : null}
+      <p className="mt-2.5 text-sm font-semibold text-foreground">{title}</p>
+      <p className="mx-auto mt-1 max-w-[58ch] text-sm leading-relaxed text-muted-foreground">{description}</p>
+      {action ? <div className="mt-3 flex min-w-0 flex-wrap justify-center gap-2 [&>*]:max-w-full">{action}</div> : null}
     </div>
   );
 }
 
 export function EmptyStateAction(props: React.ComponentProps<typeof Button>) {
-  return <Button className="rounded-full" {...props} />;
+  return <Button {...props} className={cn("min-h-9 h-auto max-w-full whitespace-normal rounded-lg [overflow-wrap:anywhere]", props.className)} />;
 }

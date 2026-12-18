@@ -503,12 +503,12 @@ export function ZoningPage() {
                   </div>
                 ) : null}
 
-                {loading ? (
-                  <div className="grid gap-3">
+                {loading && filteredRules.length === 0 ? (
+                  <div className="grid gap-3" aria-busy="true" role="status">
                     {Array.from({ length: 3 }).map((_, index) => (
                       <div
                         key={`zone-loading-${index}`}
-                        className="h-[156px] animate-pulse rounded-[22px] border border-slate-200 bg-slate-100"
+                        className="h-[156px] sig-static-skeleton rounded-[22px] border border-slate-200 bg-slate-100"
                       />
                     ))}
                   </div>
@@ -530,7 +530,7 @@ export function ZoningPage() {
                               }
                             }}
                             className={cn(
-                              "w-full rounded-[22px] border px-5 py-5 text-left transition duration-200",
+                              "w-full rounded-[22px] border px-5 py-5 text-left",
                               active
                                 ? "border-sky-300 bg-[linear-gradient(180deg,#eff6ff_0%,#ffffff_100%)] shadow-[0_14px_28px_rgba(37,99,235,0.10)]"
                                 : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50",

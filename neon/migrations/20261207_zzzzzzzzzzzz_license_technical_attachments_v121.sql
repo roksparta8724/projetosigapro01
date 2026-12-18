@@ -1,0 +1,4 @@
+-- Optional technical categories, never change existing municipal required checklists.
+BEGIN;
+UPDATE public.municipal_license_catalog_v97 c SET documents=ARRAY(SELECT DISTINCT x FROM unnest(c.documents||ARRAY['art_estrutural','art_eletrica','art_hidrossanitaria','art_incendio','art_execucao','art_infraestrutura','art_outros','projeto_estrutural','projeto_eletrico','projeto_hidrossanitario','projeto_incendio','projeto_infraestrutura','projeto_outros','memorial_tecnico']::text[]||ARRAY['art_rrt']::text[]) x ORDER BY x) WHERE NOT (ARRAY['art_estrutural','art_eletrica','art_hidrossanitaria','art_incendio','art_execucao','art_infraestrutura','art_outros','projeto_estrutural','projeto_eletrico','projeto_hidrossanitario','projeto_incendio','projeto_infraestrutura','projeto_outros','memorial_tecnico']::text[]||ARRAY['art_rrt']::text[])<@c.documents;
+COMMIT;

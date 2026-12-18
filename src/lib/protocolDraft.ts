@@ -29,6 +29,28 @@ export interface ProtocolDraftForm {
   tipoProfissional: string;
   empresaProfissional: string;
   registro: string;
+  conselhoProfissional: string;
+  inscricaoMunicipalProfissional: string;
+  responsabilidadeProjeto: string;
+  responsabilidadeExecucao: string;
+  execucaoMesmoResponsavel: boolean;
+  execucaoNome: string;
+  execucaoDocumento: string;
+  execucaoTipoProfissional: string;
+  execucaoConselho: string;
+  execucaoRegistro: string;
+  execucaoInscricaoMunicipal: string;
+  execucaoTelefone: string;
+  execucaoEmail: string;
+  protocolanteMesmoResponsavel: boolean;
+  protocolanteNome: string;
+  protocolanteDocumento: string;
+  protocolanteTipoProfissional: string;
+  protocolanteConselho: string;
+  protocolanteRegistro: string;
+  protocolanteInscricaoMunicipal: string;
+  protocolanteTelefone: string;
+  protocolanteEmail: string;
   telefone: string;
   email: string;
 }
@@ -41,6 +63,7 @@ export interface StoredUploadedFileItem {
   previewUrl?: string;
   storagePath?: string;
   fileSizeBytes?: number;
+  fileHash?: string;
 }
 
 export type ProtocolDraftEntryMode = "projeto" | "habite-se";
@@ -75,7 +98,7 @@ export const defaultProtocolDraftForm: ProtocolDraftForm = {
   uso: "",
   tipoEdificacao: "",
   tipoObra: "",
-  padraoConstrutivo: "medio",
+  padraoConstrutivo: "",
   processoAprovacao: "",
   numeroAlvara: "",
   dataConclusaoObra: "",
@@ -86,6 +109,28 @@ export const defaultProtocolDraftForm: ProtocolDraftForm = {
   tipoProfissional: "",
   empresaProfissional: "",
   registro: "",
+  conselhoProfissional: "",
+  inscricaoMunicipalProfissional: "",
+  responsabilidadeProjeto: "",
+  responsabilidadeExecucao: "",
+  execucaoMesmoResponsavel: true,
+  execucaoNome: "",
+  execucaoDocumento: "",
+  execucaoTipoProfissional: "",
+  execucaoConselho: "",
+  execucaoRegistro: "",
+  execucaoInscricaoMunicipal: "",
+  execucaoTelefone: "",
+  execucaoEmail: "",
+  protocolanteMesmoResponsavel: true,
+  protocolanteNome: "",
+  protocolanteDocumento: "",
+  protocolanteTipoProfissional: "",
+  protocolanteConselho: "",
+  protocolanteRegistro: "",
+  protocolanteInscricaoMunicipal: "",
+  protocolanteTelefone: "",
+  protocolanteEmail: "",
   telefone: "",
   email: "",
 };
@@ -344,6 +389,7 @@ export function toStoredUploadedFiles(files: Record<string, UploadedFileItem[]>)
             : undefined,
         storagePath: item.storagePath,
         fileSizeBytes: item.fileSizeBytes ?? item.file?.size,
+        fileHash: item.fileHash,
       })),
     ]),
   ) as Record<string, StoredUploadedFileItem[]>;

@@ -37,6 +37,8 @@ import { formatDisplayText, humanizeRoleLabel } from "@/lib/displayText";
 import { cn } from "@/lib/utils";
 import { DEFAULT_AVATAR_EDITOR_DIAMETER } from "@/lib/avatarCropGeometry";
 import { resolveProfileAvatarDisplayUrl } from "@/lib/profileAvatarDisplay";
+import { useAuthorizedAvatarUrl } from "@/hooks/useAuthorizedAvatarUrl";
+import { resolveAuthorizedAvatarUrl } from "@/lib/privateAvatarRead";
 import { calculateMasterLogoCrop, findOpaqueWhiteFooterHeight } from "@/lib/masterLogoCrop";
 import type { InstitutionalLogoConfigVariant } from "@/lib/institutionBranding";
 import {
@@ -181,6 +183,16 @@ async function confirmSavedAvatarReadable(url: string): Promise<boolean> {
     return false;
   }
 
+  // The stable R2 path is never loaded anonymously or saved as a blob URL.
+  // Only this check creates a disposable, same-origin image URL.
+  let asset: Awaited<ReturnType<typeof resolveAuthorizedAvatarUrl>>;
+  try {
+    asset = await resolveAuthorizedAvatarUrl(url);
+  } catch {
+    return false;
+  }
+
+  try {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const readable = await new Promise<boolean>((resolve) => {
       const image = new Image();
@@ -196,13 +208,16 @@ async function confirmSavedAvatarReadable(url: string): Promise<boolean> {
       const timeout = window.setTimeout(() => complete(false), 8000);
       image.onload = () => complete(image.naturalWidth > 0 && image.naturalHeight > 0);
       image.onerror = () => complete(false);
-      image.src = url;
+      image.src = asset.url;
     });
     if (readable) return true;
     if (attempt < 2) await new Promise<void>((resolve) => window.setTimeout(resolve, 250 * (attempt + 1)));
   }
 
   return false;
+  } finally {
+    asset.revoke();
+  }
 }
 
 export function PerfilPage() {
@@ -491,14 +506,17 @@ export function PerfilPage() {
 
     if (avatarDraftDirty || avatarFrameDirtyRef.current || saving) return;
 
-    if (profile.avatarUrl) {
+    // O registro persistente no R2 é a fonte de verdade, inclusive quando
+    // avatar_url legado está vazio ou contém uma prévia temporária do navegador.
+    const savedAvatarDisplayUrl = resolveProfileAvatarDisplayUrl(profile);
+    if (savedAvatarDisplayUrl && !/^(?:blob:|data:)/i.test(savedAvatarDisplayUrl)) {
       setAvatarFiles([
         {
           id: "avatar-atual",
           fileName: "foto-perfil",
           mimeType: "image/*",
           sizeLabel: "imagem salva",
-          previewUrl: profile.avatarUrl,
+          previewUrl: savedAvatarDisplayUrl,
         },
       ]);
     } else {
@@ -998,21 +1016,35 @@ export function PerfilPage() {
 
       if (avatarUploadFile) {
         try {
-          setStatus("Enviando a foto ao armazenamento institucional R2...");
+          setStatus("Enviando a foto ao SIGAPRO Nuvem...");
           const uploaded = await uploadFileToStorage({
             bucket: "profile-assets",
             tenantId: activeInstitutionId,
+            platformScope: isMasterRole,
             userId,
             file: avatarUploadFile,
             folder: "avatars",
           });
           avatarStorageRef = uploaded.persistentRef;
-          avatarUrl = uploaded.publicUrl || effectiveAvatarFiles[0]?.previewUrl || form.avatarUrl;
+          // Nunca persistir blob:/data: do preview local como URL de foto.
+          // O backend não publica avatares no CDN; a referência R2 é estável.
+          avatarUrl = resolveProfileAvatarDisplayUrl({ avatarStorageRef });
+          if (!avatarUrl) {
+            throw new Error("Não foi possível validar a referência permanente da foto enviada.");
+          }
         } catch (error) {
-          setStatus(error instanceof Error ? error.message : "Falha ao enviar a foto para o R2.");
+          setStatus(error instanceof Error ? error.message : "Falha ao enviar a foto ao armazenamento SIGAPRO.");
           return;
         }
       }
+
+      // Recuperar também perfis históricos cujo avatar_url não foi preenchido,
+      // sem gravar outro blob temporário quando o usuário editar dados ou enquadramento.
+      if (!avatarUploadFile) {
+        const stableAvatarUrl = resolveProfileAvatarDisplayUrl({ avatarStorageRef });
+        if (stableAvatarUrl) avatarUrl = stableAvatarUrl;
+      }
+      if (/^(?:blob:|data:)/i.test(avatarUrl)) avatarUrl = "";
 
       const resolvedFullName = form.fullName.trim() || profile?.fullName || session.name || "Usuário autenticado";
       const resolvedEmail = normalizeProfileEmail(form.email || profile?.email || authenticatedEmail || session.email);
@@ -1062,9 +1094,12 @@ export function PerfilPage() {
         });
       }
 
-      setStatus("Confirmando foto e preferências no banco Neon...");
+      setStatus("Confirmando foto e preferências no SIGAPRO...");
       const savedProfile = await saveUserProfile(nextProfile);
-      const savedAvatarUrl = savedProfile.avatarUrl || avatarUrl;
+      const savedAvatarUrl = resolveProfileAvatarDisplayUrl({
+        avatarStorageRef: savedProfile.avatarStorageRef || avatarStorageRef,
+        avatarUrl: savedProfile.avatarUrl || avatarUrl,
+      });
       // Novo upload só é sucesso quando a imagem gravada volta a abrir, sem
       // usar blob local como prova. Alterações apenas do enquadramento não
       // precisam repetir a consulta da imagem.
@@ -1128,7 +1163,7 @@ export function PerfilPage() {
     { value: "historico", label: "Histórico", helper: "Ações recentes da conta" },
   ] as const;
 
-  const avatarPreviewUrl =
+  const avatarPreviewSourceUrl =
     avatarFiles[0]?.previewUrl ||
     (avatarDraftDirty
       ? ""
@@ -1136,6 +1171,7 @@ export function PerfilPage() {
           avatarUrl: form.avatarUrl,
           avatarStorageRef: profile?.avatarStorageRef,
         }));
+  const avatarPreviewUrl = useAuthorizedAvatarUrl(avatarPreviewSourceUrl, authenticatedUserId || authenticatedProfileId);
   const avatarPreviewCrop = useMemo(
     () => ({
       scale: form.avatarScale,
@@ -1180,7 +1216,7 @@ export function PerfilPage() {
   const profileSummary = [
     {
       label: "Nome",
-      value: displayFullName,
+      value: form.fullName.trim() || session.name || displayFullName,
       helper: "Identificação principal da conta.",
     },
     {
@@ -1294,7 +1330,7 @@ export function PerfilPage() {
           visibility: visible !important;
         }
       `}</style>
-      <PageShell>
+      <PageShell className="sig-personal-profile-v98">
         <PageHero
           eyebrow="Conta do usuário"
           title="Gerencie seus dados pessoais, profissionais e de acesso"
@@ -1391,7 +1427,7 @@ export function PerfilPage() {
                 <SectionCard title="Resumo do perfil" description="Identidade, vínculo institucional e dados mais usados na rotina.">
                   <div className="grid gap-4 md:grid-cols-2">
                     {profileSummary.map((item) => (
-                      <div key={item.label} className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+                      <div key={item.label} data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
                         <p className="sig-label">{item.label}</p>
                         <p className="sig-fit-title mt-2 line-clamp-2 text-base font-semibold leading-6 text-slate-950" title={item.value}>
                           {item.value}
@@ -1408,7 +1444,7 @@ export function PerfilPage() {
               <PageSideContent>
                 <SectionCard title="Painel da conta" description="Identidade visual, atalhos e status institucional em uma leitura curta.">
                   <div className="space-y-4">
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+                    <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
                       <p className="sig-label">Foto no cabeçalho</p>
                       <p className="mt-2 text-base font-semibold text-slate-950">{form.avatarUrl ? "Foto exibida automaticamente" : "Aguardando foto cadastrada"}</p>
                       <p className="mt-1 text-sm text-slate-500">A foto salva é exibida no cabeçalho e nos cartões institucionais.</p>
@@ -1429,7 +1465,7 @@ export function PerfilPage() {
                     </div>
 
                     <div className="grid gap-3">
-                      <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                      <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-white p-4">
                         <div className="flex items-start justify-between gap-3">
                           <p className="sig-label">Conta verificada</p>
                           <Button type="button" variant="ghost" className="h-8 rounded-xl px-3 text-[11px] font-semibold text-slate-500 hover:text-slate-900" onClick={() => setSection("conta-seguranca")}>
@@ -1441,7 +1477,7 @@ export function PerfilPage() {
                         </p>
                         <p className="mt-1 text-sm text-slate-500">E-mail protegido exibido de forma resumida.</p>
                       </div>
-                      <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                      <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-white p-4">
                         <div className="flex items-start justify-between gap-3">
                           <p className="sig-label">Prefeitura</p>
                           <Button type="button" variant="ghost" className="h-8 rounded-xl px-3 text-[11px] font-semibold text-slate-500 hover:text-slate-900" onClick={() => setSection("vinculos")}>
@@ -1463,16 +1499,16 @@ export function PerfilPage() {
         ) : null}
 
         {section === "dados-pessoais" ? (
-          <SectionCard title="Dados pessoais" description="Identificação, contato e endereço do usuário." icon={UserRound}>
+          <SectionCard title="Dados pessoais" description="Identificação, contato e endereço do usuário." icon={UserRound} className="sig-personal-form-v98">
             <form className="space-y-5" onSubmit={handleSubmit}>
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label>Nome completo</Label>
-                  <Input value={form.fullName} onChange={(event) => setField("fullName", event.target.value)} />
+                  <Label htmlFor="profile-full-name">Nome completo</Label>
+                  <Input id="profile-full-name" autoComplete="name" value={form.fullName} onChange={(event) => setField("fullName", event.target.value)} />
                 </div>
                 <div className="space-y-2">
-                  <Label>E-mail</Label>
-                  <Input value={form.email} onChange={(event) => setField("email", event.target.value)} />
+                  <Label htmlFor="profile-personal-email">E-mail</Label>
+                  <Input id="profile-personal-email" autoComplete="email" value={form.email} onChange={(event) => setField("email", event.target.value)} />
                 </div>
               </div>
               <div className="grid gap-4 md:grid-cols-2">
@@ -1564,7 +1600,7 @@ export function PerfilPage() {
               />
 
               {avatarFiles[0]?.previewUrl ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-white p-4">
                   <div className="mb-4">
                     <p className="text-base font-semibold text-slate-950">Enquadramento</p>
                     <p className="mt-1 text-sm text-slate-500">O preview final é circular e 1:1. A imagem preenche todo o círculo, como em foto de perfil de rede social, sem faixas vazias nem deformação.</p>
@@ -1593,7 +1629,7 @@ export function PerfilPage() {
                         <p className="mt-1 text-sm leading-6 text-slate-500">Veja como a foto vai aparecer no perfil e no topo da plataforma.</p>
                       </div>
                       <div className="flex items-center gap-4 rounded-[24px] border border-white/80 bg-white/90 p-4 shadow-[0_10px_25px_rgba(15,23,42,0.08)]">
-                        <UserAvatar
+                        <UserAvatar authenticatedOwnerId={authenticatedUserId || authenticatedProfileId}
                           name={form.fullName || session.name}
                           imageUrl={avatarPreviewUrl}
                           size="xl"
@@ -1614,7 +1650,7 @@ export function PerfilPage() {
                             <p id="profile-preview-topbar-title" className="text-xs font-semibold uppercase tracking-[0.18em]">Topbar</p>
                             <p id="profile-preview-topbar-copy" className="mt-1 text-sm">{avatarPreviewUrl ? "Foto exibida automaticamente no cabeçalho após salvar." : "Sem foto cadastrada: o topo mostra as iniciais."}</p>
                           </div>
-                          <UserAvatar
+                          <UserAvatar authenticatedOwnerId={authenticatedUserId || authenticatedProfileId}
                             name={form.fullName || session.name}
                             imageUrl={avatarPreviewUrl}
                             size="md"
@@ -1817,7 +1853,7 @@ export function PerfilPage() {
         ) : null}
 
         {section === "dados-profissionais" ? (
-          <SectionCard title="Dados profissionais" description="Registro, atuação e apresentação profissional do usuário." icon={IdCard}>
+          <SectionCard title="Dados profissionais" description="Registro, atuação e apresentação profissional do usuário." icon={IdCard} className="sig-personal-form-v98">
             <form className="space-y-5" onSubmit={handleSubmit}>
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
@@ -1849,7 +1885,7 @@ export function PerfilPage() {
           <div className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
             <SectionCard title="Situação da conta" description="Resumo do acesso e das credenciais principais." icon={ShieldPlus}>
               <div className="grid gap-4">
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+                <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <p className="sig-label">Conta do usuário</p>
                     <Button type="button" variant="ghost" className="h-8 rounded-xl px-3 text-[11px] font-semibold text-slate-500 hover:text-slate-900" onClick={() => setSection("conta-seguranca")}>
@@ -1861,7 +1897,7 @@ export function PerfilPage() {
                   </p>
                   <p className="mt-1 text-sm text-slate-500">Canal principal para autenticação e notificações.</p>
                 </div>
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+                <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <p className="sig-label">Nome vinculado</p>
                     <Button type="button" variant="ghost" className="h-8 rounded-xl px-3 text-[11px] font-semibold text-slate-500 hover:text-slate-900" onClick={() => setSection("dados-pessoais")}>
@@ -1869,7 +1905,7 @@ export function PerfilPage() {
                     </Button>
                   </div>
                   <p className="sig-fit-title mt-2 line-clamp-1 text-base font-semibold leading-6 text-slate-950" title={form.fullName || session.name}>
-                    {displayFullName}
+                    {form.fullName.trim() || session.name || displayFullName}
                   </p>
                   <p className="mt-1 truncate text-sm text-slate-500" title={displayProfessionalRole}>
                     {displayProfessionalRole}
@@ -1948,7 +1984,7 @@ export function PerfilPage() {
         {section === "vinculos" ? (
           <SectionCard title="Vínculos institucionais" description="Prefeitura vinculada, secretaria, perfil e relacionamento institucional." icon={Building2}>
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+              <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-white p-4">
                 <div className="flex items-start justify-between gap-3">
                   <p className="sig-label">Prefeitura vinculada</p>
                   <Button type="button" variant="ghost" className="h-8 rounded-xl px-3 text-[11px] font-semibold text-slate-500 hover:text-slate-900" onClick={() => setSection("vinculos")}>
@@ -1964,7 +2000,7 @@ export function PerfilPage() {
                     : "Sem vínculo institucional ativo"}
                 </p>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+              <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-white p-4">
                 <div className="flex items-start justify-between gap-3">
                   <p className="sig-label">Secretaria</p>
                   <Button type="button" variant="ghost" className="h-8 rounded-xl px-3 text-[11px] font-semibold text-slate-500 hover:text-slate-900" onClick={() => setSection("vinculos")}>
@@ -1976,7 +2012,7 @@ export function PerfilPage() {
                 </p>
                 <p className="mt-1 text-sm text-slate-500">Área institucional associada a este acesso.</p>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+              <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-white p-4">
                 <p className="sig-label">Perfil de acesso</p>
                 <span
                   className="mt-2 inline-flex max-w-full items-center rounded-full border border-sky-100 bg-sky-50 px-3 py-1.5 text-sm font-semibold text-sky-800"
@@ -1986,7 +2022,7 @@ export function PerfilPage() {
                 </span>
                 <p className="mt-1 text-sm text-slate-500">Permissão ativa na plataforma.</p>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+              <div data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-white p-4">
                 <p className="sig-label">Contato institucional</p>
                 <p className="sig-fit-copy mt-2 text-base font-semibold leading-6 text-slate-950" title={tenantSettings?.email || "Não informado"}>
                   {displayInstitutionEmail}
@@ -2001,7 +2037,7 @@ export function PerfilPage() {
           <SectionCard title="Histórico da conta" description="Referências recentes da conta e do vínculo institucional." icon={ShieldPlus}>
             <div className="space-y-3">
               {historyItems.map((item) => (
-                <div key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4">
+                <div key={item.id} data-personal-summary="true" className="rounded-2xl border border-slate-200 bg-white p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="line-clamp-1 text-sm font-semibold text-slate-950" title={item.title}>{item.title}</p>
