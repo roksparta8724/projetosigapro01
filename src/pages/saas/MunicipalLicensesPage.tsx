@@ -33,6 +33,23 @@ type Catalog=typeof licenseCatalogTemplates[number]&{active:boolean;requiredKind
 type Choice={id:string;name:string};
 type Context={mode:"admin"|"externo"|"protocolo"|"fiscal"|"finance"|"consulta";catalog:Catalog[];departments:Choice[];authorities:Choice[];workflow?:Workflow;workflowReady?:boolean;defaultDepartmentId?:string|null;defaultAuthorityId?:string|null};
 type Row={fee_review_status?:string|null;workspace?:CaseWorkspaceMeta;id:string;kind:string;review_department_id?:string;authority_id?:string;author_id?:string;reviewer_id?:string|null;protocol_number?:string;status:string;title:string;applicant:string;address:string;updated_at:string;valid_until?:string;activity?:string;start_date?:string;end_date?:string;public_estimate?:number;public_area?:boolean;food?:boolean;structures?:boolean;sound?:boolean;required_kinds:string[];policy_source:string;tax_required:boolean;fiscal_report?:string;decision?:string;fee_evidence?:string;options_v99?:Options;inspection_v99?:{results:Record<string,string>;note:string;at:string;by:string};lifecycle_v99?:string;verification_v99?:string;fee_review_v100?:{status:string;reference:string;note:string;paidCents?:number;reviewerName:string;at:string};fee_guide_v102?:{reference:string;method:string;amountCents:number;dueDate:string;attachmentId:string;documentHash:string};publication_v100?:{sha256:string;snapshot:{authorityName:string;issuedAt:string;method:string}}};
+type LicenseWorkspaceSnapshot={context:Context;rows:Row[];hasMore:boolean;listKey:string;expiresAt:number};
+const licenseWorkspaceCache=new Map<string,LicenseWorkspaceSnapshot>();
+const licenseWorkspaceFlights=new Map<string,Promise<LicenseWorkspaceSnapshot>>();
+const LICENSE_WORKSPACE_CACHE_MS=120000;
+const defaultLicenseListKey=JSON.stringify(["","","",0,25,false]);
+function readLicenseWorkspaceCache(scope:string){const value=licenseWorkspaceCache.get(scope);if(!value)return null;if(value.expiresAt<=Date.now()){licenseWorkspaceCache.delete(scope);return null;}licenseWorkspaceCache.delete(scope);licenseWorkspaceCache.set(scope,value);return value;}
+function writeLicenseWorkspaceCache(scope:string,context:Context,list?:{rows:Row[];hasMore:boolean;listKey:string}){const previous=readLicenseWorkspaceCache(scope);const value:LicenseWorkspaceSnapshot={context,rows:list?.rows??previous?.rows??[],hasMore:list?.hasMore??previous?.hasMore??false,listKey:list?.listKey??previous?.listKey??"",expiresAt:Date.now()+LICENSE_WORKSPACE_CACHE_MS};licenseWorkspaceCache.set(scope,value);while(licenseWorkspaceCache.size>12){const oldest=licenseWorkspaceCache.keys().next().value as string|undefined;if(!oldest)break;licenseWorkspaceCache.delete(oldest);}return value;}
+function confirmedLicenseContext(value:Context){return value&&Array.isArray(value.catalog)&&["admin","externo","protocolo","fiscal","finance","consulta"].includes(value.mode);}
+/** Warm the authenticated workspace only for the current account/unit. The
+ * original RPC remains authoritative and the snapshot never leaves memory. */
+export function preloadMunicipalLicenseWorkspace(m:string,scope:string){
+ if(!m||!scope||scope.includes(":unknown:"))return Promise.resolve(null);
+ const cached=readLicenseWorkspaceCache(scope);if(cached)return Promise.resolve(cached);
+ const running=licenseWorkspaceFlights.get(scope);if(running)return running;
+ const flight=municipalLicense<{context:Context;list:{rows:Row[];hasMore:boolean}|null}>(m,"workspace_bootstrap",{search:"",status:"",kind:"",offset:0,limit:25,unitArchived:false}).then(response=>{const context=response?.context;if(!confirmedLicenseContext(context))throw Error("Acesso ao licenciamento não confirmado.");if(context.mode==="consulta")return writeLicenseWorkspaceCache(scope,context);const list=response.list;if(!list||!Array.isArray(list.rows)||typeof list.hasMore!=="boolean")throw Error("Consulta não confirmada.");return writeLicenseWorkspaceCache(scope,context,{rows:list.rows,hasMore:list.hasMore,listKey:defaultLicenseListKey});}).finally(()=>licenseWorkspaceFlights.delete(scope));
+ licenseWorkspaceFlights.set(scope,flight);return flight;
+}
 type Detail={institutionalFeeBasis?:string|null;request:Row;attachments:StoredPdf[];events:{id:string;actor_name:string;action:string;detail:string;created_at:string}[];canEdit:boolean;canMessage?:boolean;canAddDocuments?:boolean;canTriage:boolean;canReview:boolean;canDecide:boolean;canIssue:boolean;canReassignAuthority?:boolean;administrativeOriginConfirmed?:boolean;canConfirmAdministrativeOrigin?:boolean;authorityEligible?:boolean;authorityChanges?:{id:string;reason:string;at:string}[];canFinance?:boolean;canSubmitPaymentProof?:boolean;canManageValidity?:boolean;canRenew?:boolean};
 type Form={applicant:string;title:string;address:string;activity:string;startDate:string;endDate:string;publicEstimate:string;publicArea:boolean;food:boolean;structures:boolean;sound:boolean};
 const emptyForm=(name:string):Form=>({applicant:name,title:"",address:"",activity:"",startDate:"",endDate:"",publicEstimate:"",publicArea:false,food:false,structures:false,sound:false});
@@ -88,8 +105,8 @@ function WorkflowSettings({ctx,busy,allowed,onSave}:{ctx:Context;busy:boolean;al
  </form>;
 }
 
-export function MunicipalLicensesPage(){const {session}=usePlatformSession();const m=session.municipalityId||session.tenantId||"";return <Workspace key={m+":"+session.id+":"+session.role+":"+session.department} m={m} name={session.name}/>;}
-function Workspace({m,name}:{m:string;name:string}){
+export function MunicipalLicensesPage(){const {session}=usePlatformSession();const m=session.municipalityId||session.tenantId||"",scope=[m,session.id,session.role,session.department].join(":");return <Workspace key={scope} m={m} name={session.name} scope={scope}/>;}
+function Workspace({m,name,scope}:{m:string;name:string;scope:string}){
  const {pathname}=useLocation(),[params,setParams]=useSearchParams();
  const navigationType=useNavigationType();
  const plan=usePlanEntitlements();
@@ -98,7 +115,8 @@ function Workspace({m,name}:{m:string;name:string}){
  const canActivate=canSign&&plan.canUseModule("Protocolo digital")&&plan.canUseModule("Analise tecnica");
  const external=pathname.startsWith("/externo");
  const requestedSection=params.get("secao")??(external?"catalogo":"solicitacoes"),kindId=params.get("tipo")??"",requestId=params.get("id")??"";
- const [ctx,setCtx]=useState<Context|null>(null),[contextLoading,setContextLoading]=useState(true),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ const initialWorkspace=useRef(readLicenseWorkspaceCache(scope)).current;
+ const [ctx,setCtx]=useState<Context|null>(initialWorkspace?.context??null),[contextLoading,setContextLoading]=useState(!initialWorkspace),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const section=ctx?.mode==="consulta"&&requestedSection!=="novo"?"catalogo":
   requestedSection==="config"&&ctx&&ctx.mode!=="admin"?"catalogo":
   requestedSection==="detalhe"&&!requestId?"solicitacoes":
@@ -115,7 +133,7 @@ function Workspace({m,name}:{m:string;name:string}){
  // The server can resolve a consultation-only role to the catalog. That is not navigation.
  // Never scroll when context, counts, filters or background updates arrive.
  useLayoutEffect(()=>{const changed=previousPage.current!==explicitPageKey;previousPage.current=explicitPageKey;if(changed&&navigationType!=="POP")window.scrollTo({top:0,left:0,behavior:"instant"});},[explicitPageKey,navigationType]);
- const [rows,setRows]=useState<Row[]>([]),[more,setMore]=useState(false),[loading,setLoading]=useState(false),[confirmedKey,setConfirmedKey]=useState(""),[listFailed,setListFailed]=useState(false),[revision,setRevision]=useState(0);
+ const [rows,setRows]=useState<Row[]>(initialWorkspace?.rows??[]),[more,setMore]=useState(initialWorkspace?.hasMore??false),[loading,setLoading]=useState(false),[confirmedKey,setConfirmedKey]=useState(initialWorkspace?.listKey??""),[listFailed,setListFailed]=useState(false),[revision,setRevision]=useState(0);
  const [detailRetry,setDetailRetry]=useState(0);
  const [successionNotice,setSuccessionNotice]=useState("");
  const [originCheck,setOriginCheck]=useState<OriginCheck|null>(null);
@@ -138,7 +156,7 @@ function Workspace({m,name}:{m:string;name:string}){
  useEffect(()=>{if(section==="novo"){setForm(renewalId&&renewalSeed.current?.id===renewalId?renewalSeed.current.form:emptyForm(applicantName.current));clientKey.current=null;}},[section,kindId,renewalId]);
  const rpc=useCallback(<T,>(a:string,payload:Record<string,unknown>={})=>municipalLicense<T>(m,a,payload),[m]);
  useEffect(()=>{if(section!=="novo"||!renewalId||renewalSeed.current?.id===renewalId)return;let active=true;void rpc<Detail>("detail",{id:renewalId}).then(result=>{if(active&&result.canRenew&&result.request.kind===kindId){const next={...fromRow(result.request),startDate:"",endDate:""};renewalSeed.current={id:renewalId,form:next};setForm(next);}}).catch(()=>{if(active)setError("Não foi possível recuperar os dados da licença anterior. Confira a solicitação antes de continuar.");});return()=>{active=false;};},[section,renewalId,kindId,rpc]);
- const loadContext=useCallback(async()=>{const result=await rpc<Context>("context");setCtx(result);return result;},[rpc]);
+ const loadContext=useCallback(async()=>{const result=await rpc<Context>("context");if(!confirmedLicenseContext(result))throw Error("Acesso ao licenciamento não confirmado.");writeLicenseWorkspaceCache(scope,result);setCtx(result);return result;},[rpc,scope]);
  const contextMode=ctx?.mode;
  const listKey=JSON.stringify([query,filter,kindFilter,offset,size,unitArchive]);
  const initialList=useRef<{key:string;revision:number;mode:Context["mode"]}|null>(null);
@@ -158,10 +176,11 @@ function Workspace({m,name}:{m:string;name:string}){
     if(!result||!Array.isArray(result.rows)||typeof result.hasMore!=="boolean")throw Error("Consulta não confirmada.");
     setRows(result.rows);setMore(result.hasMore);setConfirmedKey(view.listKey);setListFailed(false);initialList.current={key:view.listKey,revision,mode:value.mode};
    }
+   writeLicenseWorkspaceCache(scope,value,wantsQueue&&value.mode!=="consulta"&&response.list?{rows:response.list.rows,hasMore:response.list.hasMore,listKey:view.listKey}:undefined);
    if(active)setCtx(value);
-  }catch(e){if(active){setCtx(null);setConfirmedKey("");setRows([]);setListFailed(true);setError(e instanceof Error?e.message:"Catálogo indisponível.");}}finally{if(active)setContextLoading(false);}})();
+  }catch(e){if(active){licenseWorkspaceCache.delete(scope);setCtx(null);setConfirmedKey("");setRows([]);setListFailed(true);setError(e instanceof Error?e.message:"Catálogo indisponível.");}}finally{if(active)setContextLoading(false);}})();
   return()=>{active=false;};
- },[rpc,revision]);
+ },[rpc,revision,scope]);
  useEffect(()=>{if(contextLoading||!contextMode||contextMode==="consulta"||section!=="solicitacoes")return;const boot=initialList.current;if(boot?.key===listKey&&boot.revision===revision&&boot.mode===contextMode){initialList.current=null;return;}let active=true;setLoading(true);setListFailed(false);setError("");const timer=setTimeout(()=>{void rpc<{rows:Row[];hasMore:boolean}>("list",{search:query,status:filter,kind:kindFilter,offset,limit:size,unitArchived:unitArchive}).then(result=>{if(active){if(!Array.isArray(result?.rows)||typeof result.hasMore!=="boolean")throw Error("Consulta não confirmada.");setRows(result.rows);setMore(result.hasMore);setConfirmedKey(listKey);}}).catch(e=>{if(active){setError(e instanceof Error?e.message:"Consulta indisponível.");setListFailed(true);if(!canRetainMunicipalQueue(e)){setConfirmedKey("");setRows([]);setMore(false);}}}).finally(()=>{if(active)setLoading(false);});},query.trim()?200:0);return()=>{active=false;clearTimeout(timer);};},[contextLoading,contextMode,section,rpc,query,filter,kindFilter,offset,size,listKey,revision,unitArchive]);
  useEffect(()=>{if(!contextMode||contextMode==="consulta"||section!=="detalhe"||!requestId)return;let active=true;setLoading(true);setDetail(null);setEditing(false);setDocChoice("identificacao");setMessage("");messageKey.current=null;setRouteDepartment("");setRouteAuthority("");setRequestedKinds([]);setLegalBasis("");setFeeChoice("");setNote("");setFee("");setFeeStatus("");setGuideReference("");setGuideMethod("pix");setGuideDue("");setGuideAmount("");setGuideAttachment("");setSandboxCharge(null);setSandboxMethod("pix");setPaidAmount("");setPassword("");setConsent(false);setSignatureMode("institutional");setValidUntil("");void rpc<Detail>("detail",{id:requestId}).then(result=>{if(active){if(result?.request?.id!==requestId)throw Error("Solicitação selecionada não confirmada.");setDetail(result);setForm(fromRow(result.request));setInspectionResults(result.request.inspection_v99?.results??{});}}).catch(e=>{if(active)setError(e instanceof Error?e.message:"Solicitação indisponível.");}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[contextMode,section,requestId,rpc,detailRetry]);
  const go=(sec:string,extra:Record<string,string>={})=>{if(lock.current)return;setError("");setParams(new URLSearchParams({secao:sec,...extra}));};

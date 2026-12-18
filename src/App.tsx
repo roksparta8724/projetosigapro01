@@ -5,7 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { AuthGatewayProvider } from "@/hooks/useAuthGateway";
 import { AppBootstrapProvider, useAppBootstrap } from "@/hooks/useAppBootstrap";
-import { PlatformSessionProvider } from "@/hooks/usePlatformSession";
+import { PlatformSessionProvider, usePlatformSession } from "@/hooks/usePlatformSession";
 import { PlatformDataProvider } from "@/hooks/usePlatformData";
 import { MunicipalityProvider } from "@/hooks/useMunicipality";
 import { TenantProvider } from "@/hooks/useTenant";
@@ -255,6 +255,7 @@ export default App;
 
 const AppRoutes = () => {
   const bootstrap = useAppBootstrap();
+  const { session } = usePlatformSession();
   const location = useLocation();
   const canShowPublicLanding = shouldShowPublicLanding(bootstrap.resolution);
   const pathname = location.pathname;
@@ -304,6 +305,18 @@ const AppRoutes = () => {
       document.removeEventListener("focusin", prefetchLink);
     };
   }, []);
+
+  useEffect(() => {
+    const municipalityId = session.municipalityId || session.tenantId || "";
+    if (!municipalityId || session.id === "unknown" || !/^\/(dashboard|prefeitura)(?:\/|$)/.test(pathname)) return;
+    const scope = [municipalityId, session.id, session.role, session.department].join(":");
+    const timer = window.setTimeout(() => {
+      void import("@/pages/saas/MunicipalLicensesPage")
+        .then(module => module.preloadMunicipalLicenseWorkspace(municipalityId, scope))
+        .catch(() => undefined);
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [pathname, session.department, session.id, session.municipalityId, session.role, session.tenantId]);
   const isPublicEntryPath =
     pathname === "/" ||
     pathname === "/inicio" ||
