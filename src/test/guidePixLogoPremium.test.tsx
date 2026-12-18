@@ -144,12 +144,12 @@ describe("SIGAPRO DAM — only real PIX and premium municipal logo", () => {
     expect(html).not.toContain('data-dam-pix="official-payload"');
   });
 
-  it("keeps the original compact 19mm header and expands only the crest within the 28mm card", () => {
+  it("keeps the compact 19mm minimum header, allowing long references to grow without clipping", () => {
     const html = buildGuiaRecolhimentoOficialHtml(guide, { autoPrint: false });
     expect(html).toContain("grid-template-columns: 28mm minmax(0, 1fr) 58mm");
     expect(html).toContain("height: 19mm");
-    expect(html).toContain("max-height: 19mm");
-    expect(html).toContain("height: 9.5mm");
+    expect(html).not.toContain("max-height: 19mm");
+    expect(html).toContain("grid-template-rows: repeat(2, minmax(9.5mm, 1fr))");
     expect(html).toContain("width: 27.3mm");
     expect(html).toContain("height: 18.25mm");
     expect(html).toContain("object-fit: contain");
