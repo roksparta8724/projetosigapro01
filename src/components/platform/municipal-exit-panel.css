@@ -1,0 +1,24 @@
+/* Isolated palette: respects both standard dark and inverse municipal layouts. */
+.sig-exit-panel {
+ --exit-bg:#ffffff; --exit-ink:#182b3e; --exit-muted:#4c6376;
+ --exit-line:#c3d2df; --exit-raised:#f2f6fa; --exit-accent:#165775;
+ --exit-error:#9f1239; --exit-error-bg:#fff1f2; --exit-button:#165775; --exit-button-ink:#ffffff;
+}
+:is(.dark,[data-layout-mode="inverse-main"]) .sig-exit-panel {
+ --exit-bg:#14283b; --exit-ink:#edf5fb; --exit-muted:#bed0df;
+ --exit-line:#526b82; --exit-raised:#20394e; --exit-accent:#a5dcf4;
+ --exit-error:#fecdd3; --exit-error-bg:#3c2534; --exit-button:#a5dcf4; --exit-button-ink:#14283b;
+}
+html body #root .sig-exit-panel {background:var(--exit-bg)!important;border-color:var(--exit-line)!important;color:var(--exit-ink)!important;overflow-wrap:anywhere}
+html body #root .sig-exit-panel :is(h2,p,label,span) {color:var(--exit-ink)!important;-webkit-text-fill-color:var(--exit-ink)!important}
+html body #root .sig-exit-panel .text-muted-foreground {color:var(--exit-muted)!important;-webkit-text-fill-color:var(--exit-muted)!important}
+html body #root .sig-exit-panel .sig-exit-summary {background:var(--exit-raised)!important;border-color:var(--exit-line)!important}
+html body #root .sig-exit-panel .sig-exit-icon {background:var(--exit-raised)!important;color:var(--exit-accent)!important}
+html body #root .sig-exit-panel button {min-height:44px;max-width:100%;height:auto;white-space:normal;line-height:1.4;background:var(--exit-button)!important;color:var(--exit-button-ink)!important;-webkit-text-fill-color:var(--exit-button-ink)!important;border:1px solid var(--exit-line)!important}
+html body #root .sig-exit-panel button.sig-exit-toggle {background:var(--exit-raised)!important;color:var(--exit-ink)!important;-webkit-text-fill-color:var(--exit-ink)!important}
+html body #root .sig-exit-panel button:disabled {opacity:.58;cursor:not-allowed}
+html body #root .sig-exit-panel button:focus-visible,html body #root .sig-exit-panel input:focus-visible {outline:2px solid var(--exit-accent)!important;outline-offset:3px}
+html body #root .sig-exit-panel input:not([type="checkbox"]) {background:var(--exit-bg)!important;color:var(--exit-ink)!important;-webkit-text-fill-color:var(--exit-ink)!important;border-color:var(--exit-line)!important}
+html body #root .sig-exit-panel input::placeholder {color:var(--exit-muted)!important;-webkit-text-fill-color:var(--exit-muted)!important}
+html body #root .sig-exit-panel .sig-exit-error {background:var(--exit-error-bg)!important;border:1px solid var(--exit-error)!important;border-radius:12px;padding:12px;color:var(--exit-error)!important;-webkit-text-fill-color:var(--exit-error)!important}
+@media(max-width:640px){.sig-exit-panel button{width:100%;justify-content:center}.sig-exit-panel button.sig-exit-toggle{justify-content:flex-start}.sig-exit-panel .sig-exit-summary{padding:12px}}

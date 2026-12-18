@@ -1,0 +1,33 @@
+name: QA dependency remediation V125
+on:
+  push:
+    branches: ['fix/homologacao-geral-sei-dashboard-bank-20261113']
+    paths: ['.github/workflows/qa-dependency-remediation-v125.yml']
+permissions:
+  contents: read
+jobs:
+  inspect-and-patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify targeted patches against the registry
+        shell: bash
+        run: |
+          export MINIMATCH_PATCH=$(npm view minimatch@11 version --json | node -e 'let data="";process.stdin.on("data",x=>data+=x);process.stdin.on("end",()=>{const v=JSON.parse(data);const result=Array.isArray(v)?v.at(-1):v;if(!/^11\.\d+\.\d+$/.test(result))process.exit(1);console.log(result);});')
+          echo "MINIMATCH_PATCH=$MINIMATCH_PATCH"
+          for spec in cross-spawn@7.1.2 dompurify@3.5.1 ws@8.23.1 "minimatch@$MINIMATCH_PATCH" @isaacs/nonrecursive-glob-match@1.1.0; do
+            echo "METADATA $spec"
+            npm view "$spec" version dist.integrity dist.tarball dependencies optionalDependencies peerDependencies peerDependenciesMeta engines license funding --json
+          done
+          npm pkg set "overrides.minimatch=$MINIMATCH_PATCH"
+          node --input-type=module -e 'import fs from "node:fs";import {execFileSync} from "node:child_process";const lock=JSON.parse(fs.readFileSync("package-lock.json","utf8"));for(const [name,version] of Object.entries({"cross-spawn":"7.1.2",dompurify:"3.5.1",ws:"8.23.1",minimatch:process.env.MINIMATCH_PATCH,"@isaacs/nonrecursive-glob-match":"1.1.0"})){const metadata=JSON.parse(execFileSync("npm",["view",name+"@"+version,"--json"],{encoding:"utf8"}));const entry=lock.packages["node_modules/"+name];if(metadata.version!==version||!metadata.dist?.integrity||!entry)throw Error("Missing verified metadata");for(const field of ["dependencies","optionalDependencies","peerDependencies","peerDependenciesMeta","engines","license","funding"]){if(metadata[field]===undefined)delete entry[field];else entry[field]=metadata[field];}Object.assign(entry,{version,resolved:metadata.dist.tarball,integrity:metadata.dist.integrity});console.log("TARGET_LOCK",JSON.stringify(["node_modules/"+name,entry]));}fs.writeFileSync("package-lock.json",JSON.stringify(lock,null,2)+"\n");'
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm audit --json > /tmp/sigapro-target-audit.json || true
+          npm audit --omit=dev --json > /tmp/sigapro-target-runtime.json || true
+          node --input-type=module -e 'import fs from "node:fs";for(const p of ["/tmp/sigapro-target-audit.json","/tmp/sigapro-target-runtime.json"]){const a=JSON.parse(fs.readFileSync(p,"utf8"));console.log("TARGET_AUDIT",JSON.stringify({report:p,counts:a.metadata?.vulnerabilities,packages:a.vulnerabilities||{}}));if(a.error||a.metadata?.vulnerabilities?.total!==0)throw Error("Security gate not satisfied");}'

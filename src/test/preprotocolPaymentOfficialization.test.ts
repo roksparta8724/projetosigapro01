@@ -140,7 +140,7 @@ describe("payment-first pre-protocol officialization", () => {
   });
 
   it("polls payment state and keeps a provisional item editable without opening it as an official process", () => {
-    expect(paymentsPage).toContain("setInterval(refresh, 8000)");
+    expect(paymentsPage).toContain("setInterval(refresh, 15000)");
     expect(paymentsPage).toContain("process.isOfficial === false");
     expect(paymentsPage).toContain('data-preprotocol-edit-action="true"');
     expect(paymentsPage).toContain('data-preprotocol-guide-action="true"');
@@ -152,12 +152,12 @@ describe("payment-first pre-protocol officialization", () => {
     expect(dashboardPage).toContain("process.isOfficial !== false");
   });
 
-  it("makes each payment/process row clickable without hijacking its action buttons", () => {
+  it("uses a real process link and independent guide actions without hijacking clicks", () => {
     expect(paymentsPage).toContain('data-clickable-payment-process="true"');
-    expect(paymentsPage).toContain('role="link"');
-    expect(paymentsPage).toContain("cursor-pointer");
-    expect(paymentsPage).toContain("navigate(processTarget)");
-    expect(paymentsPage).toContain("event.stopPropagation()");
+    expect(paymentsPage).toContain('to={processTarget}');
+    expect(paymentsPage).toContain('onClick={()=>void openExternalGuide(process,guide)}');
+    expect(paymentsPage).toContain('showView("guias",key)');
+    expect(paymentsPage).not.toContain('role="link"');
   });
 
   it("keeps Neon-auth actors compatible with legacy audit foreign keys", () => {
@@ -213,7 +213,7 @@ describe("payment-first pre-protocol officialization", () => {
     );
     expect(hardeningMigration).toContain("Pronto para Despacho");
     expect(protocolDesk).toContain(
-      "Como a guia inicial já está compensada, o processo está pronto para despacho ao Urbanismo",
+      "Triagem concluída. Com a guia confirmada, o Protocolo pode despachar formalmente.",
     );
   });
 });

@@ -21,13 +21,18 @@ const processDetail = readFileSync(
 );
 
 describe("organogram institutional blue code contrast", () => {
-  it("renders acronym badges through a dedicated white SVG glyph", () => {
+  it("renders legible white badges with larger, non-scaled institutional acronyms", () => {
     expect(chart).toContain('data-organogram-level-badge="true"');
-    expect(chart).toContain('data-organogram-code-surface="blue"');
-    expect(chart).toContain("OrganogramAcronymGlyph");
+    expect(chart).toContain('data-organogram-code-surface={depth===0?"blue":undefined}');
+    expect(chart).toContain('data-organogram-code-text={depth===0?"true":undefined}');
+    expect(chart).toContain("text-[12px] font-extrabold");
+    expect(chart).toContain("inline-flex min-h-7 min-w-[54px]");
+    const hierarchyCss=readFileSync(resolve(process.cwd(),"src/components/platform/municipal-organization-hierarchy.css"),"utf8");
+    expect(hierarchyCss).toContain("--org-badge-bg:#145477;--org-badge-fg:#fff");
+    expect(hierarchyCss).toContain("color:var(--org-badge-fg)!important");
+    // The SVG fallback remains available for other compatible surfaces.
     expect(glyph).toContain('data-organogram-code-glyph="true"');
     expect(glyph).toContain('fill="#ffffff"');
-    expect(glyph).toContain('fill: "#ffffff"');
   });
 
   it("prevents any theme/card rule from repainting the acronym glyph dark", () => {

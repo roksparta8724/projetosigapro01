@@ -14,6 +14,7 @@ export default {
       },
     },
     extend: {
+      fontFamily: { sans: ["Segoe UI", "Arial", "system-ui", "-apple-system", "BlinkMacSystemFont", "sans-serif"] },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",

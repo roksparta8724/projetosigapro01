@@ -1,0 +1,42 @@
+.reurb-workspace{display:grid;gap:16px;min-width:0;animation:none!important;transition:none!important;overflow-anchor:none}
+.reurb-workspace *{min-width:0}
+.reurb-header,.reurb-panel{border:1px solid hsl(var(--border));border-radius:14px;background:hsl(var(--card));color:hsl(var(--card-foreground));padding:20px;min-width:0;animation:none!important;transition:none!important}
+.reurb-header,.reurb-section-head,.reurb-case-title{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.reurb-heading,.reurb-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.reurb-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:12px;background:hsl(var(--muted));color:hsl(var(--foreground))}
+.reurb-kicker{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:hsl(var(--muted-foreground))}
+.reurb-workspace h1{font-size:24px;font-weight:700;line-height:1.25}
+.reurb-workspace h2{font-size:18px;font-weight:650;overflow-wrap:anywhere}
+.reurb-workspace h3{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:650}
+.reurb-workspace p{overflow-wrap:anywhere}
+.reurb-header p:not(.reurb-kicker),.reurb-panel p{font-size:13px}
+.reurb-panel,.reurb-subpanel,.reurb-detail{display:grid;gap:14px}
+.reurb-subpanel{border:1px solid hsl(var(--border));border-radius:12px;padding:16px;background:hsl(var(--background))}
+.reurb-fields,.reurb-facts,.reurb-checklist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.reurb-fields label,.reurb-upload label,.reurb-subpanel label{display:grid;gap:6px;font-size:13px;font-weight:500}
+.reurb-fields .reurb-check{display:flex;align-items:center;gap:8px}
+.reurb-wide{grid-column:1/-1}
+.reurb-facts>div{border:1px solid hsl(var(--border));border-radius:10px;padding:12px;display:grid;gap:4px}
+.reurb-facts small{color:hsl(var(--muted-foreground));font-size:12px}
+.reurb-facts strong{font-size:14px;overflow-wrap:anywhere}
+.reurb-search,.reurb-upload,.reurb-pagination{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.reurb-search input,.reurb-upload label{flex:1 1 230px}
+.reurb-pagination{justify-content:flex-end;align-items:center;min-height:38px;font-variant-numeric:tabular-nums;font-size:12px}
+.reurb-tag{font-size:12px;font-weight:600;border-radius:7px;background:hsl(var(--muted));color:hsl(var(--foreground));padding:6px 9px;overflow-wrap:anywhere}
+.reurb-static{min-block-size:100px;display:grid;align-content:center;color:hsl(var(--muted-foreground))}
+.reurb-alert,.reurb-message{border:1px solid hsl(var(--border));border-radius:8px;padding:12px;overflow-wrap:anywhere}
+.reurb-alert{color:hsl(var(--destructive));background:hsl(var(--background))}
+.reurb-message{color:hsl(var(--foreground));background:hsl(var(--muted))}
+.reurb-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;list-style:none;padding:0;margin:0}
+.reurb-steps li{display:flex;align-items:center;gap:8px;font-size:12px;line-height:1.3;padding:10px;border:1px solid hsl(var(--border));border-radius:8px;color:hsl(var(--muted-foreground));overflow-wrap:anywhere}
+.reurb-steps li>span{display:grid;place-items:center;flex:0 0 26px;height:26px;border-radius:50%;background:hsl(var(--muted));font-weight:700}
+.reurb-steps li[data-active=true]{border-color:hsl(var(--primary));color:hsl(var(--foreground));font-weight:650}
+.reurb-steps li[data-done=true]{color:hsl(var(--foreground))}
+.reurb-checklist{font-size:13px}
+.reurb-files,.reurb-history{display:grid;gap:8px}
+.reurb-file{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid hsl(var(--border));border-radius:8px;font-size:13px}
+.reurb-history>div{display:grid;grid-template-columns:1fr auto;gap:4px;border-bottom:1px solid hsl(var(--border));padding:8px 0;font-size:13px}
+.reurb-history>div p{grid-column:1/-1}
+.reurb-history span{font-size:11px;color:hsl(var(--muted-foreground))}
+.reurb-workspace [aria-busy],.reurb-workspace .reurb-static,.reurb-workspace .reurb-panel{animation:none!important;transition:none!important}
+@media(max-width:700px){.reurb-header,.reurb-panel{padding:14px}.reurb-fields,.reurb-facts,.reurb-checklist{grid-template-columns:minmax(0,1fr)}.reurb-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.reurb-actions{width:100%}.reurb-workspace h1{font-size:20px}.reurb-pagination{justify-content:space-between}}

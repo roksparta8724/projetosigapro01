@@ -15,6 +15,7 @@ const dashboard = read("src/pages/saas/DashboardHomePage.tsx");
 const externalDashboard = read("src/pages/saas/ExternalPortalPage.tsx");
 const portal = read("src/components/platform/PortalFrame.tsx");
 const sidebar = read("src/components/platform/AppSidebar.tsx");
+const navigation=read("src/lib/municipalAdminNavigation.ts");
 
 const professional = {
   id: "profile-professional",
@@ -97,15 +98,16 @@ describe("external professional dashboard", () => {
     expect(dashboard.indexOf('label: "Processos"')).toBeLessThan(
       dashboard.indexOf('label: "Visão geral"'),
     );
-    expect(sidebar).toContain('if (route === "/dashboard")');
-    expect(sidebar).toContain('pathname.startsWith("/dashboard/")');
+    expect(sidebar).toContain("sidebarRouteActive(pathname, search, item.to)");
+    expect(navigation).toContain('if(target==="/dashboard")return current===target||current.startsWith(target+"/")');
   });
 
   it("keeps the dashboard usable while remote data is loading or temporarily unavailable", () => {
     expect(externalDashboard).toContain("loading");
     expect(externalDashboard).toContain("dataError");
     expect(externalDashboard).toContain("refreshRemoteStore");
-    expect(externalDashboard).toContain("Carregando dashboard do profissional");
+    expect(externalDashboard).toContain("Consultando processos…");
+    expect(externalDashboard).toContain('loading && allProcesses.length === 0 ? "—"');
     expect(externalDashboard).toContain("Tentar novamente");
     expect(externalDashboard).toContain("parseActivityMoment");
   });
