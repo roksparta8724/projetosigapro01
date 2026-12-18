@@ -291,6 +291,7 @@ const AppRoutes = () => {
       () => import("@/pages/saas/MunicipalCommunicationsPage"),
       () => import("@/pages/saas/MunicipalItPage"),
       () => import("@/pages/saas/MunicipalLicensesPage"),
+      () => import("@/pages/saas/MunicipalReurbPage"),
     ], () => isWorkspaceBootPath(window.location.pathname)&&
       !document.documentElement.hasAttribute("data-sigapro-initial-render")&&
       Boolean(document.querySelector(".sig-app-frame .sig-main-shell"))&&
