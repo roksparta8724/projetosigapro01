@@ -2,7 +2,7 @@ import type {ReactNode} from "react";
 import {act,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {MemoryRouter,useNavigate} from "react-router-dom";
 import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
-import {MunicipalLicensesPage} from "@/pages/saas/MunicipalLicensesPage";
+import {MunicipalLicensesPage,preloadMunicipalLicenseWorkspace} from "@/pages/saas/MunicipalLicensesPage";
 import {licenseCatalogTemplates} from "@/lib/municipalLicenses";
 
 const mock=vi.hoisted(()=>({
@@ -128,4 +128,18 @@ it("troca filtros sem remontar tabela, painel ou navegação, nem consultar de n
  expect(screen.getByText(/Aguarda autoridade distinta e competente/)).toBeInTheDocument();
  expect(screen.queryByRole("button",{name:"Abrir expediente"})).not.toBeInTheDocument();
  expect(screen.queryByRole("button",{name:"Deferir"})).not.toBeInTheDocument();
+ });
+
+ it("V238: reaproveita a consulta em andamento ao abrir a mesma fila",async()=>{
+  let finish!:(value:unknown)=>void;
+  mock.rpc.mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));
+  const warm=preloadMunicipalLicenseWorkspace("city","city:professional:profissional_externo:");
+  const page=render(<MemoryRouter initialEntries={["/prefeitura/alvaras"]}><Harness/></MemoryRouter>);
+  await act(async()=>{
+   finish({context:{mode:"protocolo",workflow:"simplified",catalog,departments:[],authorities:[]},list:{rows:[],hasMore:false}});
+   await warm;
+  });
+  await screen.findByText("Nenhuma solicitação encontrada para os filtros atuais.");
+  expect(mock.rpc.mock.calls.filter(x=>x[1]==="workspace_bootstrap")).toHaveLength(1);
+  page.unmount();
  });

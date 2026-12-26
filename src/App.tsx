@@ -308,7 +308,7 @@ const AppRoutes = () => {
 
   useEffect(() => {
     const municipalityId = session.municipalityId || session.tenantId || "";
-    if (!municipalityId || session.id === "unknown" || !/^\/(dashboard|prefeitura)(?:\/|$)/.test(pathname)) return;
+    if (!municipalityId || session.id === "unknown" || pathname === "/prefeitura/alvaras" || !/^\/(dashboard|prefeitura)(?:\/|$)/.test(pathname)) return;
     const scope = [municipalityId, session.id, session.role, session.department].join(":");
     const timer = window.setTimeout(() => {
       void import("@/pages/saas/MunicipalLicensesPage")
