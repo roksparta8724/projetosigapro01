@@ -36,7 +36,12 @@ export function useScopedSilentResource<T>(
   intervalMs = 8000,
   cacheMs = 0,
 ) {
-  const [snapshot, setSnapshot] = useState<Snapshot<T> | null>(null);
+  const [snapshot, setSnapshot] = useState<Snapshot<T> | null>(() => {
+    if (!key || cacheMs <= 0) return null;
+    const entry = confirmedCache.get(key);
+    return entry && entry.expiresAt > Date.now()
+      ? { key, data: entry.data as T, error: "" } : null;
+  });
   const active = useRef<Active | null>(null);
   const loadRef = useRef(load);
   useEffect(() => { loadRef.current = load; }, [load]);
@@ -58,10 +63,12 @@ export function useScopedSilentResource<T>(
           pending = false;
           try {
             const data = await loadRef.current();
+            if (disposed) return;
             cacheConfirmed(key, data, cacheMs);
             if (!disposed) setSnapshot({ key, data, error: "" });
           } catch (cause) {
             if (!disposed) {
+              if (cacheMs > 0) confirmedCache.delete(key);
               const error = cause instanceof Error ? cause.message : "Não foi possível atualizar os dados.";
               setSnapshot(previous => ({ key, data: previous?.key === key ? previous.data : undefined, error }));
             }

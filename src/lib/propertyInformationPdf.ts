@@ -40,7 +40,10 @@ export async function buildPropertyInformationPdf(input:PropertyInformationPdfIn
   label(clean(input.municipalityName).toUpperCase(),12,true,navy);
   label(clean(input.departmentName,"Cadastro Imobiliário"),9,true,teal);
   label(clean(input.municipalityAddress,"Endereço institucional não informado"),8.5,false,ink);
-  if(input.municipalityPhone)label("Tel. "+clean(input.municipalityPhone),8.5,false,ink);
+  if(input.municipalityPhone){
+   const phone=clean(input.municipalityPhone).replace(/^(\d{2})(\d{4,5})(\d{4})$/,"($1) $2-$3");
+   label("Tel. "+phone,8.5,false,ink);
+  }
   y=Math.max(36,y+1);
   setDraw(teal);pdf.setLineWidth(.65);pdf.line(margin,y,right,y);
   pdf.setLineWidth(.2);

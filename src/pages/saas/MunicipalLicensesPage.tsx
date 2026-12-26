@@ -39,7 +39,7 @@ const licenseWorkspaceFlights=new Map<string,Promise<LicenseWorkspaceSnapshot>>(
 const LICENSE_WORKSPACE_CACHE_MS=120000;
 const defaultLicenseListKey=JSON.stringify(["","","",0,25,false]);
 function readLicenseWorkspaceCache(scope:string){const value=licenseWorkspaceCache.get(scope);if(!value)return null;if(value.expiresAt<=Date.now()){licenseWorkspaceCache.delete(scope);return null;}licenseWorkspaceCache.delete(scope);licenseWorkspaceCache.set(scope,value);return value;}
-function writeLicenseWorkspaceCache(scope:string,context:Context,list?:{rows:Row[];hasMore:boolean;listKey:string}){const previous=readLicenseWorkspaceCache(scope);const value:LicenseWorkspaceSnapshot={context,rows:list?.rows??previous?.rows??[],hasMore:list?.hasMore??previous?.hasMore??false,listKey:list?.listKey??previous?.listKey??"",expiresAt:Date.now()+LICENSE_WORKSPACE_CACHE_MS};licenseWorkspaceCache.set(scope,value);while(licenseWorkspaceCache.size>12){const oldest=licenseWorkspaceCache.keys().next().value as string|undefined;if(!oldest)break;licenseWorkspaceCache.delete(oldest);}return value;}
+function writeLicenseWorkspaceCache(scope:string,context:Context,list?:{rows:Row[];hasMore:boolean;listKey:string}){const snapshot=readLicenseWorkspaceCache(scope);const previous=context.mode!=="consulta"&&snapshot?.context.mode===context.mode?snapshot:null;const value:LicenseWorkspaceSnapshot={context,rows:list?.rows??previous?.rows??[],hasMore:list?.hasMore??previous?.hasMore??false,listKey:list?.listKey??previous?.listKey??"",expiresAt:Date.now()+LICENSE_WORKSPACE_CACHE_MS};licenseWorkspaceCache.set(scope,value);while(licenseWorkspaceCache.size>12){const oldest=licenseWorkspaceCache.keys().next().value as string|undefined;if(!oldest)break;licenseWorkspaceCache.delete(oldest);}return value;}
 function confirmedLicenseContext(value:Context){return value&&Array.isArray(value.catalog)&&["admin","externo","protocolo","fiscal","finance","consulta"].includes(value.mode);}
 /** Warm the authenticated workspace only for the current account/unit. The
  * original RPC remains authoritative and the snapshot never leaves memory. */
@@ -167,7 +167,11 @@ function Workspace({m,name,scope}:{m:string;name:string;scope:string}){
   void (async()=>{try{
    const view=bootView.current;
    const wantsQueue=view.requestedSection==="solicitacoes"||view.requestedSection==="detalhe"&&!view.requestId;
-   const response=wantsQueue?await rpc<{context:Context;list:{rows:Row[];hasMore:boolean}|null}>("workspace_bootstrap",{search:view.query,status:view.filter,kind:view.kindFilter,offset:view.offset,limit:view.size,unitArchived:view.unitArchive}):{context:await rpc<Context>("context"),list:null};
+   // Join only the initial, unfiltered read of this exact account and unit.
+   const pending=wantsQueue&&revision===0&&view.listKey===defaultLicenseListKey
+    ?licenseWorkspaceFlights.get(scope):undefined;
+   const shared=pending?await pending:null;
+   const response=shared?{context:shared.context,list:shared.context.mode==="consulta"?null:{rows:shared.rows,hasMore:shared.hasMore}}:wantsQueue?await rpc<{context:Context;list:{rows:Row[];hasMore:boolean}|null}>("workspace_bootstrap",{search:view.query,status:view.filter,kind:view.kindFilter,offset:view.offset,limit:view.size,unitArchived:view.unitArchive}):{context:await rpc<Context>("context"),list:null};
    if(!active)return;
    const value=response?.context;
    if(!value||!Array.isArray(value.catalog)||!["admin","externo","protocolo","fiscal","finance","consulta"].includes(value.mode))throw Error("Acesso ao licenciamento não confirmado.");
