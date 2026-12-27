@@ -12,6 +12,12 @@ export interface ProtocolDraftForm {
   proprietarioRg: string;
   proprietarioTelefone: string;
   proprietarioEmail: string;
+  proprietarioEnderecoCobranca: string;
+  proprietarioNumeroCobranca: string;
+  proprietarioCepCobranca: string;
+  proprietarioBairroCobranca: string;
+  proprietarioCidadeCobranca: string;
+  proprietarioUfCobranca: string;
   lote: string;
   quadra: string;
   area: string;
@@ -94,6 +100,12 @@ export const defaultProtocolDraftForm: ProtocolDraftForm = {
   proprietarioRg: "",
   proprietarioTelefone: "",
   proprietarioEmail: "",
+  proprietarioEnderecoCobranca: "",
+  proprietarioNumeroCobranca: "",
+  proprietarioCepCobranca: "",
+  proprietarioBairroCobranca: "",
+  proprietarioCidadeCobranca: "",
+  proprietarioUfCobranca: "",
   lote: "",
   quadra: "",
   area: "",

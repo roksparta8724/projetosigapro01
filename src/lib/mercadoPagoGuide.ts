@@ -118,6 +118,19 @@ export type BoletoPayerForm = {
   state:string;
 };
 
+export type BoletoPayerContext = {payerName:string;contact:Partial<BoletoPayerForm>};
+export async function readBoletoPayerContext(municipalityId:string,guideCode:string):Promise<BoletoPayerContext>{
+  if(!backendClient||!municipalityId||!guideCode)throw Error("Não foi possível identificar a guia.");
+  const {data,error}=await backendClient.rpc("get_payment_guide_payer_v251",{_municipality_id:municipalityId,_guide_code:guideCode});
+  if(error||!data?.payerName||!data?.contact)throw Error(error?.message||"Cadastro do titular indisponível.");
+  if(data.bankReady!==true)throw Error("A Prefeitura ainda não habilitou a arrecadação bancária oficial. A prévia da guia está disponível e o processo foi preservado. Aguarde a configuração pelo setor responsável; não é necessário preencher dados de pagamento agora.");
+  const raw=data.contact as Record<string,unknown>;
+  const contact:Partial<BoletoPayerForm>={};
+  for(const key of ["email","street_name","street_number","zip_code","neighborhood","city","state"] as const)
+    if(typeof raw[key]==="string")contact[key]=String(raw[key]).trim();
+  return {payerName:String(data.payerName),contact};
+}
+
 export type MercadoPagoGuideChargeInput = {
   municipalityId?: string | null;
   guideCode: string;

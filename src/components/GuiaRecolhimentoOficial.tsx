@@ -74,7 +74,7 @@ type GuiaData = {
   bankReference?: string;
   bankPaymentId?: string;
   bankEnvironment?: "test" | "production";
-  /** Explicit read-only QA document. Not an issued ticket or a payable demand. */
+  /** Explicit read-only administrative document. Not an issued ticket or a payable demand. */
   nonPayablePreview?: boolean;
   bankStatus?: string;
   bankStatusDetail?: string;
@@ -254,7 +254,7 @@ function bankAuthenticationLabel(guia: GuiaData) {
     return {
       tone: "test",
       title: "NÃO EMITIDA",
-      lines: ["Prévia administrativa de homologação.", "Nenhuma cobrança foi registrada no banco."],
+      lines: [guia.bankEnvironment === "test" ? "Prévia administrativa de homologação." : "Prévia administrativa da guia de recolhimento.", "Nenhuma cobrança foi registrada no banco."],
     };
   }
   const status = String(guia.bankStatus || "").toLowerCase();
@@ -1700,11 +1700,11 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
 
             <div className="dam-title">{nonPayable ? "Prévia de guia — não pagável" : guideMeta.title}</div>
 
-            {guia.bankEnvironment === "test" ? (
+            {nonPayable || guia.bankEnvironment === "test" ? (
               <div className="dam-homologation-band">
                 <span className="dam-homologation-dot" />
                 {nonPayable
-                  ? "PRÉVIA ADMINISTRATIVA DE HOMOLOGAÇÃO — NÃO PAGÁVEL — SEM COBRANÇA BANCÁRIA"
+                  ? (guia.bankEnvironment === "test" ? "PRÉVIA ADMINISTRATIVA DE HOMOLOGAÇÃO — NÃO PAGÁVEL — SEM COBRANÇA BANCÁRIA" : "PRÉVIA ADMINISTRATIVA — NÃO PAGÁVEL — SEM COBRANÇA BANCÁRIA")
                   : "Homologação Mercado Pago — documento de teste — não efetuar pagamento"}
               </div>
             ) : null}
@@ -1882,7 +1882,7 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
 
             <div className="dam-warning-row">
               {nonPayable
-                ? "** SOMENTE PRÉVIA DE TESTE — SEM BOLETO REGISTRADO — NÃO PAGAR **"
+                ? (guia.bankEnvironment === "test" ? "** SOMENTE PRÉVIA DE TESTE — SEM BOLETO REGISTRADO — NÃO PAGAR **" : "** PRÉVIA ADMINISTRATIVA — SEM BOLETO REGISTRADO — NÃO PAGAR **")
                 : guia.bankEnvironment === "test"
                   ? (sandboxPixPayload ? "** PIX EMITIDO NO AMBIENTE DE TESTES — NÃO PAGAR — SEM VALIDADE DE ARRECADAÇÃO OFICIAL **" : "** BOLETO EMITIDO NO AMBIENTE DE TESTES — NÃO PAGAR — SEM VALIDADE DE ARRECADAÇÃO OFICIAL **")
                 : guia.paymentProvider === "mercado_pago"
@@ -2072,7 +2072,7 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
             <div className="dam-bottom-section">
               <div className="dam-bottom-label">Linha Digitável</div>
               <div className="dam-digitable-value">
-                {nonPayable ? "NÃO EMITIDA — PRÉVIA DE HOMOLOGAÇÃO" : formatDigitableLine(guia.linhaDigitavel)}
+                {nonPayable ? (guia.bankEnvironment === "test" ? "NÃO EMITIDA — PRÉVIA DE HOMOLOGAÇÃO" : "NÃO EMITIDA — AGUARDA REGISTRO BANCÁRIO") : formatDigitableLine(guia.linhaDigitavel)}
               </div>
             </div>
 
@@ -2090,7 +2090,7 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
                 <div className="dam-bottom-label">Instruções de pagamento</div>
                 <div className="dam-footer-note">
                   {nonPayable
-                    ? "SOMENTE HOMOLOGAÇÃO — prévia administrativa, sem pagamento, PIX, código de barras ou confirmação bancária."
+                    ? (guia.bankEnvironment === "test" ? "SOMENTE HOMOLOGAÇÃO — prévia administrativa, sem pagamento, PIX, código de barras ou confirmação bancária." : "Prévia para conferência. Emita o boleto oficial no SIGAPRO para obter os dados bancários válidos.")
                     : guia.bankInstructions ||
                     (guia.linhaDigitavel || guia.pixPayload || guia.qrCodePixUrl
                       ? "Efetue o pagamento pelo canal oficial indicado pela Prefeitura. Após a compensação, o recolhimento poderá ser conferido na tramitação administrativa."
@@ -2113,11 +2113,11 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
                 <div className="dam-bottom-label">Controle e conciliação da arrecadação</div>
                 <div className="dam-final-text">
                   {nonPayable
-                    ? "Prévia para testar o fluxo administrativo. Não comprova emissão, autenticação ou compensação bancária."
+                    ? (guia.bankEnvironment === "test" ? "Prévia para testar o fluxo administrativo. Não comprova emissão, autenticação ou compensação bancária." : "Prévia do documento municipal. Não comprova emissão, autenticação ou compensação bancária.")
                     : "Guia vinculada ao processo administrativo e ao provedor oficial de cobrança."}
                 </div>
                 <div className="dam-final-box">
-                  <div><strong>Emissão:</strong> {nonPayable ? "Simulação documental, sem integração bancária" : guia.bankName || "Arrecadação municipal"}</div>
+                  <div><strong>Emissão:</strong> {nonPayable ? (guia.bankEnvironment === "test" ? "Simulação documental, sem integração bancária" : "Prévia documental, sem integração bancária") : guia.bankName || "Arrecadação municipal"}</div>
                   <div><strong>Situação:</strong> {bankAuth.title}</div>
                   {guia.bankReference ? <div><strong>Order:</strong> {guia.bankReference}</div> : null}
                   {guia.bankPaymentId ? <div><strong>Payment:</strong> {guia.bankPaymentId}</div> : null}
@@ -2130,7 +2130,7 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
                 <div className="dam-bottom-label">Tesouraria / baixa manual</div>
                 <div className="dam-final-right-box">
                   {nonPayable
-                    ? "Não realizada. Prévia de homologação sem pagamento."
+                    ? (guia.bankEnvironment === "test" ? "Não realizada. Prévia de homologação sem pagamento." : "Não realizada. Prévia sem pagamento.")
                     : guia.autenticacaoMecanica ||
                       (guia.paymentProvider === "mercado_pago"
                         ? "Dispensada após confirmação eletrônica do provedor."
@@ -2182,6 +2182,10 @@ export function buildGuiaRecolhimentoOficialHtml(
         isValidPixPayload(props.guia.qaSandboxPixPayload)
           ? props.guia.qaSandboxPixPayload
           : "",
+      bankMunicipalName: props.guia.nonPayablePreview ? undefined : props.guia.bankMunicipalName,
+      bankAgency: props.guia.nonPayablePreview ? undefined : props.guia.bankAgency,
+      bankAccount: props.guia.nonPayablePreview ? undefined : props.guia.bankAccount,
+      bankBeneficiary: props.guia.nonPayablePreview ? undefined : props.guia.bankBeneficiary,
       bankReference: props.guia.nonPayablePreview ? undefined : props.guia.bankReference,
       bankPaymentId: props.guia.nonPayablePreview ? undefined : props.guia.bankPaymentId,
       bankAuthenticatedAt: props.guia.nonPayablePreview ? undefined : props.guia.bankAuthenticatedAt,

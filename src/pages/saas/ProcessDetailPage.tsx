@@ -1,3 +1,4 @@
+import { renderGuideOriginalPdf } from "@/lib/guidePdf";
 import { activityScope, processActivityRevision } from "@/lib/recordActivity";
 import { markRecordActivity } from "@/hooks/useRecordActivity";
 import { archiveAndOpenGuide, openLegacyGuideOriginal, openStoredGuide, readGuideOriginal, isGuideSettled } from "@/lib/guideOriginal";
@@ -2150,7 +2151,11 @@ export function ProcessDetailPage() {
     const digitableLine = providerCharge?.digitableLine || banking.digitableLine;
     const barcode = providerCharge?.barcodeContent || banking.barcode;
 
-    if (!paidGuide && (!barcode || !digitableLine)) {
+    const protocolPreview = selectedGuide.kind === "protocolo" && !paidGuide &&
+      !barcode && !digitableLine && !original.bank_reference && !original.bank_payment_id &&
+      !original.pix_code && !original.original_pdf_key && !original.document_snapshot &&
+      ["pendente","pending","aguardando_pagamento"].includes(String(original.status||"").toLowerCase());
+    if (!paidGuide && !protocolPreview && (!barcode || !digitableLine)) {
       setProcessActionStatus(
         guidePreparationError
           ? `A guia não foi aberta porque os dados bancários ainda não estão válidos: ${guidePreparationError}`
@@ -2277,6 +2282,19 @@ export function ProcessDetailPage() {
       itens: guideItems,
     };
 
+    if (protocolPreview) {
+      guideDocument.guia = {
+        ...guideDocument.guia, nonPayablePreview:true, bankEnvironment:"production",
+        codigoBarras:"",linhaDigitavel:"",pixPayload:"",qrCodePixUrl:"",
+        bankInstructions:"PRÉVIA NÃO PAGÁVEL. O titular deve emitir o boleto oficial no portal externo.",
+      };
+      const pdf=await renderGuideOriginalPdf(guideDocument);
+      const url=URL.createObjectURL(pdf);
+      reservedGuideWindow.location.replace(url);
+      window.setTimeout(()=>URL.revokeObjectURL(url),120000);
+      setProcessActionStatus("Prévia administrativa aberta. Nenhuma cobrança foi criada.");
+      return;
+    }
     await archiveAndOpenGuide(effectiveScopeId, guideDocument, reservedGuideWindow);
     } catch (error) {
       reservedGuideWindow.close();

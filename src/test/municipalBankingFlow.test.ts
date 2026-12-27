@@ -97,21 +97,21 @@ describe("municipal bank and payment guide flow", () => {
     expect(guide).toContain('window.open(previewUrl, "_blank")');
   });
 
-  it("does not open a guide before Mercado Pago returns complete bank data", () => {
+  it("does not open a payable guide before Mercado Pago returns complete bank data", () => {
     expect(finance).toContain("if (!banking.barcode || !banking.digitableLine)");
     expect(processDetail).toContain("const providerCharge = preparedGuideCharges[selectedGuide.code] || null");
-    expect(processDetail).toContain("if (!paidGuide && (!barcode || !digitableLine))");
+    expect(processDetail).toContain("if (!paidGuide && !protocolPreview && (!barcode || !digitableLine))");
     expect(mercadoPagoGuide).toContain("!banking.digitableLine");
     expect(mercadoPagoGuide).toContain("!banking.barcode");
   });
 
-  it("embeds the municipal crest and blocks an incomplete guide from opening", () => {
+  it("embeds the municipal crest and blocks an incomplete payable guide", () => {
     expect(guideAssets).toContain("prepareGuideImageSource");
     expect(guideAssets).toContain("readAsDataURL");
     expect(finance).toContain("embeddedGuideLogoUrl");
     expect(processDetail).toContain("embeddedGuideLogoUrl");
     expect(finance).toContain("if (!barcode || !digitableLine)");
-    expect(processDetail).toContain("if (!paidGuide && (!barcode || !digitableLine))");
+    expect(processDetail).toContain("if (!paidGuide && !protocolPreview && (!barcode || !digitableLine))");
     expect(mercadoPagoGuide).toContain("!banking.barcode || !banking.digitableLine");
     expect(finance).toContain("A DAM foi bloqueada para não emitir uma guia inválida");
     expect(processDetail).toContain("É necessário emitir e registrar o boleto oficial antes de visualizar a guia.");
@@ -148,7 +148,7 @@ describe("municipal bank and payment guide flow", () => {
     expect(guide).not.toContain("onClick={() => window.print()}");
   });
 
-  it("never opens a pending DAM without both official banking fields", () => {
+  it("never opens a payable pending DAM without both official banking fields", () => {
     expect(finance).toContain("(!barcode || !digitableLine)");
     expect(processDetail).toContain("(!barcode || !digitableLine)");
     expect(finance).toContain("A DAM foi bloqueada para não emitir uma guia inválida");
@@ -160,13 +160,27 @@ describe("municipal bank and payment guide flow", () => {
     expect(mercadoPagoServer).toContain("/v1/orders/");
   });
 
-  it("requests provider banking data whenever the DAM has no barcode or digitable line", () => {
+  it("requires verified banking data for payable DAMs, except an unissued administrative preview", () => {
     expect(finance).toContain("if (!banking.barcode || !banking.digitableLine)");
     expect(processDetail).toContain("const providerCharge = preparedGuideCharges[selectedGuide.code] || null");
     expect(finance).toContain("if (!barcode || !digitableLine)");
-    expect(processDetail).toContain("if (!paidGuide && (!barcode || !digitableLine))");
+    expect(processDetail).toContain("if (!paidGuide && !protocolPreview && (!barcode || !digitableLine))");
     expect(finance).not.toContain('match.guide.status !== "compensada" &&');
     expect(processDetail).not.toContain('selectedGuide.status !== "compensada" &&');
+  });
+
+  it("only permits a non-payable protocol preview before any bank or original-document record", () => {
+    expect(processDetail).toContain('selectedGuide.kind === "protocolo" && !paidGuide');
+    expect(processDetail).toContain("!barcode && !digitableLine && !original.bank_reference && !original.bank_payment_id");
+    expect(processDetail).toContain("!original.pix_code && !original.original_pdf_key && !original.document_snapshot");
+    expect(processDetail).toContain('["pendente","pending","aguardando_pagamento"].includes');
+    const preview=processDetail.slice(processDetail.indexOf("if (protocolPreview) {"),processDetail.indexOf("await archiveAndOpenGuide(effectiveScopeId, guideDocument, reservedGuideWindow);"));
+    expect(preview).toContain("nonPayablePreview:true");
+    expect(preview).toContain('codigoBarras:"",linhaDigitavel:"",pixPayload:"",qrCodePixUrl:""');
+    expect(preview).toContain("renderGuideOriginalPdf(guideDocument)");
+    expect(preview).toContain("return;");
+    expect(preview).not.toContain("archiveAndOpenGuide");
+    expect(preview).not.toContain("ensureMercadoPagoGuideCharge");
   });
 
   it("prepares auditable bank authentication and Neon persistence", () => {
