@@ -445,7 +445,7 @@ export type RecoverableProcessFile = {
  * The returned hash is computed by the server and must not be inferred from
  * the filename, object key, browser metadata, or the old Neon row.
  */
-export async function verifyRecoverableProcessFile(input: {processId:string;objectKey:string}) {
+export async function verifyRecoverableProcessFile(input: {processId?:string;objectKey:string}) {
   const response = await fetch(buildApiUrl("/api/r2-list-user-files"), {
     method:"POST",
     headers:{"Content-Type":"application/json",...(await getAuthorizationHeaders())},
