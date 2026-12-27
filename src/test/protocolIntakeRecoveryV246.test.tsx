@@ -1,0 +1,137 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import type { ReactNode } from "react";
+import { ProtocolarProjetoPage } from "@/pages/saas/ProtocolarProjetoPage";
+import { FileDropZone, type UploadedFileItem } from "@/components/platform/FileDropZone";
+import { defaultProtocolDraftForm, readProtocolDraft, saveProtocolDraft } from "@/lib/protocolDraft";
+import { getChecklistTemplate } from "@/lib/platform";
+import { validateProtocolIntake } from "@/lib/protocolIntakeValidation";
+
+const mocks = vi.hoisted(() => ({
+  create: vi.fn(), register: vi.fn(), upload: vi.fn(), remove: vi.fn(), remote: vi.fn(),
+  append:vi.fn(), refresh:vi.fn(), processes: [], session: { id:"qa-protocol", name:"Profissional QA", email:"qa@example.org", role:"profissional_externo", tenantId:"qa-municipality" },
+}));
+vi.mock("@/hooks/usePlatformSession",()=>({usePlatformSession:()=>({session:mocks.session})}));
+vi.mock("@/hooks/useMunicipality",()=>({useMunicipality:()=>({municipality:{id:"qa-municipality"},scopeId:"qa-municipality",institutionSettingsCompat:{registroProfissionalObrigatorio:true}})}));
+vi.mock("@/hooks/usePlatformData",()=>({usePlatformData:()=>({processes:mocks.processes,getInstitutionSettings:()=>null,getUserProfile:()=>null,refreshRemoteStore:mocks.refresh,appendProcessDocuments:mocks.append})}));
+vi.mock("@/hooks/usePlanEntitlements",()=>({usePlanEntitlements:()=>({maxProcesses:null,maxStorageGb:null})}));
+vi.mock("@/components/platform/PortalFrame",()=>({PortalFrame:({children}:{children:ReactNode})=><div>{children}</div>}));
+vi.mock("@/components/platform/InternalTabs",()=>({InternalTabs:()=>null}));
+vi.mock("@/integrations/backend/platform",()=>({createRemoteExternalProcessV2:mocks.create,registerRemoteExternalAccount:mocks.register,getRemoteExternalPreprotocolDraft:mocks.remote}));
+vi.mock("@/integrations/backend/databaseClient",()=>({hasBackendEnv:true}));
+vi.mock("@/integrations/r2/storage",()=>({uploadFileToStorage:mocks.upload,deleteFileFromStorage:mocks.remove}));
+vi.mock("@/integrations/r2/client",()=>({getSignedUrlForObjectStrict:vi.fn(async()=>"https://example.org/test.pdf")}));
+vi.mock("@/integrations/permits/constructionPermitClient",()=>({getOfficialConstructionPermit:vi.fn()}));
+
+const file: UploadedFileItem = { id:"attachment-1",fileName:"projeto-qa.pdf",mimeType:"application/pdf",sizeLabel:"20 KB",storagePath:"qa/projeto.pdf" };
+const valid = {...defaultProtocolDraftForm,tipo:"Aprovação de Projeto Residencial",profissional:"QA",profissionalDocumento:"123",email:"qa@example.org",registro:"123",proprietario:"Titular",documento:"456",titulo:"Projeto QA",tipoObra:"Construção nova",endereco:"Rua QA",iptu:"123",matricula:"456"};
+const options = {habiteSe:false,counter:false,registrationRequired:true};
+beforeEach(()=>{
+  localStorage.clear();
+  vi.clearAllMocks();
+  Object.defineProperty(HTMLElement.prototype,"scrollIntoView",{value:vi.fn(),configurable:true});
+});
+afterEach(cleanup);
+
+describe("V246 - recuperação do protocolo",()=>{
+  it("indica cada campo obrigatório e não autoriza o envio de serviço vazio",()=>{
+    const issues=validateProtocolIntake({...defaultProtocolDraftForm,execucaoMesmoResponsavel:false,protocolanteMesmoResponsavel:false},options);
+    expect(issues.map(i=>i.field)).toEqual(expect.arrayContaining(["tipo","profissional","profissionalDocumento","email","registro","proprietario","documento","titulo","tipoObra","endereco","iptu","matricula","execucaoNome","execucaoDocumento","execucaoTipoProfissional","execucaoRegistro","protocolanteNome","protocolanteDocumento"]));
+    expect(validateProtocolIntake(valid,options)).toEqual([]);
+  });
+  it("mantém Habite-se independente, com vínculo e área positiva",()=>{
+    expect(validateProtocolIntake({...valid,tipo:"Habite-se"},options).map(i=>i.field)).toContain("tipo");
+    expect(validateProtocolIntake(valid,{...options,habiteSe:true}).map(i=>i.field)).toEqual(["processoAprovacao","numeroAlvara","area"]);
+  });
+  it("reabre o rascunho do vídeo com anexos e serviço ausente sem desabilitar categorias",async()=>{
+    const draftNumber="PRE-QA-V246";
+    saveProtocolDraft(mocks.session.id,mocks.session.tenantId,{draftNumber,entryMode:"projeto",form:{...valid,tipo:""},files:{"Projeto Arquitetônico":[file]},updatedAt:new Date().toISOString()});
+    render(<MemoryRouter initialEntries={[`/externo/protocolar?rascunho=${draftNumber}`]}><ProtocolarProjetoPage/></MemoryRouter>);
+    expect((await screen.findAllByText("projeto-qa.pdf",{exact:true})).length).toBeGreaterThan(0);
+    const category=screen.getByRole("button",{name:/Projetos e Alvarás/});
+    expect(category).toBeEnabled();
+    fireEvent.click(category);
+    expect(category).toHaveAttribute("aria-pressed","true");
+    const select=screen.getByRole("combobox",{name:"Serviço / atividade municipal *"});
+    expect(select).toBeEnabled();
+    fireEvent.keyDown(select,{key:"Enter"});
+    const option=await screen.findByRole("option",{name:"Aprovação de Projeto Comercial"});
+    fireEvent.click(option);
+    await waitFor(()=>expect(readProtocolDraft(mocks.session.id,mocks.session.tenantId,undefined,draftNumber)?.form.tipo).toBe("Aprovação de Projeto Comercial"));
+    expect(readProtocolDraft(mocks.session.id,mocks.session.tenantId,undefined,draftNumber)?.files["Projeto Arquitetônico"][0].storagePath).toBe(file.storagePath);
+    expect(screen.getAllByText("projeto-qa.pdf",{exact:true}).some(item=>item.closest("[data-upload-file-card]"))).toBe(true);
+    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+  it("após corrigir o serviço, envia apenas uma vez os anexos preservados e abre a rota de pagamento",async()=>{
+    const draftNumber="PRE-QA-PAYMENT", type="Aprovação de Projeto Comercial";
+    const required=getChecklistTemplate(type,mocks.session.tenantId)!.items.filter(item=>item.required);
+    const files=Object.fromEntries(required.map((item,index)=>[item.label,[{...file,id:`qa-${index}`,fileName:`doc-${index}.pdf`,storagePath:`qa/doc-${index}.pdf`}]]));
+    saveProtocolDraft(mocks.session.id,mocks.session.tenantId,{draftNumber,entryMode:"projeto",form:{...valid,tipo:""},files,updatedAt:new Date().toISOString()});
+    mocks.register.mockResolvedValue(undefined);
+    mocks.create.mockResolvedValue({process_id:"QA-PROCESS",protocol_number:"PRE-QA-REMOTE",pre_protocol_number:"PRE-QA-REMOTE",guide_number:"DAM-QA",due_date:"2026-12-31",amount:35.24,guide_created_at:"2026-12-27T12:00:00Z"});
+    mocks.append.mockImplementation(async(_id,docs)=>({synced:docs.length}));
+    mocks.refresh.mockResolvedValue(undefined);
+    function PaymentRoute(){return <div>Pagamento simulado: {useLocation().search}</div>}
+    render(<MemoryRouter initialEntries={[`/externo/protocolar?rascunho=${draftNumber}`]}><Routes><Route path="/externo/protocolar" element={<ProtocolarProjetoPage/>}/><Route path="/externo/pagamentos" element={<PaymentRoute/>}/></Routes></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button",{name:/Projetos e Alvarás/}));
+    fireEvent.keyDown(screen.getByRole("combobox",{name:"Serviço / atividade municipal *"}),{key:"Enter"});
+    fireEvent.click(await screen.findByRole("option",{name:type}));
+    const submit=screen.getByRole("button",{name:"Gerar guia e pré-protocolo"});
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+    expect(await screen.findByText("Pagamento simulado: ?preprotocolo=PRE-QA-REMOTE")).toBeInTheDocument();
+    expect(mocks.create).toHaveBeenCalledOnce();
+    expect(mocks.create.mock.calls[0][0].type).toBe(type);
+    expect(mocks.create.mock.calls[0][0].documents.map((document:{filePath:string})=>document.filePath).sort()).toEqual(Object.values(files).flat().map(item=>item.storagePath).sort());
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(readProtocolDraft(mocks.session.id,mocks.session.tenantId,undefined,draftNumber)).toBeNull();
+  });
+  it("bloqueia troca de serviço somente quando existe uma guia oficial pendente",async()=>{
+    mocks.remote.mockResolvedValue({preProtocolNumber:"PRE-OFICIAL-QA",guide:{number:"DAM-QA",status:"pending"},payload:{type:valid.tipo,draftForm:valid,documents:[{id:file.id,label:"Projeto Arquitetônico",fileName:file.fileName,filePath:file.storagePath}]}});
+    render(<MemoryRouter initialEntries={["/externo/protocolar?preprotocolo=PRE-OFICIAL-QA"]}><ProtocolarProjetoPage/></MemoryRouter>);
+    await screen.findByText(/Rascunho carregado. A guia DAM-QA/);
+    expect(screen.getByRole("button",{name:/Projetos e Alvarás/})).toBeDisabled();
+    expect(screen.getByRole("combobox",{name:"Serviço / atividade municipal *"})).toBeDisabled();
+    expect(screen.getByRole("button",{name:"Substituir projeto-qa.pdf"})).toBeEnabled();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+  it("mantém o arquivo anterior no rascunho quando a substituição falha",async()=>{
+    const draftNumber="PRE-QA-FAIL";
+    saveProtocolDraft(mocks.session.id,mocks.session.tenantId,{draftNumber,entryMode:"projeto",form:valid,files:{"Projeto Arquitetônico":[file]},updatedAt:new Date().toISOString()});
+    mocks.upload.mockRejectedValueOnce(new Error("indisponível"));
+    // jsdom does not implement blob URLs.
+    const originalCreate=URL.createObjectURL, originalRevoke=URL.revokeObjectURL;
+    URL.createObjectURL=vi.fn(()=>"blob:qa"); URL.revokeObjectURL=vi.fn();
+    try{
+      render(<MemoryRouter initialEntries={[`/externo/protocolar?rascunho=${draftNumber}`]}><ProtocolarProjetoPage/></MemoryRouter>);
+      const button=await screen.findByRole("button",{name:"Substituir projeto-qa.pdf"});
+      const uploader=button.closest("[data-upload-appearance]")!;
+      fireEvent.click(button);
+      fireEvent.change(uploader.querySelector('input[type="file"]')!,{target:{files:[new File(["QA"],"novo.pdf",{type:"application/pdf"})]}});
+      await screen.findByText(/O arquivo anterior foi mantido/);
+      expect(readProtocolDraft(mocks.session.id,mocks.session.tenantId,undefined,draftNumber)?.files["Projeto Arquitetônico"][0].storagePath).toBe(file.storagePath);
+      expect(screen.getByRole("button",{name:"Substituir projeto-qa.pdf"})).toBeEnabled();
+      expect(mocks.remove).not.toHaveBeenCalled();
+    }finally{cleanup();URL.createObjectURL=originalCreate;URL.revokeObjectURL=originalRevoke;}
+  });
+  it("leva o profissional ao campo ausente, sem chamar o banco",()=>{
+    render(<MemoryRouter initialEntries={["/externo/protocolar"]}><ProtocolarProjetoPage/></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button",{name:"Corrigir primeira pendência"}));
+    expect(screen.getByRole("button",{name:/Projetos e Alvarás/})).toHaveFocus();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+  it("substitui somente o arquivo escolhido e mantém os demais",async()=>{
+    const sibling={...file,id:"attachment-2",fileName:"memorial-qa.pdf",storagePath:"qa/memorial.pdf"};
+    const onFilesSelected=vi.fn();
+    const {container}=render(<FileDropZone title="Projetos" description="Anexos" files={[file,sibling]} multiple appendMode replaceIndividual onFilesSelected={onFilesSelected}/>);
+    const firstCard=screen.getByText(file.fileName).closest("[data-upload-file-card]")!;
+    fireEvent.click(within(firstCard as HTMLElement).getByRole("button",{name:`Substituir ${file.fileName}`}));
+    fireEvent.change(container.querySelector('input[type="file"]')!,{target:{files:[new File(["QA"],"novo.pdf",{type:"application/pdf"})]}});
+    await waitFor(()=>expect(onFilesSelected).toHaveBeenCalledOnce());
+    expect(onFilesSelected.mock.calls[0][0]).toEqual([expect.objectContaining({fileName:"novo.pdf"}),sibling]);
+  });
+});

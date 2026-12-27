@@ -94,7 +94,7 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.20",
     "globals": "^15.15.0",
-    "jsdom": "^20.0.3",
+    "jsdom": "27.4.0",
     "lovable-tagger": "^1.1.13",
     "postcss": "^8.5.6",
     "sharp": "0.35.5",
@@ -105,10 +105,12 @@
     "vitest": "5.0.5"
   },
   "overrides": {
-    "better-auth": "1.7.14",
+    "better-auth": "1.7.16",
     "zod": "4.6.7",
-    "postcss-selector-parser": "6.1.5",
+    "postcss-selector-parser": "6.1.6",
     "html-to-text": "10.0.1",
-    "minimatch": "11.0.10"
+    "minimatch": "11.0.10",
+    "htmlparser2": "12.0.0",
+    "domutils": "4.1.2"
   }
 }

@@ -84,6 +84,7 @@ describe("Financeiro administrativo", () => {
     });
     fireEvent.click(screen.getByText("Salvar valores"));
     await waitFor(() => expect(rpc).toHaveBeenCalledTimes(2));
+    expect(rpc.mock.calls[0]).toEqual(["municipal_fee_settings_v244",{m:"city"}]);
     expect(rpc.mock.calls[1][1]).toMatchObject({
       m: "city",
       payload: { expected: data, values: { taxaProtocolo: 12.34 } },
@@ -92,5 +93,13 @@ describe("Financeiro administrativo", () => {
       rpc.mock.calls[1][1].payload.values.approvalRateProfiles[0],
     ).not.toHaveProperty("permitFee");
     expect(await screen.findByText(/Tabela atualizada/)).toBeTruthy();
+  });
+  it("recupera uma API que ainda exige o segundo argumento sem enviar valores",async()=>{
+    rpc.mockClear();
+    rpc.mockResolvedValueOnce({data:null,error:{code:"PGRST202"}})
+      .mockResolvedValueOnce({data:{taxaProtocolo:35.24,protocolLedger:35.24,taxaIssPorMetroQuadrado:1,taxaAprovacaoFinal:0,approvalAliquotPercent:5}});
+    render(<MunicipalFeesPage/>);
+    expect(await screen.findByDisplayValue("35,24")).toBeTruthy();
+    expect(rpc.mock.calls.map(call=>call[1])).toEqual([{m:"city"},{m:"city",payload:null}]);
   });
 });

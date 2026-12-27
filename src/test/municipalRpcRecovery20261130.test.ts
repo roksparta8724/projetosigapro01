@@ -67,3 +67,19 @@ describe("V139 — recuperação da consulta inicial de Alvarás",()=>{
   expect(await readLicenseWorkspace(vi.fn().mockResolvedValue(stale),vi.fn().mockResolvedValue(ok),vi.fn().mockResolvedValue(denied))).toEqual(denied);
  });
 });
+
+describe("V245 — leituras municipais",()=>{
+ it.each([["municipal_fee_settings_v244","read"],["municipal_registry_ingest_v43","property_detail"],["municipal_reurb_v157","list"],["municipal_license_v97","context"],["municipal_service_v1","detail"]])("recupera %s após falha transitória",async(fn,action)=>{
+  const rpc=vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(ok);
+  expect(await callMunicipalRpc(fn,action,rpc,async()=>{})).toEqual(ok);
+  expect(rpc).toHaveBeenCalledTimes(2);
+ });
+ it("não repete gravação financeira nem consulta negada",async()=>{
+  const save=vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+  await expect(callMunicipalRpc("municipal_fee_settings_v244","save",save)).rejects.toThrow();
+  expect(save).toHaveBeenCalledOnce();
+  const denied=vi.fn().mockResolvedValue({data:null,error:{code:"42501",message:"permission denied"}});
+  await callMunicipalRpc("municipal_fee_settings_v244","read",denied);
+  expect(denied).toHaveBeenCalledOnce();
+ });
+});

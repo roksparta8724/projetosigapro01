@@ -1,9 +1,10 @@
 /** Retry only catalog-cache failures on explicitly read-only municipal RPC actions.
- * Only communication detail and attachment reads may additionally retry explicit transport failures.
+ * Retry explicit transport failures only for actions in the read allowlist.
  * Never retry a mutation, permission failure or ambiguous result. */
 export type MunicipalRpcError={code?:string;message?:string};
 type Result={data:unknown;error:MunicipalRpcError|null};
 const reads:Record<string,readonly string[]>={
+ municipal_fee_settings_v244:["read"],
  municipal_registry_ingest_v43:["browse","property_detail"],
  municipal_registry_sources_v42:["status"],
  municipal_exit_v41:["status"],
@@ -24,9 +25,6 @@ export function isMunicipalSchemaCacheError(error:MunicipalRpcError|null|undefin
 function isCommunicationTransportError(error:MunicipalRpcError|null|undefined){
  return !!error&&!error.code&&/failed to fetch|networkerror when attempting to fetch resource|load failed|fetch failed/i.test(error.message??"");
 }
-function communicationReadRetry(fn:string,action:string){
- return (fn==="citizen_fiscal_channel_v46"&&["context","list","summary","detail","receipt","attachment_list","attachment_read"].includes(action))||(fn==="municipal_communication_thread_v1"&&action==="detail")||(fn==="municipal_communication_attachment_v1"&&(action==="list"||action==="read"))||(fn==="municipal_ti_workspace_v1"&&action==="doc_detail");
-}
 export function municipalAccessError(error:MunicipalRpcError|null|undefined){
  const message=error?.message?.trim()??"";
  if(error?.code==="PGRST301"||error?.code==="PGRST303"||/jwt (?:has )?expired|expired jwt|invalid jwt|sessão expirada/i.test(message))
@@ -43,18 +41,18 @@ export function municipalRpcMessage(error:MunicipalRpcError|null|undefined,fallb
  return isMunicipalSchemaCacheError(error)?"A conexão com o serviço municipal está sendo atualizada. Tente consultar novamente. Nenhuma gravação foi confirmada.":error?.message||fallback;
 }
 export async function callMunicipalRpc(fn:string,action:string,invoke:()=>PromiseLike<Result>,wait=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms))):Promise<Result>{
- const transportRetry=communicationReadRetry(fn,action);
+ if(!reads[fn]?.includes(action))return invoke();
  const request=async():Promise<Result>=>{
   try{return await invoke();}
   catch(error){
-   if(transportRetry&&error instanceof Error&&isCommunicationTransportError({message:error.message}))return {data:null,error:{message:error.message}};
+   if(error instanceof Error&&isCommunicationTransportError({message:error.message}))return {data:null,error:{message:error.message}};
    throw error;
   }
  };
  let result=await request();
- if(!reads[fn]?.includes(action))return result;
+
  for(const delay of [350,900]){
-  if(result.data!=null||!(isMunicipalSchemaCacheError(result.error)||(transportRetry&&isCommunicationTransportError(result.error))))break;
+  if(result.data!=null||!(isMunicipalSchemaCacheError(result.error)||isCommunicationTransportError(result.error)))break;
   await wait(delay);result=await request();
  }
  return result;
