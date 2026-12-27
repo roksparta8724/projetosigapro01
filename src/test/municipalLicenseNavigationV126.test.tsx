@@ -143,3 +143,18 @@ it("troca filtros sem remontar tabela, painel ou navegação, nem consultar de n
   expect(mock.rpc.mock.calls.filter(x=>x[1]==="workspace_bootstrap")).toHaveLength(1);
   page.unmount();
  });
+
+it("V242 uma resposta tardia não substitui o carregamento de outra sessão",async()=>{
+ const {clearMunicipalSessionCaches}=await import("@/lib/municipalSessionCache");
+ const scope="city:session-242:profissional_externo:";
+ let late!:(value:unknown)=>void;
+ const response={context:{mode:"consulta",catalog},list:null};
+ mock.rpc.mockImplementationOnce(()=>new Promise(resolve=>{late=resolve;})).mockResolvedValueOnce(response);
+ const first=preloadMunicipalLicenseWorkspace("city",scope);
+ clearMunicipalSessionCaches();
+ const next=await preloadMunicipalLicenseWorkspace("city",scope);
+ late(response);
+ await expect(first).rejects.toThrow("Sessão alterada");
+ expect(await preloadMunicipalLicenseWorkspace("city",scope)).toBe(next);
+ expect(mock.rpc).toHaveBeenCalledTimes(2);
+});

@@ -27,7 +27,18 @@ function isCommunicationTransportError(error:MunicipalRpcError|null|undefined){
 function communicationReadRetry(fn:string,action:string){
  return (fn==="citizen_fiscal_channel_v46"&&["context","list","summary","detail","receipt","attachment_list","attachment_read"].includes(action))||(fn==="municipal_communication_thread_v1"&&action==="detail")||(fn==="municipal_communication_attachment_v1"&&(action==="list"||action==="read"))||(fn==="municipal_ti_workspace_v1"&&action==="doc_detail");
 }
+export function municipalAccessError(error:MunicipalRpcError|null|undefined){
+ const message=error?.message?.trim()??"";
+ if(error?.code==="PGRST301"||error?.code==="PGRST303"||/jwt (?:has )?expired|expired jwt|invalid jwt|sessão expirada/i.test(message))
+  return "Sua sessão expirou ou não pôde ser confirmada. Entre novamente.";
+ if(/permission denied|insufficient privilege|row.level security|not authorized|access denied/i.test(message))
+  return "Acesso não confirmado. Confira a unidade ativa e entre novamente se a sessão expirou.";
+ if(error?.code==="42501"&&!message)return "Acesso não autorizado para a unidade ativa.";
+ return "";
+}
 export function municipalRpcMessage(error:MunicipalRpcError|null|undefined,fallback:string){
+ const access=municipalAccessError(error);
+ if(access)return access;
  if(isCommunicationTransportError(error))return "Não foi possível conectar ao serviço municipal. Tente consultar novamente.";
  return isMunicipalSchemaCacheError(error)?"A conexão com o serviço municipal está sendo atualizada. Tente consultar novamente. Nenhuma gravação foi confirmada.":error?.message||fallback;
 }
