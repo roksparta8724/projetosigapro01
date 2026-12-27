@@ -39,6 +39,8 @@ import { usePlatformData } from "@/hooks/usePlatformData";
 import { usePlatformSession } from "@/hooks/usePlatformSession";
 import { prepareGuideInstitutionalLogo } from "@/lib/guideAssets";
 import { ensureMercadoPagoGuideCharge, requestQaPixCharge, reconcileQaPixAfterPdf, reconcileProductionAfterPdf, type QaPixCharge, type MercadoPagoGuideCharge, type BoletoPayerForm } from "@/lib/mercadoPagoGuide";
+import { renderGuideOriginalPdf } from "@/lib/guidePdf";
+import { readBoletoPayerContext, type BoletoPayerContext } from "@/lib/mercadoPagoGuide";
 import { RealBoletoPayerDialog } from "@/components/platform/RealBoletoPayerDialog";
 import { normalizeOfficialBanking } from "@/lib/bankCodes";
 import { resolveGuideBankingData } from "@/lib/paymentCollection";
@@ -110,6 +112,20 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
   const [realBoletoTarget,setRealBoletoTarget] = useState<{process:ProcessRecord;guide:PaymentGuideEntry}|null>(null);
   const [issuedGuides,setIssuedGuides] = useState<ReadonlySet<string>>(()=>new Set());
   const [realBoletoError,setRealBoletoError] = useState("");
+  const [payerContext,setPayerContext] = useState<BoletoPayerContext|null>(null);
+  const [payerLoading,setPayerLoading] = useState(false);
+  const [payerLoadError,setPayerLoadError] = useState("");
+  const [payerLoadRetry,setPayerLoadRetry] = useState(0);
+  useEffect(()=>{
+    if(!realBoletoTarget||!effectiveScopeId){setPayerContext(null);setPayerLoading(false);setPayerLoadError("");return;}
+    let cancelled=false;
+    setPayerContext(null);setPayerLoading(true);setPayerLoadError("");
+    void readBoletoPayerContext(effectiveScopeId,realBoletoTarget.guide.code)
+      .then(context=>{if(!cancelled)setPayerContext(context);})
+      .catch(error=>{if(!cancelled)setPayerLoadError(error instanceof Error?error.message:"Não foi possível consultar o cadastro do titular.");})
+      .finally(()=>{if(!cancelled)setPayerLoading(false);});
+    return ()=>{cancelled=true;};
+  },[effectiveScopeId,realBoletoTarget,payerLoadRetry]);
   const isolatedQaMode = import.meta.env.VITE_SIGAPRO_NEON_ISOLATED === "true";
   const activeTab = getExternalTabByPath(location.pathname);
 
@@ -202,7 +218,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
   /** Real bank writes require the payer's explicit consent; PDF view is read-only. */
   const issueRealBoleto = async (payer:BoletoPayerForm) => {
     const selected=realBoletoTarget;
-    if (!selected || isolatedQaMode || !effectiveScopeId || busyGuideAction) return;
+    if (!selected || isolatedQaMode || !effectiveScopeId || busyGuideAction || !payerContext || payerLoading || payerLoadError) return;
     const {process,guide}=selected;
     const actionKey=`${process.id}:${guide.code}`;
     setBusyGuideAction({key:actionKey,action:"boleto"});
@@ -390,9 +406,13 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
       const digitableLine = isolatedQa
         ? (sandboxIssued ? (charge?.digitableLine || banking.digitableLine) : "")
         : storedBank.digitableLine;
-      const previewOnly = isolatedQa && !sandboxIssued && !qaPixBound;
-      if (!isolatedQa && (!barcode || !digitableLine)) {
-        throw new Error("Primeiro emita o boleto oficial com os dados reais do pagador. Visualizar guia nunca cria uma cobrança.");
+      const productionPreview = !isolatedQa && !barcode && !digitableLine &&
+        !persisted.bank_reference && !persisted.bank_payment_id && !persisted.pix_code &&
+        !persisted.original_pdf_key && !persisted.document_snapshot &&
+        ["pendente","pending","aguardando_pagamento"].includes(String(persisted.status||"").toLowerCase());
+      const previewOnly = productionPreview || (isolatedQa && !sandboxIssued && !qaPixBound);
+      if (!isolatedQa && !previewOnly && (!barcode || !digitableLine)) {
+        throw new Error("A cobrança já possui registro ou documento vinculado, mas os dados bancários ainda não estão completos. Consulte a guia existente; não emita outra cobrança.");
       }
       const logoUrl = await prepareGuideInstitutionalLogo(
         tenantSettings?.logoUrl,
@@ -438,8 +458,8 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
             guide.professionalName || process.technicalLead,
           // PIX-only: preserve NULL rather than an invented empty barcode.
           // The Neon freeze RPC compares exact nullable banking fields.
-          codigoBarras: qaPixBound ? (persisted.barcode || undefined) : barcode,
-          linhaDigitavel: qaPixBound ? (persisted.digitable_line || undefined) : digitableLine,
+          codigoBarras: previewOnly ? "" : qaPixBound ? (persisted.barcode || undefined) : barcode,
+          linhaDigitavel: previewOnly ? "" : qaPixBound ? (persisted.digitable_line || undefined) : digitableLine,
           // Do not silently manufacture a payable PIX from institutional
           // settings: this guide is archived as a registered boleto only.
           // PIX Orders need their own verified, persisted provider payload.
@@ -451,12 +471,12 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
           bankAgreement: banking.bankAgreement,
           // Display only the municipality's saved administrative bank metadata.
           // These fields DO NOT prove a registered bank-issued boleto.
-          bankMunicipalName: tenantSettings?.bankName?.trim() || undefined,
+          bankMunicipalName: previewOnly ? undefined : tenantSettings?.bankName?.trim() || undefined,
           bankCode: tenantSettings?.bankCode?.trim() || undefined,
-          bankAgency: tenantSettings?.bankAgency?.trim() || undefined,
-          bankAccount: tenantSettings?.bankAccount?.trim() || undefined,
-          bankBeneficiary: tenantSettings?.beneficiarioArrecadacao?.trim() || undefined,
-          bankInstructions: isolatedQa
+          bankAgency: previewOnly ? undefined : tenantSettings?.bankAgency?.trim() || undefined,
+          bankAccount: previewOnly ? undefined : tenantSettings?.bankAccount?.trim() || undefined,
+          bankBeneficiary: previewOnly ? undefined : tenantSettings?.beneficiarioArrecadacao?.trim() || undefined,
+          bankInstructions: productionPreview ? "PRÉVIA NÃO PAGÁVEL. Emita o boleto oficial no SIGAPRO para receber a linha digitável." : isolatedQa
             ? (sandboxIssued
               ? "BOLETO DE HOMOLOGAÇÃO — dados fornecidos pelo Mercado Pago em ambiente de TESTE. NÃO EFETUAR PAGAMENTO."
               : "HOMOLOGAÇÃO SIGAPRO — DOCUMENTO NÃO PAGÁVEL. Nenhuma cobrança foi registrada no banco.")
@@ -466,7 +486,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
           bankStatus: previewOnly ? undefined : (qaPixBound ? persisted.bank_status : (isolatedQa ? (charge?.status || guide.bankStatus) : persisted.bank_status)),
           bankStatusDetail: previewOnly ? undefined : (qaPixBound ? persisted.bank_status_detail : (isolatedQa ? (charge?.statusDetail || guide.bankStatusDetail) : persisted.bank_status_detail)),
           bankAuthenticatedAt: previewOnly ? undefined : (isolatedQa ? undefined : persisted.bank_authenticated_at),
-          bankEnvironment: isolatedQa ? "test" : persisted.provider_environment,
+          bankEnvironment: isolatedQa ? "test" : productionPreview ? "production" : persisted.provider_environment,
           paymentProvider: qaPixBound ? "mercado_pago" : (isolatedQa
             ? (guide.paymentProvider || tenantSettings?.paymentProvider || "mercado_pago")
             : persisted.payment_provider || "mercado_pago"),
@@ -490,7 +510,14 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
         ],
       };
 
-      if (isolatedQa && qaPixBound) {
+      if (productionPreview) {
+        // An actual A4 PDF for consultation, never frozen/archived as a payable DAM.
+        const pdf=await renderGuideOriginalPdf(guideDocument);
+        const url=URL.createObjectURL(pdf);
+        officialWindow.location.replace(url);
+        window.setTimeout(()=>URL.revokeObjectURL(url),120000);
+        setGuideActionStatus("Prévia da guia disponível em PDF. Nenhuma cobrança foi emitida. Use Emitir boleto oficial para obter a guia pagável.");
+      } else if (isolatedQa && qaPixBound) {
         // This is a provider-issued sandbox QR with a matching Neon record,
         // not a synthetic QR or a production receivable. Freeze the exact
         // watermarked QA PDF before a signed webhook can finalize the test.
@@ -669,7 +696,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
                                 disabled={Boolean(busyGuideAction)}
                                 onClick={()=>{
                                   setRealBoletoError("");
-                                  setRealBoletoTarget({process,guide});
+                                  setPayerContext(null);setPayerLoadError("");setPayerLoading(true);setRealBoletoTarget({process,guide});
                                 }}
                               >
                                 <CreditCard className="mr-1.5 size-3.5" />
@@ -704,7 +731,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
                                 data-prod-issue-boleto-official-process="true"
                                 className="rounded-full border-sky-600 px-4 text-[12px] font-semibold text-sky-800 dark:border-sky-500 dark:text-sky-200"
                                 disabled={Boolean(busyGuideAction)}
-                                onClick={()=>{setRealBoletoError("");setRealBoletoTarget({process,guide});}}
+                                onClick={()=>{setRealBoletoError("");setPayerContext(null);setPayerLoadError("");setPayerLoading(true);setRealBoletoTarget({process,guide});}}
                               >
                                 <CreditCard className="mr-1.5 size-3.5"/>
                                 Emitir boleto oficial
@@ -881,7 +908,11 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
       open={Boolean(realBoletoTarget)}
       onOpenChange={open=>{if(!open){setRealBoletoTarget(null);setRealBoletoError("");}}}
       guideCode={realBoletoTarget?.guide.code||""}
-      payerName={realBoletoTarget?.process.ownerName||""}
+      payerName={payerContext?.payerName||realBoletoTarget?.process.ownerName||""}
+      initialValues={payerContext?.contact}
+      loading={payerLoading||Boolean(realBoletoTarget&&!payerContext&&!payerLoadError)}
+      loadError={payerLoadError}
+      onRetry={()=>setPayerLoadRetry(n=>n+1)}
       busy={Boolean(busyGuideAction&&busyGuideAction.action==="boleto")}
       error={realBoletoError}
       onConfirm={issueRealBoleto}

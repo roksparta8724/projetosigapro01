@@ -873,7 +873,14 @@ export function ProtocolarProjetoPage({
 
   const setField = (field: keyof ProtocolDraftForm, value: string) => {
     setDuplicateReference(null);
-    setForm((current) => ({ ...current, [field]: value }));
+    setForm((current) => ({
+      ...current,
+      ...(field === "documento" && current.documento.replace(/\D/g,"") !== value.replace(/\D/g,"") ? {
+        proprietarioEnderecoCobranca:"",proprietarioNumeroCobranca:"",proprietarioCepCobranca:"",
+        proprietarioBairroCobranca:"",proprietarioCidadeCobranca:"",proprietarioUfCobranca:"",
+      } : {}),
+      [field]: value,
+    }));
   };
 
   const findFilesForLabel = (label: string) =>
@@ -920,6 +927,10 @@ export function ProtocolarProjetoPage({
         tipoEdificacao: source.property.buildingType || current.tipoEdificacao,
         tipoObra: "Conclusão da obra",
         padraoConstrutivo: "",
+        ...((permitData?.ownerDocument || source.ownerDocument || current.documento).replace(/\D/g,"") !== current.documento.replace(/\D/g,"") ? {
+          proprietarioEnderecoCobranca:"",proprietarioNumeroCobranca:"",proprietarioCepCobranca:"",
+          proprietarioBairroCobranca:"",proprietarioCidadeCobranca:"",proprietarioUfCobranca:"",
+        } : {}),
         proprietario: permitData?.ownerName || source.ownerName || current.proprietario,
         documento: permitData?.ownerDocument || source.ownerDocument || current.documento,
         proprietarioRg: source.ownerIdentityDocument || current.proprietarioRg,
@@ -1909,6 +1920,17 @@ export function ProtocolarProjetoPage({
                 placeholder="titular@exemplo.com"
               />
             </div>
+            <details className="md:col-span-2 xl:col-span-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+              <summary className="cursor-pointer font-semibold text-sm">Endereço de correspondência do titular (para emissão da guia)</summary>
+              <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Informe apenas se o titular ainda não tiver endereço cadastrado. Os dados serão reaproveitados na emissão bancária, sem novo preenchimento. O endereço da obra não é automaticamente o endereço do titular.</p>
+              {profile?.cpfCnpj && form.documento.replace(/\D/g,"").length>=11 && profile.cpfCnpj.replace(/\D/g,"")===form.documento.replace(/\D/g,"") && <Button type="button" variant="outline" size="sm" className="mt-3" onClick={()=>setForm(current=>({...current,proprietarioEmail:current.proprietarioEmail||profile.email,proprietarioEnderecoCobranca:profile.addressLine,proprietarioNumeroCobranca:profile.addressNumber,proprietarioCepCobranca:profile.zipCode,proprietarioBairroCobranca:profile.neighborhood,proprietarioCidadeCobranca:profile.city,proprietarioUfCobranca:profile.state}))}>Usar meu endereço cadastrado</Button>}
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {([
+                  ["proprietarioCepCobranca","CEP"],["proprietarioEnderecoCobranca","Rua ou avenida"],["proprietarioNumeroCobranca","Número"],
+                  ["proprietarioBairroCobranca","Bairro"],["proprietarioCidadeCobranca","Cidade"],["proprietarioUfCobranca","UF"],
+                ] as const).map(([field,label])=><div key={field} className="space-y-1"><Label htmlFor={field}>{label}</Label><Input id={field} value={form[field]||""} maxLength={field==="proprietarioUfCobranca"?2:field==="proprietarioCepCobranca"?9:150} onChange={e=>setField(field,field==="proprietarioUfCobranca"?e.target.value.toUpperCase():e.target.value)}/></div>)}
+              </div>
+            </details>
           </SectionCard>
 
           {isHabiteSeMode ? (

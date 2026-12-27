@@ -2,7 +2,7 @@ import {exactProviderCents,isProviderId,parseMercadoPagoMethods} from "./bank-pr
 import {readBankJson} from "./bank-json-response.js";
 import { isPersistedGuideSettled } from "./guide-settlement.js";
 import { createHash } from "node:crypto";
-import type { ApiReq } from "./municipal-storage.js";
+import {callDataApiRpc, type ApiReq} from "./municipal-storage.js";
 import { resolveMercadoPagoMunicipalAccessToken } from "./municipal-payment.js";
 import { assertBankChargeAttestationReady, assertGuideProviderSyncAccess, assertGuideProviderWriteAccess, persistGuideCharge, readStoredGuide, storedGuideCharge } from "./guide-persistence.js";
 import { normalizeOfficialBanking } from "../src/lib/bankCodes.js";
@@ -423,7 +423,7 @@ export async function createMercadoPagoGuideBoleto(
       throw new Error("Conta de produção bloqueada: utilize exclusivamente as credenciais de homologação do Mercado Pago.");
     }
   }
-  const stored = req ? await readStoredGuide(req, input.municipalityId, input.guideCode) : null;
+  let stored = req ? await readStoredGuide(req, input.municipalityId, input.guideCode) : null;
   if (stored) {
     if (stored.collection_mode_snapshot === "municipal_system" ||
       (stored.payment_provider && stored.payment_provider !== "mercado_pago") ||
@@ -458,6 +458,9 @@ export async function createMercadoPagoGuideBoleto(
   const environment: MercadoPagoEnvironment = resolved.environment === "production" ? "production" : "test";
   if (options?.isolatedSandboxOnly && (!stored || environment !== "test")) {
     throw new Error("Somente guia pré-existente do Neon isolado e credencial de TESTE podem emitir boleto de homologação.");
+  }
+  if(req && !options?.isolatedSandboxOnly && process.env.VERCEL_ENV==="production" && environment!=="production") {
+    throw new Error("A conta bancária municipal ainda não está configurada para emissão real. Nenhuma cobrança foi criada.");
   }
   const token = resolved.token;
   const guideCode = stored ? stored.guide_number : normalizeGuideCode(input.guideCode);
@@ -509,6 +512,10 @@ export async function createMercadoPagoGuideBoleto(
   if (environment === "production") {
     assertProductionBankIssueAllowed(stored || undefined);
     assertBankChargeAttestationReady();
+    if(!req||!stored)throw Error("Guia autenticada obrigatória para emitir boleto.");
+    const ctx=await callDataApiRpc<{payerName:string;payerDocument:string}>(req,"get_payment_guide_payer_v251",{_municipality_id:stored.municipality_id,_guide_code:stored.guide_number});
+    if(!ctx.ok||!ctx.payload?.payerName||!ctx.payload?.payerDocument)throw Error(ctx.error||"Cadastro do titular não confirmado.");
+    stored={...stored,owner_name_snapshot:ctx.payload.payerName,owner_document_snapshot:ctx.payload.payerDocument};
   }
   const payer = environment === "test"
     ? {
@@ -522,6 +529,16 @@ export async function createMercadoPagoGuideBoleto(
         },
       }
     : buildProductionBoletoPayer(stored!,input.payer);
+  if(environment==="production" && req && stored){
+    const contact={email:payer.email,...payer.address};
+    const bound=await callDataApiRpc<typeof stored>(req,"bind_payment_guide_payer_v251",{_municipality_id:stored.municipality_id,_guide_code:stored.guide_number,_contact:contact});
+    if(!bound.ok||!bound.payload||bound.payload.id!==stored.id||bound.payload.process_id!==stored.process_id||
+       bound.payload.municipality_id!==stored.municipality_id||bound.payload.guide_number!==stored.guide_number||
+       Number(bound.payload.amount)!==Number(stored.amount)||
+       bound.payload.owner_document_snapshot?.replace(/\D/g,"")!==payer.identification.number)
+      throw Error(bound.error||"O banco municipal não confirmou a identidade do titular. Nenhuma cobrança foi emitida.");
+    stored=bound.payload;
+  }
 
   const body: Record<string, unknown> = {
     type: "online",
