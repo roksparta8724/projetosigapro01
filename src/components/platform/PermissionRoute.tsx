@@ -246,8 +246,9 @@ export function PermissionRoute({
     const target=getSessionLandingPath(session);
     if(target!==location.pathname&&!sharedAdminAllowed&&!sharedCommunicationsAllowed&&!sharedSettingsAllowed)return <Navigate to={target} replace/>;
   }
-  const roleAllowed = (!allowedRoles || allowedRoles.includes(session.role)) && (!feeRoute || canManageMunicipalFees(session.role,activeTiDepartment,tiSharedAccess.data));
-  const permissionAllowed = ((can(session, permission) && departmentRouteAllowed) || (sharedAdminAllowed&&permission==="manage_tenant_users")||(sharedSettingsAllowed&&permission==="manage_own_profile")) && roleAllowed;
+  const roleAllowed = !allowedRoles || allowedRoles.includes(session.role);
+  const feeAllowed = !feeRoute || canManageMunicipalFees(session.role,activeTiDepartment,tiSharedAccess.data);
+  const permissionAllowed = feeAllowed && ((can(session, permission) && departmentRouteAllowed) || (sharedAdminAllowed&&permission==="manage_tenant_users")||(sharedSettingsAllowed&&permission==="manage_own_profile")) && roleAllowed;
   // A previous account's store must never supply department-specific privileges.
   const needsDepartmentContext = isMunicipalEmployee && Boolean(requiredOperationalArea ||
     ["manage_protocols", "review_processes", "manage_financial", "manage_fiscal_financial", "dispatch_interdepartmental", "sign_documents"].includes(permission));
