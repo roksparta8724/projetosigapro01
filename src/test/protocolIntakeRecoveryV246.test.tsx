@@ -114,6 +114,22 @@ describe("V246 - recuperação do protocolo",()=>{
     expect(mocks.upload).not.toHaveBeenCalled();
     expect(mocks.append).not.toHaveBeenCalled();
   });
+  it("V250 informa o processo existente e preserva o rascunho sem criar outra guia", async()=>{
+    const draftNumber="PRE-QA-DUPLICATE",type="Aprovação de Projeto Comercial";
+    const required=getChecklistTemplate(type,mocks.session.tenantId)!.items.filter(item=>item.required);
+    const files=Object.fromEntries(required.map((item,index)=>[item.label,[{...file,id:`dup-${index}`,storagePath:`qa/dup-${index}.pdf`}]]));
+    saveProtocolDraft(mocks.session.id,mocks.session.tenantId,{draftNumber,entryMode:"projeto",form:{...valid,tipo:type},files,updatedAt:new Date().toISOString()});
+    mocks.register.mockResolvedValue(undefined);
+    mocks.create.mockResolvedValueOnce({duplicate_in_progress:true,process_id:"QA-PROCESS",protocol_number:"PRE-QA-REMOTE",pre_protocol_number:"PRE-QA-REMOTE",draft_updated:false,documents_confirmed:0});
+    render(<MemoryRouter initialEntries={[`/externo/protocolar?rascunho=${draftNumber}`]}><ProtocolarProjetoPage/></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button",{name:"Gerar guia e pré-protocolo"}));
+    expect(await screen.findByText("Já existe um processo em andamento")).toBeInTheDocument();
+    expect(screen.getByRole("link",{name:"Continuar processo existente"})).toHaveAttribute("href","/externo/protocolar?preprotocolo=PRE-QA-REMOTE");
+    expect(screen.getByRole("link",{name:"Consultar guia existente"})).toHaveAttribute("href","/externo/pagamentos?preprotocolo=PRE-QA-REMOTE");
+    expect(readProtocolDraft(mocks.session.id,mocks.session.tenantId,undefined,draftNumber)?.linkedPreProtocol).toBe("PRE-QA-REMOTE");
+    expect(mocks.create).toHaveBeenCalledOnce();
+    expect(mocks.append).not.toHaveBeenCalled();
+  });
   it("bloqueia troca de serviço somente quando existe uma guia oficial pendente",async()=>{
     mocks.remote.mockResolvedValue({preProtocolNumber:"PRE-OFICIAL-QA",guide:{number:"DAM-QA",status:"pending"},payload:{type:valid.tipo,draftForm:valid,documents:[{id:file.id,label:"Projeto Arquitetônico",fileName:file.fileName,filePath:file.storagePath}]}});
     render(<MemoryRouter initialEntries={["/externo/protocolar?preprotocolo=PRE-OFICIAL-QA"]}><ProtocolarProjetoPage/></MemoryRouter>);

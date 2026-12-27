@@ -278,6 +278,8 @@ export function ProtocolarProjetoPage({
   );
 
   const [status, setStatus] = useState("");
+  const [duplicateReference, setDuplicateReference] = useState<{reference:string; official:boolean} | null>(null);
+  const submissionInFlight = useRef(false);
   const [validationAttempted, setValidationAttempted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
@@ -314,6 +316,7 @@ export function ProtocolarProjetoPage({
   const [localDraftSaved, setLocalDraftSaved] = useState(false);
   const isResumingDraft = Boolean(resumeDraftNumber || remotePreProtocolNumber || localDraftSaved);
   const remoteHydratedRef = useRef("");
+  useEffect(() => { setDuplicateReference(null); }, [resumeDraftNumber, remotePreProtocolNumber]);
   const [remoteDraftLoading, setRemoteDraftLoading] = useState(false);
   const [remoteDraftWritable, setRemoteDraftWritable] = useState(!remotePreProtocolNumber);
   const [categoryChoice, setCategoryChoice] = useState<MunicipalServiceCategoryId | "">("");
@@ -869,6 +872,7 @@ export function ProtocolarProjetoPage({
   );
 
   const setField = (field: keyof ProtocolDraftForm, value: string) => {
+    setDuplicateReference(null);
     setForm((current) => ({ ...current, [field]: value }));
   };
 
@@ -1206,7 +1210,7 @@ export function ProtocolarProjetoPage({
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
 
-    if (submitting || savingDraft) return;
+    if (submissionInFlight.current || submitting || savingDraft) return;
     if (remotePreProtocolNumber && !remoteDraftWritable) {
       setStatus("A edição permanece bloqueada enquanto o pré-protocolo não for confirmado como pendente pelo banco. Consulte o acompanhamento do processo.");
       return;
@@ -1303,6 +1307,8 @@ export function ProtocolarProjetoPage({
       })),
     );
 
+    submissionInFlight.current = true;
+    setDuplicateReference(null);
     setSubmitting(true);
     if (session.role === "profissional_externo" && !remotePreProtocolNumber) {
       try {
@@ -1324,7 +1330,8 @@ export function ProtocolarProjetoPage({
             ? accessError.message
             : "Não foi possível validar o vínculo profissional com a Prefeitura.";
         setStatus(`Não foi possível validar seu acesso para protocolar: ${message}`);
-        setSubmitting(false);
+        submissionInFlight.current = false;
+      setSubmitting(false);
         return;
       }
     }
@@ -1473,6 +1480,18 @@ export function ProtocolarProjetoPage({
           },
         });
 
+        if (remoteProcess.duplicate_in_progress) {
+          const reference = remoteProcess.is_official ? remoteProcess.protocol_number : (remoteProcess.pre_protocol_number || remoteProcess.protocol_number);
+          // Keep the new local copy with all uploads; never overwrite the existing
+          // application with a different browser draft automatically.
+          saveProtocolDraft(session.id, effectiveScopeId, {draftNumber, entryMode: draftEntryMode, linkedPreProtocol: remoteProcess.is_official ? undefined : reference, form, files: toStoredUploadedFiles(filesRef.current), updatedAt: new Date().toISOString()});
+          setLocalDraftSaved(true);
+          setDuplicateReference({reference, official: Boolean(remoteProcess.is_official)});
+          setStatus("");
+          submissionInFlight.current = false;
+          setSubmitting(false);
+          return;
+        }
         if (!remoteProcess.draft_updated || Number(remoteProcess.documents_confirmed) !== documents.length) {
           throw new Error("O banco não confirmou todos os anexos na mesma transação. Seu rascunho foi preservado; tente novamente após a atualização.");
         }
@@ -1512,17 +1531,20 @@ export function ProtocolarProjetoPage({
             ? `Não foi possível concluir o pré-protocolo: ${message}. Os arquivos enviados foram preservados no armazenamento e poderão ser recuperados sem novo upload.`
             : `Não foi possível concluir o pré-protocolo: ${message.replace(/\s*\|\s*[A-Z0-9]{5}$/, "")}. O rascunho permanece preservado; não é necessário começar novamente.`,
         );
-        setSubmitting(false);
+        submissionInFlight.current = false;
+      setSubmitting(false);
         return;
       }
     } else {
       setStatus("O banco oficial está indisponível. O pré-protocolo não foi criado para evitar divergência de dados.");
+      submissionInFlight.current = false;
       setSubmitting(false);
       return;
     }
 
     if (!remoteSeed) {
       setStatus("O pré-protocolo não recebeu confirmação do banco oficial. Nenhuma guia foi emitida.");
+      submissionInFlight.current = false;
       setSubmitting(false);
       return;
     }
@@ -1536,6 +1558,7 @@ export function ProtocolarProjetoPage({
     } catch (refreshError) {
       console.warn("[ProtocolarProjeto] Pré-protocolo criado, mas a atualização imediata da tela falhou.", refreshError);
     } finally {
+      submissionInFlight.current = false;
       setSubmitting(false);
     }
 
@@ -2314,6 +2337,21 @@ export function ProtocolarProjetoPage({
             })}
           </SectionCard>
 
+          {duplicateReference && (
+            <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-400/25 dark:bg-amber-400/10">
+              <div className="flex flex-wrap items-start gap-3">
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-semibold text-amber-950 dark:text-amber-100">Já existe um processo em andamento</h3>
+                  <p className="mt-1 text-sm leading-6 text-amber-900 dark:text-amber-200">Referência {duplicateReference.reference}. Não foi criada outra guia. Seu rascunho e seus anexos permanecem preservados.</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button asChild size="sm" className="rounded-full"><Link to={duplicateReference.official ? "/externo/controle" : isCounterProtocol ? "/prefeitura/protocolos" : `${isHabiteSeMode?"/externo/habite-se":"/externo/protocolar"}?preprotocolo=${encodeURIComponent(duplicateReference.reference)}`}>Continuar processo existente</Link></Button>
+                    {!duplicateReference.official && !isCounterProtocol && <Button variant="outline" asChild size="sm" className="rounded-full"><Link to={`/externo/pagamentos?preprotocolo=${encodeURIComponent(duplicateReference.reference)}`}>Consultar guia existente</Link></Button>}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
           {status ? (
             <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200">
               {status}

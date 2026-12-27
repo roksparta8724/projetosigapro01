@@ -24,6 +24,7 @@ import { usePlatformData } from "@/hooks/usePlatformData";
 import { usePlatformSession } from "@/hooks/usePlatformSession";
 import { externalTabs, getExternalTabByPath } from "@/lib/externalTabs";
 import { listProtocolDrafts } from "@/lib/protocolDraft";
+import { buildExternalPreprotocolRegistry } from "@/lib/externalPreprotocolRegistry";
 import {
   buildProcessPath,
   formatCurrency,
@@ -137,7 +138,7 @@ export function ExternalProcessControlPage() {
 
   const effectiveScopeId = municipality?.id ?? scopeId ?? session.tenantId ?? null;
   const tenantSettings = institutionSettingsCompat ?? getInstitutionSettings(effectiveScopeId);
-  const savedDrafts = listProtocolDrafts(session.id, effectiveScopeId, session.tenantId);
+  const localDrafts = listProtocolDrafts(session.id, effectiveScopeId, session.tenantId);
 
   const visibleRecords = getVisibleProcessesByScope(
     session,
@@ -174,9 +175,7 @@ export function ExternalProcessControlPage() {
     session.id,
     visibleRecords.length,
   ]);
-  const provisionalProcesses = visibleRecords.filter(
-    (process) => process.isOfficial === false,
-  );
+  const { provisionalProcesses, standaloneDrafts: savedDrafts } = buildExternalPreprotocolRegistry(visibleRecords, localDrafts);
   const processes = visibleRecords.filter(
     (process) => process.isOfficial !== false,
   );

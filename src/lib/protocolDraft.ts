@@ -70,6 +70,8 @@ export type ProtocolDraftEntryMode = "projeto" | "habite-se";
 
 export interface ProtocolDraftPayload {
   draftNumber: string;
+  /** Reference returned by the bank-side duplicate detection (not user-entered). */
+  linkedPreProtocol?: string;
   entryMode?: ProtocolDraftEntryMode;
   form: ProtocolDraftForm;
   files: Record<string, StoredUploadedFileItem[]>;
@@ -338,7 +340,17 @@ export function saveProtocolDraft(
   if (typeof window === "undefined") return false;
 
   const drafts = listProtocolDrafts(sessionId, scopeId);
-  const normalizedPayload = normalizeDraft(payload);
+  const previous = drafts.find(draft => draft.draftNumber === payload.draftNumber);
+  // Keep the server-confirmed association through ordinary local edits; a new
+  // project identity must be evaluated independently instead of inheriting it.
+  const identityFields: Array<keyof ProtocolDraftForm> = ["titulo","tipo","endereco","documento","iptu","matricula","lote","quadra","processoAprovacao","numeroAlvara","modalidadeHabiteSe"];
+  const sameIdentity = previous && identityFields.every(field =>
+    String(previous.form[field] ?? "").trim().toLocaleLowerCase("pt-BR") ===
+    String(payload.form[field] ?? "").trim().toLocaleLowerCase("pt-BR"));
+  const normalizedPayload = normalizeDraft({
+    ...payload,
+    linkedPreProtocol: payload.linkedPreProtocol ?? (sameIdentity ? previous?.linkedPreProtocol : undefined),
+  });
   const next = [
     normalizedPayload,
     ...drafts.filter(
