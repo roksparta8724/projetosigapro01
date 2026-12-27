@@ -46,11 +46,13 @@ export function renderPredialCertificate(
   if(!lines.length||lines.length>9)throw Error("CERTIFICATE_LAYOUT_OVERFLOW");
   const height=Math.max(highlight?22:21,12+lines.length*(highlight?6.6:5.1));
   if(y+height>267)throw Error("CERTIFICATE_LAYOUT_OVERFLOW");
-  pdf.setFillColor(...(highlight?[230,243,239] as const:documentPalette.soft));
+  const background=highlight?[230,243,239] as const:documentPalette.soft;
+  pdf.setFillColor(background[0],background[1],background[2]);
   pdf.setDrawColor(...documentPalette.line);pdf.setLineWidth(.12);
   pdf.roundedRect(x,y,width,height,2.2,2.2,"FD");
   pdf.setFont("helvetica","bold");pdf.setFontSize(7.8);
-  pdf.setTextColor(...(highlight?documentPalette.teal:documentPalette.muted));
+  const labelColor=highlight?documentPalette.teal:documentPalette.muted;
+  pdf.setTextColor(labelColor[0],labelColor[1],labelColor[2]);
   pdf.text(label.toUpperCase(),x+5,y+6.5);
   ink();pdf.setFont("helvetica",highlight?"bold":"normal");
   pdf.setFontSize(highlight?15:9.9);
