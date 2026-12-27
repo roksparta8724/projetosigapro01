@@ -50,6 +50,19 @@ describe("V142 — leitura de guias sem pulsação e isolada por sessão", () =>
     expect(load).toHaveBeenCalledTimes(2);
     expect(result.current.data).toEqual([2]);
   });
+  it("restaura somente o cache confirmado e escopado enquanto revalida em silêncio", async () => {
+    const key = "municipio:usuario:habitação:contexto-cache";
+    const first = renderHook(() => useScopedSilentResource(key, async () => [7], 30000, 30000));
+    await act(async () => {});
+    expect(first.result.current.data).toEqual([7]);
+    first.unmount();
+    let finish!: (value: number[]) => void;
+    const second = renderHook(() => useScopedSilentResource(key, () => new Promise(r => { finish = r; }), 30000, 30000));
+    expect(second.result.current.data).toEqual([7]);
+    expect(second.result.current.loading).toBe(false);
+    await act(async () => finish([8]));
+    expect(second.result.current.data).toEqual([8]);
+  });
   it("usa leitura confirmada no indicador e não mostra sucesso vazio antes da consulta", () => {
     const page = readFileSync("src/pages/saas/ProtocolDeskPage.tsx", "utf8");
     expect(page).toContain("paymentSummaryConfirmed ? pendingProtocolPayments.length + pendingPreprotocolPayments.length");

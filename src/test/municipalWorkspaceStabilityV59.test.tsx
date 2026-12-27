@@ -6,6 +6,7 @@ import {MunicipalRegistrySources} from "@/pages/saas/MunicipalRegistrySources";
 import {tiSettingsAvailable} from "@/lib/municipalTiSections";
 const mock=vi.hoisted(()=>({rpc:vi.fn()}));
 vi.mock("@/integrations/backend/databaseClient",()=>({backendClient:{rpc:mock.rpc}}));
+vi.mock("@/hooks/useMunicipality",()=>({useMunicipality:()=>({name:"Prefeitura QA",municipality:null,branding:null,tenantSettingsCompat:null})}));
 describe("Estabilidade das novas páginas municipais V59",()=>{
  it("monta as integrações e a lista IPTU antes da consulta, sem liberar dados sem autorização",async()=>{
   mock.rpc.mockReset();
