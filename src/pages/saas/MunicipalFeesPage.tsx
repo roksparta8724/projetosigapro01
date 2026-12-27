@@ -1,3 +1,8 @@
+import {
+  callMunicipalRpc,
+  municipalAccessError,
+  isMunicipalSchemaCacheError,
+} from "@/lib/municipalRpcRecovery";
 import { parseMunicipalAmount } from "@/lib/municipalAmount";
 import { useEffect, useRef, useState } from "react";
 import { Landmark, Save } from "lucide-react";
@@ -30,20 +35,37 @@ const brl = new Intl.NumberFormat("pt-BR", {
 });
 const money = (n: number) => Number(n).toFixed(2).replace(".", ",");
 async function fees(m: string, payload: unknown = null): Promise<Fees> {
-  const { data, error } = await databaseClient.rpc(
-    "municipal_fee_settings_v244",
-    { m, payload },
+  const name = "municipal_fee_settings_v244";
+  // Omit the optional write argument on reads. Older Data API catalogs
+  // can still require both named arguments, even with a SQL default.
+  let explicitNull = false;
+  const { data, error } = await callMunicipalRpc(
+    name,
+    payload === null ? "read" : "save",
+    async () => {
+      const result = await databaseClient.rpc(name, payload === null && !explicitNull ? { m } : { m, payload });
+      if (isMunicipalSchemaCacheError(result.error)) explicitNull = true;
+      return result;
+    },
   );
   if (error?.code === "42501")
     throw Error(
       "Acesso restrito à administração municipal e à TI Geral com delegação ativa.",
     );
   if (error?.code === "P0001") throw Error(error.message);
-  if (error || !data || !Number.isFinite(data.taxaProtocolo))
+  const access = municipalAccessError(error);
+  if (access) throw Error(access);
+  if (
+    error ||
+    !data ||
+    typeof data !== "object" ||
+    !("taxaProtocolo" in data) ||
+    !Number.isFinite(data.taxaProtocolo)
+  )
     throw Error(
       "Não foi possível confirmar a tabela. Recarregue os valores antes de tentar novamente.",
     );
-  return data;
+  return data as Fees;
 }
 
 export default function MunicipalFeesPage() {
