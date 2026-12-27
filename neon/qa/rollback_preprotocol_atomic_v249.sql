@@ -58,6 +58,11 @@ BEGIN
       NOT EXISTS(SELECT 1 FROM public.process_documents WHERE process_id=(_recover->>'process_id')::uuid AND file_hash=_hash AND file_size_bytes=24)
    THEN RAISE EXCEPTION 'Legacy retry did not recover one canonical guide: %',_recover; END IF;
    _n:=_n+1;
+   _stage:='cancelled duplicate is not editable';
+   _denied:=false;
+   BEGIN PERFORM public.get_external_preprotocol_draft_v1((SELECT pre_protocol_number FROM public.processes WHERE id IN (_legacy_id,_duplicate_id) AND status='arquivado'));
+   EXCEPTION WHEN OTHERS THEN IF SQLERRM LIKE '%Pré-protocolo arquivado%' THEN _denied:=true; ELSE RAISE; END IF; END;
+   IF NOT _denied THEN RAISE EXCEPTION 'Cancelled duplicate could be reopened'; END IF; _n:=_n+1;
    _stage:='remote draft preserves verified hash';
    IF (public.get_external_preprotocol_draft_v1(_recover->>'pre_protocol_number')->'payload'->'documents'->0->>'fileHash') IS DISTINCT FROM _hash THEN RAISE EXCEPTION 'Hash lost on reopen'; END IF;
    _n:=_n+1;

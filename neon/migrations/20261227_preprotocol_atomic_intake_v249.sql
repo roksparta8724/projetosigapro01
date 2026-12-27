@@ -167,5 +167,12 @@ BEGIN
    EXECUTE replace(def,'''fileSizeBytes'',d.file_size_bytes',
      '''fileSizeBytes'',d.file_size_bytes,''fileHash'',CASE WHEN d.file_size_bytes>0 AND d.file_hash IS DISTINCT FROM encode(extensions.digest(coalesce(d.file_name,''''),''sha256''),''hex'') THEN d.file_hash ELSE NULL END');
  END IF;
+ def:=pg_get_functiondef('public.get_external_preprotocol_draft_v1(text)'::regprocedure);
+ IF position('Pré-protocolo arquivado; consulte o histórico' IN def)=0 THEN
+   IF position('if _process.officialized_at is not null then' IN def)=0 THEN RAISE EXCEPTION 'Unexpected draft archive guard'; END IF;
+   EXECUTE replace(def,'if _process.officialized_at is not null then',
+     $guard$if _process.status='arquivado' then raise exception 'Pré-protocolo arquivado; consulte o histórico e a guia válida'; end if;
+   if _process.officialized_at is not null then$guard$);
+ END IF;
 END $fix$;
 NOTIFY pgrst,'reload schema';

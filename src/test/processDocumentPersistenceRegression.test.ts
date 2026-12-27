@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
+const backend = readFileSync(resolve(process.cwd(), "src/integrations/backend/platformImpl.ts"), "utf8");
 const protocolPage = readFileSync(resolve(process.cwd(), "src/pages/saas/ProtocolarProjetoPage.tsx"), "utf8");
 const processDetail = readFileSync(resolve(process.cwd(), "src/pages/saas/ProcessDetailPage.tsx"), "utf8");
 const fileDropZone = readFileSync(resolve(process.cwd(), "src/components/platform/FileDropZone.tsx"), "utf8");
@@ -22,6 +23,11 @@ describe("process document persistence regressions", () => {
     expect(protocolPage).toContain("documentsWithoutStorage");
     expect(protocolPage).toContain("remoteProcess.documents_confirmed");
     expect(protocolPage).not.toContain("await appendProcessDocuments(");
+  });
+
+  it("never exposes a cancelled duplicate as a payable municipal guide", () => {
+    expect(backend).toContain('!["cancelada", "cancelado", "canceled", "cancelled"].includes(String(item.status');
+    expect(backend).toContain("const primaryGuide =");
   });
 
   it("keeps upload cards visually stable while files persist", () => {

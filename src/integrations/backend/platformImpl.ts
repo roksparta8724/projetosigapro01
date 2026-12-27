@@ -1562,7 +1562,9 @@ export async function loadRemotePlatformStore(focusProcessRouteKey?: string | nu
             : "Alvará de Construção — em preparação"
       : "";
     const guideRows = guidesByProcess.get(process.id) ?? [];
+    // Cancelled attempts remain in the official ledger/audit, never as payable guides.
     const operationalGuideRows = guideRows.filter((item) =>
+      !["cancelada", "cancelado", "canceled", "cancelled"].includes(String(item.status ?? "").trim().toLowerCase()) &&
       ["protocolo", "iss_obra", "aprovacao_final", "habite_se", "initial_protocol", "final_approval"].includes(
         String(item.guide_kind ?? ""),
       ),
