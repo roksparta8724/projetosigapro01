@@ -4400,6 +4400,7 @@ export async function saveRemoteInstitutionSettings(
     footerLogoMimeType?: string;
   },
   options?: {
+    saveMasterFeeFields?: boolean;
     skipMunicipalityUpdate?: boolean;
     skipMunicipalitySettings?: boolean;
     skipMunicipalityBranding?: boolean;
@@ -4548,16 +4549,19 @@ export async function saveRemoteInstitutionSettings(
       complementary_laws_file_url: settings.leisArquivoUrl || null,
       leis_arquivo_nome: settings.leisArquivoNome || null,
       leis_arquivo_url: settings.leisArquivoUrl || null,
+      // Never replay a stale financial snapshot from an unrelated branding save.
+      ...(!isNeonBackend || options?.saveMasterFeeFields ? {
       fee_protocol: settings.taxaProtocolo ?? 35.24,
       taxa_protocolo: settings.taxaProtocolo ?? 35.24,
       fee_iss_m2: settings.taxaIssPorMetroQuadrado ?? 0,
       taxa_iss_por_metro_quadrado: settings.taxaIssPorMetroQuadrado ?? 0,
       iss_rate_profiles: settings.issRateProfiles ?? null,
-      iss_stage_enabled: settings.issStageEnabled ?? true,
       fee_final_approval: settings.taxaAprovacaoFinal ?? 0,
       taxa_aprovacao_final: settings.taxaAprovacaoFinal ?? 0,
       approval_aliquot_percent: settings.approvalAliquotPercent ?? 5,
       approval_rate_profiles: settings.approvalRateProfiles ?? null,
+      } : {}),
+      iss_stage_enabled: settings.issStageEnabled ?? true,
       final_approval_fee_enabled: settings.finalApprovalFeeEnabled ?? true,
       construction_guide_issuer_mode: settings.constructionGuideIssuerMode ?? "analise",
       // escalas por variante no general_settings para leitura futura

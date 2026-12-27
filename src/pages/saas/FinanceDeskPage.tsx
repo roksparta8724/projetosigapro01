@@ -123,7 +123,7 @@ export function FinanceDeskPage() {
   const [guideFilter, setGuideFilter] = useState<"todas" | "pendentes" | "compensadas" | "simulacoes" | "pre">("todas");
   const [selectedGuideProcessIds, setSelectedGuideProcessIds] = useState<string[]>([]);
   const [guideListFeedback, setGuideListFeedback] = useState("");
-  const [feeStatus, setFeeStatus] = useState("");
+
   const [workflowStatus, setWorkflowStatus] = useState("");
   const [constructionGuideStatus, setConstructionGuideStatus] = useState("");
   const [constructionGuideBusyId, setConstructionGuideBusyId] = useState("");
@@ -249,6 +249,7 @@ export function FinanceDeskPage() {
     key: "issStageEnabled" | "finalApprovalFeeEnabled",
     enabled: boolean,
   ) => {
+    if (!canConfigureWorkflow) return;
     if (!tenantSettings) {
       setWorkflowStatus("Nenhuma Prefeitura ativa foi localizada para alterar o workflow.");
       return;
@@ -1467,33 +1468,6 @@ export function FinanceDeskPage() {
               approvalAliquotPercent: tenantSettings?.approvalAliquotPercent ?? 5,
               approvalRateProfiles: tenantSettings?.approvalRateProfiles ?? defaultApprovalRateProfiles,
             }}
-            statusMessage={feeStatus}
-            onSave={async (values) => {
-              if (!tenantSettings) {
-                setFeeStatus("Nenhuma Prefeitura ativa foi localizada para atualizar a tabela.");
-                return;
-              }
-
-              setFeeStatus("");
-              try {
-                await saveInstitutionSettings({
-                  ...tenantSettings,
-                  taxaProtocolo: Number(values.taxaProtocolo || 0),
-                  taxaIssPorMetroQuadrado: Number(values.taxaIssPorMetroQuadrado || 0),
-                  issRateProfiles: values.issRateProfiles ?? defaultIssRateProfiles,
-                  taxaAprovacaoFinal: Number(values.taxaAprovacaoFinal || 0),
-                  approvalAliquotPercent: Number(values.approvalAliquotPercent ?? 5),
-                  approvalRateProfiles: values.approvalRateProfiles ?? defaultApprovalRateProfiles,
-                });
-                setFeeStatus("Tabela financeira salva no banco oficial. Os novos valores serão usados nas próximas emissões; guias já emitidas preservam o valor original.");
-              } catch (error) {
-                setFeeStatus(
-                  error instanceof Error
-                    ? `Não foi possível salvar a tabela financeira: ${error.message}`
-                    : "Não foi possível salvar a tabela financeira no banco oficial.",
-                );
-              }
-            }}
           />
         ) : null}
 
@@ -1527,6 +1501,7 @@ export function FinanceDeskPage() {
 
                 <label className="flex cursor-pointer gap-4 rounded-2xl border border-slate-200 bg-white p-5">
                   <Checkbox
+                    disabled={!canConfigureWorkflow}
                     checked={tenantSettings?.issStageEnabled !== false}
                     onCheckedChange={(checked) =>
                       void handleWorkflowSetting("issStageEnabled", Boolean(checked))
@@ -1542,6 +1517,7 @@ export function FinanceDeskPage() {
 
                 <label className="flex cursor-pointer gap-4 rounded-2xl border border-slate-200 bg-white p-5">
                   <Checkbox
+                    disabled={!canConfigureWorkflow}
                     checked={tenantSettings?.finalApprovalFeeEnabled !== false}
                     onCheckedChange={(checked) =>
                       void handleWorkflowSetting("finalApprovalFeeEnabled", Boolean(checked))

@@ -1,4 +1,4 @@
-import {TI_SECTIONS,canOpenTiSection,tiSectionFromPath,tiCanonicalAdminLanding,tiSettingsAvailable,type TiCapabilities} from "@/lib/municipalTiSections";
+import {canManageMunicipalFees,TI_SECTIONS,canOpenTiSection,tiSectionFromPath,tiCanonicalAdminLanding,tiSettingsAvailable,type TiCapabilities} from "@/lib/municipalTiSections";
 import {MunicipalTiSessionAccessContext,useMunicipalTiAdminAccess,useMunicipalTiSessionAccess,useConfirmedMunicipalTiAdminAccess} from "@/hooks/useMunicipalTiAdminAccess";
 import {institutionalMenuLabel,SIGAPRO_INSTITUTIONAL_NAME} from "@/lib/institutionalTypography";
 import {
@@ -243,7 +243,7 @@ const navItems = [
   { key: "collection", to: "/prefeitura/arrecadacao", label: "Guias e Arrecadação", icon: Landmark, permission: "view_collection_settings" as Permission, essential: true, module: "Configurações" as PlanModuleName },
 ];
 
-const managementNavItems = ["/master", "/master/planos", "/prefeitura", "/prefeitura/organograma", "/prefeitura/arrecadacao", "/configuracoes"];
+const managementNavItems = ["/prefeitura/taxas", "/master", "/master/planos", "/prefeitura", "/prefeitura/organograma", "/prefeitura/arrecadacao", "/configuracoes"];
 
 const operationalNavItems = [
   "/prefeitura/servicos",
@@ -736,6 +736,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
   const tiSharedHome=activeTiDepartment&&itPermission.key===itIdentity?tiCanonicalAdminLanding(itPermission):null;
   const tiSharedAdmin=!!tiSharedHome;
   const tiSettings=activeTiDepartment&&itPermission.key===itIdentity?tiSettingsAvailable(itPermission):[];
+  const feeAdmin = canManageMunicipalFees(session.role,activeTiDepartment, itPermission.key===itIdentity ? itPermission : null);
   const visibleNavItems = navItems
     .map((item) => {
       if ("internalOnly" in item && item.internalOnly && !isInternalRole(session.role)) return null;
@@ -843,10 +844,19 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
   const dashboardSidebarItem = isAdministrativeSidebar
     ? visiblePrimaryItems.find((item) => item.to === "/dashboard") ?? null
     : null;
-  const administrativeItems = isAdministrativeSidebar
+  const feeFolder:AppSidebarItem = {
+    to:"/prefeitura/taxas",label:"Financeiro",icon:Landmark,
+    children:[
+      {to:"/prefeitura/taxas",label:"Taxas e valores",icon:FileBarChart2},
+      ...(session.role==="prefeitura_admin" && visibleManagementItems.some(item=>item.to==="/prefeitura/arrecadacao")
+        ? [{to:"/prefeitura/arrecadacao",label:"Guias e Arrecadação",icon:Landmark}] : []),
+    ],
+  };
+  const administrativeItems = isAdministrativeSidebar || feeAdmin
     ? [
         ...(dashboardSidebarItem ? [dashboardSidebarItem] : []),
-        ...visibleManagementItems.filter(item=>!activeTiDepartment||sidebarBasePath(item.to)!=="/configuracoes"),
+        ...visibleManagementItems.filter(item=>(!activeTiDepartment||sidebarBasePath(item.to)!=="/configuracoes")&&(!feeAdmin||item.to!=="/prefeitura/arrecadacao")),
+        ...(feeAdmin && !(planEntitlements.isDenialConfirmed&&!planEntitlements.canUseModule("Configurações"))?[feeFolder]:[]),
       ]
     : [];
   const operationalItems = isAdministrativeSidebar
@@ -854,7 +864,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     : visiblePrimaryItems;
   const sidebarGroups = [
     ...(tiTechnicalItems.length&&["TI-INF","TI-SIS"].includes(itPermission.sectorCode??"")?[{title:tiTechnicalTitle,items:tiTechnicalItems}]:[]),
-    ...(isAdministrativeSidebar ? [{ title: "Administração", items: administrativeItems }] : []),
+    ...(isAdministrativeSidebar || feeAdmin ? [{ title: "Administração", items: administrativeItems }] : []),
     ...(tiTechnicalItems.length&&!["TI-INF","TI-SIS"].includes(itPermission.sectorCode??"")?[{title:tiTechnicalTitle,items:tiTechnicalItems}]:[]),
     { title: "Operação", items: operationalItems },
     { title: "Financeiro", items: visibleFinanceItems },
