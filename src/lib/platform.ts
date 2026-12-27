@@ -840,6 +840,8 @@ export interface ProcessRecord {
   externalProtocol: string;
   /** Número temporário usado somente antes da confirmação da guia inicial. */
   preProtocol?: string;
+  /** Identidade estável do rascunho que originou o pré-protocolo. */
+  clientDraftNumber?: string;
   /** false = pré-protocolo; true = processo municipal já oficializado. */
   isOfficial?: boolean;
   officializedAt?: string;

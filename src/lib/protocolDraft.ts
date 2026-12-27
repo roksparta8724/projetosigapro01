@@ -70,6 +70,8 @@ export type ProtocolDraftEntryMode = "projeto" | "habite-se";
 
 export interface ProtocolDraftPayload {
   draftNumber: string;
+  /** Reference returned by the bank-side duplicate detection (not user-entered). */
+  linkedPreProtocol?: string;
   entryMode?: ProtocolDraftEntryMode;
   form: ProtocolDraftForm;
   files: Record<string, StoredUploadedFileItem[]>;
