@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-type Snapshot<T> = { key: string; data?: T; error: string };
+import {municipalSessionGeneration, municipalSessionMap, useMunicipalSessionGeneration} from "@/lib/municipalSessionCache";
+import {canRetainMunicipalQueue, municipalAccessError} from "@/lib/municipalRpcRecovery";
+
+type Snapshot<T> = { generation: number; key: string; data?: T; error: string };
 type Active = { key: string; refresh: (urgent?: boolean) => Promise<void> };
 type ConfirmedCache = { data: unknown; expiresAt: number };
 
-const confirmedCache = new Map<string, ConfirmedCache>();
+const confirmedCache = municipalSessionMap<ConfirmedCache>();
 const MAX_CONFIRMED_CACHE_ENTRIES = 32;
 
 function cachedValue<T>(key: string, cacheMs: number): T | undefined {
@@ -36,11 +39,12 @@ export function useScopedSilentResource<T>(
   intervalMs = 8000,
   cacheMs = 0,
 ) {
+  const generation = useMunicipalSessionGeneration();
   const [snapshot, setSnapshot] = useState<Snapshot<T> | null>(() => {
     if (!key || cacheMs <= 0) return null;
     const entry = confirmedCache.get(key);
     return entry && entry.expiresAt > Date.now()
-      ? { key, data: entry.data as T, error: "" } : null;
+      ? { generation, key, data: entry.data as T, error: "" } : null;
   });
   const active = useRef<Active | null>(null);
   const loadRef = useRef(load);
@@ -53,9 +57,9 @@ export function useScopedSilentResource<T>(
     let flight: Promise<void> | null = null;
     let lastCompleted = 0;
     const cached = cachedValue<T>(key, cacheMs);
-    setSnapshot({ key, data: cached, error: "" });
+    setSnapshot({ generation, key, data: cached, error: "" });
     const run = (urgent = false): Promise<void> => {
-      if (disposed) return Promise.resolve();
+      if (disposed || generation !== municipalSessionGeneration()) return Promise.resolve();
       if (flight) { if (urgent) pending = true; return flight; }
       if (!urgent && (document.visibilityState !== "visible" || Date.now() - lastCompleted < 1500)) return Promise.resolve();
       flight = (async () => {
@@ -63,18 +67,20 @@ export function useScopedSilentResource<T>(
           pending = false;
           try {
             const data = await loadRef.current();
-            if (disposed) return;
+            if (disposed || generation !== municipalSessionGeneration()) return;
             cacheConfirmed(key, data, cacheMs);
-            if (!disposed) setSnapshot({ key, data, error: "" });
+            setSnapshot({ generation, key, data, error: "" });
           } catch (cause) {
-            if (!disposed) {
+            if (!disposed && generation === municipalSessionGeneration()) {
               if (cacheMs > 0) confirmedCache.delete(key);
-              const error = cause instanceof Error ? cause.message : "Não foi possível atualizar os dados.";
-              setSnapshot(previous => ({ key, data: previous?.key === key ? previous.data : undefined, error }));
+              const message = cause instanceof Error ? cause.message : "Não foi possível atualizar os dados.";
+              const access = municipalAccessError({message});
+              const retain = !access && (canRetainMunicipalQueue(cause) || /^offline$/i.test(message));
+              setSnapshot(previous => ({ generation, key, data: retain && previous?.generation === generation && previous.key === key ? previous.data : undefined, error: access || message }));
             }
           }
           lastCompleted = Date.now();
-        } while (pending && !disposed);
+        } while (pending && !disposed && generation === municipalSessionGeneration());
       })().finally(() => { flight = null; });
       return flight;
     };
@@ -96,13 +102,13 @@ export function useScopedSilentResource<T>(
       window.removeEventListener("sigapro:data-changed", onMutation);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [key, intervalMs, cacheMs]);
+  }, [key, intervalMs, cacheMs, generation]);
 
   const refresh = useCallback(() => {
     const current = active.current;
     return current && current.key === key ? current.refresh(true) : Promise.resolve();
   }, [key]);
-  const current = key && snapshot?.key === key ? snapshot : null;
+  const current = key && snapshot?.key === key && snapshot.generation === generation ? snapshot : null;
   return {
     data: current?.data,
     confirmed: current?.data !== undefined,

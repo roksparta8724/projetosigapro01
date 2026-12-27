@@ -70,3 +70,35 @@ describe("V142 — leitura de guias sem pulsação e isolada por sessão", () =>
     expect(page).not.toContain("setPreprotocolPaymentsLoading(true)");
   });
 });
+
+it("V242 descarta o histórico da sessão inclusive se a mesma conta voltar",async()=>{
+ const {clearMunicipalSessionCaches}=await import("@/lib/municipalSessionCache");
+ let late!:(value:number[])=>void;
+ let fresh!:(value:number[])=>void;
+ const read=vi.fn<()=>Promise<number[]>>()
+  .mockResolvedValueOnce([1])
+  .mockImplementationOnce(()=>new Promise(resolve=>{late=resolve;}))
+  .mockImplementationOnce(()=>new Promise(resolve=>{fresh=resolve;}));
+ const {result}=renderHook(()=>useScopedSilentResource("scope-242",read,30000,30000));
+ await act(async()=>{});
+ expect(result.current.data).toEqual([1]);
+ act(()=>{void result.current.refresh();});
+ act(()=>clearMunicipalSessionCaches());
+ expect(result.current.data).toBeUndefined();
+ await act(async()=>fresh([2]));
+ await act(async()=>late([3]));
+ expect(result.current.data).toEqual([2]);
+ const next=renderHook(()=>useScopedSilentResource("scope-242",()=>new Promise(()=>{}),30000,30000));
+ expect(next.result.current.data).toEqual([2]);
+});
+
+it.each(["permission denied for function municipal_reurb_v157","JWT expired","Acesso não autorizado","HTTP 403","Consulta não confirmada"])("V242 remove imediatamente o dado após %s",async message=>{
+ const read=vi.fn().mockResolvedValueOnce([1]).mockRejectedValueOnce(Error(message));
+ const {result}=renderHook(()=>useScopedSilentResource("permission-242",read,30000,30000));
+ await act(async()=>{});
+ expect(result.current.confirmed).toBe(true);
+ await act(async()=>{await result.current.refresh();});
+ expect(result.current.confirmed).toBe(false);
+ expect(result.current.error).not.toMatch(/municipal_reurb_v157|JWT/);
+ expect(read).toHaveBeenCalledTimes(2);
+});
