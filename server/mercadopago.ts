@@ -513,8 +513,9 @@ export async function createMercadoPagoGuideBoleto(
     assertProductionBankIssueAllowed(stored || undefined);
     assertBankChargeAttestationReady();
     if(!req||!stored)throw Error("Guia autenticada obrigatória para emitir boleto.");
-    const ctx=await callDataApiRpc<{payerName:string;payerDocument:string}>(req,"get_payment_guide_payer_v251",{_municipality_id:stored.municipality_id,_guide_code:stored.guide_number});
+    const ctx=await callDataApiRpc<{payerName:string;payerDocument:string;bankReady:boolean}>(req,"get_payment_guide_payer_v251",{_municipality_id:stored.municipality_id,_guide_code:stored.guide_number});
     if(!ctx.ok||!ctx.payload?.payerName||!ctx.payload?.payerDocument)throw Error(ctx.error||"Cadastro do titular não confirmado.");
+    if(ctx.payload.bankReady!==true)throw Error("A Prefeitura ainda não habilitou a arrecadação bancária oficial e a compensação automática. Nenhuma cobrança foi emitida.");
     stored={...stored,owner_name_snapshot:ctx.payload.payerName,owner_document_snapshot:ctx.payload.payerDocument};
   }
   const payer = environment === "test"

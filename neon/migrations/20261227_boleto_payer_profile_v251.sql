@@ -51,7 +51,10 @@ BEGIN
    contact:=jsonb_build_object('street_name',owner_profile.address_line,'street_number',owner_profile.address_number,'zip_code',owner_profile.zip_code,'neighborhood',owner_profile.neighborhood,'city',owner_profile.city,'state',owner_profile.state);
  END IF;
  contact:=contact||jsonb_build_object('email',coalesce(nullif(btrim(saved->>'email'),''),nullif(btrim(private_data.email),''),nullif(btrim(draft->>'proprietarioEmail'),''),nullif(btrim(owner_profile.email),''),''));
- RETURN jsonb_build_object('payerName',holder,'payerDocument',doc,'contact',jsonb_strip_nulls(contact));
+ RETURN jsonb_build_object('payerName',holder,'payerDocument',doc,'contact',jsonb_strip_nulls(contact),
+   'bankReady',EXISTS(SELECT 1 FROM public.municipal_payment_provider_connections c WHERE c.municipality_id=_municipality_id
+     AND c.provider='mercado_pago' AND c.environment='production' AND c.status='active'
+     AND c.credentials_ciphertext IS NOT NULL AND c.webhook_secret_ciphertext IS NOT NULL AND c.last_test_status='ok'));
 END $payer$;
 REVOKE ALL ON FUNCTION public.get_payment_guide_payer_v251(uuid,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_payment_guide_payer_v251(uuid,text) TO authenticated;
