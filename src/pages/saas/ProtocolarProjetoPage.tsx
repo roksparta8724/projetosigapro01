@@ -44,6 +44,7 @@ import {
   registerRemoteExternalAccount,
 } from "@/integrations/backend/platform";
 import { deleteFileFromStorage, uploadFileToStorage } from "@/integrations/r2/storage";
+import { verifyRecoverableProcessFile } from "@/integrations/r2/client";
 import { hasBackendEnv } from "@/integrations/backend/databaseClient";
 import { getOfficialConstructionPermit } from "@/integrations/permits/constructionPermitClient";
 import {
@@ -217,7 +218,7 @@ export function ProtocolarProjetoPage({
   const autofillTechnicalLead = shouldAutofillTechnicalLead(session.role, isCounterProtocol);
   const planEntitlements = usePlanEntitlements();
   const { municipality, scopeId, institutionSettingsCompat } = useMunicipality();
-  const { refreshRemoteStore, getInstitutionSettings, getUserProfile, appendProcessDocuments, processes } = usePlatformData();
+  const { refreshRemoteStore, getInstitutionSettings, getUserProfile, processes } = usePlatformData();
 
   const profile = getUserProfile(session.id);
   const profileFullName = profile?.fullName ?? "";
@@ -1329,6 +1330,24 @@ export function ProtocolarProjetoPage({
     }
 
     const uploadedObjectKeys: string[] = [];
+    // Persist each verified R2 identity before the transaction. A lost HTTP
+    // response or a partial upload must not cause a second upload or guide.
+    const preserveDocumentIdentity = (itemId: string, identity: {
+      filePath: string; fileHash: string; fileSizeBytes: number;
+    }) => {
+      const next = Object.fromEntries(Object.entries(filesRef.current).map(([label, items]) => [
+        label, items.map(item => item.id === itemId ? {...item, storagePath: identity.filePath,
+          fileHash: identity.fileHash, fileSizeBytes: identity.fileSizeBytes} : item),
+      ]));
+      replaceFiles(next);
+      if (!remotePreProtocolNumber) {
+        saveProtocolDraft(session.id, effectiveScopeId, {
+          draftNumber, entryMode: draftEntryMode, form,
+          files: toStoredUploadedFiles(next), updatedAt: new Date().toISOString(),
+        });
+        setLocalDraftSaved(true);
+      }
+    };
 
     let remoteSeed:
       | {
@@ -1347,7 +1366,13 @@ export function ProtocolarProjetoPage({
       try {
         documents = await Promise.all(
           documents.map(async (document) => {
-            if (document.filePath) return document;
+            if (document.filePath) {
+              if (/^[a-f0-9]{64}$/i.test(document.fileHash || "") && Number(document.fileSizeBytes) > 0) return document;
+              const verified = await verifyRecoverableProcessFile({objectKey: document.filePath});
+              const identity = {filePath: document.filePath, ...verified};
+              preserveDocumentIdentity(document.uploadItemId, identity);
+              return {...document, ...identity};
+            }
 
             const originalFile = findFilesForLabel(document.label).find(
               (item) => item.id === document.uploadItemId && item.file,
@@ -1364,6 +1389,8 @@ export function ProtocolarProjetoPage({
             });
 
             uploadedObjectKeys.push(uploaded.path);
+            if (!uploaded.fileHash) throw new Error("O armazenamento não confirmou a identidade do documento.");
+            preserveDocumentIdentity(document.uploadItemId, {filePath: uploaded.path, fileHash: uploaded.fileHash, fileSizeBytes: originalFile.size});
             return {
               ...document,
               filePath: uploaded.path,
@@ -1435,6 +1462,7 @@ export function ProtocolarProjetoPage({
           guidePrefix: tenantSettings?.guiaPrefixo || "DAM",
           protocolPrefix: tenantSettings?.protocoloPrefixo || "PM",
           requestedProtocolNumber: remotePreProtocolNumber || null,
+          clientDraftNumber: remotePreProtocolNumber ? null : draftNumber,
           draftForm: form as unknown as Record<string, unknown>,
           remote: {
             processId: "",
@@ -1445,18 +1473,8 @@ export function ProtocolarProjetoPage({
           },
         });
 
-        if (documents.length > 0 && !remoteProcess.draft_updated) {
-          const syncResult = await appendProcessDocuments(
-            remoteProcess.process_id,
-            documents,
-            session.name,
-          );
-
-          if (Number(syncResult.synced || 0) !== documents.length) {
-            throw new Error(
-              `O pré-protocolo foi criado, mas apenas ${syncResult.synced || 0} de ${documents.length} documento(s) foram confirmados no banco oficial.`,
-            );
-          }
+        if (!remoteProcess.draft_updated || Number(remoteProcess.documents_confirmed) !== documents.length) {
+          throw new Error("O banco não confirmou todos os anexos na mesma transação. Seu rascunho foi preservado; tente novamente após a atualização.");
         }
 
         const issuedAt =
@@ -1492,7 +1510,7 @@ export function ProtocolarProjetoPage({
         setStatus(
           uploadedObjectKeys.length > 0
             ? `Não foi possível concluir o pré-protocolo: ${message}. Os arquivos enviados foram preservados no armazenamento e poderão ser recuperados sem novo upload.`
-            : `Não foi possível concluir o pré-protocolo: ${message}`,
+            : `Não foi possível concluir o pré-protocolo: ${message.replace(/\s*\|\s*[A-Z0-9]{5}$/, "")}. O rascunho permanece preservado; não é necessário começar novamente.`,
         );
         setSubmitting(false);
         return;

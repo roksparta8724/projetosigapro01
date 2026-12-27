@@ -11,7 +11,7 @@ import { validateProtocolIntake } from "@/lib/protocolIntakeValidation";
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(), register: vi.fn(), upload: vi.fn(), remove: vi.fn(), remote: vi.fn(),
-  append:vi.fn(), refresh:vi.fn(), processes: [], session: { id:"qa-protocol", name:"Profissional QA", email:"qa@example.org", role:"profissional_externo", tenantId:"qa-municipality" },
+  append:vi.fn(), refresh:vi.fn(), verify:vi.fn(), processes: [], session: { id:"qa-protocol", name:"Profissional QA", email:"qa@example.org", role:"profissional_externo", tenantId:"qa-municipality" },
 }));
 vi.mock("@/hooks/usePlatformSession",()=>({usePlatformSession:()=>({session:mocks.session})}));
 vi.mock("@/hooks/useMunicipality",()=>({useMunicipality:()=>({municipality:{id:"qa-municipality"},scopeId:"qa-municipality",institutionSettingsCompat:{registroProfissionalObrigatorio:true}})}));
@@ -22,10 +22,10 @@ vi.mock("@/components/platform/InternalTabs",()=>({InternalTabs:()=>null}));
 vi.mock("@/integrations/backend/platform",()=>({createRemoteExternalProcessV2:mocks.create,registerRemoteExternalAccount:mocks.register,getRemoteExternalPreprotocolDraft:mocks.remote}));
 vi.mock("@/integrations/backend/databaseClient",()=>({hasBackendEnv:true}));
 vi.mock("@/integrations/r2/storage",()=>({uploadFileToStorage:mocks.upload,deleteFileFromStorage:mocks.remove}));
-vi.mock("@/integrations/r2/client",()=>({getSignedUrlForObjectStrict:vi.fn(async()=>"https://example.org/test.pdf")}));
+vi.mock("@/integrations/r2/client",()=>({getSignedUrlForObjectStrict:vi.fn(async()=>"https://example.org/test.pdf"),verifyRecoverableProcessFile:mocks.verify}));
 vi.mock("@/integrations/permits/constructionPermitClient",()=>({getOfficialConstructionPermit:vi.fn()}));
 
-const file: UploadedFileItem = { id:"attachment-1",fileName:"projeto-qa.pdf",mimeType:"application/pdf",sizeLabel:"20 KB",storagePath:"qa/projeto.pdf" };
+const file: UploadedFileItem = { id:"attachment-1",fileName:"projeto-qa.pdf",mimeType:"application/pdf",sizeLabel:"20 KB",storagePath:"qa/projeto.pdf",fileHash:"a".repeat(64),fileSizeBytes:20480 };
 const valid = {...defaultProtocolDraftForm,tipo:"Aprovação de Projeto Residencial",profissional:"QA",profissionalDocumento:"123",email:"qa@example.org",registro:"123",proprietario:"Titular",documento:"456",titulo:"Projeto QA",tipoObra:"Construção nova",endereco:"Rua QA",iptu:"123",matricula:"456"};
 const options = {habiteSe:false,counter:false,registrationRequired:true};
 beforeEach(()=>{
@@ -72,7 +72,7 @@ describe("V246 - recuperação do protocolo",()=>{
     const files=Object.fromEntries(required.map((item,index)=>[item.label,[{...file,id:`qa-${index}`,fileName:`doc-${index}.pdf`,storagePath:`qa/doc-${index}.pdf`}]]));
     saveProtocolDraft(mocks.session.id,mocks.session.tenantId,{draftNumber,entryMode:"projeto",form:{...valid,tipo:""},files,updatedAt:new Date().toISOString()});
     mocks.register.mockResolvedValue(undefined);
-    mocks.create.mockResolvedValue({process_id:"QA-PROCESS",protocol_number:"PRE-QA-REMOTE",pre_protocol_number:"PRE-QA-REMOTE",guide_number:"DAM-QA",due_date:"2026-12-31",amount:35.24,guide_created_at:"2026-12-27T12:00:00Z"});
+    mocks.create.mockResolvedValue({process_id:"QA-PROCESS",protocol_number:"PRE-QA-REMOTE",pre_protocol_number:"PRE-QA-REMOTE",guide_number:"DAM-QA",due_date:"2026-12-31",amount:35.24,guide_created_at:"2026-12-27T12:00:00Z",draft_updated:true,documents_confirmed:required.length});
     mocks.append.mockImplementation(async(_id,docs)=>({synced:docs.length}));
     mocks.refresh.mockResolvedValue(undefined);
     function PaymentRoute(){return <div>Pagamento simulado: {useLocation().search}</div>}
@@ -85,10 +85,34 @@ describe("V246 - recuperação do protocolo",()=>{
     fireEvent.click(submit);
     expect(await screen.findByText("Pagamento simulado: ?preprotocolo=PRE-QA-REMOTE")).toBeInTheDocument();
     expect(mocks.create).toHaveBeenCalledOnce();
+    expect(mocks.append).not.toHaveBeenCalled();
+    expect(mocks.create.mock.calls[0][0].clientDraftNumber).toBe(draftNumber);
     expect(mocks.create.mock.calls[0][0].type).toBe(type);
     expect(mocks.create.mock.calls[0][0].documents.map((document:{filePath:string})=>document.filePath).sort()).toEqual(Object.values(files).flat().map(item=>item.storagePath).sort());
     expect(mocks.upload).not.toHaveBeenCalled();
     expect(readProtocolDraft(mocks.session.id,mocks.session.tenantId,undefined,draftNumber)).toBeNull();
+  });
+  it("recupera o hash de rascunho antigo e repete a mesma chave após falha de comunicação", async()=>{
+    const draftNumber="PRE-QA-RETRY", type="Aprovação de Projeto Comercial";
+    const required=getChecklistTemplate(type,mocks.session.tenantId)!.items.filter(item=>item.required);
+    const files=Object.fromEntries(required.map((item,index)=>[item.label,[{...file,id:`retry-${index}`,storagePath:`qa/retry-${index}.pdf`,fileHash:undefined}]]));
+    saveProtocolDraft(mocks.session.id,mocks.session.tenantId,{draftNumber,entryMode:"projeto",form:{...valid,tipo:type},files,updatedAt:new Date().toISOString()});
+    mocks.verify.mockResolvedValue({fileHash:"b".repeat(64),fileSizeBytes:20480});
+    mocks.register.mockResolvedValue(undefined);
+    mocks.create.mockRejectedValueOnce(new Error("Conexão interrompida")).mockResolvedValueOnce({process_id:"QA-PROCESS",protocol_number:"PRE-QA-REC",pre_protocol_number:"PRE-QA-REC",guide_number:"DAM-QA",due_date:"2026-12-31",amount:35.24,draft_updated:true,documents_confirmed:required.length});
+    mocks.refresh.mockResolvedValue(undefined);
+    render(<MemoryRouter initialEntries={[`/externo/protocolar?rascunho=${draftNumber}`]}><Routes><Route path="/externo/protocolar" element={<ProtocolarProjetoPage/>}/><Route path="/externo/pagamentos" element={<div>Pagamento recuperado</div>}/></Routes></MemoryRouter>);
+    await waitFor(()=>expect(screen.getByRole("button",{name:"Gerar guia e pré-protocolo"})).toBeEnabled());
+    fireEvent.click(screen.getByRole("button",{name:"Gerar guia e pré-protocolo"}));
+    await screen.findByText(/Conexão interrompida/);
+    const stored=readProtocolDraft(mocks.session.id,mocks.session.tenantId,undefined,draftNumber);
+    expect(Object.values(stored!.files).flat().every(item=>item.fileHash==="b".repeat(64))).toBe(true);
+    fireEvent.click(screen.getByRole("button",{name:"Gerar guia e pré-protocolo"}));
+    expect(await screen.findByText("Pagamento recuperado")).toBeInTheDocument();
+    expect(mocks.create.mock.calls.map(c=>c[0].clientDraftNumber)).toEqual([draftNumber,draftNumber]);
+    expect(mocks.verify).toHaveBeenCalledTimes(required.length);
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(mocks.append).not.toHaveBeenCalled();
   });
   it("bloqueia troca de serviço somente quando existe uma guia oficial pendente",async()=>{
     mocks.remote.mockResolvedValue({preProtocolNumber:"PRE-OFICIAL-QA",guide:{number:"DAM-QA",status:"pending"},payload:{type:valid.tipo,draftForm:valid,documents:[{id:file.id,label:"Projeto Arquitetônico",fileName:file.fileName,filePath:file.storagePath}]}});

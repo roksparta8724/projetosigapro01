@@ -20,8 +20,8 @@ describe("process document persistence regressions", () => {
     expect(protocolPage).toContain("Alguns anexos pertencem a um rascunho antigo");
     expect(protocolPage).toContain("Selecione esses arquivos uma única vez");
     expect(protocolPage).toContain("documentsWithoutStorage");
-    expect(protocolPage).toContain("syncResult.synced");
-    expect(protocolPage).toContain("appendProcessDocuments");
+    expect(protocolPage).toContain("remoteProcess.documents_confirmed");
+    expect(protocolPage).not.toContain("await appendProcessDocuments(");
   });
 
   it("keeps upload cards visually stable while files persist", () => {

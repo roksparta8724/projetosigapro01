@@ -243,7 +243,7 @@ export function createDraftNumber(
   const min = `${now.getMinutes()}`.padStart(2, "0");
   const sec = `${now.getSeconds()}`.padStart(2, "0");
   const prefix = entryMode === "habite-se" ? "HAB" : "PRE";
-  return `${prefix}-${y}${m}${d}-${h}${min}${sec}`;
+  return `${prefix}-${y}${m}${d}-${h}${min}${sec}-${crypto.randomUUID().slice(0,8)}`;
 }
 
 export function listProtocolDrafts(

@@ -2549,6 +2549,7 @@ export async function createRemoteExternalProcessV2(
     protocolPrefix?: string;
     requestedProtocolNumber?: string | null;
     draftForm?: Record<string, unknown> | null;
+    clientDraftNumber?: string | null;
   },
 ) {
   if (!db) {
@@ -2592,6 +2593,7 @@ export async function createRemoteExternalProcessV2(
     guideNumber: primaryGuide?.code ?? input.remote?.guideNumber ?? undefined,
     guidePrefix: input.guidePrefix || "DAM",
     draftForm: input.draftForm ?? null,
+    clientDraftNumber: input.clientDraftNumber ?? null,
     documents: input.documents.map((document) => ({
       label: document.label,
       required: document.required,
@@ -2600,6 +2602,7 @@ export async function createRemoteExternalProcessV2(
       source: document.source,
       fileName: document.fileName,
       filePath: document.filePath,
+      fileHash: document.fileHash,
       mimeType: document.mimeType,
       sizeLabel: document.sizeLabel,
       fileSizeBytes: document.fileSizeBytes,
@@ -2646,6 +2649,8 @@ export async function createRemoteExternalProcessV2(
     reconciled?: boolean;
     existing?: boolean;
     draft_updated?: boolean;
+    documents_confirmed?: number;
+    duplicates_retired?: number;
     guide_id?: string;
     guide_created_at?: string;
   };

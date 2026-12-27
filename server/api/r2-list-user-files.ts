@@ -230,7 +230,11 @@ export default async function handler(req: Req, res: Res) {
         ),
       );
     }
-    const logicalRoot = `municipalities/${auth.municipalityId}/protocols/`;
+    const requestedObjectKey = typeof body.verifyObjectKey === "string" ? body.verifyObjectKey : "";
+    const verifyFolder = !processId && requestedObjectKey &&
+      principalIds.some(id => requestedObjectKey.startsWith(`municipalities/${auth.municipalityId}/habite-se/${id}/`))
+      ? "habite-se" : "protocols";
+    const logicalRoot = `municipalities/${auth.municipalityId}/${verifyFolder}/`;
     const municipalTarget = await resolveMunicipalDocumentTarget(
       req,
       auth.municipalityId,
@@ -258,7 +262,7 @@ export default async function handler(req: Req, res: Res) {
       const objectKey = body.verifyObjectKey.trim();
       const permitted = objectKey.length <= 1024 && !objectKey.includes("..") &&
         !objectKey.includes("\\") && !/[\r\n\0]/.test(objectKey) &&
-        principalIds.some((id) => objectKey.startsWith(`municipalities/${auth.municipalityId}/protocols/${id}/`));
+        principalIds.some((id) => objectKey.startsWith(`municipalities/${auth.municipalityId}/${verifyFolder}/${id}/`));
       if (!permitted) return json(res,403,{error:"Arquivo fora do escopo autorizado."});
       const physicalKey = municipalTarget
         ? applyMunicipalBasePath(municipalTarget.config.base_path,objectKey)
