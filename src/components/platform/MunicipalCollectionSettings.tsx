@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BadgeCheck, Building2, FileUp, Landmark, RefreshCw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,7 +33,7 @@ export function MunicipalCollectionSettings({ municipalityId, municipalityName, 
   const [providerStatusError, setProviderStatusError] = useState("");
   const [govbrResult, setGovbrResult] = useState<GovbrReadResult | null>(null);
   const [form, setForm] = useState({ mode: "sigapro" as Mode, supplierCode: "", supplierName: "", apiBaseUrl: "", environment: "test" as "test"|"production", integrationType: "automatic" as "automatic"|"controlled_import", secret: "", govbrReadPath: "", govbrAuthMode: "bearer" as "bearer"|"x-api-key", boleto: true, pix: true, query: true, pdf: true, payment: true, reissue: false, cancel: false });
-  const load = async () => {
+  const load = useCallback(async () => {
     // An administrator may change municipal accounts without reloading the app.
     // Responses from the previous tenant must never populate the next tenant.
     const generation = ++requestGeneration.current;
@@ -45,12 +45,13 @@ export function MunicipalCollectionSettings({ municipalityId, municipalityName, 
     if (!municipalityId) { setBusy(""); return; }
     setBusy("load");
     try {
-      const current = await request(municipalityId, "get");
+      const [current, active] = await Promise.all([
+        request(municipalityId, "get"),
+        request(municipalityId, "effective"),
+      ]);
       if (generation !== requestGeneration.current) return;
       setConfiguration(current);
       setLoadFailed(false);
-      const active = await request(municipalityId, "effective").catch(() => null);
-      if (generation !== requestGeneration.current) return;
       setActiveConfiguration(active?.status === "active" ? active : null);
       setForm(v => ({
         ...v, mode: current.mode || "sigapro", supplierCode: current.supplier_code || "",
@@ -69,8 +70,8 @@ export function MunicipalCollectionSettings({ municipalityId, municipalityName, 
     } finally {
       if (generation === requestGeneration.current) setBusy("");
     }
-  };
-  useEffect(() => { void load(); return () => { requestGeneration.current += 1; }; }, [municipalityId]);
+  }, [municipalityId]);
+  useEffect(() => { void load(); return () => { requestGeneration.current += 1; }; }, [load]);
   useEffect(() => {
     let active=true;
     setProviderStatus(null);
@@ -109,9 +110,11 @@ export function MunicipalCollectionSettings({ municipalityId, municipalityName, 
     </div>
     <div role="status" className="rounded-2xl border border-sky-200 bg-sky-50 px-5 py-4 text-sm font-medium leading-6 text-slate-800">
       <strong>Modalidade em operação:</strong>{" "}
-      {activeConfiguration?.status === "active"
+      {loadFailed ? "Não foi possível confirmar a modalidade em operação."
+        : busy === "load" || !configuration ? "Consultando a prefeitura…"
+        : activeConfiguration?.status === "active"
         ? (activeConfiguration.mode === "municipal_system" ? `Sistema próprio da Prefeitura — ${activeConfiguration.supplier_name || "fornecedor municipal"}` : "Guia personalizada SIGAPRO")
-        : "Nenhuma modalidade nova ativada; permanece o comportamento anterior até a configuração ser homologada."}
+        : "Nenhuma nova modalidade ativa. Confira a conexão bancária antes de emitir guias ou contar com a baixa automática."}
       <p className="mt-1 text-xs text-slate-600">A opção selecionada abaixo é um rascunho até ser validada e ativada. Versões antigas, guias pagas e PDFs originais permanecem intactos.</p>
     </div>
     <div className="grid gap-4 md:grid-cols-2">
