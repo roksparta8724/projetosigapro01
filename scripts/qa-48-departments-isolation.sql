@@ -6,7 +6,7 @@
 BEGIN;
 CREATE TEMP TABLE qa_department_results(code text,checks int,failed_step text,error text) ON COMMIT DROP;
 DO $qa$
-DECLARE source_m uuid; tm uuid:=gen_random_uuid(); x record; pid uuid; role_code text; idmap jsonb:='{}'; pmap jsonb:='{}'; r jsonb; a jsonb; n int; denied boolean; step text:='setup'; checks int; outcomes jsonb:='[]'; msg text; expected_ti boolean; target_pid uuid; docid uuid; request_key uuid; payload jsonb; adminpid uuid:=gen_random_uuid(); expected_grants jsonb; service_expected text; service_id uuid; service_key uuid; svc_payload jsonb; prot_pid uuid; fisc_pid uuid; iptu_pid uuid; property_id uuid; doc_kind text; flow_checks int:=0; protocol text;
+DECLARE linked_id uuid; source_m uuid; tm uuid:=gen_random_uuid(); x record; pid uuid; role_code text; idmap jsonb:='{}'; pmap jsonb:='{}'; r jsonb; a jsonb; n int; denied boolean; step text:='setup'; checks int; outcomes jsonb:='[]'; msg text; expected_ti boolean; target_pid uuid; docid uuid; request_key uuid; payload jsonb; adminpid uuid:=gen_random_uuid(); expected_grants jsonb; service_expected text; service_id uuid; service_key uuid; svc_payload jsonb; prot_pid uuid; fisc_pid uuid; iptu_pid uuid; property_id uuid; doc_kind text; flow_checks int:=0; protocol text;
 BEGIN
  IF current_setting('sigapro.qa_fixture_allowed',true) IS DISTINCT FROM 'yes' THEN RAISE EXCEPTION 'Explicit QA fixture authorization required'; END IF;
  source_m:=nullif(current_setting('sigapro.qa_source_tenant',true),'')::uuid;
@@ -29,7 +29,7 @@ BEGIN
   INSERT INTO public.profile_auth_identities(profile_id,provider,provider_user_id) VALUES(adminpid,'neon','qa-fixture-'||adminpid::text);
   INSERT INTO public.tenant_memberships(tenant_id,profile_id,role_id,is_active) SELECT tm,adminpid,rr.id,true FROM public.roles rr WHERE rr.code::text='prefeitura_admin';
   FOR x IN SELECT id,code,name FROM public.departments WHERE municipality_id=tm ORDER BY code LOOP
-   pid:=(pmap->>x.id::text)::uuid;SELECT value::uuid INTO target_pid FROM jsonb_each_text(pmap) WHERE value::uuid<>pid LIMIT 1;checks:=0;msg:=null;
+   pid:=(pmap->>x.id::text)::uuid;SELECT (pmap->>id::text)::uuid INTO STRICT target_pid FROM public.departments WHERE municipality_id=tm AND code=CASE WHEN x.code='ANU' THEN 'FIN' ELSE 'ANU' END;checks:=0;msg:=null;
    BEGIN
     PERFORM set_config('request.jwt.claims',jsonb_build_object('sub','qa-fixture-'||pid::text,'role','authenticated')::text,true);
     EXECUTE 'SET LOCAL ROLE authenticated';
@@ -59,7 +59,15 @@ BEGIN
       step:='registry_query';r:=public.municipal_service_v1(tm,'registry_browse',jsonb_build_object('search','QA-01'));IF (r->>'total')::int<>1 THEN RAISE EXCEPTION 'Registry query failed';END IF;checks:=checks+1;
      END IF;
     END IF;
-    step:='communication_draft';request_key:=gen_random_uuid();payload:=jsonb_build_object('folder','comunicacoes','kind','memorando','subject','QA sintético '||x.code,'body','Documento fictício descartável sem valor oficial','recipientId',target_pid,'clientRequestKey',request_key);
+    -- V158 requires an officialized municipal process. Never use an existing case.
+    step:='communication_process';EXECUTE 'RESET ROLE';
+    linked_id:=gen_random_uuid();
+    INSERT INTO public.processes(id,tenant_id,municipality_id,protocol_number,title,process_type,created_by_profile_id,officialized_at)
+    VALUES(linked_id,tm,tm,'QA-'||linked_id,'QA temporário','Aprovação de Projeto Comercial',pid,now());
+    INSERT INTO public.process_parties(process_id,tenant_id,municipality_id,profile_id,party_type,display_name)
+    VALUES(linked_id,tm,tm,target_pid,'interno','QA destinatário');
+    EXECUTE 'SET LOCAL ROLE authenticated';
+    step:='communication_draft';request_key:=gen_random_uuid();payload:=jsonb_build_object('folder','comunicacoes','kind','memorando','subject','QA sintético '||x.code,'body','Documento fictício descartável sem valor oficial','processId',linked_id,'recipientId',target_pid,'clientRequestKey',request_key);
     IF expected_ti THEN denied:=false;BEGIN PERFORM public.municipal_ti_workspace_v1(tm,'doc_create',payload);EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;IF NOT denied THEN RAISE EXCEPTION 'Undelegated TI compose allowed';END IF;checks:=checks+1;
      step:='ti_delegation_fixture';EXECUTE 'RESET ROLE';INSERT INTO public.municipal_it_delegations(municipality_id,profile_id,granted_by,active) VALUES(tm,pid,adminpid,true);
      SELECT coalesce(jsonb_agg(jsonb_build_object('folder',folder,'can_edit',can_edit) ORDER BY folder),'[]') INTO expected_grants FROM public.municipal_ti_sector_defaults_v1(x.code);
