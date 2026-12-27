@@ -23,6 +23,8 @@ interface FileDropZoneProps {
   multiple?: boolean;
   /** Opt-in to additive document wording without altering legacy upload surfaces. */
   appendMode?: boolean;
+  /** Opt-in: replace exactly one file while preserving its siblings. */
+  replaceIndividual?: boolean;
   allowPreview?: boolean;
   preparePreviewUrl?: boolean;
   busy?: boolean;
@@ -68,6 +70,7 @@ export function FileDropZone({
   accept,
   multiple = true,
   appendMode = false,
+  replaceIndividual = false,
   allowPreview = false,
   preparePreviewUrl = false,
   busy = false,
@@ -82,6 +85,7 @@ export function FileDropZone({
   previewInitiallyCollapsed = false,
 }: FileDropZoneProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const replacementIdRef = useRef<string | null>(null);
   const ownedPreviewUrlsRef = useRef<Set<string>>(new Set());
   const [dragging, setDragging] = useState(false);
   const interactionLocked = busy || disabled || readOnly;
@@ -101,7 +105,7 @@ export function FileDropZone({
     return url;
   };
 
-  const processFiles = async (selectedFiles: FileList | null) => {
+  const processFiles = async (selectedFiles: FileList | null, replaceId: string | null = null) => {
     if (interactionLocked) return;
 
     const selected = selectedFiles ? Array.from(selectedFiles) : [];
@@ -109,7 +113,7 @@ export function FileDropZone({
       return;
     }
 
-    const nextFiles = selected.map((file) => ({
+    const nextFiles = (replaceId ? selected.slice(0, 1) : selected).map((file) => ({
       id: `upload-${crypto.randomUUID()}`,
       fileName: file.name,
       mimeType: file.type || "application/octet-stream",
@@ -119,7 +123,12 @@ export function FileDropZone({
       fileSizeBytes: file.size,
     }));
 
-    await onFilesSelected(multiple ? [...files, ...nextFiles] : nextFiles.slice(0, 1));
+    if (replaceId) {
+      if (!files.some(file => file.id === replaceId)) return;
+      await onFilesSelected(files.map(file => file.id === replaceId ? nextFiles[0] : file));
+    } else {
+      await onFilesSelected(multiple ? [...files, ...nextFiles] : nextFiles.slice(0, 1));
+    }
 
     // Permite selecionar novamente o mesmo arquivo e garante que "Substituir"
     // sempre dispare um novo change no navegador.
@@ -128,8 +137,10 @@ export function FileDropZone({
     }
   };
 
-  const openFilePicker = () => {
+  const openFilePicker = (replaceId: string | null = null) => {
     if (interactionLocked || !inputRef.current) return;
+    replacementIdRef.current = replaceId;
+    inputRef.current.multiple = multiple && !replaceId;
     inputRef.current.value = "";
     inputRef.current.click();
   };
@@ -190,7 +201,7 @@ export function FileDropZone({
               type="button"
               variant="outline"
               className={cn("min-h-[44px] w-full max-w-full rounded-full border-slate-200 px-4 py-2.5 text-slate-700 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-50 dark:border-white/12 dark:bg-white/[0.02] dark:text-slate-100 dark:hover:bg-white/[0.06]", !stacked && "sm:w-auto")}
-              onClick={openFilePicker}
+              onClick={() => openFilePicker()}
               disabled={interactionLocked}
             >
               <UploadCloud className="mr-2 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-200" />
@@ -208,7 +219,9 @@ export function FileDropZone({
           className="hidden"
           onChange={(event) => {
             const selectedFiles = event.currentTarget.files;
-            void processFiles(selectedFiles);
+            const replaceId = replacementIdRef.current;
+            replacementIdRef.current = null;
+            void processFiles(selectedFiles, replaceId);
           }}
         /> : null}
       </div>
@@ -258,7 +271,7 @@ export function FileDropZone({
                       className="inline-flex min-h-[42px] w-full items-center justify-center rounded-full border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-50 dark:border-white/12 dark:text-slate-100 dark:hover:bg-white/[0.06] sm:w-auto"
                     >
                       <Download className="mr-2 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-200" />
-                      <span className="whitespace-normal text-center sm:whitespace-nowrap">Download</span>
+                      <span className="whitespace-normal text-center sm:whitespace-nowrap">{replaceIndividual ? "Baixar" : "Download"}</span>
                     </a>
                   ) : (
                     <Button
@@ -268,14 +281,15 @@ export function FileDropZone({
                       disabled
                     >
                       <Download className="mr-2 h-4 w-4 shrink-0" />
-                      <span className="whitespace-normal text-center sm:whitespace-nowrap">Download</span>
+                      <span className="whitespace-normal text-center sm:whitespace-nowrap">{replaceIndividual ? "Baixar" : "Download"}</span>
                     </Button>
                   )}
-                  {!readOnly && !(appendMode && multiple) ? <Button
+                  {!readOnly && (replaceIndividual || !(appendMode && multiple)) ? <Button
                     type="button"
                     variant="outline"
                     className="min-h-[42px] w-full rounded-full text-slate-700 transition-colors duration-150 dark:border-white/12 dark:text-slate-100 dark:hover:bg-white/[0.06] sm:w-auto"
-                    onClick={openFilePicker}
+                    onClick={() => openFilePicker(replaceIndividual ? file.id : null)}
+                    aria-label={replaceIndividual ? `Substituir ${file.fileName}` : undefined}
                     disabled={interactionLocked}
                   >
                     <RefreshCcw className="mr-2 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-200" />
