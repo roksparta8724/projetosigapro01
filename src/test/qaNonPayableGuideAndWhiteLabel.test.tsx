@@ -35,7 +35,7 @@ describe("SIGAPRO QA — prévia da guia fictícia sem movimentação financeira
     expect(fixture).toContain('isSyntheticQaProtocolGuideCode(selectedGuide.code)');
     expect(fixture).toContain('selectedGuide.kind === "protocolo"');
     expect(fixture).toContain('Number(selectedGuide.amount) === 0');
-    expect(fixture).toContain("openGuiaRecolhimentoOficialWindow(preview,");
+    expect(fixture).toContain("renderGuideOriginalPdf(preview,");
     expect(fixture).toContain("nonPayablePreview: true");
     expect(fixture).toContain("valorCobrado: 0");
     expect(fixture).toContain("return;");

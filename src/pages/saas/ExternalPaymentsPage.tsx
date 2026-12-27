@@ -16,7 +16,6 @@ import { PageIntro } from "@/components/platform/PageIntro";
 import { PortalFrame } from "@/components/platform/PortalFrame";
 import {
   type GuiaRecolhimentoOficialProps,
-  openGuiaRecolhimentoOficialWindow,
 } from "@/components/GuiaRecolhimentoOficial";
 import { SectionPanel } from "@/components/platform/SectionPanel";
 import { externalTabs, getExternalTabByPath } from "@/lib/externalTabs";
@@ -406,17 +405,22 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
       const digitableLine = isolatedQa
         ? (sandboxIssued ? (charge?.digitableLine || banking.digitableLine) : "")
         : storedBank.digitableLine;
+      // Only the PIX returned and persisted for the same real bank transaction is printable.
+      const productionPixBound = Boolean(!isolatedQa && persisted.payment_provider==="mercado_pago" &&
+        persisted.provider_environment==="production" && persisted.bank_reference && persisted.bank_payment_id &&
+        persisted.pix_code && isValidPixPayload(persisted.pix_code));
       const productionPreview = !isolatedQa && !barcode && !digitableLine &&
         !persisted.bank_reference && !persisted.bank_payment_id && !persisted.pix_code &&
         !persisted.original_pdf_key && !persisted.document_snapshot &&
         ["pendente","pending","aguardando_pagamento"].includes(String(persisted.status||"").toLowerCase());
       const previewOnly = productionPreview || (isolatedQa && !sandboxIssued && !qaPixBound);
-      if (!isolatedQa && !previewOnly && (!barcode || !digitableLine)) {
+      if (!isolatedQa && !previewOnly && !productionPixBound && (!barcode || !digitableLine)) {
         throw new Error("A cobrança já possui registro ou documento vinculado, mas os dados bancários ainda não estão completos. Consulte a guia existente; não emita outra cobrança.");
       }
       const logoUrl = await prepareGuideInstitutionalLogo(
-        tenantSettings?.logoUrl,
         tenantSettings?.brasaoUrl,
+        tenantSettings?.headerLogoUrl,
+        tenantSettings?.logoUrl,
       );
 
       const issuedAt = persisted.created_at;
@@ -458,12 +462,11 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
             guide.professionalName || process.technicalLead,
           // PIX-only: preserve NULL rather than an invented empty barcode.
           // The Neon freeze RPC compares exact nullable banking fields.
-          codigoBarras: previewOnly ? "" : qaPixBound ? (persisted.barcode || undefined) : barcode,
-          linhaDigitavel: previewOnly ? "" : qaPixBound ? (persisted.digitable_line || undefined) : digitableLine,
-          // Do not silently manufacture a payable PIX from institutional
-          // settings: this guide is archived as a registered boleto only.
-          // PIX Orders need their own verified, persisted provider payload.
-          pixPayload: qaPixBound ? persisted.pix_code || "" : "",
+          codigoBarras: previewOnly ? "" : (qaPixBound || productionPixBound) ? (persisted.barcode || undefined) : barcode,
+          linhaDigitavel: previewOnly ? "" : (qaPixBound || productionPixBound) ? (persisted.digitable_line || undefined) : digitableLine,
+          // Never construct PIX from institutional settings. Print a verified
+          // payload only when persisted against the same provider order.
+          pixPayload: (qaPixBound || productionPixBound) ? persisted.pix_code || "" : "",
           qaSandboxPixPayload: qaPixBound ? persisted.pix_code || "" : "",
           bankName: isolatedQa
             ? (sandboxIssued ? (charge?.financialInstitution || "Mercado Pago — teste") : "Mercado Pago (conexão de teste)")
@@ -524,14 +527,11 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
         await archiveAndOpenGuide(effectiveScopeId,guideDocument,officialWindow);
         await reconcileArchivedQaPix(guide.code);
       } else if (isolatedQa) {
-        const opened = openGuiaRecolhimentoOficialWindow(guideDocument, {
-          title: sandboxIssued
-            ? `BOLETO DE TESTE — NÃO PAGAR · ${guide.code}`
-            : `PRÉVIA NÃO PAGÁVEL · ${guide.code}`,
-          autoPrint: false,
-        },officialWindow);
-        if (!opened)
-          throw new Error("O navegador bloqueou a prévia de homologação.");
+        // Sandbox boleto / nonpayable preview uses the same vector A4 renderer.
+        const pdf=await renderGuideOriginalPdf(guideDocument);
+        const url=URL.createObjectURL(pdf);
+        officialWindow.location.replace(url);
+        window.setTimeout(()=>URL.revokeObjectURL(url),120000);
       } else {
         // The only real-world viewing route: canonical Neon guide →
         // immutable PDF bytes in R2/S3 → signed, municipality-authorized GET.

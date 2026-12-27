@@ -1,6 +1,7 @@
 import {readFileSync} from "node:fs";
 import {describe,expect,it} from "vitest";
 import {assertOfficialGuideDocument,type GuideOriginal} from "@/lib/guideOriginal";
+import {buildPixPayload} from "@/lib/pix";
 import {normalizeOfficialBanking} from "@/lib/bankCodes";
 import type {GuiaRecolhimentoOficialProps} from "@/components/GuiaRecolhimentoOficial";
 
@@ -54,6 +55,16 @@ describe("SIGAPRO: cobrança real somente com DAM original persistida",()=>{
       ...props,guia:{...props.guia,pixPayload:"000201FAKE"},
     },"m1")).toThrow(/PIX Copia e Cola inválido/);
   });
+  it("mostra Pix real somente se o payload, ordem e pagamento correspondem à guia persistida",()=>{
+    const pix=buildPixPayload({key:"qa@example.org",merchantName:"Prefeitura QA",merchantCity:"Cidade QA",amount:300,txid:"TESTE252"})!;
+    const registered={...original,pix_code:pix,bank_payment_id:"payment-1"};
+    const both={...props,guia:{...props.guia,bankEnvironment:"production" as const,bankPaymentId:"payment-1",pixPayload:pix}};
+    expect(()=>assertOfficialGuideDocument(registered,both,"m1")).not.toThrow();
+    expect(()=>assertOfficialGuideDocument({...registered,pix_code:undefined},both,"m1")).toThrow(/não vinculado/);
+    expect(()=>assertOfficialGuideDocument({...registered,bank_payment_id:"other"},both,"m1")).toThrow(/não vinculado/);
+    const pixOnly={...both,guia:{...both.guia,codigoBarras:undefined,linhaDigitavel:undefined}};
+    expect(()=>assertOfficialGuideDocument({...registered,barcode:undefined,digitable_line:undefined},pixOnly,"m1")).not.toThrow();
+  });
   it("não aceita valor da guia diferente do valor persistido",()=>{
     expect(()=>assertOfficialGuideDocument(original,{
       ...props,guia:{...props.guia,valorCobrado:301},
@@ -79,11 +90,11 @@ describe("SIGAPRO: cobrança real somente com DAM original persistida",()=>{
     expect(page).toContain("await archiveAndOpenGuide(effectiveScopeId");
     // Live issuance must not invent PIX. An already-issued sandbox QR
     // may be archived only when the canonical Neon order+payment+QR match.
-    expect(page).toContain('pixPayload: qaPixBound ? persisted.pix_code || "" : ""');
+    expect(page).toContain('pixPayload: (qaPixBound || productionPixBound) ? persisted.pix_code || "" : ""');
     expect(page).toContain("if (isolatedQa && qaPixBound)");
     expect(page).toContain("if (isolatedQa && qaPixBound) {");
     expect(page).toContain("sandboxPix.paymentId === persisted.bank_payment_id");
-    expect(page).toContain("const opened = openGuiaRecolhimentoOficialWindow(");
+    expect(page).toContain("const pdf=await renderGuideOriginalPdf(guideDocument)");
     expect(page).toContain("if (officialWindow && !officialWindow.closed) officialWindow.close()");
     expect(page).not.toContain("pixPayload: isolatedQa ? \"\" : banking.pixPayload");
   });

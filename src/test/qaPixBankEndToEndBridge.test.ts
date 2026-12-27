@@ -98,7 +98,7 @@ describe("SIGAPRO: closing the real QA PIX issuance / signed-settlement loop",()
     expect(frontend).toContain("openExternalGuide(process,guide,pixWindow)");
     expect(frontend).toContain("if (isolatedQa && qaPixBound)");
     expect(frontend).toContain("await archiveAndOpenGuide(effectiveScopeId,guideDocument,officialWindow)");
-    expect(frontend).toContain("openGuiaRecolhimentoOficialWindow(guideDocument,");
+    expect(frontend).toContain("renderGuideOriginalPdf(guideDocument)");
     expect(frontend).toContain("nonPayablePreview: previewOnly");
     expect(frontend).not.toContain("pixPayload: isolatedQa ? banking.pixPayload : ");
   });

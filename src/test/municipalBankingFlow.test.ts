@@ -100,7 +100,7 @@ describe("municipal bank and payment guide flow", () => {
   it("does not open a payable guide before Mercado Pago returns complete bank data", () => {
     expect(finance).toContain("if (!banking.barcode || !banking.digitableLine)");
     expect(processDetail).toContain("const providerCharge = preparedGuideCharges[selectedGuide.code] || null");
-    expect(processDetail).toContain("if (!paidGuide && !protocolPreview && (!barcode || !digitableLine))");
+    expect(processDetail).toContain("if (!paidGuide && !protocolPreview && !productionPixBound && (!barcode || !digitableLine))");
     expect(mercadoPagoGuide).toContain("!banking.digitableLine");
     expect(mercadoPagoGuide).toContain("!banking.barcode");
   });
@@ -111,7 +111,7 @@ describe("municipal bank and payment guide flow", () => {
     expect(finance).toContain("embeddedGuideLogoUrl");
     expect(processDetail).toContain("embeddedGuideLogoUrl");
     expect(finance).toContain("if (!barcode || !digitableLine)");
-    expect(processDetail).toContain("if (!paidGuide && !protocolPreview && (!barcode || !digitableLine))");
+    expect(processDetail).toContain("if (!paidGuide && !protocolPreview && !productionPixBound && (!barcode || !digitableLine))");
     expect(mercadoPagoGuide).toContain("!banking.barcode || !banking.digitableLine");
     expect(finance).toContain("A DAM foi bloqueada para não emitir uma guia inválida");
     expect(processDetail).toContain("É necessário emitir e registrar o boleto oficial antes de visualizar a guia.");
@@ -164,7 +164,7 @@ describe("municipal bank and payment guide flow", () => {
     expect(finance).toContain("if (!banking.barcode || !banking.digitableLine)");
     expect(processDetail).toContain("const providerCharge = preparedGuideCharges[selectedGuide.code] || null");
     expect(finance).toContain("if (!barcode || !digitableLine)");
-    expect(processDetail).toContain("if (!paidGuide && !protocolPreview && (!barcode || !digitableLine))");
+    expect(processDetail).toContain("if (!paidGuide && !protocolPreview && !productionPixBound && (!barcode || !digitableLine))");
     expect(finance).not.toContain('match.guide.status !== "compensada" &&');
     expect(processDetail).not.toContain('selectedGuide.status !== "compensada" &&');
   });
@@ -201,8 +201,8 @@ describe("municipal bank and payment guide flow", () => {
     expect(read("src/pages/saas/ExternalPaymentsPage.tsx")).toContain("guideCode:stored.guide_number");
     expect(read("src/pages/saas/ExternalPaymentsPage.tsx")).toContain("amount:Number(stored.amount)");
     expect(read("src/pages/saas/ExternalPaymentsPage.tsx")).toContain("description:");
-    expect(processDetail).toContain('codigoBarras: barcode');
-    expect(processDetail).toContain('linhaDigitavel: digitableLine');
+    expect(processDetail).toContain('codigoBarras: productionPixBound ? original.barcode : barcode');
+    expect(processDetail).toContain('linhaDigitavel: productionPixBound ? original.digitable_line : digitableLine');
     expect(mercadoPagoServer).toContain("normalizeGuideCode");
     expect(mercadoPagoServer).toContain("external_reference: externalReference");
   });

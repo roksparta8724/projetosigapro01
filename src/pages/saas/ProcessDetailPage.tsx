@@ -1,3 +1,4 @@
+import { isValidPixPayload } from "@/lib/pix";
 import { renderGuideOriginalPdf } from "@/lib/guidePdf";
 import { activityScope, processActivityRevision } from "@/lib/recordActivity";
 import { markRecordActivity } from "@/hooks/useRecordActivity";
@@ -15,7 +16,6 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   type GuiaRecolhimentoOficialProps,
-  openGuiaRecolhimentoOficialWindow,
   reserveGuiaRecolhimentoOficialWindow,
 } from "@/components/GuiaRecolhimentoOficial";
 import { FileDropZone, type UploadedFileItem } from "@/components/platform/FileDropZone";
@@ -2008,11 +2008,14 @@ export function ProcessDetailPage() {
           multa: 0, juros: 0, correcao: 0, total: 0,
         }],
       };
-      const opened = openGuiaRecolhimentoOficialWindow(preview, {
-        title: "Prévia administrativa - sem cobrança - " + selectedGuide.code,
-        autoPrint,
-      });
-      if (!opened) setProcessActionStatus("O navegador bloqueou a prévia da guia. Permita a abertura de guias do SIGAPRO.");
+      const qaPreviewWindow=reserveGuiaRecolhimentoOficialWindow("Prévia administrativa "+selectedGuide.code);
+      if(!qaPreviewWindow){setProcessActionStatus("O navegador bloqueou a prévia da guia.");return;}
+      try{
+        const pdf=await renderGuideOriginalPdf(preview,{autoPrint});
+        const url=URL.createObjectURL(pdf);
+        qaPreviewWindow.location.replace(url);
+        window.setTimeout(()=>URL.revokeObjectURL(url),120000);
+      }catch(error){qaPreviewWindow.close();setProcessActionStatus(error instanceof Error?error.message:"Não foi possível gerar a prévia da guia.");}
       return;
     }
 
@@ -2155,7 +2158,9 @@ export function ProcessDetailPage() {
       !barcode && !digitableLine && !original.bank_reference && !original.bank_payment_id &&
       !original.pix_code && !original.original_pdf_key && !original.document_snapshot &&
       ["pendente","pending","aguardando_pagamento"].includes(String(original.status||"").toLowerCase());
-    if (!paidGuide && !protocolPreview && (!barcode || !digitableLine)) {
+    const productionPixBound=Boolean(original.provider_environment==="production" && original.payment_provider==="mercado_pago" &&
+      original.bank_reference && original.bank_payment_id && original.pix_code && isValidPixPayload(original.pix_code));
+    if (!paidGuide && !protocolPreview && !productionPixBound && (!barcode || !digitableLine)) {
       setProcessActionStatus(
         guidePreparationError
           ? `A guia não foi aberta porque os dados bancários ainda não estão válidos: ${guidePreparationError}`
@@ -2245,10 +2250,10 @@ export function ProcessDetailPage() {
           selectedGuide.kind === "iss_obra"
             ? process.property.workType || workTypeInput || undefined
             : selectedGuide.constructionStandard || constructionStandardLabel,
-        codigoBarras: barcode,
-        linhaDigitavel: digitableLine,
+        codigoBarras: productionPixBound ? original.barcode : barcode,
+        linhaDigitavel: productionPixBound ? original.digitable_line : digitableLine,
         qrCodePixUrl: "",
-        pixPayload: paidGuide ? (selectedGuide.pixPayload || "") : banking.pixPayload,
+        pixPayload: original.payment_provider === "mercado_pago" ? (productionPixBound ? original.pix_code || "" : "") : paidGuide ? (selectedGuide.pixPayload || "") : banking.pixPayload,
         bankName: providerName,
         bankMunicipalName: tenantSettings?.bankName || "",
         bankCode: tenantSettings?.bankCode || "",
