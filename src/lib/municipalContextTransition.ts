@@ -1,5 +1,6 @@
 import {useSyncExternalStore} from "react";
 import type {MunicipalStaffAssignment} from "./municipalStaffAssignments";
+import {clearMunicipalSessionCaches} from "./municipalSessionCache";
 type Transition={profileId:string;municipalityId:string;assignmentId:string;departmentName:string;epoch:number};
 let active:Transition|null=null;
 const epochs=new Map<string,number>();
@@ -15,7 +16,12 @@ export function beginMunicipalContextTransition(assignment:MunicipalStaffAssignm
  notify();return active;
 }
 export function finishMunicipalContextTransition(transition:Transition){
- if(active===transition){active=null;notify();}
+ if(active!==transition)return;
+ // The switch can commit even if the confirmation timed out. Invalidate
+ // pending reads while the transition still hides the operational routes.
+ clearMunicipalSessionCaches();
+ active=null;
+ notify();
 }
 export function isCurrentMunicipalContextTransition(transition:Transition){return active===transition;}
 export function cancelForeignMunicipalTransition(profileId:string|null){
