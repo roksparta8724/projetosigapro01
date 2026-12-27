@@ -25,12 +25,13 @@ describe("SIGAPRO DAM — guia A4 sem deformar brasão, texto e QR Pix", () => {
       expect(() => fitGuideImageToA4(w,h,m)).toThrow(/inválidas/);
     }
   });
-  it("usa a geometria calculada na exportação da guia oficial", () => {
+  it("usa texto vetorial e paginação A4, sem capturar o formulário HTML", () => {
     const source = readFileSync("src/lib/guidePdf.ts","utf8");
-    expect(source).toContain("fitGuideImageToA4(canvas.width, canvas.height)");
-    expect(source).toContain("placement.x, placement.y, placement.width, placement.height");
-    expect(source).not.toContain("5, 5, 200, 286.5");
-    expect(source).toContain('scale: 3');
-    expect(source).toContain('img.decode()');
+    expect(source).toContain('format:"a4"');
+    expect(source).toContain("splitTextToSize");
+    expect(source).toContain("pdf.addPage()");
+    expect(source).toContain("encodeBankBarcodeI25");
+    expect(source).toContain("guideQrGeometry");
+    expect(source).not.toContain('html2canvas');
   });
 });
