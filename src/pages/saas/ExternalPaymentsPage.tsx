@@ -1,3 +1,4 @@
+import {refreshAfterBankConfirmation} from "@/lib/guideRefresh";
 import { useEffect, useMemo, useState } from "react";
 import { Calendar, CreditCard, Eye, FilePenLine, Loader2, Search, ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -122,8 +123,7 @@ export function ExternalPaymentsPage() {
         throw new Error("O provedor não confirmou uma order exclusiva do ambiente de testes.");
       }
       setQaCharges((prev) => ({ ...prev, [guide.code]: charge }));
-      setGuideActionStatus("Boleto de homologação registrado no ambiente de testes SIGAPRO. Clique em Visualizar guia para conferir os dados. NÃO PAGAR.");
-      await refreshRemoteStore();
+      setGuideActionStatus(await refreshAfterBankConfirmation(()=>refreshRemoteStore(), "Boleto de homologação registrado no ambiente de testes SIGAPRO. Clique em Visualizar guia para conferir os dados. NÃO PAGAR."));
     } catch (error) {
       setGuideActionStatus(error instanceof Error ? error.message : "Erro na emissão bancária de homologação.");
     } finally {
@@ -171,14 +171,15 @@ export function ExternalPaymentsPage() {
         throw new Error("O Mercado Pago não retornou um QR PIX válido de homologação.");
       }
       setQaPixCharges(prev=>({...prev,[guide.code]:result}));
-      await refreshRemoteStore();
       // Do not leave a provider-approved sandbox order waiting for a second
       // click to archive its immutable original. A bank webhook may arrive
       // before the user manually opens the DAM.
+      // O PDF usa uma nova leitura autorizada da guia, independente da lista.
+      await refreshRemoteStore().catch(()=>undefined);
       if (pixWindow && !pixWindow.closed) {
         const opened = await openExternalGuide(process,guide,pixWindow);
         if (!opened) throw new Error("PIX de teste registrado, mas o PDF original ainda não foi arquivado. Reabra a guia, sem emitir outro PIX.");
-        setGuideActionStatus("PIX de TESTE emitido e DAM original arquivada no R2. A compensação exige webhook bancário assinado. NÃO PAGAR.");
+        // A abertura já exibiu o resultado da conciliação do PIX.
       } else {
         setGuideActionStatus("PIX de TESTE emitido. Clique em Visualizar guia para arquivar o PDF original; NÃO PAGAR.");
       }
@@ -223,7 +224,8 @@ export function ExternalPaymentsPage() {
         throw new Error("O banco não confirmou uma ordem de produção associada à guia.");
       issued=true;
       setRealBoletoTarget(null);
-      await refreshRemoteStore();
+      // O PDF usa uma nova leitura autorizada da guia, independente da lista.
+      await refreshRemoteStore().catch(()=>undefined);
       if(boletoWindow&&!boletoWindow.closed){
         const archived=await openExternalGuide(process,guide,boletoWindow);
         if(!archived)throw Error("Cobrança registrada, mas o PDF original ainda não está disponível. Use Visualizar guia para recuperar a DAM sem emitir outro boleto.");
@@ -244,8 +246,7 @@ export function ExternalPaymentsPage() {
     try{
       const outcome=await reconcileProductionAfterPdf({municipalityId:effectiveScopeId,guideCode});
       if(outcome.settled){
-        setGuideActionStatus("DAM original arquivada e compensação confirmada pelo banco.");
-        await refreshRemoteStore();
+        setGuideActionStatus(await refreshAfterBankConfirmation(()=>refreshRemoteStore(), "DAM original arquivada e compensação confirmada pelo banco."));
       }else{
         setGuideActionStatus("DAM original arquivada. A compensação aguarda confirmação bancária assinada. Não emita outra cobrança.");
       }
@@ -263,8 +264,7 @@ export function ExternalPaymentsPage() {
     try{
       const original=await readGuideOriginal(effectiveScopeId,guide.code);
       if(isGuideSettled(original)){
-        setGuideActionStatus("Guia já compensada no sistema. Utilize Visualizar guia.");
-        await refreshRemoteStore();return;
+        setGuideActionStatus(await refreshAfterBankConfirmation(()=>refreshRemoteStore(), "Guia já compensada no sistema. Utilize Visualizar guia."));return;
       }
       if(original.payment_provider!=="mercado_pago"||original.provider_environment!=="production"||!original.bank_reference||!original.bank_payment_id)
         throw Error("A cobrança oficial ainda não está registrada para esta guia.");
@@ -281,8 +281,7 @@ export function ExternalPaymentsPage() {
     try {
       const outcome=await reconcileQaPixAfterPdf({municipalityId:effectiveScopeId,guideCode});
       if(outcome.settled){
-        await refreshRemoteStore();
-        setGuideActionStatus("PIX de homologação compensado: recibo bancário assinado, valor e DAM original conferidos. NÃO PAGAR.");
+        setGuideActionStatus(await refreshAfterBankConfirmation(()=>refreshRemoteStore(), "PIX de homologação compensado. Recibo assinado, valor e DAM original conferidos. NÃO PAGAR."));
       } else {
         setGuideActionStatus("DAM original arquivada. A baixa aguarda uma notificação bancária assinada e valor confirmado; não emita outra cobrança.");
       }
@@ -522,7 +521,7 @@ export function ExternalPaymentsPage() {
   useEffect(() => {
     const refresh = () => {
       if (document.visibilityState === "visible") {
-        void refreshRemoteStore();
+        void refreshRemoteStore().catch(()=>undefined);
       }
     };
 
