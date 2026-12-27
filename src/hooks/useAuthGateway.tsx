@@ -2,6 +2,7 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import { useAppBootstrap } from "@/hooks/useAppBootstrap";
+import { clearMunicipalSessionCaches } from "@/lib/municipalSessionCache";
 import { clearAuthorizedAvatarRuntimeCache } from "@/lib/authorizedAvatarRuntimeCache";
 
 interface AuthGatewayContextValue {
@@ -69,6 +70,7 @@ function useAuthGatewayValue(): AuthGatewayContextValue {
           // Apagar imediatamente as imagens privadas da conta antiga, inclusive
           // quando o logout remoto falhar. Nunca persistir blob URL no navegador.
           clearAuthorizedAvatarRuntimeCache();
+          clearMunicipalSessionCaches();
           // A falha de rede ao revogar a sessão nunca pode impedir que as
           // credenciais/cache visuais locais sejam eliminados.
           if (typeof window !== "undefined") {
@@ -134,6 +136,7 @@ export function AuthGatewayProvider({ children }: { children: React.ReactNode })
     const current = value.authenticatedUserId || "";
     if (lastAuthenticatedId.current !== null && lastAuthenticatedId.current !== current) {
       clearAuthorizedAvatarRuntimeCache();
+      if (lastAuthenticatedId.current) clearMunicipalSessionCaches();
     }
     lastAuthenticatedId.current = current;
   }, [value.authResolved, value.loading, value.authenticatedUserId]);

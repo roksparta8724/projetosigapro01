@@ -22,7 +22,7 @@ describe("Continuidade do candidato à entrega — filas municipais",()=>{
  });
  it("mantém alvarás do mesmo filtro apenas para leitura em falha transitória",()=>{
   const s=read("MunicipalLicensesPage");
-  expect(s).toContain('if(!canRetainMunicipalQueue(e)){setConfirmedKey("");setRows([]);setMore(false);}');
+  expect(s).toContain('if(!canRetainMunicipalQueue(e)){licenseWorkspaceCache.delete(scope);setConfirmedKey("");setRows([]);setMore(false);}');
   expect(s).toContain("rows={(currentList?rows:[]).map");
   expect(s).toContain("disabled={busy||loading||contextLoading||listFailed||!currentList}");
   expect(s).toContain("Última consulta confirmada. Atualização indisponível; ações bloqueadas.");
