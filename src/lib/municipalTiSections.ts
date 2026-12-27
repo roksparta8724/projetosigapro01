@@ -66,3 +66,7 @@ export const TI_COMPETENCE_MODELS=[
  {code:"TI-ACE",label:"Usuários e Permissões",description:"Servidores, lotações, organograma, memorandos e auditoria.",folders:["servidores","organograma","comunicacoes","historico"]},
  {code:"TI",label:"Coordenação do TI",description:"Todas as competências técnicas delegáveis.",folders:["servidores","organograma","comunicacoes","historico","diagnostico_integracoes","contatos_institucionais","identidade_visual","incidentes_tecnicos","integracoes_cadastrais"]},
 ] as const;
+
+export function canManageMunicipalFees(role:string, activeTi:boolean, access?:TiCapabilities|null){
+ return role==="prefeitura_admin" || (activeTi && access?.support===true && access.sectorCode==="TI");
+}
