@@ -56,11 +56,12 @@ import {
 import { externalTabs, getExternalTabByPath } from "@/lib/externalTabs";
 import "@/styles/sigapro-service-navigation.css";
 import { ProtocolTechnicalResponsibility } from "@/components/platform/ProtocolTechnicalResponsibility";
-import { isolateCounterProfessionalDraft, isLicensedProfessionalActivity, shouldAutofillTechnicalLead } from "@/lib/counterProtocolProfessional";
+import { isolateCounterProfessionalDraft, shouldAutofillTechnicalLead } from "@/lib/counterProtocolProfessional";
 import { isGuideSettled } from "@/lib/guideOriginal";
 import { compatibleTechnicalDocumentLabel, inferProfessionalCouncil, professionalActivityOptions, professionalCouncilOptions, technicalResponsibilityLabel } from "@/lib/professionalResponsibility";
 import { getMunicipalService, getMunicipalServicesForCategory,
   municipalServiceCategories, type MunicipalServiceCategoryId } from "@/lib/municipalServiceCatalog";
+import { protocolDocumentId, protocolFieldId, validateProtocolIntake } from "@/lib/protocolIntakeValidation";
 import {
   createDraftNumber,
   defaultProtocolDraftForm,
@@ -276,6 +277,7 @@ export function ProtocolarProjetoPage({
   );
 
   const [status, setStatus] = useState("");
+  const [validationAttempted, setValidationAttempted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
   const [files, setFiles] = useState<Record<string, UploadedFileItem[]>>({});
@@ -308,7 +310,8 @@ export function ProtocolarProjetoPage({
   const searchParams = new URLSearchParams(location.search);
   const resumeDraftNumber = searchParams.get("rascunho");
   const remotePreProtocolNumber = searchParams.get("preprotocolo");
-  const isResumingDraft = Boolean(resumeDraftNumber || remotePreProtocolNumber);
+  const [localDraftSaved, setLocalDraftSaved] = useState(false);
+  const isResumingDraft = Boolean(resumeDraftNumber || remotePreProtocolNumber || localDraftSaved);
   const remoteHydratedRef = useRef("");
   const [remoteDraftLoading, setRemoteDraftLoading] = useState(false);
   const [remoteDraftWritable, setRemoteDraftWritable] = useState(!remotePreProtocolNumber);
@@ -495,7 +498,14 @@ export function ProtocolarProjetoPage({
           >[0];
           replaceFiles(shell as Record<string, UploadedFileItem[]>);
           void restoreUploadedFiles(shell).then((restored) => {
-            if (!cancelled) replaceFiles(restored);
+            if (!cancelled) {
+              replaceFiles(Object.fromEntries(Object.entries(filesRef.current).map(([label, items]) => [
+                label, items.map(item => {
+                  const old = restored[label]?.find(candidate => candidate.id === item.id && candidate.storagePath === item.storagePath);
+                  return old?.previewUrl && !item.previewUrl ? { ...item, previewUrl: old.previewUrl } : item;
+                }),
+              ])));
+            }
           });
 
           setStatus(
@@ -558,6 +568,9 @@ export function ProtocolarProjetoPage({
       : null;
 
     if (draft) {
+      setCategoryChoice("");
+      setValidationAttempted(false);
+      setLocalDraftSaved(true);
       setDraftNumber(draft.draftNumber);
       setStatus("");
       setForm(isolateCounterProfessionalDraft({
@@ -591,7 +604,14 @@ export function ProtocolarProjetoPage({
       replaceFiles(restoredShell);
 
       void restoreUploadedFiles(draft.files).then((restored) => {
-        if (!cancelled) replaceFiles(restored);
+        if (!cancelled) {
+              replaceFiles(Object.fromEntries(Object.entries(filesRef.current).map(([label, items]) => [
+                label, items.map(item => {
+                  const old = restored[label]?.find(candidate => candidate.id === item.id && candidate.storagePath === item.storagePath);
+                  return old?.previewUrl && !item.previewUrl ? { ...item, previewUrl: old.previewUrl } : item;
+                }),
+              ])));
+            }
       });
       return () => {
         cancelled = true;
@@ -600,6 +620,9 @@ export function ProtocolarProjetoPage({
 
     // /externo/protocolar é sempre uma nova abertura. Rascunhos só são
     // carregados quando o profissional escolhe "Continuar rascunho".
+    setLocalDraftSaved(false);
+    setCategoryChoice("");
+    setValidationAttempted(false);
     setDraftNumber(createDraftNumber(draftEntryMode));
     replaceFiles({});
     setForm({
@@ -704,7 +727,7 @@ export function ProtocolarProjetoPage({
   const documentItems=useMemo<UploadDocumentItem[]>(()=>{
     const known=new Set(checklistDocumentItems.map(item=>normalizeLabel(item.label)));
     const additional=Array.from(new Set([...addedTechnicalLabels,...Object.keys(files).filter(label=>files[label].length>0)]));
-    return [...checklistDocumentItems,...additional.filter(label=>!known.has(normalizeLabel(label))).map(label=>({label,required:false,category:"tecnicos" as const,description:"Documento técnico adicional, quando aplicável ao projeto."}))];
+    return [...checklistDocumentItems,...additional.filter(label=>!known.has(normalizeLabel(label))).map(label=>({label,required:false,...describeDocument(label),description:"Documento adicional preservado no rascunho; confira sua pertinência ao serviço selecionado."}))];
   },[checklistDocumentItems,addedTechnicalLabels,files]);
 
   const groupedDocuments = useMemo(
@@ -724,15 +747,31 @@ export function ProtocolarProjetoPage({
     [files],
   );
 
+  // Local drafts are editable even with stored documents; only a real issued
+  // guide (remote pre-protocol) freezes the service and its financial identity.
   const serviceSelectionLocked = Boolean(
-    remotePreProtocolNumber || submitting || savingDraft ||
-    hasPendingDocumentUpload || uploadedDocumentCount > 0
+    remotePreProtocolNumber || submitting || savingDraft || hasPendingDocumentUpload
   );
 
-  const selectProtocolService = (type: string) => {
-    if (serviceSelectionLocked || !getMunicipalService(type)) return;
+  const changeLocalService = (type: string) => {
     setField("tipo", type);
+    // A service change never deletes, reuploads or moves an existing document.
+    // Persist the correction immediately for a previously saved local draft.
+    const savedDraft = readProtocolDraft(session.id, effectiveScopeId, session.tenantId, draftNumber, draftEntryMode);
+    if (savedDraft) {
+      const saved = saveProtocolDraft(session.id, effectiveScopeId, {
+        ...savedDraft,
+        form: { ...savedDraft.form, tipo: type },
+        updatedAt: new Date().toISOString(),
+      });
+      if (!saved) setStatus("Não foi possível salvar a alteração do serviço neste navegador. Salve o rascunho novamente.");
+    }
+  };
+
+  const selectProtocolService = (type: string) => {
+    if (serviceSelectionLocked || !categoryServices.some(service => service.type === type)) return;
     setStatus("");
+    changeLocalService(type);
   };
 
   const selectProtocolCategory = (categoryId: MunicipalServiceCategoryId) => {
@@ -741,8 +780,8 @@ export function ProtocolarProjetoPage({
     if (!category?.available) return;
     setCategoryChoice(categoryId);
     if (currentService && currentService.categoryId !== categoryId) {
-      setField("tipo", "");
-      setStatus("Selecione o serviço da nova categoria para carregar o checklist correspondente.");
+      setStatus("Selecione o serviço da nova categoria. Os arquivos anexados continuam preservados.");
+      changeLocalService("");
     }
   };
 
@@ -758,6 +797,25 @@ export function ProtocolarProjetoPage({
       ),
     [files, requiredDocuments],
   );
+
+  const fieldIssues = useMemo(() => remotePreProtocolNumber ? [] : validateProtocolIntake(form, {
+    habiteSe: isHabiteSeMode, counter: isCounterProtocol,
+    registrationRequired: Boolean(tenantSettings?.registroProfissionalObrigatorio),
+  }), [form, isHabiteSeMode, isCounterProtocol, remotePreProtocolNumber, tenantSettings?.registroProfissionalObrigatorio]);
+  const fieldProps = (field: keyof ProtocolDraftForm) => ({
+    id: protocolFieldId(field),
+    "aria-invalid": validationAttempted && fieldIssues.some(issue => issue.field === field) || undefined,
+    className: "scroll-mt-32 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-red-500 dark:aria-[invalid=true]:border-red-400",
+  });
+  const focusIssue = (id: string) => {
+    const target = document.getElementById(id);
+    if (!target) return;
+    const control = target instanceof HTMLButtonElement && target.disabled
+      ? document.querySelector<HTMLElement>('[data-service-category-catalog] button:not(:disabled)')
+      : target;
+    control?.scrollIntoView({ block: "center", behavior: "smooth" });
+    control?.focus({ preventScroll: true });
+  };
 
   const isExternalFlow = location.pathname.startsWith("/externo");
   const activeTab = getExternalTabByPath(location.pathname);
@@ -804,9 +862,9 @@ export function ProtocolarProjetoPage({
     () => [
       { label: "Obrigatórios enviados", value: `${requiredDocuments.length - missingRequired.length}/${requiredDocuments.length}` },
       { label: "Total anexado", value: String(uploadedDocumentCount) },
-      { label: "Pendências", value: String(missingRequired.length) },
+      { label: "Pendências", value: String(missingRequired.length + fieldIssues.length) },
     ],
-    [missingRequired.length, requiredDocuments.length, uploadedDocumentCount],
+    [missingRequired.length, requiredDocuments.length, uploadedDocumentCount, fieldIssues.length],
   );
 
   const setField = (field: keyof ProtocolDraftForm, value: string) => {
@@ -1110,6 +1168,7 @@ export function ProtocolarProjetoPage({
     setStatus("Salvando rascunho e preservando os documentos...");
     try {
       const persisted = await persistDraft();
+      setLocalDraftSaved(true);
       const persistedCount = Object.values(persisted).reduce(
         (total, items) => total + items.filter((item) => Boolean(item.storagePath)).length,
         0,
@@ -1145,7 +1204,8 @@ export function ProtocolarProjetoPage({
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!remotePreProtocolNumber&&!isHabiteSeMode&&/numeracao predial/i.test(form.tipo.normalize("NFD").replace(/[\u0300-\u036f]/g,""))){navigate(isCounterProtocol?"/prefeitura/servicos":"/externo/servicos");return;}
+
+    if (submitting || savingDraft) return;
     if (remotePreProtocolNumber && !remoteDraftWritable) {
       setStatus("A edição permanece bloqueada enquanto o pré-protocolo não for confirmado como pendente pelo banco. Consulte o acompanhamento do processo.");
       return;
@@ -1192,82 +1252,20 @@ export function ProtocolarProjetoPage({
       return;
     }
 
-    if (
-      !remotePreProtocolNumber &&
-      (
-        !form.profissional.trim() ||
-        !form.profissionalDocumento.trim() ||
-        !form.email.trim() ||
-        !form.proprietario.trim() ||
-        !form.documento.trim()
-      )
-    ) {
-      setStatus("Preencha os dados do profissional responsável e do proprietário antes de continuar.");
+    // The same field-level issues are shown in the live pending list.
+    if (!remotePreProtocolNumber && fieldIssues.length > 0) {
+      setValidationAttempted(true);
+      setStatus("Revise os campos destacados antes de gerar o pré-protocolo.");
+      focusIssue(protocolFieldId(fieldIssues[0].field));
       return;
     }
-
-    if (
-      !remotePreProtocolNumber &&
-      tenantSettings?.registroProfissionalObrigatorio &&
-      !form.registro.trim()
-    ) {
-      setStatus("Informe o registro profissional exigido pela Prefeitura.");
-      return;
-    }
-
-    if (isCounterProtocol && !remotePreProtocolNumber &&
-        !isLicensedProfessionalActivity(form.tipoProfissional)) {
-      setStatus("Informe uma atividade técnica habilitada (engenheiro, arquiteto ou técnico). O cargo administrativo do servidor não substitui o responsável pela obra.");
-      return;
-    }
-    if (!remotePreProtocolNumber && form.execucaoMesmoResponsavel === false &&
-        (!form.execucaoNome.trim() || !form.execucaoDocumento.trim() ||
-         !form.execucaoTipoProfissional.trim() || !form.execucaoRegistro.trim())) {
-      setStatus("Informe nome, CPF/CNPJ, atividade e registro do responsável técnico pela execução.");
-      return;
-    }
-    if (!remotePreProtocolNumber && form.protocolanteMesmoResponsavel === false &&
-        (!form.protocolanteNome.trim() || !form.protocolanteDocumento.trim())) {
-      setStatus("Informe nome e CPF/CNPJ da pessoa responsável pelo protocolo.");
-      return;
-    }
-    if (!isHabiteSeMode && !remotePreProtocolNumber && !form.tipo.trim()) {
-      setStatus("Selecione a categoria e o serviço municipal antes de protocolar.");
-      return;
-    }
-
     if (!isHabiteSeMode && isOccupancyPermitProcessType(form.tipo)) {
-      setStatus(
-        "Habite-se é um protocolo independente. Use a opção Solicitar Habite-se para abrir esse serviço corretamente.",
-      );
+      setStatus("Habite-se é um protocolo independente. Use a opção Solicitar Habite-se para abrir esse serviço corretamente.");
       return;
     }
-
-    if (isHabiteSeMode && !remotePreProtocolNumber) {
-      if (
-        !form.processoAprovacao.trim() ||
-        !form.numeroAlvara.trim() ||
-        !form.endereco.trim() ||
-        !form.iptu.trim() ||
-        !form.matricula.trim() ||
-        !(Number(String(form.area).replace(",", ".")) > 0)
-      ) {
-        setStatus(
-          "Para o Habite-se, informe o processo de aprovação anterior, o número do Alvará, o imóvel e a área efetivamente concluída.",
-        );
-        return;
-      }
-    } else if (
-      !isHabiteSeMode &&
-      !remotePreProtocolNumber &&
-      (!form.titulo || !form.tipo || !form.tipoObra || !form.endereco || !form.iptu || !form.matricula)
-    ) {
-      setStatus("Preencha os dados obrigatórios do projeto, incluindo a natureza da obra e os dados do imóvel.");
-      return;
-    }
-
-    if (!remotePreProtocolNumber && missingRequired.length > 0) {
+    if ((!remotePreProtocolNumber || remoteDraftAction === "payment") && missingRequired.length > 0) {
       setStatus(`Faltam documentos obrigatórios: ${missingRequired.map((item) => item.label).join(", ")}.`);
+      focusIssue(protocolDocumentId(missingRequired[0].label));
       return;
     }
 
@@ -1276,34 +1274,11 @@ export function ProtocolarProjetoPage({
       return selected.length > 0 && selected.some((file) => !file.file && !file.storagePath);
     });
 
-    if (session.role === "profissional_externo" && !remotePreProtocolNumber) {
-      try {
-        await registerRemoteExternalAccount({
-          tenantId: effectiveScopeId,
-          fullName: form.profissional.trim(),
-          email: form.email.trim(),
-          cpfCnpj: form.profissionalDocumento.trim(),
-          phone: form.telefone.trim(),
-          professionalType: form.tipoProfissional.trim(),
-          registrationNumber: form.registro.trim(),
-          companyName: form.empresaProfissional.trim(),
-          title: form.tipoProfissional.trim() || session.title || "Profissional externo",
-          bio: profile?.bio || "",
-        });
-      } catch (accessError) {
-        const message =
-          accessError instanceof Error
-            ? accessError.message
-            : "Não foi possível validar o vínculo profissional com a Prefeitura.";
-        setStatus(`Não foi possível validar seu acesso para protocolar: ${message}`);
-        return;
-      }
-    }
-
     if (detachedUploads.length > 0) {
       setStatus(
         `Alguns anexos pertencem a um rascunho antigo e ainda não estão no armazenamento permanente: ${detachedUploads.map((item) => item.label).join(", ")}. Selecione esses arquivos uma única vez e salve o rascunho novamente.`,
       );
+      focusIssue(protocolDocumentId(detachedUploads[0].label));
       return;
     }
 
@@ -1328,6 +1303,31 @@ export function ProtocolarProjetoPage({
     );
 
     setSubmitting(true);
+    if (session.role === "profissional_externo" && !remotePreProtocolNumber) {
+      try {
+        await registerRemoteExternalAccount({
+          tenantId: effectiveScopeId,
+          fullName: form.profissional.trim(),
+          email: form.email.trim(),
+          cpfCnpj: form.profissionalDocumento.trim(),
+          phone: form.telefone.trim(),
+          professionalType: form.tipoProfissional.trim(),
+          registrationNumber: form.registro.trim(),
+          companyName: form.empresaProfissional.trim(),
+          title: form.tipoProfissional.trim() || session.title || "Profissional externo",
+          bio: profile?.bio || "",
+        });
+      } catch (accessError) {
+        const message =
+          accessError instanceof Error
+            ? accessError.message
+            : "Não foi possível validar o vínculo profissional com a Prefeitura.";
+        setStatus(`Não foi possível validar seu acesso para protocolar: ${message}`);
+        setSubmitting(false);
+        return;
+      }
+    }
+
     const uploadedObjectKeys: string[] = [];
 
     let remoteSeed:
@@ -1425,7 +1425,7 @@ export function ProtocolarProjetoPage({
             iptu: form.iptu,
             lot: form.lote,
             block: form.quadra,
-            area: Number(form.area || 0),
+            area: Number(String(form.area || 0).replace(",", ".")),
             usage: form.uso,
             buildingType: form.tipoEdificacao,
             workType: isHabiteSeMode ? "Conclusão da obra" : form.tipoObra,
@@ -1509,7 +1509,7 @@ export function ProtocolarProjetoPage({
       return;
     }
 
-    if (resumeDraftNumber) {
+    if (resumeDraftNumber || localDraftSaved) {
       clearProtocolDraft(session.id, effectiveScopeId, session.tenantId, draftNumber);
     }
 
@@ -1546,7 +1546,7 @@ export function ProtocolarProjetoPage({
       }
     >
       <PageShell>
-        <form className="sig-page-shell space-y-5" onSubmit={handleSubmit}>
+        <form className="sig-page-shell space-y-5" onSubmit={handleSubmit} onInvalid={() => setValidationAttempted(true)}>
           {import.meta.env.VITE_SIGAPRO_NEON_ISOLATED === "true" ? (
             <div role="status" data-qa-protocol-sandbox="true" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm font-semibold leading-6 text-amber-950 dark:border-[#d9ad65] dark:bg-[#553b10] dark:text-[#ffecb2]">
               HOMOLOGAÇÃO LOCAL — Os documentos anexados serão guardados somente neste computador, em ambiente isolado do repositório oficial.
@@ -1639,6 +1639,15 @@ export function ProtocolarProjetoPage({
             ))}
           </PageStatsRow>
 
+          {!remotePreProtocolNumber && (fieldIssues.length > 0 || missingRequired.length > 0) ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-500/30 dark:bg-amber-400/10 dark:text-amber-100">
+              <span><strong>{fieldIssues.length} campo(s)</strong> e <strong>{missingRequired.length} documento(s)</strong> a conferir antes de gerar a guia.</span>
+              <Button type="button" size="sm" variant="outline" onClick={() => {
+                setValidationAttempted(true);
+                focusIssue(fieldIssues.length ? protocolFieldId(fieldIssues[0].field) : protocolDocumentId(missingRequired[0].label));
+              }}>Corrigir primeira pendência</Button>
+            </div>
+          ) : null}
           {!isHabiteSeMode ? (
             <SectionCard
               title="1. Serviço municipal"
@@ -1680,7 +1689,7 @@ export function ProtocolarProjetoPage({
                 {!remotePreProtocolNumber&&<button
                   type="button"
                   data-service-category="numeracao_predial"
-                  disabled={serviceSelectionLocked || savingDraft || submitting || hasPendingDocumentUpload}
+                  disabled={serviceSelectionLocked || uploadedDocumentCount > 0 || Boolean(resumeDraftNumber || localDraftSaved)}
                   onClick={()=>navigate(isCounterProtocol?"/prefeitura/servicos?novo=numeracao":"/externo/servicos?novo=numeracao")}
                   className="sig-predial-service-card flex min-h-[122px] flex-col items-start gap-2 rounded-2xl border border-border bg-card p-4 text-left transition-colors hover:border-sky-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:cursor-not-allowed disabled:opacity-65"
                 ><span className="flex w-full items-center justify-between gap-2"><MapPinned className="h-5 w-5 text-primary"/><span className="sig-predial-service-label">Fluxo próprio</span></span><span className="text-sm font-bold leading-5 text-card-foreground">Numeração predial</span><span className="text-xs leading-5 text-muted-foreground">Requerimento, documentos e conferência cadastral, sem aprovação de projeto.</span></button>}
@@ -1693,7 +1702,7 @@ export function ProtocolarProjetoPage({
                     onValueChange={selectProtocolService}
                     disabled={!selectedCategoryId || serviceSelectionLocked || categoryServices.length === 0}
                   >
-                    <SelectTrigger id="sigapro-municipal-service" className="h-12 rounded-xl bg-white text-left dark:bg-slate-950">
+                    <SelectTrigger {...fieldProps("tipo")} className={`h-12 rounded-xl bg-white text-left dark:bg-slate-950 ${fieldProps("tipo").className}`}>
                       <SelectValue placeholder="Selecione o serviço da categoria" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1711,9 +1720,13 @@ export function ProtocolarProjetoPage({
                       : "Escolha a categoria. Serviços em preparação não geram protocolo nem cobrança."}
                 </div>
               </div>
-              {serviceSelectionLocked ? (
+              {remotePreProtocolNumber ? (
                 <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium leading-5 text-amber-900 dark:border-amber-500/20 dark:bg-amber-400/10 dark:text-amber-200">
-                  A troca de serviço fica protegida após anexos ou pré-protocolo. Abra um novo rascunho para outro serviço; os arquivos e pagamentos existentes permanecem preservados.
+                  O serviço está vinculado à guia já emitida e não pode ser alterado. Os dados e documentos ainda podem ser corrigidos enquanto a guia estiver pendente.
+                </p>
+              ) : uploadedDocumentCount > 0 ? (
+                <p role="note" className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900 dark:border-sky-500/25 dark:bg-sky-400/10 dark:text-sky-100">
+                  Você pode alterar o serviço deste rascunho. Todos os anexos serão mantidos; confira os novos documentos obrigatórios antes de prosseguir. A numeração predial é um fluxo independente.
                 </p>
               ) : null}
             </SectionCard>
@@ -1754,19 +1767,19 @@ export function ProtocolarProjetoPage({
             contentClassName="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
           >
             <div className="space-y-2">
-              <Label>Nome completo *</Label>
-              <Input value={form.profissional} onChange={(event) => setField("profissional", event.target.value)} />
+              <Label htmlFor={protocolFieldId("profissional")}>Nome completo *</Label>
+              <Input {...fieldProps("profissional")} value={form.profissional} onChange={(event) => setField("profissional", event.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label>CPF ou CNPJ *</Label>
-              <Input value={form.profissionalDocumento} onChange={(event) => setField("profissionalDocumento", event.target.value)} />
+              <Label htmlFor={protocolFieldId("profissionalDocumento")}>CPF ou CNPJ *</Label>
+              <Input {...fieldProps("profissionalDocumento")} value={form.profissionalDocumento} onChange={(event) => setField("profissionalDocumento", event.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label>Atividade profissional</Label>
+              <Label htmlFor={protocolFieldId("tipoProfissional")}>Atividade profissional{isCounterProtocol ? " *" : ""}</Label>
               <Select value={form.tipoProfissional || ""} onValueChange={(value)=>setForm((current)=>({
                 ...current,tipoProfissional:value,conselhoProfissional:inferProfessionalCouncil(value)||current.conselhoProfissional
               }))}>
-                <SelectTrigger className="bg-white dark:bg-slate-950"><SelectValue placeholder="Engenheiro, arquiteto ou técnico" /></SelectTrigger>
+                <SelectTrigger {...fieldProps("tipoProfissional")} className={`bg-white dark:bg-slate-950 ${fieldProps("tipoProfissional").className}`}><SelectValue placeholder="Engenheiro, arquiteto ou técnico" /></SelectTrigger>
                 <SelectContent>
                   {form.tipoProfissional && !professionalActivityOptions.some((x)=>x===form.tipoProfissional) ? <SelectItem value={form.tipoProfissional}>{form.tipoProfissional}</SelectItem> : null}
                   {professionalActivityOptions.map((role)=><SelectItem key={role} value={role}>{role}</SelectItem>)}
@@ -1781,8 +1794,8 @@ export function ProtocolarProjetoPage({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Registro profissional{tenantSettings?.registroProfissionalObrigatorio ? " *" : ""}</Label>
-              <Input value={form.registro} onChange={(event) => setField("registro", event.target.value)} placeholder="Número CREA, CAU ou CFT/CRT" />
+              <Label htmlFor={protocolFieldId("registro")}>Registro profissional{tenantSettings?.registroProfissionalObrigatorio ? " *" : ""}</Label>
+              <Input {...fieldProps("registro")} value={form.registro} onChange={(event) => setField("registro", event.target.value)} placeholder="Número CREA, CAU ou CFT/CRT" />
             </div>
             <div className="space-y-2">
               <Label>Inscrição municipal do profissional</Label>
@@ -1793,8 +1806,8 @@ export function ProtocolarProjetoPage({
               <Input value={form.telefone} onChange={(event) => setField("telefone", event.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label>E-mail *</Label>
-              <Input type="email" value={form.email} onChange={(event) => setField("email", event.target.value)} />
+              <Label htmlFor={protocolFieldId("email")}>E-mail *</Label>
+              <Input {...fieldProps("email")} type="email" value={form.email} onChange={(event) => setField("email", event.target.value)} />
             </div>
             <div className="space-y-2 md:col-span-2 xl:col-span-3">
               <Label>Empresa / escritório</Label>
@@ -1807,6 +1820,7 @@ export function ProtocolarProjetoPage({
             clerkName={session.name}
             form={form}
             setField={setField}
+            invalidFields={validationAttempted ? fieldIssues.map(issue => issue.field) : []}
             setToggle={(key,value)=>setForm((current)=>({...current,[key]:value}))}
           />
 
@@ -1817,13 +1831,13 @@ export function ProtocolarProjetoPage({
             contentClassName="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
           >
             <div className="space-y-2">
-              <Label>Nome do proprietário *</Label>
-              <Input value={form.proprietario} onChange={(event) => setField("proprietario", event.target.value)} />
+              <Label htmlFor={protocolFieldId("proprietario")}>Nome do proprietário *</Label>
+              <Input {...fieldProps("proprietario")} value={form.proprietario} onChange={(event) => setField("proprietario", event.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label>CPF ou CNPJ do proprietário *</Label>
+              <Label htmlFor={protocolFieldId("documento")}>CPF ou CNPJ do proprietário *</Label>
               <Input
-                value={form.documento}
+                {...fieldProps("documento")} value={form.documento}
                 onChange={(event) => setField("documento", event.target.value)}
                 placeholder="CPF para pessoa física ou CNPJ para pessoa jurídica"
                 inputMode="numeric"
@@ -1922,17 +1936,17 @@ export function ProtocolarProjetoPage({
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label>Processo de aprovação / regularização de origem *</Label>
+                  <Label htmlFor={protocolFieldId("processoAprovacao")}>Processo de aprovação / regularização de origem *</Label>
                   <Input
-                    value={form.processoAprovacao}
+                    {...fieldProps("processoAprovacao")} value={form.processoAprovacao}
                     onChange={(event) => setField("processoAprovacao", event.target.value)}
                     placeholder="Ex.: Processo nº 11150/2026"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Número do Alvará de origem *</Label>
+                  <Label htmlFor={protocolFieldId("numeroAlvara")}>Número do Alvará de origem *</Label>
                   <Input
-                    value={form.numeroAlvara}
+                    {...fieldProps("numeroAlvara")} value={form.numeroAlvara}
                     onChange={(event) => setField("numeroAlvara", event.target.value)}
                     placeholder="Informe o número do Alvará"
                   />
@@ -1978,8 +1992,8 @@ export function ProtocolarProjetoPage({
           >
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label>Título do projeto</Label>
-                <Input value={form.titulo} onChange={(event) => setField("titulo", event.target.value)} />
+                <Label htmlFor={protocolFieldId("titulo")}>Título do projeto{!isHabiteSeMode ? " *" : ""}</Label>
+                <Input {...fieldProps("titulo")} value={form.titulo} onChange={(event) => setField("titulo", event.target.value)} />
               </div>
               <div className="space-y-2">
                 <Label>Tipo de processo</Label>
@@ -2006,12 +2020,12 @@ export function ProtocolarProjetoPage({
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label>{isHabiteSeMode ? "Finalidade do protocolo" : "Natureza da obra *"}</Label>
+                <Label htmlFor={protocolFieldId("tipoObra")}>{isHabiteSeMode ? "Finalidade do protocolo" : "Natureza da obra *"}</Label>
                 {isHabiteSeMode ? (
                   <Input value="Conclusão da obra / Habite-se" readOnly className="bg-slate-50 font-semibold dark:bg-slate-900" />
                 ) : (
                   <Select value={form.tipoObra} onValueChange={(value) => setField("tipoObra", value)}>
-                    <SelectTrigger className="bg-white dark:bg-slate-950">
+                    <SelectTrigger {...fieldProps("tipoObra")} className={`bg-white dark:bg-slate-950 ${fieldProps("tipoObra").className}`}>
                       <SelectValue placeholder="Selecione: construção nova, reforma, ampliação..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -2058,22 +2072,22 @@ export function ProtocolarProjetoPage({
             </div>
 
             <div className="space-y-2">
-              <Label>Endereço do imóvel</Label>
-              <Input value={form.endereco} onChange={(event) => setField("endereco", event.target.value)} />
+              <Label htmlFor={protocolFieldId("endereco")}>Endereço do imóvel *</Label>
+              <Input {...fieldProps("endereco")} value={form.endereco} onChange={(event) => setField("endereco", event.target.value)} />
             </div>
 
             <div className="grid gap-4 md:grid-cols-3">
               <div className="space-y-2">
-                <Label>IPTU</Label>
-                <Input value={form.iptu} onChange={(event) => setField("iptu", event.target.value)} />
+                <Label htmlFor={protocolFieldId("iptu")}>IPTU *</Label>
+                <Input {...fieldProps("iptu")} value={form.iptu} onChange={(event) => setField("iptu", event.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label>Matrícula</Label>
-                <Input value={form.matricula} onChange={(event) => setField("matricula", event.target.value)} />
+                <Label htmlFor={protocolFieldId("matricula")}>Matrícula *</Label>
+                <Input {...fieldProps("matricula")} value={form.matricula} onChange={(event) => setField("matricula", event.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label>{isHabiteSeMode ? "Área concluída em m² *" : "Área em m²"}</Label>
-                <Input value={form.area} onChange={(event) => setField("area", event.target.value)} />
+                <Label htmlFor={protocolFieldId("area")}>{isHabiteSeMode ? "Área concluída em m² *" : "Área em m²"}</Label>
+                <Input {...fieldProps("area")} value={form.area} onChange={(event) => setField("area", event.target.value)} />
               </div>
             </div>
 
@@ -2148,19 +2162,25 @@ export function ProtocolarProjetoPage({
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/12 dark:bg-white/[0.04]">
-              <p className="sig-label">Pendências atuais</p>
+              <p className="sig-label">Pendências atuais · clique para corrigir</p>
               <div className="mt-3 space-y-2">
-                {missingRequired.length === 0 ? (
+                {fieldIssues.map(issue => (
+                  <button type="button" key={issue.field} onClick={() => { setValidationAttempted(true); focusIssue(protocolFieldId(issue.field)); }}
+                    className="flex w-full items-center gap-2 rounded-lg p-2 text-left text-sm font-medium text-amber-800 hover:bg-amber-50 focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-amber-200 dark:hover:bg-amber-400/10">
+                    <AlertCircle className="h-4 w-4 shrink-0" />{issue.message}
+                  </button>
+                ))}
+                {missingRequired.length === 0 && fieldIssues.length === 0 ? (
                   <div className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-200">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-300" />
-                    Todos os documentos obrigatórios já foram anexados.
+                    {remotePreProtocolNumber ? "Todos os documentos obrigatórios já foram anexados." : "Dados obrigatórios e documentos conferidos."}
                   </div>
                 ) : (
                   missingRequired.map((item) => (
-                    <div key={item.label} className="flex items-center gap-2 text-sm font-medium text-amber-700 dark:text-amber-300">
-                      <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-300" />
-                      {item.label}
-                    </div>
+                    <button type="button" key={item.label} onClick={() => focusIssue(protocolDocumentId(item.label))}
+                      className="flex w-full items-center gap-2 rounded-lg p-2 text-left text-sm font-medium text-amber-800 hover:bg-amber-50 focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-amber-200 dark:hover:bg-amber-400/10">
+                      <AlertCircle className="h-4 w-4 shrink-0" />Anexo: {item.label}
+                    </button>
                   ))
                 )}
               </div>
@@ -2205,7 +2225,9 @@ export function ProtocolarProjetoPage({
                       return (
                         <div
                           key={item.label}
-                          className="flex min-w-0 flex-col rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/12 dark:bg-white/[0.04] sm:p-5"
+                          id={protocolDocumentId(item.label)}
+                          tabIndex={-1}
+                          className="scroll-mt-32 flex min-w-0 flex-col rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm dark:border-white/12 dark:bg-white/[0.04] sm:p-5"
                         >
                           <div className="mb-4 flex min-w-0 flex-wrap items-start justify-between gap-3">
                             <div className="min-w-0 flex-1">
@@ -2247,10 +2269,11 @@ export function ProtocolarProjetoPage({
 
                           <FileDropZone
                             title={compatibleTechnicalDocumentLabel(item.label)}
-                            description="Selecione um ou vários PDFs ou imagens. Adicione mais arquivos ou remova individualmente antes do protocolo final."
+                            description="Selecione um ou vários PDFs ou imagens. Você pode adicionar, substituir ou excluir cada arquivo antes do protocolo final."
                             accept=".pdf,image/*"
                             multiple
                             appendMode
+                            replaceIndividual
                             allowPreview
                             previewInitiallyCollapsed
                             busy={Boolean(uploadingLabels[item.label])}
@@ -2274,7 +2297,7 @@ export function ProtocolarProjetoPage({
           </SectionCard>
 
           {status ? (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200">
+            <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200">
               {status}
             </div>
           ) : null}
@@ -2330,6 +2353,12 @@ export function ProtocolarProjetoPage({
                 </Button>
               ) : null}
               <div className="flex flex-col items-end gap-2">
+                {!remotePreProtocolNumber && (fieldIssues.length > 0 || missingRequired.length > 0) ? (
+                  <Button type="button" variant="outline" className="rounded-full" onClick={() => {
+                    setValidationAttempted(true);
+                    focusIssue(fieldIssues.length ? protocolFieldId(fieldIssues[0].field) : protocolDocumentId(missingRequired[0].label));
+                  }}>Revisar {fieldIssues.length + missingRequired.length} pendência(s)</Button>
+                ) : null}
                 {isHabiteSeMode && missingRequired.length > 0 ? (
                   <p
                     data-habite-se-document-lock="true"
