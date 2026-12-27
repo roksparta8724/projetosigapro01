@@ -1,4 +1,4 @@
-import {useEffect,useState,type FormEvent} from "react";
+import {useEffect,useRef,useState,type FormEvent} from "react";
 import {Loader2,ShieldCheck} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -32,14 +32,16 @@ export function RealBoletoPayerDialog(props:{
   error?:string;
 }){
   const [form,setForm]=useState<BoletoPayerForm>(blank);
-  useEffect(()=>{if(!props.open)setForm(blank);},[props.open,props.guideCode]);
+  const submitting=useRef(false);
+  useEffect(()=>{setForm(blank);},[props.open,props.guideCode]);
   const update=(key:Field,value:string)=>{
     setForm(current=>({...current,[key]:key==="state"?value.toUpperCase().slice(0,2):value}));
   };
   const submit=(event:FormEvent)=>{
     event.preventDefault();
-    if(props.busy)return;
-    void props.onConfirm({...form});
+    if(props.busy||submitting.current)return;
+    submitting.current=true;
+    void props.onConfirm({...form}).finally(()=>{submitting.current=false;});
   };
   return <Dialog open={props.open} onOpenChange={open=>{if(!props.busy)props.onOpenChange(open);}}>
     <DialogContent className="max-h-[92dvh] max-w-xl overflow-y-auto border-slate-200 bg-white text-slate-950 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-50">

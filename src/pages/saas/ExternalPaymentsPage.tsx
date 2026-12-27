@@ -73,15 +73,22 @@ function GuideStatusBadge({guide,status}:{guide:PaymentGuideEntry;status:GuideLi
 }
 
 export function ExternalPaymentsPage() {
+  const {session}=usePlatformSession();
+  const institution=useMunicipality();
+  const {municipality,scopeId}=institution;
+  const scope=municipality?.id ?? scopeId ?? session.tenantId;
+  return <PaymentWorkspace key={JSON.stringify([scope,session.id,session.role,session.department])} session={session} institution={institution}/>;
+}
+
+function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePlatformSession>["session"];institution:ReturnType<typeof useMunicipality>}) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { session } = usePlatformSession();
   const {
     processes: allProcesses,
     getInstitutionSettings,
     refreshRemoteStore,
   } = usePlatformData();
-  const { municipality, scopeId, institutionSettingsCompat } = useMunicipality();
+  const { municipality, scopeId, institutionSettingsCompat } = institution;
   const effectiveScopeId = municipality?.id ?? scopeId ?? session.tenantId ?? null;
   const tenantSettings = institutionSettingsCompat ?? getInstitutionSettings(effectiveScopeId);
 
@@ -101,6 +108,7 @@ export function ExternalPaymentsPage() {
   const [qaCharges, setQaCharges] = useState<Record<string, MercadoPagoGuideCharge>>({});
   const [qaPixCharges, setQaPixCharges] = useState<Record<string,QaPixCharge>>({});
   const [realBoletoTarget,setRealBoletoTarget] = useState<{process:ProcessRecord;guide:PaymentGuideEntry}|null>(null);
+  const [issuedGuides,setIssuedGuides] = useState<ReadonlySet<string>>(()=>new Set());
   const [realBoletoError,setRealBoletoError] = useState("");
   const isolatedQaMode = import.meta.env.VITE_SIGAPRO_NEON_ISOLATED === "true";
   const activeTab = getExternalTabByPath(location.pathname);
@@ -223,6 +231,8 @@ export function ExternalPaymentsPage() {
       if (result.environment!=="production" || !result.orderId)
         throw new Error("O banco não confirmou uma ordem de produção associada à guia.");
       issued=true;
+      // The order was accepted even if the next list refresh fails.
+      setIssuedGuides(previous=>new Set(previous).add(actionKey));
       setRealBoletoTarget(null);
       // O PDF usa uma nova leitura autorizada da guia, independente da lista.
       await refreshRemoteStore().catch(()=>undefined);
@@ -603,6 +613,7 @@ export function ExternalPaymentsPage() {
   };
   const renderGuideActions=({process,guide}:GuideListEntry)=>{
     const processTarget=guideProcessTarget(process);
+    const issuedHere=issuedGuides.has(guideKey(process,guide));
     return <div className="sig-payment-detail-actions flex min-w-0 flex-wrap items-start gap-2">
                         {process.isOfficial === false ? (
                           <>
@@ -648,7 +659,7 @@ export function ExternalPaymentsPage() {
                               </Button>
                             ) : null}
                             {!isolatedQaMode && !isGuideSettled(guide) &&
-                            !(guide.bankReference && normalizeOfficialBanking(guide.barcode,guide.digitableLine).digitableLine) &&
+                            !issuedHere && !(guide.bankReference && normalizeOfficialBanking(guide.barcode,guide.digitableLine).digitableLine) &&
                             (guide.paymentProvider || tenantSettings?.paymentProvider || "mercado_pago")==="mercado_pago" ? (
                               <Button
                                 type="button"
@@ -686,7 +697,7 @@ export function ExternalPaymentsPage() {
                               <Link to={processTarget}>Ver processo</Link>
                             </Button>
                             {!isolatedQaMode && !isGuideSettled(guide) &&
-                            !(guide.bankReference && normalizeOfficialBanking(guide.barcode,guide.digitableLine).digitableLine) &&
+                            !issuedHere && !(guide.bankReference && normalizeOfficialBanking(guide.barcode,guide.digitableLine).digitableLine) &&
                             (guide.paymentProvider || tenantSettings?.paymentProvider || "mercado_pago")==="mercado_pago" ? (
                               <Button
                                 type="button" variant="outline"
@@ -714,8 +725,8 @@ export function ExternalPaymentsPage() {
                             </Button>
                           </>
                         )}
-                        {!isolatedQaMode && !isGuideSettled(guide) && guide.paymentProvider==="mercado_pago" &&
-                          guide.providerEnvironment==="production" && guide.bankReference ? (
+                        {!isolatedQaMode && !isGuideSettled(guide) && (issuedHere || (guide.paymentProvider==="mercado_pago" &&
+                          guide.providerEnvironment==="production" && guide.bankReference)) ? (
                           <Button type="button" variant="outline" data-prod-reconcile-guide="true"
                             className="rounded-full px-4 text-[12px] font-semibold"
                             disabled={Boolean(busyGuideAction)}
