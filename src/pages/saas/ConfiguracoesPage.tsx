@@ -2823,7 +2823,7 @@ function InstitutionalSettingsPage({ legislationWorkspace = false }: { legislati
               ? { municipalityFields: ["secretariat"], skipMunicipalityBranding: true }
               : { skipMunicipalityUpdate: true, skipMunicipalityBranding: true };
         await withTimeout(
-          saveRemoteInstitutionSettings(nextSettingsForSave, remoteSaveOptions),
+          saveRemoteInstitutionSettings(nextSettingsForSave, {...remoteSaveOptions, saveMasterFeeFields:isMasterRole && activeSettingsView==="protocol"}),
           "Tempo limite ao salvar o branding institucional. Verifique a conexão com o banco oficial.",
         );
       }
@@ -4923,7 +4923,9 @@ function InstitutionalSettingsPage({ legislationWorkspace = false }: { legislati
                 </>
               ) : null}
 
-              {activeSettingsView === "protocol" ? (
+              {activeSettingsView === "protocol" && session.role==="prefeitura_admin" ? (
+                <Button type="button" onClick={()=>navigate("/prefeitura/taxas")}>Financeiro · Taxas e valores</Button>
+              ) : activeSettingsView === "protocol" && isMasterRole ? (
                 <>
               <div className="grid gap-4 md:grid-cols-3">
                 <div className="space-y-2">

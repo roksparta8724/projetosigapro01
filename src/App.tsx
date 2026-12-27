@@ -111,6 +111,7 @@ const MunicipalOrganizationPage = lazy(() => import("@/pages/saas/MunicipalOrgan
 const MunicipalProcessRegistryPage = lazy(() => import("@/pages/saas/MunicipalProcessRegistryPage").then((module) => ({ default: module.MunicipalProcessRegistryPage })));
 const DashboardHomePage = lazy(() => import("@/pages/saas/DashboardHomePage").then((module) => ({ default: module.DashboardHomePage })));
 const AnalystDeskPage = lazy(() => import("@/pages/saas/AnalystDeskPage").then((module) => ({ default: module.AnalystDeskPage })));
+const MunicipalFeesPage = lazy(() => import("@/pages/saas/MunicipalFeesPage"));
 const FinanceDeskPage = lazy(() => import("@/pages/saas/FinanceDeskPage").then((module) => ({ default: module.FinanceDeskPage })));
 const FinanceProtocolsPage = lazy(() => import("@/pages/saas/FinanceProtocolsPage").then((module) => ({ default: module.FinanceProtocolsPage })));
 const ProtocolDeskPage = lazy(() => import("@/pages/saas/ProtocolDeskPage").then((module) => ({ default: module.ProtocolDeskPage })));
@@ -156,6 +157,7 @@ function preloadCurrentInternalRoute(pathname: string): Promise<unknown> | null 
   if (pathname.startsWith("/master/equipe/novo")) return import("@/pages/saas/PlatformStaffCreationPage");
   if (pathname.startsWith("/master")) return import("@/pages/saas/MasterAdminPage");
   // The filmed screen /prefeitura/arrecadacao must prefetch its real chunk, not TenantAdminPage.
+  if (pathname==="/prefeitura/taxas") return import("@/pages/saas/MunicipalFeesPage");
   if (pathname.startsWith("/prefeitura/arrecadacao")) return import("@/pages/saas/CollectionSettingsPage");
   if (pathname.startsWith("/prefeitura/analise")) return import("@/pages/saas/AnalystDeskPage");
   if (pathname.startsWith("/prefeitura/protocolos/novo")) return import("@/pages/saas/ProtocolarProjetoPage");
@@ -450,6 +452,7 @@ const AppRoutes = () => {
         <Route path="/externo/comunicacoes" element={<PermissionRoute permission="submit_processes"><PlanModuleRoute module="Acesso externo"><ExternalMunicipalCommunicationsPage/></PlanModuleRoute></PermissionRoute>}/>
         <Route path="/prefeitura/comunicacoes" element={<PermissionRoute permission="manage_own_profile" allowedRoles={["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"]}><MunicipalCommunicationsPage /></PermissionRoute>} />
         <Route path="/prefeitura/ti/*" element={<PermissionRoute permission="manage_own_profile" allowedRoles={["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"]}><MunicipalItPage /></PermissionRoute>} />
+        <Route path="/prefeitura/taxas" element={<PermissionRoute permission="manage_own_profile"><PlanModuleRoute module="Configurações"><MunicipalFeesPage /></PlanModuleRoute></PermissionRoute>} />
         <Route path="/prefeitura/arrecadacao" element={<PermissionRoute permission="view_collection_settings"><PlanModuleRoute module="Configurações"><CollectionSettingsPage /></PlanModuleRoute></PermissionRoute>} />
         <Route
           path="/prefeitura/processos"
