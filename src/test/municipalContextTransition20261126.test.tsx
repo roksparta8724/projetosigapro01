@@ -1,3 +1,4 @@
+import {municipalSessionGeneration,municipalSessionMap} from "@/lib/municipalSessionCache";
 import {act,render,screen,fireEvent} from "@testing-library/react";
 import {MemoryRouter,Route,Routes,useNavigate} from "react-router-dom";
 import {describe,it,expect,vi,afterEach} from "vitest";
@@ -29,6 +30,20 @@ function App({landing=false}:{landing?:boolean}){
  </Routes></MemoryRouter>;
 }
 describe("Troca de departamento — autorização sem falso bloqueio",()=>{
+ it("descarta consultas da unidade anterior uma única vez antes de reabrir as rotas",()=>{
+  const cache=municipalSessionMap<string>();
+  const generation=municipalSessionGeneration();
+  cache.set("profile","origem");
+  operation=beginMunicipalContextTransition(assignment);
+  expect(operation).not.toBeNull();
+  finishMunicipalContextTransition(operation!);
+  expect(cache.size).toBe(0);
+  expect(municipalSessionGeneration()).toBe(generation+1);
+  cache.set("profile","destino");
+  finishMunicipalContextTransition(operation!);
+  expect(cache.get("profile")).toBe("destino");
+  cache.clear();
+ });
  it("serializa a troca e invalida requisições de contexto anteriores",()=>{
   const previous=contextEpoch("profile");operation=beginMunicipalContextTransition(assignment);
   expect(operation).not.toBeNull();expect(contextEpoch("profile")).toBe(previous+1);
