@@ -220,17 +220,14 @@ export async function ensureMercadoPagoGuideCharge(
   // Always resolve the canonical Neon record. Browser storage is not proof
   // of persistence and must never bypass a paid/original-guide check.
 
-  let authorization = "";
-  try {
-    const sessionResult = await backendClient?.auth?.getSession?.();
-    const session = sessionResult?.data?.session ?? null;
-    authorization =
-      session?.access_token ||
-      session?.accessToken ||
-      session?.token ||
-      "";
-  } catch {
-    authorization = "";
+  if (!input.municipalityId?.trim() || !input.guideCode.trim()) {
+    throw new Error("Confirme a prefeitura e a guia antes de emitir o boleto.");
+  }
+  const sessionResult = await backendClient?.auth?.getSession?.().catch(() => null);
+  const session = sessionResult?.data?.session;
+  const authorization = session?.access_token || session?.accessToken || session?.token;
+  if (sessionResult?.error || typeof authorization !== "string" || !authorization.trim()) {
+    throw new Error("Sessão não confirmada. Entre novamente antes de emitir o boleto.");
   }
 
   const response = await fetch(
@@ -241,7 +238,7 @@ export async function ensureMercadoPagoGuideCharge(
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
-      ...(authorization ? { Authorization: `Bearer ${authorization}` } : {}),
+      Authorization: `Bearer ${authorization}`,
     },
     body: JSON.stringify(input),
   });
