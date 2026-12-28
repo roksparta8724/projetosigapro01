@@ -333,6 +333,7 @@ export default async function handler(req: Req, res: Res) {
           // Treated as untrusted until the backend binds CPF/CNPJ and name
           // to the canonical Neon guide, then validates email + address.
           payer: body.payer,
+          paymentMethod: body.paymentMethod === undefined ? "boleto" : body.paymentMethod === "pix" ? "pix" : body.paymentMethod === "boleto" ? "boleto" : (()=>{throw Error("Modalidade inválida.");})(),
         },
         req,
       );

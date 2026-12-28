@@ -74,7 +74,7 @@ type Props = {
   supplierCode: string;
   supplierName: string;
   existingGuides: PaymentGuideEntry[];
-  onAppend: (document: ProcessDocument, reference: string, guideKind: PaymentGuideKind) => Promise<{ synced: number }>;
+  onAppend: (document: ProcessDocument, reference: string, guideKind: PaymentGuideKind, guideCode: string) => Promise<{ synced: number }>;
   onNotify: (message: string) => Promise<void>;
 };
 
@@ -96,7 +96,11 @@ export function GovbrArGuideBridge({
     [process.documents],
   );
   const normalizedReference = reference.trim().toUpperCase();
-  const existingSameKind = existingGuides.find((guide) => guide.kind === guideKind);
+  const candidates = existingGuides.filter(guide => guide.kind===guideKind && guide.status==="pendente" &&
+    guide.collectionModeSnapshot!=="sigapro" && !guide.municipalExternalDocumentId && !guide.providerIssueMethod &&
+    !guide.bankReference && !guide.bankPaymentId && !guide.pixPayload && !guide.barcode && !guide.digitableLine && guide.amount>0);
+  const [selectedCode,setSelectedCode]=useState("");
+  const existingSameKind = candidates.find(guide=>guide.code===selectedCode) || (candidates.length===1 ? candidates[0] : undefined);
   const alreadyImported = hasGovbrArReference(process.documents, normalizedReference);
 
   const copyDataForGovbr = async () => {
@@ -148,6 +152,10 @@ export function GovbrArGuideBridge({
       setStatus("Tipo de guia incompatível com o setor responsável.");
       return;
     }
+    if (!existingSameKind) {
+      setStatus("Selecione uma guia pendente do processo antes de importar o PDF oficial.");
+      return;
+    }
     if (alreadyImported) {
       setStatus("Essa referência oficial já está vinculada ao processo. Abra o PDF existente, sem importar outra cobrança.");
       return;
@@ -187,7 +195,7 @@ export function GovbrArGuideBridge({
         fileSizeBytes: pdf.size,
         sizeLabel: `${(pdf.size / 1024).toFixed(1)} KB`,
       };
-      const saved = await onAppend(document, normalizedReference, guideKind);
+      const saved = await onAppend(document, normalizedReference, guideKind, existingSameKind.code);
       if (Number(saved.synced) !== 1) {
         throw new Error("O PDF foi armazenado, mas a vinculação ao processo ainda não foi confirmada no SIGAPRO.");
       }
@@ -197,7 +205,7 @@ export function GovbrArGuideBridge({
       setVerifiedByClerk(false);
       setStatus(`Guia oficial ${normalizedReference} armazenada no SIGAPRO Nuvem e vinculada ao processo. Nenhuma nova cobrança foi emitida.`);
       try {
-        await onNotify(`Guia oficial do sistema municipal ${normalizedReference} (${guideLabel}) anexada ao processo pela equipe da Prefeitura (responsável: ${actorName}). Acesse o SIGAPRO, na área Financeiro ou Documentos, para consultar o PDF emitido pela Prefeitura.`);
+        await onNotify(`Guia oficial do sistema municipal ${normalizedReference} (${guideLabel}), vinculada à guia SIGAPRO ${existingSameKind.code}, anexada ao processo pela equipe da Prefeitura (responsável: ${actorName}). Acesse o SIGAPRO, na área Financeiro ou Documentos, para consultar o PDF emitido pela Prefeitura.`);
         setStatus(`Guia municipal ${normalizedReference} vinculada ao processo e comunicação registrada para o profissional no SIGAPRO. Nenhuma cobrança nova foi criada.`);
       } catch {
         setStatus(`Guia municipal ${normalizedReference} SALVA no processo e no SIGAPRO Nuvem. A comunicação ao profissional não foi confirmada; use as mensagens do processo sem importar a guia novamente.`);
@@ -237,7 +245,7 @@ export function GovbrArGuideBridge({
             </div>
             <div>
               <Label htmlFor="govbr-ar-kind">Tipo de taxa</Label>
-              <select id="govbr-ar-kind" value={guideKind} onChange={(event) => setGuideKind(event.target.value as PaymentGuideKind)} disabled={busy}
+              <select id="govbr-ar-kind" value={guideKind} onChange={(event) => {setGuideKind(event.target.value as PaymentGuideKind);setSelectedCode("");setVerifiedByClerk(false);}} disabled={busy}
                 className="mt-2 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-950 dark:border-slate-600 dark:bg-slate-950 dark:text-white">
                 {allowedKinds.map((item) => <option key={item.kind} value={item.kind}>{item.label}</option>)}
               </select>
@@ -254,18 +262,22 @@ export function GovbrArGuideBridge({
                 onChange={(event) => { setPdf(event.target.files?.[0] ?? null); setVerifiedByClerk(false); }} />
               {pdf ? <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Selecionado: {pdf.name} ({(pdf.size / 1024).toFixed(1)} KB)</p> : null}
             </div>
-            {existingSameKind ? (
-              <p className="md:col-span-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-5 text-amber-950">
-                Atenção: o SIGAPRO já registra uma guia de {allowedKinds.find((item) => item.kind === guideKind)?.label} ({existingSameKind.code}, situação: {existingSameKind.status}). Confira com a Tesouraria qual é a cobrança válida. Esta importação não cancela nem substitui uma guia existente.
-              </p>
-            ) : null}
+            <div className="md:col-span-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+              <Label htmlFor="govbr-ar-canonical">Vincular à guia pendente do processo</Label>
+              <select id="govbr-ar-canonical" value={existingSameKind?.code || ""} onChange={event=>{setSelectedCode(event.target.value);setVerifiedByClerk(false);}} disabled={busy}
+                className="mt-2 h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-950 dark:border-slate-600 dark:bg-slate-950 dark:text-white">
+                <option value="">Selecione a guia</option>
+                {candidates.map(guide=><option key={guide.code} value={guide.code}>{guide.code} · {guide.amount.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</option>)}
+              </select>
+              <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{candidates.length ? "Confira se esta é a mesma cobrança do PDF emitido no sistema municipal." : "Não há guia pendente elegível para esta taxa. Consulte as guias já registradas; não emita uma segunda cobrança."}</p>
+            </div>
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-slate-900 md:col-span-2">
               <input type="checkbox" className="mt-1 h-4 w-4 accent-sky-700" checked={verifiedByClerk} disabled={busy}
                 onChange={(event) => setVerifiedByClerk(event.target.checked)} />
               <span>Conferi no sistema municipal o número oficial, o contribuinte, o valor, a data de emissão e o vencimento, além do tipo de cobrança do setor. O PDF será anexado sem gerar nova cobrança SIGAPRO nem confirmar pagamento ou compensação.</span>
             </label>
             <Button type="button" className="h-11 w-full bg-sky-800 font-bold !text-white hover:bg-sky-700 md:col-span-2"
-              disabled={busy || !pdf || !normalizedReference || !verifiedByClerk || alreadyImported}
+              disabled={busy || !pdf || !normalizedReference || !verifiedByClerk || alreadyImported || !existingSameKind}
               onClick={() => void importPdf()}>
               {busy ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <FilePlus2 className="mr-2 h-4 w-4" />}
               {busy ? "Vinculando guia oficial..." : alreadyImported ? "Guia já vinculada ao processo" : "Receber PDF GOVBR/AR e comunicar ao profissional"}

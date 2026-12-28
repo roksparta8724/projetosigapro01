@@ -2,7 +2,7 @@ import { isValidPixPayload } from "@/lib/pix";
 import { renderGuideOriginalPdf } from "@/lib/guidePdf";
 import { activityScope, processActivityRevision } from "@/lib/recordActivity";
 import { markRecordActivity } from "@/hooks/useRecordActivity";
-import { archiveAndOpenGuide, openLegacyGuideOriginal, openStoredGuide, readGuideOriginal, isGuideSettled } from "@/lib/guideOriginal";
+import { archiveAndOpenGuide, openMunicipalCollectionGuideOriginal, openLegacyGuideOriginal, openStoredGuide, readGuideOriginal, isGuideSettled } from "@/lib/guideOriginal";
 import { completeHabiteSeProcess } from "@/integrations/permits/habiteSePermitClient";
 import { isSyntheticQaProtocolGuideCode, isFinancialTestGuide } from "@/lib/qaPaymentEvidence";
 import { FormEvent, MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -2031,10 +2031,11 @@ export function ProcessDetailPage() {
     // the canonical Neon guide and permanent PDF always take precedence.
     const original = await readGuideOriginal(effectiveScopeId, selectedGuide.code);
     if (await openStoredGuide(original, reservedGuideWindow)) return;
+    if (original.collection_mode_snapshot==="municipal_system" && await openMunicipalCollectionGuideOriginal(original,process.documents,reservedGuideWindow)) return;
     if (isGuideSettled(original)) {
       throw new Error("Guia quitada sem PDF original arquivado. Solicite recuperação ao Financeiro; a guia não será recriada.");
     }
-    if (original.collection_mode_snapshot === "municipal_system") {
+    if (original.collection_mode_snapshot === "municipal_system" || (!original.collection_mode_snapshot && collectionConfig.mode==="municipal_system" && collectionConfig.enabled && !original.bank_reference)) {
       // A municipality-owned collection may have one explicitly imported
       // official PDF, but SIGAPRO cannot create a competing bank charge.
       if (await openLegacyGuideOriginal(process.documents, selectedGuide.code, reservedGuideWindow)) return;
@@ -2164,7 +2165,7 @@ export function ProcessDetailPage() {
       setProcessActionStatus(
         guidePreparationError
           ? `A guia não foi aberta porque os dados bancários ainda não estão válidos: ${guidePreparationError}`
-          : "É necessário emitir e registrar o boleto oficial antes de visualizar a guia. Use a tela Pagamentos.",
+          : "É necessário registrar o Pix ou boleto oficial antes de visualizar a guia. Use a tela Pagamentos.",
       );
       reservedGuideWindow.close();
       return;
@@ -4976,10 +4977,10 @@ export function ProcessDetailPage() {
                 Boolean(effectiveScopeId)
               }
               existingGuides={paymentGuides}
-              onAppend={async (document, reference, guideKind) => {
+              onAppend={async (document, reference, guideKind, guideCode) => {
                 const result = await attachMunicipalCollectionGuide({
                   municipalityId: effectiveScopeId || process.tenantId,
-                  processId: process.id, reference, guideKind, document,
+                  processId: process.id, reference, guideKind, guideCode, document,
                 });
                 await refreshCurrentProcessStore();
                 return result;

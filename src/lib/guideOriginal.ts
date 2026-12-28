@@ -28,6 +28,10 @@ export type GuideOriginal = {
   status: string;
   paid?: boolean | null;
   collection_mode_snapshot?: "sigapro" | "municipal_system" | null;
+  provider_issue_method?: "boleto" | "pix";
+  municipal_external_document_id?: string;
+  municipal_external_reference?: string;
+  municipal_external_pdf_sha256?: string;
   amount: number;
   created_at: string;
   due_date: string;
@@ -45,6 +49,23 @@ export type GuideOriginal = {
   original_pdf_key?: string;
   original_pdf_sha256?: string;
 };
+
+/** No regenerated SIGAPRO layout is allowed for another collection system. */
+export async function openMunicipalCollectionGuideOriginal(original: GuideOriginal, documents: ProcessDocument[], target: Window) {
+  if(original.collection_mode_snapshot!=="municipal_system" || !original.municipal_external_document_id) return false;
+  const document=documents.find(d=>d.id===original.municipal_external_document_id);
+  if(!document?.uploaded || document.source!=="integracao" || document.mimeType!=="application/pdf" ||
+    !document.filePath || !original.municipal_external_pdf_sha256 ||
+    document.fileHash!==original.municipal_external_pdf_sha256)
+    throw Error("O PDF municipal vinculado não foi localizado com integridade. Solicite conferência ao setor responsável.");
+  const objectKey=document.filePath.replace(/^r2:/,"");
+  if(!objectKey.startsWith("municipalities/"+original.municipality_id+"/govbr-ar/"))
+    throw Error("PDF municipal fora do escopo autorizado.");
+  const url=await getSignedUrlForObjectStrict({bucket:"process-documents",objectKey});
+  if(!url) throw Error("O PDF original da Prefeitura está indisponível.");
+  target.location.replace(url);
+  return true;
+}
 
 /** An already compensated guide may be viewed, never reopened for editing a draft. */
 export function isGuideSettled(guide: { status?: string | null; paid?: boolean | null } | null | undefined): boolean {
@@ -91,6 +112,7 @@ export function assertOfficialGuideDocument(
   original:GuideOriginal,props:GuiaRecolhimentoOficialProps,municipalityId:string,
 ):void{
   assertOriginalGuideIdentity(original,municipalityId,props.guia.numeroGuia);
+  if(original.collection_mode_snapshot==="municipal_system")throw Error("Abra exclusivamente o PDF original do sistema municipal.");
   if(props.guia.nonPayablePreview)
     throw new Error("A prévia não pagável não pode ser arquivada como guia oficial.");
   const payable=props.guia.valorCobrado??props.guia.valorDocumento;
@@ -141,7 +163,7 @@ export function assertOfficialGuideDocument(
   }
   if(!isValidPixPayload(pix))
     throw new Error("PIX Copia e Cola inválido; a DAM não será arquivada.");
-  if(original.provider_environment==="production" && original.payment_provider==="mercado_pago" && !productionPixMatches)
+  if(!qaPixMatches && !productionPixMatches)
     throw new Error("Pix oficial não vinculado à mesma cobrança bancária registrada no Neon.");
   const amount=pixPayloadAmountCents(pix);
   if(amount===null){

@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import {callDataApiRpc, type ApiReq} from "./municipal-storage.js";
 import { resolveMercadoPagoMunicipalAccessToken } from "./municipal-payment.js";
 import { assertBankChargeAttestationReady, assertGuideProviderSyncAccess, assertGuideProviderWriteAccess, persistGuideCharge, readStoredGuide, storedGuideCharge } from "./guide-persistence.js";
+import { isValidPixPayload, isBankPixPayloadForAmount } from "../src/lib/pix.js";
 import { normalizeOfficialBanking } from "../src/lib/bankCodes.js";
 import { buildProductionBoletoPayer, assertProductionBankIssueAllowed } from "./mercadopago-payer.js";
 import {assertIsolatedQaBankRuntime} from "./qa-hosted-bank-guard.js";
@@ -161,12 +162,15 @@ export type MercadoPagoGuideBoletoInput = {
   dueDate?: string;
   description?: string;
   payer?: unknown;
+  paymentMethod?: "boleto" | "pix";
 };
 
 export type MercadoPagoGuideBoletoResult = {
   ok: boolean;
   environment: MercadoPagoEnvironment;
   orderId?: string;
+  paymentMethod?: "boleto" | "pix";
+  qrCode?: string;
   paymentId?: string;
   externalReference?: string;
   status?: string;
@@ -205,11 +209,12 @@ function normalizeGuideCode(value: unknown) {
     .slice(0, 64);
 }
 
-function extractMercadoPagoGuideResult(
+export function extractMercadoPagoGuideResult(
   payload: unknown,
   environment: MercadoPagoEnvironment,
   externalReference: string,
   amountText: string,
+  method: "boleto" | "pix" = "boleto",
 ): MercadoPagoGuideBoletoResult {
   const source =
     payload && typeof payload === "object"
@@ -240,7 +245,7 @@ function extractMercadoPagoGuideResult(
   const validPayment=payments.length===0
     ? source.status==="processing"
     : isProviderId(payment.id)&&exactProviderCents(payment.amount)===expectedCents&&
-      paymentMethod.id==="boleto"&&paymentMethod.type==="ticket";
+      (method==="pix" ? paymentMethod.id==="pix"&&paymentMethod.type==="bank_transfer" : paymentMethod.id==="boleto"&&paymentMethod.type==="ticket");
   if(!validOrder||!validPayment){
     return {ok:false,environment,errorCode:"PROVIDER_ORDER_CONTRACT_MISMATCH",
       error:"O retorno bancário não confirmou a referência, o valor ou a modalidade da guia original."};
@@ -260,10 +265,13 @@ function extractMercadoPagoGuideResult(
           "",
       )
     : "";
-  const banking = normalizeOfficialBanking(String(paymentMethod.barcode_content || ""), String(paymentMethod.digitable_line || ""));
+  const banking = method==="boleto" ? normalizeOfficialBanking(String(paymentMethod.barcode_content || ""), String(paymentMethod.digitable_line || "")) : {barcode:undefined,digitableLine:undefined};
+  const rawPix = typeof paymentMethod.qr_code==="string" ? paymentMethod.qr_code.trim() : "";
+  const qrCode = method==="pix" && expectedCents!==null && isBankPixPayloadForAmount(rawPix,expectedCents) ? rawPix : undefined;
   return {
     ok: true,
     environment,
+    paymentMethod: method, qrCode,
     orderId: String(source.id || ""),
     paymentId: String(payment.id || ""),
     externalReference: String(source.external_reference),
@@ -281,6 +289,7 @@ function extractMercadoPagoGuideResult(
 }
 
 function hasCompleteGuideBankingData(result: MercadoPagoGuideBoletoResult) {
+  if(result.paymentMethod==="pix")return Boolean(result.paymentId&&isValidPixPayload(result.qrCode));
   const lineDigits = String(result.digitableLine || "").replace(/\D/g, "");
   const barcodeDigits = String(result.barcodeContent || "").replace(/\D/g, "");
   return (
@@ -295,6 +304,7 @@ async function refetchMercadoPagoOrder(
   environment: MercadoPagoEnvironment,
   externalReference: string,
   amountText: string,
+  method: "boleto" | "pix" = "boleto",
 ) {
   if (!orderId) return null;
   const response = await fetch(
@@ -314,7 +324,7 @@ async function refetchMercadoPagoOrder(
     payload,
     environment,
     externalReference,
-    amountText,
+    amountText, method,
   );
 }
 
@@ -394,6 +404,7 @@ export async function getMercadoPagoGuideBoletoStatus(
     environment,
     stored ? stored.guide_number : normalizeGuideCode(input.guideCode),
     amountText,
+    stored?.provider_issue_method === "pix" || (stored?.pix_code && stored?.payment_method==="pix") ? "pix" : "boleto",
   );
   if (!result) {
     return { ok: false, environment, error: "Não foi possível consultar a situação da cobrança no Mercado Pago." };
@@ -415,6 +426,9 @@ export async function createMercadoPagoGuideBoleto(
   req?: ApiReq,
   options?: { isolatedSandboxOnly?: boolean },
 ): Promise<MercadoPagoGuideBoletoResult> {
+  const method = input.paymentMethod || "boleto";
+  if(method!=="boleto"&&method!=="pix")throw Error("Modalidade de cobrança inválida.");
+  if(method==="pix" && (options?.isolatedSandboxOnly || !req))throw Error("Pix de produção exige guia autenticada.");
   if (options?.isolatedSandboxOnly) {
     if(!req)throw new Error("Emissão QA exige sessão autenticada.");
     assertIsolatedQaBankRuntime();
@@ -430,7 +444,13 @@ export async function createMercadoPagoGuideBoleto(
       (stored.bank_reference && !stored.payment_provider)) {
       throw new Error("Guia vinculada à arrecadação municipal ou sem provedor bancário confirmado.");
     }
-    if (isPersistedGuideSettled(stored) || (stored.barcode && stored.digitable_line)) {
+    if(stored.provider_issue_method && stored.provider_issue_method!==method)
+      throw Error("Esta guia já está reservada para outra modalidade. Consulte a cobrança existente.");
+    const persistedBank=normalizeOfficialBanking(stored.barcode,stored.digitable_line);
+    const persistedInstrument=Boolean(stored.bank_reference &&
+      ((persistedBank.barcode && persistedBank.digitableLine) ||
+        (stored.bank_payment_id && stored.provider_environment==="production" && isBankPixPayloadForAmount(stored.pix_code,exactProviderCents(stored.amount)||0))));
+    if (isPersistedGuideSettled(stored) || persistedInstrument) {
       return storedGuideCharge(stored);
     }
     if (stored.bank_reference) {
@@ -462,6 +482,7 @@ export async function createMercadoPagoGuideBoleto(
   if(req && !options?.isolatedSandboxOnly && process.env.VERCEL_ENV==="production" && environment!=="production") {
     throw new Error("A conta bancária municipal ainda não está configurada para emissão real. Nenhuma cobrança foi criada.");
   }
+  if(method==="pix"&&environment!=="production")throw Error("Pix oficial exige credencial municipal de produção.");
   const token = resolved.token;
   const guideCode = stored ? stored.guide_number : normalizeGuideCode(input.guideCode);
   const amount = Number(input.amount);
@@ -502,8 +523,8 @@ export async function createMercadoPagoGuideBoleto(
   const payment: Record<string, unknown> = {
     amount: amountText,
     payment_method: {
-      id: "boleto",
-      type: "ticket",
+      id: method,
+      type: method==="pix" ? "bank_transfer" : "ticket",
     },
   };
   // Never submit a fictional buyer to a production bank order. Live payer
@@ -539,6 +560,16 @@ export async function createMercadoPagoGuideBoleto(
        bound.payload.owner_document_snapshot?.replace(/\D/g,"")!==payer.identification.number)
       throw Error(bound.error||"O banco municipal não confirmou a identidade do titular. Nenhuma cobrança foi emitida.");
     stored=bound.payload;
+    // Reserve the one canonical instrument atomically BEFORE contacting the bank.
+    const reserved=await callDataApiRpc<typeof stored>(req,"reserve_payment_guide_instrument_v254",{
+      _municipality_id:stored.municipality_id,_guide_code:stored.guide_number,_method:method,
+    });
+    if(!reserved.ok||!reserved.payload||reserved.payload.id!==stored.id||
+      reserved.payload.guide_number!==stored.guide_number||reserved.payload.municipality_id!==stored.municipality_id||
+      reserved.payload.process_id!==stored.process_id||Number(reserved.payload.amount)!==Number(stored.amount)||
+      reserved.payload.provider_issue_method!==method||reserved.payload.collection_mode_snapshot!=="sigapro")
+      throw Error(reserved.error||"A reserva segura da guia não foi confirmada. Nenhuma cobrança foi iniciada.");
+    stored=reserved.payload;
   }
 
   const body: Record<string, unknown> = {
@@ -594,7 +625,7 @@ export async function createMercadoPagoGuideBoleto(
       source,
       environment,
       externalReference,
-      amountText,
+      amountText, method,
     );
 
     // Persist even an incomplete response: a retry must query this order,
@@ -610,7 +641,7 @@ export async function createMercadoPagoGuideBoleto(
         token,
         environment,
         externalReference,
-        amountText,
+        amountText, method,
       );
       if (refreshed?.ok && refreshed.orderId === result.orderId) {
         result = refreshed;
@@ -623,7 +654,7 @@ export async function createMercadoPagoGuideBoleto(
         ...result,
         ok: false,
         error:
-          "O Mercado Pago criou a cobrança, mas não devolveu linha digitável e código de barras em formato bancário completo.",
+          method==="pix" ? "O banco registrou a cobrança, mas o QR Pix ainda não foi confirmado. Consulte a mesma guia." : "O Mercado Pago criou a cobrança, mas não devolveu linha digitável e código de barras em formato bancário completo.",
       };
     }
 

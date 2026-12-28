@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Blob as NodeBlob } from "node:buffer";
 import { webcrypto } from "node:crypto";
-import { archiveAndOpenGuide, openLegacyGuideOriginal, assertOfficialGuideDocument, type GuideOriginal } from "./guideOriginal";
+import { archiveAndOpenGuide, openLegacyGuideOriginal, openMunicipalCollectionGuideOriginal, assertOfficialGuideDocument, type GuideOriginal } from "./guideOriginal";
 import type { ProcessDocument } from "@/lib/platform";
 import { backendClient } from "@/integrations/backend/databaseClient";
 import { getSignedUrlForObjectStrict, uploadFile } from "@/integrations/r2/client";
@@ -13,8 +13,8 @@ vi.mock("@/integrations/backend/databaseClient", () => ({ backendClient: { rpc: 
 vi.mock("@/integrations/r2/client", () => ({ getSignedUrlForObjectStrict: vi.fn(), uploadFile: vi.fn() }));
 vi.mock("./guidePdf", () => ({ renderGuideOriginalPdf: vi.fn() }));
 const pixPayload = buildPixPayload({ key: "financeiro@prefeitura.gov.br", merchantName: "Prefeitura Teste", merchantCity: "Sao Paulo", amount: 300, txid: "DAM1" })!;
-const props = { prefeitura: { nome: "Teste" }, contribuinte: { nome: "Teste" }, guia: { numeroGuia: "DAM-1", dataDocumento: "2026-10-13", valorDocumento: 300, pixPayload }, itens: [] } as GuiaRecolhimentoOficialProps;
-const original: GuideOriginal = { id: "g1", municipality_id: "m1", process_id: "p1", guide_number: "DAM-1", amount: 300, created_at: "2026-10-13", due_date: "2026-10-20", status: "pendente" };
+const props = { prefeitura: { nome: "Teste" }, contribuinte: { nome: "Teste" }, guia: { numeroGuia: "DAM-1", dataDocumento: "2026-10-13", valorDocumento: 300, pixPayload, bankReference:"ORD_SYNTHETIC",bankPaymentId:"PAY_SYNTHETIC",bankEnvironment:"production",paymentProvider:"mercado_pago" }, itens: [] } as GuiaRecolhimentoOficialProps;
+const original: GuideOriginal = { id: "g1", municipality_id: "m1", process_id: "p1", guide_number: "DAM-1", amount: 300, created_at: "2026-10-13", due_date: "2026-10-20", status: "pendente",payment_provider:"mercado_pago",provider_environment:"production",bank_reference:"ORD_SYNTHETIC",bank_payment_id:"PAY_SYNTHETIC",pix_code:pixPayload };
 const storedSha = "a".repeat(64);
 const target = { location: { replace: vi.fn() } } as unknown as Window;
 beforeEach(() => {
@@ -32,6 +32,14 @@ describe("immutable DAM original", () => {
     expect(getSignedUrlForObjectStrict).toHaveBeenCalledWith({ bucket: "process-documents", objectKey: "legacy.pdf" });
     expect(backendClient.rpc).not.toHaveBeenCalled();
     expect(uploadFile).not.toHaveBeenCalled();
+  });
+  it("opens only the exact linked municipal PDF and refuses substituted metadata",async()=>{
+    const municipal={...original,collection_mode_snapshot:"municipal_system" as const,municipal_external_document_id:"doc-1",municipal_external_pdf_sha256:storedSha};
+    const doc={id:"doc-1",uploaded:true,filePath:"municipalities/m1/govbr-ar/original.pdf",mimeType:"application/pdf",source:"integracao",fileHash:storedSha} as ProcessDocument;
+    expect(await openMunicipalCollectionGuideOriginal(municipal,[doc],target)).toBe(true);
+    expect(getSignedUrlForObjectStrict).toHaveBeenCalledWith({bucket:"process-documents",objectKey:doc.filePath});
+    await expect(openMunicipalCollectionGuideOriginal(municipal,[{...doc,fileHash:"b".repeat(64)}],target)).rejects.toThrow(/integridade/);
+    await expect(openMunicipalCollectionGuideOriginal(municipal,[{...doc,filePath:"municipalities/other/govbr-ar/original.pdf"}],target)).rejects.toThrow(/escopo/);
   });
   it("does not confuse guide prefixes or choose between duplicate legacy originals", async () => {
     const doc = { uploaded: true, filePath: "legacy.pdf", fileName: "DAM-10.pdf", mimeType: "application/pdf" } as ProcessDocument;
@@ -108,8 +116,9 @@ describe("immutable DAM original", () => {
     expect(()=>assertOfficialGuideDocument(original,{...props,guia:{...props.guia,valorDocumento:299}},"m1")).toThrow(/valor do PDF/);
     expect(()=>assertOfficialGuideDocument(original,{...props,guia:{...props.guia,nonPayablePreview:true}},"m1")).toThrow(/prévia/);
     const pixWrong=buildPixPayload({key:"financeiro@prefeitura.gov.br",merchantName:"Prefeitura Teste",merchantCity:"Sao Paulo",amount:301,txid:"DAM1"})!;
-    expect(()=>assertOfficialGuideDocument(original,{...props,guia:{...props.guia,pixPayload:pixWrong}},"m1")).toThrow(/PIX divergente/);
+    expect(()=>assertOfficialGuideDocument(original,{...props,guia:{...props.guia,pixPayload:pixWrong}},"m1")).toThrow(/não vinculado/);
     expect(()=>assertOfficialGuideDocument(original,props,"m1")).not.toThrow();
+    expect(()=>assertOfficialGuideDocument({...original,bank_reference:undefined},props,"m1")).toThrow(/não vinculado/);
   });
   it("recusa também o snapshot adulterado depois da etapa freeze, antes de renderizar ou subir R2",async()=>{
     vi.mocked(backendClient.rpc).mockResolvedValueOnce({data:original}).mockResolvedValueOnce({

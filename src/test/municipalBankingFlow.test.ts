@@ -58,10 +58,10 @@ describe("municipal bank and payment guide flow", () => {
   });
 
   it("uses real PIX generation and never fabricates bank barcodes", () => {
-    expect(collection).toContain("buildPixPayload");
+    expect(collection).toContain("isBankPixPayloadForAmount");
     expect(finance).toContain("resolveGuideBankingData");
     expect(processDetail).toContain("resolveGuideBankingData");
-    expect(finance).toContain("ensureMercadoPagoGuideCharge");
+    expect(finance).not.toContain("ensureMercadoPagoGuideCharge");
     expect(processDetail).not.toContain("await ensureMercadoPagoGuideCharge(");
     const externalPage=read("src/pages/saas/ExternalPaymentsPage.tsx");
     expect(externalPage).toContain("const issueRealBoleto = async");
@@ -72,7 +72,7 @@ describe("municipal bank and payment guide flow", () => {
     expect(finance).not.toContain('padEnd(44, "7")');
     expect(processDetail).not.toContain("000201|");
     expect(processDetail).not.toContain("function buildProtocolGuideHtml");
-    expect(finance).toContain("bankStatus: providerCharge?.status");
+    expect(finance).toContain("bankStatus: original.bank_status");
     expect(processDetail).toContain("bankStatus: providerCharge?.status");
     expect(finance).not.toContain("PIX|");
   });
@@ -98,7 +98,7 @@ describe("municipal bank and payment guide flow", () => {
   });
 
   it("does not open a payable guide before Mercado Pago returns complete bank data", () => {
-    expect(finance).toContain("if (!banking.barcode || !banking.digitableLine)");
+    expect(finance).toContain("!productionPixBound && (!barcode || !digitableLine)");
     expect(processDetail).toContain("const providerCharge = preparedGuideCharges[selectedGuide.code] || null");
     expect(processDetail).toContain("if (!paidGuide && !protocolPreview && !productionPixBound && (!barcode || !digitableLine))");
     expect(mercadoPagoGuide).toContain("!banking.digitableLine");
@@ -110,11 +110,11 @@ describe("municipal bank and payment guide flow", () => {
     expect(guideAssets).toContain("readAsDataURL");
     expect(finance).toContain("embeddedGuideLogoUrl");
     expect(processDetail).toContain("embeddedGuideLogoUrl");
-    expect(finance).toContain("if (!barcode || !digitableLine)");
+    expect(finance).toContain("!productionPixBound && (!barcode || !digitableLine)");
     expect(processDetail).toContain("if (!paidGuide && !protocolPreview && !productionPixBound && (!barcode || !digitableLine))");
     expect(mercadoPagoGuide).toContain("!banking.barcode || !banking.digitableLine");
     expect(finance).toContain("A DAM foi bloqueada para não emitir uma guia inválida");
-    expect(processDetail).toContain("É necessário emitir e registrar o boleto oficial antes de visualizar a guia.");
+    expect(processDetail).toContain("É necessário registrar o Pix ou boleto oficial antes de visualizar a guia.");
   });
 
   it("marks sandbox guides and never exposes copied live PIX as a payable QR", () => {
@@ -125,7 +125,7 @@ describe("municipal bank and payment guide flow", () => {
     expect(guide).toContain("data-dam-payment-mode=\"boleto-only\"");
     // Administrative financial screens retain municipal PIX for official
     // configurations, but sandbox DAM rendering never creates a payable QR.
-    expect(finance).toContain("pixPayload: banking.pixPayload");
+    expect(finance).toContain('pixPayload: productionPixBound ? original.pix_code || "" : ""');
     expect(processDetail).toContain("banking.pixPayload");
   });
 
@@ -152,7 +152,7 @@ describe("municipal bank and payment guide flow", () => {
     expect(finance).toContain("(!barcode || !digitableLine)");
     expect(processDetail).toContain("(!barcode || !digitableLine)");
     expect(finance).toContain("A DAM foi bloqueada para não emitir uma guia inválida");
-    expect(processDetail).toContain("É necessário emitir e registrar o boleto oficial antes de visualizar a guia.");
+    expect(processDetail).toContain("É necessário registrar o Pix ou boleto oficial antes de visualizar a guia.");
     expect(mercadoPagoGuide).toContain("validLine");
     expect(mercadoPagoGuide).toContain("validBarcode");
     expect(mercadoPagoServer).toContain("hasCompleteGuideBankingData");
@@ -161,9 +161,9 @@ describe("municipal bank and payment guide flow", () => {
   });
 
   it("requires verified banking data for payable DAMs, except an unissued administrative preview", () => {
-    expect(finance).toContain("if (!banking.barcode || !banking.digitableLine)");
+    expect(finance).toContain("!productionPixBound && (!barcode || !digitableLine)");
     expect(processDetail).toContain("const providerCharge = preparedGuideCharges[selectedGuide.code] || null");
-    expect(finance).toContain("if (!barcode || !digitableLine)");
+    expect(finance).toContain("!productionPixBound && (!barcode || !digitableLine)");
     expect(processDetail).toContain("if (!paidGuide && !protocolPreview && !productionPixBound && (!barcode || !digitableLine))");
     expect(finance).not.toContain('match.guide.status !== "compensada" &&');
     expect(processDetail).not.toContain('selectedGuide.status !== "compensada" &&');
@@ -212,7 +212,7 @@ describe("municipal bank and payment guide flow", () => {
     expect(guide).toContain("isValidPixPayload(guia.pixPayload)");
     expect(guide).toContain('guia.bankEnvironment !== "test"');
     expect(guide).not.toContain("PIX cadastrado pode ser real");
-    expect(finance).toContain("pixPayload: banking.pixPayload");
+    expect(finance).toContain('pixPayload: productionPixBound ? original.pix_code || "" : ""');
     expect(processDetail).toContain("banking.pixPayload");
     expect(guide).toContain("VALIDAÇÃO ELETRÔNICA PELO PROVEDOR DE PAGAMENTO");
     expect(guide).toContain("Tesouraria / baixa manual");
@@ -223,7 +223,7 @@ describe("municipal bank and payment guide flow", () => {
     expect(mercadoPagoServer).toContain("authenticatedAt");
     expect(mercadoPagoClient).toContain('/api/mercadopago/guide-status');
     expect(mercadoPagoClient).toContain("refreshMercadoPagoGuideCharge");
-    expect(finance).toContain("providerCharge?.authenticatedAt");
+    expect(finance).toContain("bankAuthenticatedAt: original.bank_authenticated_at");
     expect(processDetail).toContain("providerCharge?.authenticatedAt");
   });
 

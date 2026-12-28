@@ -1,4 +1,4 @@
-import { archiveAndOpenGuide, openLegacyGuideOriginal, openStoredGuide, readGuideOriginal } from "@/lib/guideOriginal";
+import { archiveAndOpenGuide, openMunicipalCollectionGuideOriginal, openStoredGuide, readGuideOriginal, isGuideSettled } from "@/lib/guideOriginal";
 import {
   Building2,
   CalendarClock,
@@ -9,7 +9,6 @@ import {
   FileText,
   FolderOpen,
   Landmark,
-  Printer,
   Receipt,
   ReceiptText,
   Search,
@@ -51,7 +50,8 @@ import {
   type ProcessRecord,
 } from "@/lib/platform";
 import { prepareGuideInstitutionalLogo } from "@/lib/guideAssets";
-import { ensureMercadoPagoGuideCharge } from "@/lib/mercadoPagoGuide";
+import { isBankPixPayloadForAmount } from "@/lib/pix";
+import { useEffectiveCollectionMode } from "@/hooks/useEffectiveCollectionMode";
 import { resolveGuideBankingData } from "@/lib/paymentCollection";
 import { summarizeFinancialGuideEvidence,isFinancialTestGuide,guideFinancialEvidenceLabel } from "@/lib/qaPaymentEvidence";
 import { useMunicipality } from "@/hooks/useMunicipality";
@@ -123,6 +123,7 @@ function ProjectFinanceProtocols() {
     usePlatformData();
 
   const effectiveScopeId = municipality?.id ?? scopeId ?? session.tenantId ?? null;
+  const {configuration:collectionConfig}=useEffectiveCollectionMode(effectiveScopeId);
   const tenantSettings =
     institutionSettingsCompat ?? getInstitutionSettings(effectiveScopeId);
   const { headerBranding: guideHeaderBranding } = useInstitutionBranding(effectiveScopeId);
@@ -281,22 +282,28 @@ function ProjectFinanceProtocols() {
 
   const openGuide = async (
     processId: string,
-    guideKind: PaymentGuideKind,
-    autoPrint = true,
+    guideCode: string,
   ) => {
     const match = allGuideEntries.find(
       ({ process, guide }) =>
-        process.id === processId && guide.kind === guideKind,
+        process.id === processId && guide.code === guideCode,
     );
     if (!match) return;
 
     const target = reserveGuiaRecolhimentoOficialWindow("Guia " + match.guide.code);
     if (!target) { setFinancialStatus("Permita pop-ups para abrir o PDF original."); return; }
+    const billingKey=`${processId}:${guideCode}`;
+    setGuideBillingBusyKey(billingKey);
     try {
-    if (await openLegacyGuideOriginal(match.process.documents, match.guide.code, target)) return;
     const original = await readGuideOriginal(effectiveScopeId, match.guide.code);
+    if(original.collection_mode_snapshot==="municipal_system"){
+      if(await openMunicipalCollectionGuideOriginal(original,match.process.documents,target))return;
+      throw Error("Aguarde o PDF original do sistema municipal ou consulte a guia vinculada no processo.");
+    }
+    if(!original.collection_mode_snapshot && !original.bank_reference && collectionConfig.enabled && collectionConfig.mode==="municipal_system")
+      throw Error("A Prefeitura utiliza arrecadação própria. Vincule a guia original emitida no sistema municipal.");
     if (await openStoredGuide(original, target)) return;
-    if (original.status === "compensada") throw new Error("Guia compensada sem PDF original arquivado. Não será recriada.");
+    if (isGuideSettled(original)) throw new Error("Guia compensada sem PDF original arquivado. Não será recriada.");
     if (original.document_snapshot) {
       await archiveAndOpenGuide(effectiveScopeId, original.document_snapshot, target);
       return;
@@ -315,53 +322,17 @@ function ProjectFinanceProtocols() {
       municipalityCity: tenantSettings?.pixMerchantCity,
     });
 
-    const billingKey = `${processId}:${guideKind}:mercadopago`;
-    let providerCharge: Awaited<ReturnType<typeof ensureMercadoPagoGuideCharge>> | null = null;
-
-    if (!banking.barcode || !banking.digitableLine) {
-      setGuideBillingBusyKey(billingKey);
-      setFinancialStatus("Preparando cobrança para esta guia...");
-      try {
-        providerCharge = await ensureMercadoPagoGuideCharge({
-          municipalityId: effectiveScopeId,
-          guideCode: canonicalGuide.code,
-          amount: canonicalGuide.amount,
-          dueDate: canonicalGuide.dueDate,
-          description: `${guideKindLabel(canonicalGuide.kind)} · ${match.process.protocol}`,
-        });
-        setFinancialStatus(
-          "Cobrança vinculada à guia oficial SIGAPRO. Linha digitável e código de barras incorporados à DAM.",
-        );
-      } catch (error) {
-        const message =
-          error instanceof Error
-            ? `Não foi possível obter a cobrança desta guia: ${error.message}`
-            : "Não foi possível obter a cobrança desta guia.";
-        setFinancialStatus(message);
-        target.close();
-        return;
-      } finally {
-        setGuideBillingBusyKey("");
-      }
+    // Viewing a DAM must never issue a charge or synthesize a QR. Only the
+    // canonical, already registered production instrument can become an original.
+    const bankBound=original.payment_provider==="mercado_pago" && original.provider_environment==="production" && Boolean(original.bank_reference);
+    const productionPixBound=bankBound && Boolean(original.bank_payment_id) &&
+      isBankPixPayloadForAmount(original.pix_code,Math.round(Number(original.amount)*100));
+    const barcode=banking.barcode;
+    const digitableLine=banking.digitableLine;
+    if (!bankBound || (!productionPixBound && (!barcode || !digitableLine))) {
+      throw Error("A DAM foi bloqueada para não emitir uma guia inválida. Aguarde a emissão oficial pelo interessado em Pagamentos ou abra o original do sistema municipal.");
     }
-
-    const digitableLine =
-      providerCharge?.digitableLine || banking.digitableLine;
-    const barcode =
-      providerCharge?.barcodeContent || banking.barcode;
-    if (!barcode || !digitableLine) {
-      const message =
-        "A cobrança bancária não retornou linha digitável e código de barras completos. A DAM foi bloqueada para não emitir uma guia inválida.";
-      setFinancialStatus(message);
-      target.close();
-      return;
-    }
-
-    const providerInstitution = providerCharge?.financialInstitution?.trim() || "";
-    const providerName =
-      providerInstitution && providerInstitution.toLowerCase() !== "boleto"
-        ? providerInstitution
-        : banking.bankName || "Mercado Pago";
+    const providerName=banking.bankName || "Mercado Pago";
     const embeddedGuideLogoUrl = await prepareGuideInstitutionalLogo(
       stableGuideLogoUrl,
       guideLogoUrl,
@@ -408,23 +379,20 @@ function ProjectFinanceProtocols() {
           descontos: 0,
           outrosAcrescimos: 0,
           valorCobrado: canonicalGuide.amount,
-          linhaDigitavel: digitableLine,
-          codigoBarras: barcode,
+          linhaDigitavel: productionPixBound ? original.digitable_line : digitableLine,
+          codigoBarras: productionPixBound ? original.barcode : barcode,
           qrCodePixUrl: "",
-          pixPayload: banking.pixPayload,
+          pixPayload: productionPixBound ? original.pix_code || "" : "",
           bankName: providerName,
-          bankEnvironment: providerCharge?.environment || canonicalGuide.providerEnvironment,
+          bankEnvironment: original.provider_environment,
           bankAgreement: banking.bankAgreement,
           bankInstructions: banking.bankInstructions,
-          bankReference: providerCharge?.orderId || match?.guide?.bankReference,
-          bankPaymentId: providerCharge?.paymentId || match?.guide?.bankPaymentId,
-          bankStatus: providerCharge?.status || match?.guide?.bankStatus,
-          bankStatusDetail: providerCharge?.statusDetail || match?.guide?.bankStatusDetail,
-          bankAuthenticatedAt:
-            providerCharge?.authenticatedAt ||
-            match?.guide?.bankAuthenticatedAt ||
-            (match?.guide?.status === "compensada" ? match?.guide?.paidAt : undefined),
-          paymentProvider: tenantSettings?.paymentProvider || "mercado_pago",
+          bankReference: original.bank_reference,
+          bankPaymentId: original.bank_payment_id,
+          bankStatus: original.bank_status,
+          bankStatusDetail: original.bank_status_detail,
+          bankAuthenticatedAt: original.bank_authenticated_at,
+          paymentProvider: original.payment_provider || undefined,
           autenticacaoMecanica: "",
         },
         itens: [
@@ -451,7 +419,7 @@ function ProjectFinanceProtocols() {
     } catch (error) {
       target.close();
       setFinancialStatus(error instanceof Error ? error.message : "Falha ao arquivar a guia original.");
-    }
+    } finally {setGuideBillingBusyKey("");}
   };
 
   return (
@@ -897,25 +865,12 @@ function ProjectFinanceProtocols() {
                                             size="sm"
                                             className="rounded-full"
                                             onClick={() =>
-                                              void openGuide(process.id, guide.kind, false)
+                                              void openGuide(process.id, guide.code)
                                             }
-                                            disabled={guideBillingBusyKey === busyKey + ":mercadopago"}
+                                            disabled={Boolean(guideBillingBusyKey)}
                                           >
                                             <Eye className="mr-1.5 h-3.5 w-3.5" />
-                                            {guideBillingBusyKey === busyKey + ":mercadopago" ? "Gerando..." : "Preview"}
-                                          </Button>
-                                          <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            className="rounded-full"
-                                            onClick={() =>
-                                              void openGuide(process.id, guide.kind, true)
-                                            }
-                                            disabled={guideBillingBusyKey === busyKey + ":mercadopago"}
-                                          >
-                                            <Printer className="mr-1.5 h-3.5 w-3.5" />
-                                            {guideBillingBusyKey === busyKey + ":mercadopago" ? "Gerando..." : "DAM"}
+                                            {guideBillingBusyKey === `${process.id}:${guide.code}` ? "Abrindo..." : "Abrir guia PDF"}
                                           </Button>
                                           {guide.status === "pendente" &&
                                           !isProtocolGuide ? (
@@ -946,9 +901,9 @@ function ProjectFinanceProtocols() {
                                           </p>
                                           <p
                                             className="sig-finance-pix-code mt-1 overflow-x-auto whitespace-nowrap font-mono text-[10px] leading-5 text-slate-600 dark:text-slate-300"
-                                            title={pixPayload || "PIX não configurado"}
+                                            title={pixPayload || "Pix oficial ainda não registrado"}
                                           >
-                                            {pixPayload || "PIX não configurado para esta Prefeitura"}
+                                            {pixPayload || "Pix oficial ainda não registrado para esta guia"}
                                           </p>
                                         </div>
                                         <Button

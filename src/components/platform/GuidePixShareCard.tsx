@@ -19,8 +19,7 @@ export function getShareableGuidePix(input: GuidePixShareCardProps): string {
   // A boleto-specific Mercado Pago charge is not proof that the provider
   // issued a PIX. Do not fabricate PIX from the municipal fallback key.
   if (guide.paymentProvider === "mercado_pago" && !isValidPixPayload(guide.pixPayload)) return "";
-  // Respect the immutable issued code first; the current municipal key is
-  // used only as a compatibility fallback for an unpaid, non-frozen guide.
+  // Never construct a payment QR from a municipal static key.
   const payload = buildGuidePixPayload({
     settings: input.settings,
     guide,
@@ -34,7 +33,7 @@ export function GuidePixShareCard(props: GuidePixShareCardProps) {
   const [feedback, setFeedback] = useState("");
   const payload = getShareableGuidePix(props);
   const providerPaymentUrl = (() => {
-    if (props.guide.paymentProvider !== "mercado_pago") return "";
+    if (import.meta.env.VITE_SIGAPRO_NEON_ISOLATED==="true" || props.guide.paymentProvider !== "mercado_pago" || props.guide.providerEnvironment!=="production" || !props.guide.bankReference || props.guide.status==="compensada" || props.guide.collectionModeSnapshot==="municipal_system") return "";
     try {
       const uri = new URL(String(props.guide.ticketUrl || ""));
       return uri.protocol === "https:" && (
@@ -53,7 +52,7 @@ export function GuidePixShareCard(props: GuidePixShareCardProps) {
     props.guide.dueDate ? `Vencimento: ${props.guide.dueDate}` : "",
     payload ? "PIX Copia e Cola:" : "",
     payload,
-    providerPaymentUrl ? `Link oficial do boleto: ${providerPaymentUrl}` : "",
+    providerPaymentUrl ? `Link oficial de pagamento: ${providerPaymentUrl}` : "",
     "Confira o nome do beneficiário no aplicativo bancário antes de pagar.",
   ].filter(Boolean).join("\n");
 
