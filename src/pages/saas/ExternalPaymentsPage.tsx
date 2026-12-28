@@ -41,7 +41,7 @@ import { usePlatformSession } from "@/hooks/usePlatformSession";
 import { prepareGuideInstitutionalLogo } from "@/lib/guideAssets";
 import { getMunicipalityLogoOpenUrl } from "@/integrations/r2/client";
 import { useInstitutionBranding } from "@/hooks/useInstitutionBranding";
-import { ensureMercadoPagoGuideCharge, recoverRegisteredGuideCharge, requestQaPixCharge, reconcileQaPixAfterPdf, reconcileProductionAfterPdf, type QaPixCharge, type MercadoPagoGuideCharge, type BoletoPayerForm } from "@/lib/mercadoPagoGuide";
+import { ensureMercadoPagoGuideCharge, reviewBankAttempt, recoverRegisteredGuideCharge, requestQaPixCharge, reconcileQaPixAfterPdf, reconcileProductionAfterPdf, type QaPixCharge, type MercadoPagoGuideCharge, type BoletoPayerForm } from "@/lib/mercadoPagoGuide";
 import { renderGuideOriginalPdf } from "@/lib/guidePdf";
 import { readBoletoPayerContext, type BoletoPayerContext } from "@/lib/mercadoPagoGuide";
 import {RegisteredPaymentInstrument} from "@/components/platform/RegisteredPaymentInstrument";
@@ -115,7 +115,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
   // Each operation has its own identity. Shared per-guide loading state made
   // "Emitir boleto" and "Gerar PIX" animate at the same time.
   const [busyGuideAction, setBusyGuideAction] = useState<{
-    key: string; action: "boleto" | "pix" | "guide" | "reconcile";
+    key: string; action: "boleto" | "pix" | "guide" | "reconcile" | "review";
   } | null>(null);
   const [statusGuideKey, setStatusGuideKey] = useState("");
   const [guideActionStatus, setGuideActionStatus] = useState("");
@@ -150,6 +150,20 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
   const openOfficialIssue = (process:ProcessRecord,guide:PaymentGuideEntry,method:"boleto"|"pix")=>{
     if(!canIssueOfficial(guide,method))return;
     setRealBoletoError("");setPayerContext(null);setPayerLoadError("");setPayerLoading(true);setRealBoletoTarget({process,guide,method});
+  };
+
+  const reviewPreviousAttempt=async(process:ProcessRecord,guide:PaymentGuideEntry)=>{
+    if(isolatedQaMode||!effectiveScopeId||busyGuideAction)return;
+    const key=guideKey(process,guide);
+    setBusyGuideAction({key,action:"review"});setStatusGuideKey(key);setGuideActionStatus("");setRealBoletoError("");
+    try{
+      const result=await reviewBankAttempt({municipalityId:effectiveScopeId,guideCode:guide.code});
+      setRealBoletoTarget(null);
+      setGuideActionStatus(await refreshAfterBankConfirmation(()=>refreshRemoteStore(),result.message));
+    }catch(error){
+      const message=error instanceof Error?error.message:"Conferência bancária indisponível.";
+      setGuideActionStatus(message);setRealBoletoError(message);
+    }finally{setBusyGuideAction(null);}
   };
 
   const issueSandboxBoleto = async (process: ProcessRecord, guide: PaymentGuideEntry) => {
@@ -829,7 +843,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
                             <p className="w-full text-xs leading-5 text-slate-600 dark:text-slate-300">{guide.municipalExternalDocumentId ? "Guia municipal original vinculada. Abra o PDF oficial para pagar." : "Aguardando a guia original do sistema de arrecadação da Prefeitura."}</p> :
                             !collectionLoading && (!collectionConfig.enabled || collectionConfig.environment!=="production" || collectionConfig.bank_ready!==true) ?
                               <p className="w-full text-xs leading-5 text-slate-600 dark:text-slate-300">Aguardando a habilitação da arrecadação oficial pela Prefeitura. Seu processo está preservado.</p> :
-                              guide.providerIssueMethod ? <p className="w-full text-xs leading-5 text-slate-600 dark:text-slate-300">Modalidade reservada: {guide.providerIssueMethod==="pix"?"Pix":"boleto"}. Continue pela mesma cobrança.</p> : null
+                              guide.providerIssueMethod ? <div className="w-full space-y-2"><p className="text-xs leading-5 text-slate-600 dark:text-slate-300">Modalidade reservada: {guide.providerIssueMethod==="pix"?"Pix":"boleto"}. Confira a tentativa anterior antes de emitir novamente.</p><Button type="button" variant="outline" data-review-bank-attempt="true" disabled={Boolean(busyGuideAction)} onClick={()=>void reviewPreviousAttempt(process,guide)}>{busyGuideAction?.key===guideKey(process,guide)&&busyGuideAction.action==="review"?<Loader2 className="mr-2 size-4 animate-spin"/>:<Search className="mr-2 size-4"/>}Conferir tentativa anterior</Button></div> : null
                         )}
                         {statusGuideKey === `${process.id}:${guide.code}` && guideActionStatus ? (
                           <div role="status" aria-live="polite"
@@ -986,7 +1000,11 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
       loading={payerLoading||Boolean(realBoletoTarget&&!payerContext&&!payerLoadError)}
       loadError={payerLoadError}
       onRetry={()=>setPayerLoadRetry(n=>n+1)}
-      busy={Boolean(busyGuideAction&&(busyGuideAction.action==="boleto"||busyGuideAction.action==="pix"))}
+      propertyAddress={realBoletoTarget?.process.address}
+      municipalityCity={municipality?.city}
+      municipalityState={municipality?.state}
+      onReview={realBoletoTarget&&realBoletoError?()=>void reviewPreviousAttempt(realBoletoTarget.process,realBoletoTarget.guide):undefined}
+      busy={Boolean(busyGuideAction&&(busyGuideAction.action==="boleto"||busyGuideAction.action==="pix"||busyGuideAction.action==="review"))}
       error={realBoletoError}
       onConfirm={issueRealBoleto}
     />

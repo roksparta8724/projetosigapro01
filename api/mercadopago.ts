@@ -320,6 +320,16 @@ export default async function handler(req: Req, res: Res) {
     return;
   }
 
+  if(action==="guide-attempt-review"){
+    if(req.method!=="POST")return json(res,405,{ok:false,error:"Método não permitido."});
+    try{
+      const body=await readJsonBody(req);
+      const {reviewFailedBankAttempt}=await import("../server/bank-attempt-recovery.js");
+      const result=await reviewFailedBankAttempt(req,municipalityIdFrom(body),String(body.guideCode||""));
+      return json(res,200,result);
+    }catch(error){return json(res,409,{ok:false,error:error instanceof Error?error.message:"Conferência bancária não confirmada."});}
+  }
+
   if (action === "guide-boleto") {
     if (req.method !== "POST") {
       json(res, 405, { ok: false, error: "Método não permitido." });

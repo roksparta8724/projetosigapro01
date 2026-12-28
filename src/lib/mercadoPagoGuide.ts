@@ -301,3 +301,14 @@ export async function recoverRegisteredGuideCharge(input:{municipalityId:string;
     throw Error(result?.error||"A cobrança permanece em conferência no banco. Não emita outra guia.");
   return result;
 }
+
+/** Consults the previous real provider order; never creates a new charge. */
+export async function reviewBankAttempt(input:{municipalityId:string;guideCode:string}):Promise<{outcome:"released"|"registered";message:string}>{
+ const session=(await backendClient.auth.getSession())?.data?.session;
+ const token=session?.access_token||session?.accessToken||session?.token;
+ if(!token)throw Error("Entre novamente para conferir a tentativa bancária.");
+ const response=await fetch("/api/mercadopago?action=guide-attempt-review",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(input)});
+ const result=await response.json().catch(()=>null) as {ok?:boolean;outcome?:"released"|"registered";message?:string;error?:string}|null;
+ if(!response.ok||result?.ok!==true||!result.outcome||!result.message)throw Error(result?.error||"A tentativa permanece em conferência. Nenhuma nova cobrança foi criada.");
+ return {outcome:result.outcome,message:result.message};
+}

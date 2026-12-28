@@ -8,6 +8,7 @@ import { assertBankChargeAttestationReady, assertGuideProviderSyncAccess, assert
 import { isValidPixPayload, isBankPixPayloadForAmount } from "../src/lib/pix.js";
 import { normalizeOfficialBanking } from "../src/lib/bankCodes.js";
 import { buildProductionBoletoPayer, buildProductionPixPayer, assertProductionBankIssueAllowed } from "./mercadopago-payer.js";
+import {bankFailureCodes,describeBankFailure} from "./bank-attempt-recovery.js";
 import {assertIsolatedQaBankRuntime} from "./qa-hosted-bank-guard.js";
 type MercadoPagoEnvironment = "test" | "production";
 
@@ -516,9 +517,7 @@ export async function createMercadoPagoGuideBoleto(
 
   const amountText = amount.toFixed(2);
   const externalReference = guideCode;
-  const idempotencyKey = stableUuidFromText(
-    `sigapro|${input.municipalityId || "test"}|${environment}|${stored?.id || guideCode}|v5`,
-  );
+
 
   const payment: Record<string, unknown> = {
     amount: amountText,
@@ -574,6 +573,8 @@ export async function createMercadoPagoGuideBoleto(
     stored=reserved.payload;
   }
 
+  const generation=stored?.provider_attempt_generation??0;
+  const idempotencyKey=stableUuidFromText(`sigapro|${input.municipalityId || "test"}|${environment}|${stored?.id || guideCode}|v5${generation>0?"|attempt:"+generation:""}`);
   const body: Record<string, unknown> = {
     type: "online",
     external_reference: externalReference,
@@ -610,6 +611,10 @@ export async function createMercadoPagoGuideBoleto(
 
     if (!response.ok) {
       const parsedError = extractMercadoPagoError(source, response.status);
+      const codes=bankFailureCodes(source);
+      const rawRequestId=response.headers.get("x-request-id")||"";
+      const requestId=/^[A-Za-z0-9_-]{6,100}$/.test(rawRequestId)?rawRequestId:undefined;
+      if(environment==="production")return {ok:false,environment,externalReference,errorCode:parsedError.errorCode,errorDetails:codes,error:describeBankFailure(codes,requestId)+(response.status===402?" Consulte a tentativa anterior na guia antes de emitir novamente.":"")};
       return {
         ok: false,
         environment,

@@ -32,6 +32,8 @@ export type StoredGuide = {
   pix_code?: string;
   payment_method?: string;
   provider_issue_method?: "boleto" | "pix";
+  provider_issue_reserved_at?: string;
+  provider_attempt_generation?: number;
   barcode?: string;
   digitable_line?: string;
   ticket_url?: string;
