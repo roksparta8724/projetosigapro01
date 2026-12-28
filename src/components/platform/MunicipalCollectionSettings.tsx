@@ -24,6 +24,10 @@ async function request(municipalityId: string, action: string, payload: Record<s
 const statusLabels = { not_configured: "Não configurado", homologation: "Em homologação", validated: "Validado", active: "Ativo", error: "Com erro" } as const;
 
 export function MunicipalCollectionSettings({ municipalityId, municipalityName, readOnly = false }: { municipalityId: string; municipalityName?: string | null; readOnly?: boolean }) {
+  const officialPortal = typeof window !== "undefined" &&
+    (window.location.hostname === "sigapromunicipal.com.br" || window.location.hostname.endsWith(".sigapromunicipal.com.br")) &&
+    import.meta.env.VITE_SIGAPRO_NEON_ISOLATED !== "true";
+  const defaultEnvironment = officialPortal ? "production" as const : "test" as const;
   const requestGeneration = useRef(0);
   const [configuration, setConfiguration] = useState<Configuration | null>(null);
   const [activeConfiguration, setActiveConfiguration] = useState<Configuration | null>(null);
@@ -32,14 +36,14 @@ export function MunicipalCollectionSettings({ municipalityId, municipalityName, 
   const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
   const [providerStatusError, setProviderStatusError] = useState("");
   const [govbrResult, setGovbrResult] = useState<GovbrReadResult | null>(null);
-  const [form, setForm] = useState({ mode: "sigapro" as Mode, supplierCode: "", supplierName: "", apiBaseUrl: "", environment: "test" as "test"|"production", integrationType: "automatic" as "automatic"|"controlled_import", secret: "", govbrReadPath: "", govbrAuthMode: "bearer" as "bearer"|"x-api-key", boleto: true, pix: true, query: true, pdf: true, payment: true, reissue: false, cancel: false });
+  const [form, setForm] = useState({ mode: "sigapro" as Mode, supplierCode: "", supplierName: "", apiBaseUrl: "", environment: defaultEnvironment as "test"|"production", integrationType: "automatic" as "automatic"|"controlled_import", secret: "", govbrReadPath: "", govbrAuthMode: "bearer" as "bearer"|"x-api-key", boleto: true, pix: true, query: true, pdf: true, payment: true, reissue: false, cancel: false });
   const load = useCallback(async () => {
     // An administrator may change municipal accounts without reloading the app.
     // Responses from the previous tenant must never populate the next tenant.
     const generation = ++requestGeneration.current;
     setConfiguration(null);
     setActiveConfiguration(null);
-    setForm(v => ({ ...v, mode: "sigapro", supplierCode: "", supplierName: "", apiBaseUrl: "", environment: "test", integrationType: "automatic", secret: "",govbrReadPath:"",govbrAuthMode:"bearer" }));
+    setForm(v => ({ ...v, mode: "sigapro", supplierCode: "", supplierName: "", apiBaseUrl: "", environment: defaultEnvironment, integrationType: "automatic", secret: "",govbrReadPath:"",govbrAuthMode:"bearer" }));
     setMessage(""); setGovbrResult(null);
     setLoadFailed(false);
     if (!municipalityId) { setBusy(""); return; }
@@ -56,7 +60,7 @@ export function MunicipalCollectionSettings({ municipalityId, municipalityName, 
       setForm(v => ({
         ...v, mode: current.mode || "sigapro", supplierCode: current.supplier_code || "",
         supplierName: current.supplier_name || "", apiBaseUrl: current.api_base_url || "",
-        environment: current.environment || "test", integrationType: current.integration_type || "automatic", secret: "",
+        environment: officialPortal && current.mode !== "municipal_system" ? "production" : current.environment || defaultEnvironment, integrationType: current.integration_type || "automatic", secret: "",
         govbrReadPath: current.public_parameters?.govbrAr?.readPath || "",
         govbrAuthMode: current.public_parameters?.govbrAr?.authMode || "bearer",
       }));
@@ -70,7 +74,7 @@ export function MunicipalCollectionSettings({ municipalityId, municipalityName, 
     } finally {
       if (generation === requestGeneration.current) setBusy("");
     }
-  }, [municipalityId]);
+  }, [municipalityId, defaultEnvironment, officialPortal]);
   useEffect(() => { void load(); return () => { requestGeneration.current += 1; }; }, [load]);
   useEffect(() => {
     let active=true;
@@ -85,7 +89,7 @@ export function MunicipalCollectionSettings({ municipalityId, municipalityName, 
   const providerProfile = getMunicipalIntegrationProfile(form.supplierCode);
   const status = configuration?.status || "not_configured";
   const statusTone = useMemo(() => status === "active" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : status === "error" ? "border-rose-200 bg-rose-50 text-rose-800" : "border-amber-200 bg-amber-50 text-amber-900", [status]);
-  const save = async () => { setBusy("save"); setMessage(""); setGovbrResult(null); try { const next=await request(municipalityId,"save",{...form, publicParameters:{enabledMethods:{boleto:form.boleto,pix:form.pix}, ...(form.supplierCode==="govbr_ar" ? {govbrAr:{authMode:form.govbrAuthMode,readPath:form.govbrReadPath}} : {})},capabilities: form.mode==="municipal_system" && form.integrationType==="controlled_import" ? {query:false,pdf:false,payment:false,reissue:false,cancel:false,manualPdfImport:true} : {query:form.query,pdf:form.pdf,payment:form.payment,reissue:form.reissue,cancel:form.cancel}}); setConfiguration(next); setForm(v=>({...v,secret:""})); setMessage("Configuração salva como nova versão de homologação. Guias existentes permanecem intactas."); } catch(e){setMessage(municipalCollectionError(e));} finally{setBusy("");} };
+  const save = async () => { setBusy("save"); setMessage(""); setGovbrResult(null); try { const next=await request(municipalityId,"save",{...form, publicParameters:{enabledMethods:{boleto:form.boleto,pix:form.pix}, ...(form.supplierCode==="govbr_ar" ? {govbrAr:{authMode:form.govbrAuthMode,readPath:form.govbrReadPath}} : {})},capabilities: form.mode==="municipal_system" && form.integrationType==="controlled_import" ? {query:false,pdf:false,payment:false,reissue:false,cancel:false,manualPdfImport:true} : {query:form.query,pdf:form.pdf,payment:form.payment,reissue:form.reissue,cancel:form.cancel}}); setConfiguration(next); setForm(v=>({...v,secret:""})); setMessage("Configuração salva como nova versão "+(form.environment==="production"?"de produção, pendente de validação":"de homologação")+". Guias existentes permanecem intactas."); } catch(e){setMessage(municipalCollectionError(e));} finally{setBusy("");} };
   const testGovbrRead = async () => {
     if (busy || readOnly || !municipalityId || form.supplierCode !== "govbr_ar") return;
     setBusy("govbr-read"); setMessage(""); setGovbrResult(null);
@@ -118,11 +122,12 @@ export function MunicipalCollectionSettings({ municipalityId, municipalityName, 
       <p className="mt-1 text-xs text-slate-600">A opção selecionada abaixo é um rascunho até ser validada e ativada. Versões antigas, guias pagas e PDFs originais permanecem intactos.</p>
     </div>
     <div className="grid gap-4 md:grid-cols-2">
-      {[{mode:"sigapro" as Mode,title:"Guia personalizada SIGAPRO",text:"DAM A4, dados institucionais, provedor bancário existente, PIX/QR e original imutável no repositório seguro.",icon:Landmark},{mode:"municipal_system" as Mode,title:"Sistema próprio da Prefeitura",text:"Adaptador por fornecedor, API oficial ou importação controlada do documento emitido pelo município.",icon:Building2}].map(option => <button key={option.mode} data-collection-mode-card="true" data-selected={form.mode===option.mode?"true":"false"} aria-pressed={form.mode===option.mode} type="button" disabled={readOnly || loadFailed || busy === "load"} onClick={()=>setForm(v=>({...v,mode:option.mode,integrationType:option.mode==="municipal_system" && v.mode!==option.mode?"controlled_import":v.integrationType}))} className={`rounded-[26px] border p-5 text-left transition ${form.mode===option.mode?"border-sky-400 bg-gradient-to-br from-slate-950 via-sky-950 to-sky-800 !text-white shadow-lg ring-2 ring-sky-500/30":"border-slate-200 bg-white text-slate-900 hover:border-sky-300 hover:bg-sky-50"}`}><option.icon className={`h-7 w-7 ${form.mode===option.mode?"!text-cyan-100":"text-slate-500"}`}/><h3 className={`mt-4 text-lg font-extrabold ${form.mode===option.mode?"!text-white":"text-slate-950"}`}>{option.title}</h3><p className={`mt-2 text-sm leading-6 ${form.mode===option.mode?"!text-sky-100":"text-slate-600"}`}>{option.text}</p></button>)}
+      {[{mode:"sigapro" as Mode,title:"Guia personalizada SIGAPRO",text:"DAM A4, dados institucionais, provedor bancário existente, PIX/QR e original imutável no repositório seguro.",icon:Landmark},{mode:"municipal_system" as Mode,title:"Sistema próprio da Prefeitura",text:"Adaptador por fornecedor, API oficial ou importação controlada do documento emitido pelo município.",icon:Building2}].map(option => <button key={option.mode} data-collection-mode-card="true" data-selected={form.mode===option.mode?"true":"false"} aria-pressed={form.mode===option.mode} type="button" disabled={readOnly || loadFailed || busy === "load"} onClick={()=>setForm(v=>({...v,mode:option.mode,environment:officialPortal&&option.mode==="sigapro"?"production":v.environment,integrationType:option.mode==="municipal_system" && v.mode!==option.mode?"controlled_import":v.integrationType}))} className={`rounded-[26px] border p-5 text-left transition ${form.mode===option.mode?"border-sky-400 bg-gradient-to-br from-slate-950 via-sky-950 to-sky-800 !text-white shadow-lg ring-2 ring-sky-500/30":"border-slate-200 bg-white text-slate-900 hover:border-sky-300 hover:bg-sky-50"}`}><option.icon className={`h-7 w-7 ${form.mode===option.mode?"!text-cyan-100":"text-slate-500"}`}/><h3 className={`mt-4 text-lg font-extrabold ${form.mode===option.mode?"!text-white":"text-slate-950"}`}>{option.title}</h3><p className={`mt-2 text-sm leading-6 ${form.mode===option.mode?"!text-sky-100":"text-slate-600"}`}>{option.text}</p></button>)}
     </div>
     {loadFailed ? <div role="alert" data-collection-connection-error="true" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"><span>Não foi possível consultar a Prefeitura. Nenhuma configuração foi alterada.</span><Button variant="outline" type="button" onClick={()=>void load()} disabled={!!busy}>Tentar conexão novamente</Button></div> : null}
     {busy === "load" ? <p role="status" className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">Confirmando sessão e carregando as configurações da Prefeitura...</p> : null}
     {!loadFailed && configuration && busy !== "load" && (form.mode === "sigapro" ? <div className="space-y-5">
+      {officialPortal && <div role="status" className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm font-semibold text-sky-950">Arrecadação SIGAPRO · Produção. Cadastre o beneficiário e CNPJ oficiais, valide e ative o provedor bancário; depois salve, valide e ative a modalidade para novas guias.</div>}
       <MunicipalBankDetailsSettings municipalityId={municipalityId} readOnly={readOnly} />
       {readOnly ? <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">Credenciais bancárias: alteração restrita ao administrador municipal.</p> : <MunicipalPaymentSettings municipalityId={municipalityId} municipalityName={municipalityName}/>}
     </div> : <div className="rounded-[26px] border border-slate-200 bg-white p-6 shadow-sm">

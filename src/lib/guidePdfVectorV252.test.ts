@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {writeFileSync} from "node:fs";
+import {readFileSync,writeFileSync} from "node:fs";
 import {createGuidePdf,guidePaymentMarks,guideQrGeometry} from "./guidePdf";
 import {buildPixPayload} from "./pix";
 import {barcodeFromDigitableLine} from "./bankCodes";
@@ -17,7 +17,31 @@ const sample:GuiaRecolhimentoOficialProps={
 function save(pdf:Awaited<ReturnType<typeof createGuidePdf>>,name:string){
  if(process.env.SIGAPRO_PDF_RENDER_QA==="true")writeFileSync("/tmp/"+name+".pdf",Buffer.from(pdf.output("arraybuffer")));
 }
-describe("V252 DAM vetorial com A4 medido e códigos do provedor",()=>{
+describe("DAM institucional vetorial A4 com duas vias e códigos do provedor",()=>{
+ it("imprime o logotipo cadastrado e duas vias destacáveis na mesma página",async()=>{
+  // Use a small valid image in CI; the render QA may supply the actual
+  // municipality's already configured header asset for visual inspection.
+  const fixture="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAWElEQVR4nGP8//8/Ay0BE01NHxYWsGAKSfgVkW3ci019aCJDP4gGIg4wwcWcx1jF9afIEtQ79INo1IJRC0YtGLVgRFhAVH1ATLmPCwz9IBr6FjCONn4JAQC1FQ0fxFrN9QAAAABJRU5ErkJggg==";
+  const path=process.env.SIGAPRO_PDF_QA_LOGO;
+  const logoUrl=path?"data:image/jpeg;base64,"+readFileSync(path).toString("base64"):fixture;
+  const props={...sample,prefeitura:{...sample.prefeitura,logoUrl}};
+  const preview=await createGuidePdf(props);
+  expect(preview.getNumberOfPages()).toBe(1);
+  const page=(preview.internal as unknown as {pages:string[][]}).pages[1].join("\n");
+  expect(page).toContain("VIA DO CONTRIBUINTE");
+  expect(page).toContain("CORTE AQUI");
+  expect(page).toContain("FICHA DE COMPENSA");
+  expect(page.match(/\/I\d+ Do/g)?.length).toBe(2);
+  expect(page).not.toContain(line);
+  save(preview,"v253-crest-preview");
+  const issued=await createGuidePdf({...props,guia:{...props.guia,nonPayablePreview:false,bankName:"Banco QA",bankReference:"QA-FICTICIO",bankPaymentId:"PAG-QA",bankInstructions:"Amostra de teste — não pagar."}});
+  expect(issued.getNumberOfPages()).toBe(1);
+  const issuedPage=(issued.internal as unknown as {pages:string[][]}).pages[1].join("\n");
+  expect(issuedPage).toContain("BOLETO");
+  expect(issuedPage).toContain("QR CODE");
+  expect(issuedPage.match(/\/I\d+ Do/g)?.length).toBe(2);
+  save(issued,"v253-crest-boleto-pix");
+ });
  it("renderiza a prévia em uma página A4 sem códigos de cobrança",async()=>{
   expect(guidePaymentMarks(sample)).toEqual({barcode:"",digitableLine:"",pix:""});
   const pdf=await createGuidePdf(sample);

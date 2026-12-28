@@ -61,7 +61,7 @@ export async function createGuidePdf(props:GuiaRecolhimentoOficialProps):Promise
   const paid=!preview&&!qa&&Boolean(g.bankAuthenticatedAt||(g.bankStatus==="processed"&&g.bankStatusDetail==="accredited"));
   const sum=(k:keyof typeof itens[number])=>itens.reduce((s,a)=>s+Number(a[k]||0),0);
   const total=Number(g.valorCobrado??g.valorDocumento??sum("total"));
-  const title=preview?"PRÉVIA DE GUIA — NÃO PAGÁVEL":"GUIA DE RECOLHIMENTO MUNICIPAL";
+  const title="GUIA DE ARRECADAÇÃO MUNICIPAL — DAM";
   pdf.setProperties({title:"DAM "+clean(g.numeroGuia),subject:preview?"Prévia administrativa não pagável":"Original da guia municipal"});
   const issued=new Date(g.dataDocumento||"2000-01-01T00:00:00.000Z");
   pdf.setCreationDate(Number.isNaN(issued.getTime())?new Date("2000-01-01T00:00:00.000Z"):issued);
@@ -91,51 +91,57 @@ export async function createGuidePdf(props:GuiaRecolhimentoOficialProps):Promise
   const rect=(x:number,top:number,w:number,h:number,fill="#ffffff",stroke=LINE)=>{
     pdf.setDrawColor(stroke);pdf.setFillColor(fill);pdf.setLineWidth(0.22);pdf.roundedRect(x,top,w,h,1.2,1.2,"FD");
   };
+  function crest(x:number,top:number,maxWidth:number,maxHeight:number){
+    if(!logo)return 0;
+    try{
+      const info=pdf.getImageProperties(logo),ratio=Math.min(maxWidth/info.width,maxHeight/info.height);
+      if(Number.isFinite(ratio)&&ratio>0){
+        pdf.addImage(logo,info.fileType,x,top,info.width*ratio,info.height*ratio);
+        return maxWidth+3;
+      }
+    }catch{/* Invalid branding must not hide financial data. */}
+    return 0;
+  }
   function header(continued=false){
     y=M;
-    // Avoid an empty logo card: reserve width only when the real crest decodes.
-    let logoWidth=0;
-    if(logo){
-      try{
-        const info=pdf.getImageProperties(logo);const ratio=Math.min(22/info.width,21/info.height);
-        if(Number.isFinite(ratio)&&ratio>0){pdf.addImage(logo,info.fileType,M,y,info.width*ratio,info.height*ratio);logoWidth=27;}
-      }catch{logoWidth=0;}
-    }
-    const name=lines(p.nome,W-logoWidth,13,true);
-    const sec=p.secretaria?lines(p.secretaria,W-logoWidth,8,false):[];
+    const logoWidth=crest(M,y,22,18);
+    const name=lines(p.nome,W-logoWidth,12,true);
+    const sec=p.secretaria?lines(p.secretaria,W-logoWidth,7.5):[];
     const addr=[p.endereco,p.cidade,p.uf,p.cep,p.telefone?"Tel. "+p.telefone:""].filter(Boolean).join(" · ");
-    const contact=addr?lines(addr,W-logoWidth,7.5):[];
-    print(name,M+logoWidth,y,13,true,NAVY);let hy=y+name.length*lh(13)+1;
-    if(sec.length){print(sec,M+logoWidth,hy,8,false,MUTED);hy+=sec.length*lh(8)+1;}
-    if(contact.length){print(contact,M+logoWidth,hy,7.5,false,MUTED);hy+=contact.length*lh(7.5)+1;}
-    y=Math.max(hy+2,M+(logoWidth?24:0));
-    pdf.setFillColor(NAVY);pdf.roundedRect(M,y,W,11,1.6,1.6,"F");
-    print([continued?"GUIA MUNICIPAL · CONTINUAÇÃO":title],M+4,y+2,13,true,"#ffffff");y+=13;
+    const contact=addr?lines(addr,W-logoWidth,7):[];
+    print(name,M+logoWidth,y,12,true,NAVY);let hy=y+name.length*lh(12)+.5;
+    if(sec.length){print(sec,M+logoWidth,hy,7.5,false,MUTED);hy+=sec.length*lh(7.5)+.5;}
+    if(contact.length){print(contact,M+logoWidth,hy,7,false,MUTED);hy+=contact.length*lh(7)+.5;}
+    y=Math.max(hy+1,M+(logoWidth?19:0));
+    pdf.setFillColor(NAVY);pdf.roundedRect(M,y,W,9,1.2,1.2,"F");
+    print([continued?"DAM · CONTINUAÇÃO":title],M+3,y+1.6,11,true,"#ffffff");
+    print(["VIA DO CONTRIBUINTE"],M+W-3,y+2.3,7.5,true,"#ffffff","right");y+=10.5;
     if(preview||qa||paid){
-      const warning=preview?(qa?"HOMOLOGAÇÃO · SEM REGISTRO BANCÁRIO · NÃO PAGAR":"SEM REGISTRO BANCÁRIO · NÃO EFETUAR PAGAMENTO"):qa?"HOMOLOGAÇÃO · NÃO EFETUAR PAGAMENTO":"PAGAMENTO COMPENSADO · NÃO PAGAR NOVAMENTE";
+      const warning=preview?(qa?"HOMOLOGAÇÃO · PRÉVIA NÃO PAGÁVEL":"PRÉVIA NÃO PAGÁVEL · SEM REGISTRO BANCÁRIO"):qa?"HOMOLOGAÇÃO · NÃO EFETUAR PAGAMENTO":"PAGAMENTO COMPENSADO · NÃO PAGAR NOVAMENTE";
       const col=paid?"#14633d":"#92400e";
-      rect(M,y,W,8,paid?"#eaf7ee":"#fff4dd",paid?"#b2d8be":"#e3bd75");print([warning],M+3,y+1.7,8.5,true,col);y+=10;
+      rect(M,y,W,6.5,paid?"#eaf7ee":"#fff4dd",paid?"#b2d8be":"#e3bd75");print([warning],M+3,y+1.2,8,true,col);y+=7.8;
     }
-    if(continued){print(lines(g.numeroGuia,W,9,true),M,y,9,true);y+=6;}
+    if(continued){print(lines(g.numeroGuia,W,9,true),M,y,9,true);y+=5;}
   }
   function ensure(h:number){
     if(y+h>BOTTOM){pdf.addPage();header(true);}
     if(y+h>BOTTOM)throw Error("Conteúdo da guia excede o espaço de uma página. Confira os dados cadastrados.");
   }
   function section(name:string){
-    ensure(13);print([name],M,y,9.5,true,NAVY);y+=6;
+    ensure(12);print([name],M,y,8.6,true,NAVY);y+=4.6;
   }
+  const measureRow=(cells:Cell[])=>Math.max(...cells.map(a=>6.1+lines(a.value,a.w-6,a.size??9,a.bold??false).length*lh(a.size??9)),10.5);
   function row(cells:Cell[]){
     const data=cells.map(a=>({...a,ls:lines(a.value,a.w-6,a.size??9,a.bold??false)}));
-    const h=Math.max(...data.map(a=>8+a.ls.length*lh(a.size??9)),13);
+    const h=measureRow(cells);
     ensure(h+2);
     let x=M;
     data.forEach(a=>{
       rect(x,y,a.w-1,h);
-      print([a.label],x+2.5,y+1.1,7,true,MUTED);
-      print(a.ls,x+2.5,y+5,a.size??9,a.bold??false);
+      print([a.label],x+2.5,y+.75,6.6,true,MUTED);
+      print(a.ls,x+2.5,y+4,a.size??9,a.bold??false);
       x+=a.w;
-    });y+=h+1.5;
+    });y+=h+1;
   }
   header();
   row([{label:"NÚMERO DA GUIA",value:g.numeroGuia,w:82,size:11,bold:true},
@@ -155,27 +161,27 @@ export async function createGuidePdf(props:GuiaRecolhimentoOficialProps):Promise
   const widths=[13,59,19,23,18,17,19,22];
   const tableHeader=()=>{
     ensure(14);let x=M;
-    pdf.setFillColor(PALE);pdf.rect(M,y,W,7,"F");
+    pdf.setFillColor(PALE);pdf.rect(M,y,W,5.5,"F");
     ["ANO","DESCRIÇÃO","TABELA","PRINCIPAL","MULTA","JUROS","CORREÇÃO","TOTAL"].forEach((v,i)=>{
-      print([v],x+2,y+1.15,6.6,true,NAVY);x+=widths[i];
-    });y+=7;
+      print([v],x+2,y+.65,6.6,true,NAVY);x+=widths[i];
+    });y+=5.5;
   };
   tableHeader();
   for(const i of itens){
     const extra=[i.sb!==undefined&&i.sb!==""?"SB: "+i.sb:"",i.pc!==undefined&&i.pc!==""?"PC: "+i.pc:""].filter(Boolean).join(" · ");
     const values=[i.ano,[i.divida,extra].filter(Boolean).join(" · "),i.tabela,money(i.principal),money(i.multa),money(i.juros),money(i.correcao),money(i.total)];
     const wrapped=values.map((v,j)=>lines(v,widths[j]-4,7.7,j===7));
-    const h=Math.max(9,4+Math.max(...wrapped.map(ls=>ls.length))*lh(7.7));
+    const h=Math.max(7,2.5+Math.max(...wrapped.map(ls=>ls.length))*lh(7.7));
     if(y+h>BOTTOM){pdf.addPage();header(true);tableHeader();}
     ensure(h);
     let x=M;
     pdf.setDrawColor(LINE);pdf.setLineWidth(.18);pdf.line(M,y+h,M+W,y+h);
-    wrapped.forEach((ls,j)=>{print(ls,j>=3?x+widths[j]-2:x+2,y+1.7,7.7,j===7,INK,j>=3?"right":"left");x+=widths[j];});y+=h;
+    wrapped.forEach((ls,j)=>{print(ls,j>=3?x+widths[j]-2:x+2,y+1,7.7,j===7,INK,j>=3?"right":"left");x+=widths[j];});y+=h;
   }
-  y+=3;
-  ensure(14);pdf.setFillColor(NAVY);pdf.roundedRect(M,y,W,11,1.6,1.6,"F");
-  print([preview?"VALOR REFERENCIAL · NÃO PAGAR":paid?"VALOR COMPENSADO":"VALOR TOTAL"],M+3,y+2.2,10,true,"#ffffff");
-  print([money(total)],M+W-3,y+1.5,14,true,"#ffffff","right");y+=13;
+  y+=1.5;
+  ensure(11);pdf.setFillColor(NAVY);pdf.roundedRect(M,y,W,9,1.2,1.2,"F");
+  print([preview?"VALOR REFERENCIAL · NÃO PAGAR":paid?"VALOR COMPENSADO":"VALOR TOTAL"],M+3,y+1.4,9,true,"#ffffff");
+  print([money(total)],M+W-3,y+.8,13,true,"#ffffff","right");y+=10.5;
   if(Number(g.descontos)||Number(g.outrosAcrescimos)){
     row([{label:"VALOR DOCUMENTO",value:money(g.valorDocumento),w:64},{label:"DESCONTOS",value:money(g.descontos),w:63},{label:"ACRÉSCIMOS",value:money(g.outrosAcrescimos),w:63}]);
   }
@@ -184,46 +190,74 @@ export async function createGuidePdf(props:GuiaRecolhimentoOficialProps):Promise
     const h=7+ls.length*lh(8);ensure(h+2);rect(M,y,W,h,PALE);print(["OBSERVAÇÕES"],M+3,y+1,7,true,MUTED);print(ls,M+3,y+4.6,8);y+=h+2;
   }
   const hasBar=!!marks.barcode&&!paid,hasPix=!!marks.pix&&!paid;
-  if(!hasBar&&!hasPix){
-    const message=preview?"Esta é uma prévia administrativa. O código de barras e o QR Pix serão exibidos somente quando fornecidos pela instituição arrecadadora.":paid?"Guia compensada. Não efetue outro pagamento.":"Dados bancários não disponíveis. Consulte a Prefeitura antes de efetuar qualquer pagamento.";
-    const ls=lines(message,W-6,9);
-    const h=8+ls.length*lh(9);ensure(h+2);
-    rect(M,y,W,h,preview?"#fff4dd":PALE);print([preview?"AGUARDA EMISSÃO BANCÁRIA":paid?"CONTROLE DA ARRECADAÇÃO":"DADOS BANCÁRIOS"],M+3,y+1,8,true);print(ls,M+3,y+5,9);y+=h+2;
-  }else{
-    // Fixed modules, real bank data and generous quiet zones. Keep the entire
-    // payment section together and repeat the guide identity on a new page.
-    const h=hasBar&&hasPix?57:hasBar?44:57;
-    ensure(h+3);section("PAGAMENTO BANCÁRIO");const width=hasPix&&hasBar?139:W;
+  // The detachable bank slip has its own complete identity, even when the
+  // collection has not been issued. Never manufacture placeholder bar/QR marks.
+  const bankLabel=preview?"Emissão bancária pendente":paid?"Pagamento compensado":
+    clean(g.bankName||g.bankMunicipalName)||"Instituição arrecadadora";
+  const receiptName=lines(p.nome, W-21,10,true);
+  // The detailed item ledger remains on the taxpayer copy. The detachable
+  // slip intentionally keeps the first revenue description and item count.
+  const firstRevenue=clean(itens[0]?.divida)||clean(g.referencia)||"Arrecadação municipal";
+  const distinctRevenue=itens.length>1?firstRevenue+" · "+itens.length+" itens discriminados na via do contribuinte":firstRevenue;
+  const slipRows:Cell[][]=[
+    [{label:"NÚMERO DA GUIA",value:g.numeroGuia,w:91,size:9,bold:true},{label:"VENCIMENTO",value:date(g.vencimento),w:49,size:9,bold:true},{label:preview?"VALOR REFERENCIAL":"VALOR DA GUIA",value:money(total),w:50,size:10,bold:true}],
+    [{label:"CONTRIBUINTE",value:c.nome,w:118,size:8},{label:"CPF / CNPJ",value:c.cpfCnpj,w:72,size:8}],
+    [{label:"NATUREZA DA ARRECADAÇÃO",value:distinctRevenue,w:190,size:8}],
+  ];
+  const bankInfo=lines([bankLabel,g.bankCode&&!preview?"Banco "+g.bankCode:"",g.bankReference&&!preview?"Referência: "+g.bankReference:"",g.bankPaymentId&&!preview?"Pagamento: "+g.bankPaymentId:""].filter(Boolean).join(" · "),W-6,7.5);
+  const instructions=g.bankInstructions&&!preview?lines(g.bankInstructions,W-6,7):[];
+  const receiptHead=Math.max(14,receiptName.length*lh(10)+8);
+  const bankHeight=4+bankInfo.length*lh(7.5);
+  const paymentHeight=hasBar||hasPix?43:19;
+  const receiptHeight=6+receiptHead+7+slipRows.reduce((h,r)=>h+measureRow(r)+1,0)+bankHeight+paymentHeight+5+(paid&&g.bankAuthenticatedAt?4:0)+(instructions.length?instructions.length*lh(7)+3:0);
+  ensure(receiptHeight);
+  pdf.setDrawColor(MUTED);pdf.setLineWidth(.22);pdf.setLineDashPattern([1.5,1.5],0);
+  pdf.line(M,y+2,M+W,y+2);pdf.setLineDashPattern([],0);
+  pdf.setFillColor("#ffffff");pdf.rect(M+W/2-13,y,26,4,"F");
+  print(["CORTE AQUI"],M+W/2,y+.4,6.8,true,MUTED,"center");y+=6;
+  const slipLogo=crest(M,y,17,12);
+  print(receiptName,M+slipLogo,y,10,true,NAVY);
+  print(["VIA DE ARRECADAÇÃO / FICHA DE COMPENSAÇÃO"],M+slipLogo,y+receiptName.length*lh(10)+.8,8.4,true,NAVY);
+  y+=receiptHead;
+  pdf.setFillColor(PALE);pdf.rect(M,y,W,6,"F");
+  print([preview?"PRÉVIA NÃO PAGÁVEL · AGUARDA REGISTRO":qa?"HOMOLOGAÇÃO · NÃO PAGAR":paid?"COMPENSADA · NÃO PAGAR NOVAMENTE":"DOCUMENTO DE ARRECADAÇÃO MUNICIPAL"],M+2,y+.9,7.6,true,preview||qa?"#92400e":NAVY);y+=7;
+  slipRows.forEach(row);
+  print(bankInfo,M,y,7.5,true,MUTED);y+=bankHeight;
+  if(hasBar||hasPix){
+    const width=hasPix&&hasBar?139:W;
     if(hasBar){
       const barcode=encodeBankBarcodeI25(marks.barcode)!;
-      rect(M,y,width-1,h-9);
-      print(["BOLETO · LINHA DIGITÁVEL"],M+3,y+1.5,8,true,NAVY);
-      const line=lineFormat(marks.digitableLine), lineLines=lines(line,width-8,9,true);
-      print(lineLines,M+3,y+6,9,true);
-      const barW=Math.min(width-8,126),x=M+(width-1-barW)/2,barY=y+8+lineLines.length*lh(9),barH=14;
+      rect(M,y,width-1,41);
+      print(["BOLETO · LINHA DIGITÁVEL"],M+3,y+1.1,7.6,true,NAVY);
+      const lineLines=lines(lineFormat(marks.digitableLine),width-8,8.7,true);
+      print(lineLines,M+3,y+5,8.7,true);
+      const barW=Math.min(width-8,126),x=M+(width-1-barW)/2,barY=y+7+lineLines.length*lh(8.7),barH=14;
       pdf.setFillColor("#ffffff");pdf.rect(x,barY,barW,barH,"F");pdf.setFillColor("#000000");
       for(const b of barcode.bars)pdf.rect(x+b.x*barW/barcode.totalWidth,barY,b.width*barW/barcode.totalWidth,barH,"F");
       print([marks.barcode],M+(width-1)/2,barY+barH+1,7,false,MUTED,"center");
     }
     if(hasPix){
-      const x=hasBar?M+width:M, w=hasBar?W-width:W;
-      rect(x,y,w,h-9);
-      const code=guideQrGeometry(marks.pix), side=35, qx=x+(w-side)/2,qy=y+7;
-      print(["PIX · QR CODE"],x+w/2,y+1.5,8,true,NAVY,"center");
+      const x=hasBar?M+width:M,w=hasBar?W-width:W;
+      rect(x,y,w,41);
+      const code=guideQrGeometry(marks.pix),side=33,qx=x+(w-side)/2,qy=y+6;
+      print(["PIX · QR CODE"],x+w/2,y+.9,7.6,true,NAVY,"center");
       pdf.setFillColor("#ffffff");pdf.rect(qx,qy,side,side,"F");pdf.setFillColor("#000000");
       const unit=side/code.size;
       code.runs.forEach(r=>pdf.rect(qx+r.x*unit,qy+r.y*unit,r.w*unit,unit,"F"));
-      if(!hasBar)print(["Use o aplicativo da sua instituição financeira."],x+w/2,qy+side+1,7,false,MUTED,"center");
     }
-    y+=h-7;
-    if(g.bankName||g.bankReference||g.bankPaymentId)
-      row([{label:"INSTITUIÇÃO ARRECADADORA",value:g.bankName,w:65},{label:"REFERÊNCIA BANCÁRIA",value:g.bankReference,w:70},{label:"IDENTIFICADOR DO PAGAMENTO",value:g.bankPaymentId,w:55,size:8}]);
-    if(g.bankInstructions){
-      const ls=lines(g.bankInstructions,W-6,8), hh=7+ls.length*lh(8);
-      ensure(hh+2);rect(M,y,W,hh,PALE);print(["INSTRUÇÕES"],M+3,y+1,7,true,MUTED);print(ls,M+3,y+4.6,8);y+=hh+2;
-    }
+    y+=43;
+  }else{
+    const labels=paid?["BOLETO","PIX"]:["CÓDIGO DE BARRAS / LINHA DIGITÁVEL","PIX / QR CODE"];
+    const msg=paid?"Guia compensada — não pagar.":preview?"Aguarda emissão pela instituição arrecadadora.":"Não disponibilizado pela instituição arrecadadora.";
+    for(let n=0;n<2;n++){
+      const x=M+n*95;rect(x,y,94,17,preview?"#fff9ec":PALE);
+      print([labels[n]],x+2.5,y+1,7.5,true,NAVY);
+      print(lines(msg,89,7.8),x+2.5,y+5,7.8,false,MUTED);
+    }y+=19;
   }
-  if(paid&&g.bankAuthenticatedAt)row([{label:"DATA DE CONFIRMAÇÃO BANCÁRIA",value:date(g.bankAuthenticatedAt),w:190}]);
+  if(instructions.length){print(instructions,M,y,7,false,MUTED);y+=instructions.length*lh(7)+2;}
+  if(paid&&g.bankAuthenticatedAt){print(["Confirmação bancária: "+date(g.bankAuthenticatedAt)],M,y,7,true,MUTED);y+=4;}
+  print([preview?"Sem valor para pagamento ou compensação.":paid?"Registro de arrecadação — não efetuar pagamento.":"Autenticação mecânica / registro bancário"],M,y,7,false,MUTED);
   const pages=pdf.getNumberOfPages();
   for(let n=1;n<=pages;n++){
     pdf.setPage(n);pdf.setDrawColor(LINE);pdf.line(M,286,M+W,286);

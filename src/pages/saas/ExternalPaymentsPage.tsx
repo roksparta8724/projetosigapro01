@@ -37,6 +37,8 @@ import { useMunicipality } from "@/hooks/useMunicipality";
 import { usePlatformData } from "@/hooks/usePlatformData";
 import { usePlatformSession } from "@/hooks/usePlatformSession";
 import { prepareGuideInstitutionalLogo } from "@/lib/guideAssets";
+import { getMunicipalityLogoOpenUrl } from "@/integrations/r2/client";
+import { useInstitutionBranding } from "@/hooks/useInstitutionBranding";
 import { ensureMercadoPagoGuideCharge, requestQaPixCharge, reconcileQaPixAfterPdf, reconcileProductionAfterPdf, type QaPixCharge, type MercadoPagoGuideCharge, type BoletoPayerForm } from "@/lib/mercadoPagoGuide";
 import { renderGuideOriginalPdf } from "@/lib/guidePdf";
 import { readBoletoPayerContext, type BoletoPayerContext } from "@/lib/mercadoPagoGuide";
@@ -89,9 +91,11 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
     getInstitutionSettings,
     refreshRemoteStore,
   } = usePlatformData();
-  const { municipality, scopeId, institutionSettingsCompat } = institution;
+  const { municipality, scopeId, institutionSettingsCompat, branding } = institution;
   const effectiveScopeId = municipality?.id ?? scopeId ?? session.tenantId ?? null;
   const tenantSettings = institutionSettingsCompat ?? getInstitutionSettings(effectiveScopeId);
+  const { headerBranding: guideHeaderBranding } = useInstitutionBranding(effectiveScopeId);
+  const scopedBranding = branding?.municipalityId === effectiveScopeId ? branding : null;
 
   const processes = useMemo(()=>getVisibleProcessesByScope(session, effectiveScopeId, allProcesses),[session,effectiveScopeId,allProcesses]);
   const [params,setParams] = useSearchParams();
@@ -418,6 +422,11 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
         throw new Error("A cobrança já possui registro ou documento vinculado, mas os dados bancários ainda não estão completos. Consulte a guia existente; não emita outra cobrança.");
       }
       const logoUrl = await prepareGuideInstitutionalLogo(
+        getMunicipalityLogoOpenUrl(scopedBranding?.headerLogoObjectKey),
+        getMunicipalityLogoOpenUrl(scopedBranding?.logoObjectKey),
+        guideHeaderBranding.logoUrl,
+        "fallbackLogoUrl" in guideHeaderBranding ? guideHeaderBranding.fallbackLogoUrl : "",
+        scopedBranding?.coatOfArmsUrl,
         tenantSettings?.brasaoUrl,
         tenantSettings?.headerLogoUrl,
         tenantSettings?.logoUrl,

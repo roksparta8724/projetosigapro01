@@ -3,6 +3,7 @@ import { encryptMunicipalCollectionSecret, municipalCollectionSecretFingerprint 
 import { getMunicipalCollectionAdapter, describeMunicipalCollectionAdapter } from "../server/municipal-collection-adapters.js";
 import { parseCnab240CollectionReturn, compareCnabCandidateToGuide } from "../server/bank-return-cnab240.js";
 import { readStoredGuide } from "../server/guide-persistence.js";
+import { assertMunicipalPaymentRuntimeEnvironment } from "../server/municipal-payment-setup-proof.js";
 import { decryptPaymentAccessToken } from "../server/municipal-payment.js";
 
 type Req = import("http").IncomingMessage & { method?: string; body?: Record<string, unknown> };
@@ -119,6 +120,7 @@ export default async function handler(req: Req, res: Res) {
     if (action === "save") {
       const mode = String(input.mode || "sigapro"); const integrationType = String(input.integrationType || "automatic");
       if (!['sigapro','municipal_system'].includes(mode) || !['automatic','controlled_import'].includes(integrationType)) throw new Error("Modalidade de arrecadação inválida.");
+      if(mode==="sigapro")assertMunicipalPaymentRuntimeEnvironment(input.environment);
       const secret = String(input.secret || "").trim();
       let capabilities = input.capabilities && typeof input.capabilities === "object" && !Array.isArray(input.capabilities)
         ? { ...(input.capabilities as Record<string, unknown>) }
@@ -165,6 +167,7 @@ export default async function handler(req: Req, res: Res) {
       const config = await rpc<Record<string, unknown> & { capabilities?: { query?: boolean; payment?: boolean } }>(req, "get_municipal_collection_secret_admin_v1", { _municipality_id: municipalityId });
       if (!config) throw new Error("Configuração não encontrada.");
       if (config.mode === "sigapro") {
+        assertMunicipalPaymentRuntimeEnvironment(config.environment);
         const provider = await rpc<Record<string, unknown>>(req, "get_municipal_payment_connection_v1", { _municipality_id: municipalityId });
         if (provider?.status !== "active") throw new Error("Ative e teste o provedor da Guia SIGAPRO antes de validar a modalidade.");
         if (provider.environment !== config.environment) {
@@ -217,7 +220,11 @@ export default async function handler(req: Req, res: Res) {
         _document: document,
       }) || {});
     }
-    if (action === "activate") return json(res, 200, await rpc(req, "activate_municipal_collection_configuration_v1", { _municipality_id: municipalityId }) || {});
+    if (action === "activate") {
+      const config=await rpc<Record<string,unknown>>(req,"get_municipal_collection_configuration_v1",{_municipality_id:municipalityId});
+      if(config?.mode==="sigapro")assertMunicipalPaymentRuntimeEnvironment(config.environment);
+      return json(res, 200, await rpc(req, "activate_municipal_collection_configuration_v1", { _municipality_id: municipalityId }) || {});
+    }
     throw new Error("Ação de arrecadação inválida.");
   } catch (error) {
     const message = error instanceof Error ? error.message : "Falha na configuração de arrecadação.";

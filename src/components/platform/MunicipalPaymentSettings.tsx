@@ -76,6 +76,10 @@ export function MunicipalPaymentSettings({
   municipalityId: string;
   municipalityName?: string | null;
 }) {
+  const officialPortal = typeof window !== "undefined" &&
+    (window.location.hostname === "sigapromunicipal.com.br" || window.location.hostname.endsWith(".sigapromunicipal.com.br")) &&
+    import.meta.env.VITE_SIGAPRO_NEON_ISOLATED !== "true";
+  const defaultEnvironment = officialPortal ? "production" as const : "test" as const;
   const requestGeneration = useRef(0);
   const [connection, setConnection] = useState<PaymentConnection | null>(null);
   const [productionRuntimeReady,setProductionRuntimeReady]=useState(false);
@@ -84,14 +88,15 @@ export function MunicipalPaymentSettings({
   const [loadFailed, setLoadFailed] = useState(false);
   const [form, setForm] = useState({
     provider: "" as "" | "mercado_pago" | "bank_direct" | "manual",
-    environment: "test" as "test" | "production",
+    environment: defaultEnvironment as "test" | "production",
     accessToken: "",
     webhookSecret: "",
   });
 
   const connectionMatchesForm = connection?.provider === form.provider && connection?.environment === form.environment;
   const isActive = connectionMatchesForm && connection?.status === "active";
-  const readiness = municipalPaymentReadiness(connection);
+  const unregistered = !connection || (connection.status === "inactive" && !connection.updated_at && !connection.credentials_configured);
+  const readiness = municipalPaymentReadiness(unregistered ? null : connection);
   const hasValidTest = connectionMatchesForm && hasFreshMunicipalPaymentTest(connection);
   const provider = form.provider;
   const sameCredentialScope = connectionMatchesForm && form.provider === "mercado_pago";
@@ -105,13 +110,13 @@ export function MunicipalPaymentSettings({
   const webhookUrl = `https://sigapromunicipal.com.br/api/mercadopago-webhook?municipality_id=${encodeURIComponent(municipalityId)}`;
 
   const statusLabel = useMemo(() => {
-    if (!connection) return busy === "load" ? "Carregando configuração" : "Conexão bancária não cadastrada";
+    if (unregistered) return busy === "load" ? "Carregando configuração" : "Conexão bancária não cadastrada";
     if (!connectionMatchesForm) return "Alterações ainda não salvas";
     if (connection.status === "active") return connection.environment === "test" ? "Teste ativo — sem cobrança real" : "Conexão técnica ativa";
     if (connection.status === "error") return "Conexão com erro";
     if (connection.status === "configured") return "Configuração preparada";
     return "Provedor ainda não ativado";
-  }, [connection, busy, connectionMatchesForm]);
+  }, [connection, busy, connectionMatchesForm, unregistered]);
 
   const load = async () => {
     const generation = ++requestGeneration.current;
@@ -119,7 +124,7 @@ export function MunicipalPaymentSettings({
     setConnection(null);
     setProductionRuntimeReady(false);
     setLoadFailed(false);
-    setForm({ provider: "", environment: "test", accessToken: "", webhookSecret: "" });
+    setForm({ provider: "", environment: defaultEnvironment, accessToken: "", webhookSecret: "" });
     setMessage("");
     if (!municipalityId) { setBusy(""); return; }
     setBusy("load");
@@ -130,8 +135,8 @@ export function MunicipalPaymentSettings({
       setProductionRuntimeReady(current.productionRuntimeReady===true);
       setLoadFailed(false);
       setForm({
-        provider: current.provider || "",
-        environment: current.environment || "test",
+        provider: current.status === "inactive" && !current.updated_at && !current.credentials_configured ? "" : current.provider || "",
+        environment: officialPortal ? "production" : current.environment || defaultEnvironment,
         accessToken: "",
         webhookSecret: "",
       });
@@ -148,7 +153,9 @@ export function MunicipalPaymentSettings({
   useEffect(() => {
     void load();
     return () => { requestGeneration.current += 1; };
-  }, [municipalityId]);
+  // Reset credentials when the municipality or deployment environment changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [municipalityId, officialPortal, defaultEnvironment]);
 
   const save = async () => {
     if (loadFailed || !connection) return;
@@ -358,9 +365,9 @@ export function MunicipalPaymentSettings({
           <div className="mt-4 space-y-2 text-sm text-slate-600 dark:text-slate-300">
             <p>
               Ambiente:{" "}
-              {connection?.environment === "production"
+              {unregistered ? "Não configurado" : connection?.environment === "production"
                 ? "Produção"
-                : "Homologação / teste"}
+                : "Homologação / teste — requer substituição no site oficial"}
             </p>
             <p>
               Webhook:{" "}
@@ -386,9 +393,7 @@ export function MunicipalPaymentSettings({
               Conectar a conta de arrecadação
             </h3>
             <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-              Use as credenciais da própria Prefeitura. Em homologação podem ser
-              usadas credenciais de teste; produção deve usar a conta oficial do
-              município.
+              {officialPortal ? "Este é o site oficial. Use exclusivamente as credenciais de produção da conta de arrecadação da Prefeitura. Validar a conexão não gera cobrança." : "Use as credenciais de teste próprias da Prefeitura em homologação."}
             </p>
           </div>
           <KeyRound className="h-5 w-5 text-slate-400" />
@@ -435,7 +440,7 @@ export function MunicipalPaymentSettings({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="test">Homologação / teste</SelectItem>
+                {officialPortal ? null : <SelectItem value="test">Homologação / teste</SelectItem>}
                 <SelectItem value="production">Produção</SelectItem>
               </SelectContent>
             </Select>
@@ -563,7 +568,7 @@ export function MunicipalPaymentSettings({
             type="button"
             variant="outline"
             className="rounded-full"
-            disabled={Boolean(busy) || loadFailed || !connection || !form.provider}
+            disabled={Boolean(busy) || loadFailed || !connection || !form.provider || (officialPortal && form.environment !== "production")}
             onClick={() => void save()}
           >
             {busy === "save" ? "Salvando..." : "Salvar conexão"}
@@ -580,7 +585,7 @@ export function MunicipalPaymentSettings({
             onClick={() => void test()}
           >
             <RefreshCw className="mr-2 h-4 w-4 shrink-0" />
-            {busy === "test" ? "Testando..." : "Testar conexão"}
+            {busy === "test" ? "Validando..." : officialPortal ? "Validar conexão de produção" : "Testar conexão"}
           </Button>
           <Button
             type="button"
