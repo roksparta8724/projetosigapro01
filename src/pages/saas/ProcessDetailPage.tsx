@@ -1980,6 +1980,7 @@ export function ProcessDetailPage() {
         },
         guia: {
           numeroGuia: selectedGuide.code,
+          displayNumber: getPaymentGuideDisplayReference(process,selectedGuide),
           exercicio: new Date(issuedDate).getFullYear(),
           dataDocumento: issuedDate,
           vencimento: selectedGuide.dueDate,
@@ -2230,6 +2231,7 @@ export function ProcessDetailPage() {
       },
       guia: {
         numeroGuia: selectedGuide.code,
+          displayNumber: getPaymentGuideDisplayReference(process,selectedGuide),
         exercicio: year,
         dataDocumento: issuedAt,
         vencimento: selectedGuide.dueDate,
@@ -5009,7 +5011,7 @@ export function ProcessDetailPage() {
                   </p>
                 </div>
                 <Badge variant="outline" className="rounded-full border-slate-300 bg-slate-50 text-slate-700">
-                  {visiblePaymentGuides.filter((guide) => guide.status !== "compensada").length} aberta(s)
+                  {visiblePaymentGuides.filter((guide) => !guide.superseded && guide.status !== "compensada").length} aberta(s)
                 </Badge>
               </div>
             </CardHeader>
@@ -5044,7 +5046,7 @@ export function ProcessDetailPage() {
                             >
                               {isFinancialTestGuide(guide)
                                 ? "Simulação QA — não paga em banco"
-                                : guide.status === "compensada" ? "Compensada no sistema" : "Em aberto"}
+                                : guide.superseded ? "Substituída · histórico" : guide.status === "compensada" ? "Compensada no sistema" : "Em aberto"}
                             </Badge>
                           </div>
                           <p className="mt-2 text-sm font-medium text-slate-700 dark:text-slate-200">
@@ -5053,7 +5055,7 @@ export function ProcessDetailPage() {
                           {guide.officialProcessReference &&
                           guide.officialProcessReference !== guide.code ? (
                             <p className="mt-1 text-[11px] font-medium text-slate-400 dark:text-slate-500">
-                              Guia original paga no pré-protocolo: {guide.code}
+                              Guia original paga no pré-protocolo
                             </p>
                           ) : null}
                           <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-600 dark:text-slate-300">

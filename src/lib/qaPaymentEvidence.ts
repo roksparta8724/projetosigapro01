@@ -1,9 +1,10 @@
-export type NormalizedFinancialStatus="pendente"|"compensada"|"cancelada"|"desconhecida";
+export type NormalizedFinancialStatus="pendente"|"compensada"|"cancelada"|"vencida"|"desconhecida";
 export function normalizeFinancialGuideStatus(value:unknown):NormalizedFinancialStatus{
  const s=typeof value==="string"?value.trim().toLocaleLowerCase("pt-BR"):"";
  if(["compensada","confirmed","paid"].includes(s))return "compensada";
  if(["pendente","pending","pagamento_pendente"].includes(s))return "pendente";
  if(["cancelada","cancelled","canceled"].includes(s))return "cancelada";
+ if(["vencida","expired"].includes(s))return "vencida";
  return "desconhecida";
 }
 /**
@@ -22,7 +23,7 @@ export function protocolPaymentEvidenceLabel(
   if(isFinancialTestGuide(guide))
     return "Simulação QA — sem pagamento bancário";
   const status=normalizeFinancialGuideStatus(guide?.status);
-  return status==="compensada"?"Compensada no sistema":status==="pendente"?"Pendente":status==="cancelada"?"Cancelada":"Situação não verificada";
+  return status==="compensada"?"Compensada no sistema":status==="pendente"?"Pendente":status==="cancelada"?"Cancelada":status==="vencida"?"Vencida":"Situação não verificada";
 }
 
 /**
@@ -31,6 +32,7 @@ export function protocolPaymentEvidenceLabel(
  */
 export type FinancialGuideEvidence = {
   code?:string|null;
+  superseded?:boolean;
   status?:string|null;
   bankStatus?:string|null;
   providerEnvironment?:string|null;
@@ -51,7 +53,7 @@ export function isFinancialTestGuide(guide:FinancialGuideEvidence|null|undefined
     ["test","sandbox","qa","hml","homologacao","homologação","homologation"].includes(String(guide.providerEnvironment||"").trim().toLocaleLowerCase("pt-BR"));
 }
 export function isPendingFinancialGuide(guide:FinancialGuideEvidence|null|undefined):boolean{
-  return !!guide&&!isFinancialTestGuide(guide)&&normalizeFinancialGuideStatus(guide.status)==="pendente";
+  return !!guide&&!guide.superseded&&!isFinancialTestGuide(guide)&&normalizeFinancialGuideStatus(guide.status)==="pendente";
 }
 export function isReportedCompensatedGuide(guide:FinancialGuideEvidence|null|undefined):boolean{
   return !!guide&&!isFinancialTestGuide(guide)&&normalizeFinancialGuideStatus(guide.status)==="compensada";
@@ -80,10 +82,11 @@ export function isBankVerifiedFinancialGuide(guide:FinancialGuideEvidence|null|u
 }
 export function guideFinancialEvidenceLabel(guide:FinancialGuideEvidence|null|undefined):string{
   if(isFinancialTestGuide(guide))return "Simulação QA — sem arrecadação real";
+  if(guide?.superseded)return "Substituída · histórico";
   if(isBankVerifiedFinancialGuide(guide))return "Liquidação bancária verificada";
   if(guide?.paymentProvider==="caixa_pix_chave"&&isReportedCompensatedGuide(guide))return "Pix Caixa compensado — consulte o histórico da guia";
   const status=normalizeFinancialGuideStatus(guide?.status);
-  return status==="compensada"?"Compensada no sistema":status==="pendente"?"Pendente":status==="cancelada"?"Cancelada":"Situação não verificada";
+  return status==="compensada"?"Compensada no sistema":status==="pendente"?"Pendente":status==="cancelada"?"Cancelada":status==="vencida"?"Vencida":"Situação não verificada";
 }
 
 /** One non-mutating financial ledger view shared by every dashboard. */
@@ -105,7 +108,7 @@ export function summarizeFinancialGuideEvidence<T extends FinancialGuideEvidence
     compensatedCount:compensated.length,
     bankVerifiedCount:bankVerified.length,
     unverifiedCompensatedCount:unverifiedCompensated.length,
-    issuedAmount:actual.reduce((sum,guide)=>sum+amount(guide),0),
+    issuedAmount:actual.filter(guide=>!guide.superseded).reduce((sum,guide)=>sum+amount(guide),0),
     pendingAmount:pending.reduce((sum,guide)=>sum+amount(guide),0),
     compensatedAmount:compensated.reduce((sum,guide)=>sum+amount(guide),0),
     bankVerifiedAmount:bankVerified.reduce((sum,guide)=>sum+amount(guide),0),

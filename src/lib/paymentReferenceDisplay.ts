@@ -24,3 +24,14 @@ export function officialBankTicketUrl(value: string|undefined): string|null {
     return url.href;
   }catch{return null;}
 }
+
+/** Compare civil dates in São Paulo (a DAM is valid through its due day). */
+export function isGuideOverdue(dueDate:string|undefined,now=new Date()):boolean {
+  if(!dueDate)return false;
+  const br=dueDate.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const iso=br ? `${br[3]}-${br[2]}-${br[1]}` : dueDate.slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(iso))return false;
+  const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);
+  const get=(type:string)=>parts.find(part=>part.type===type)?.value;
+  return iso < `${get("year")}-${get("month")}-${get("day")}`;
+}

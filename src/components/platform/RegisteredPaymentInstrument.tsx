@@ -4,7 +4,7 @@ import {QRCodeSVG} from "qrcode.react";
 import {Button} from "@/components/ui/button";
 import {normalizeOfficialBanking} from "@/lib/bankCodes";
 import {isBankPixPayloadForAmount,pixPayloadAmountCents} from "@/lib/pix";
-import {officialBankTicketUrl} from "@/lib/paymentReferenceDisplay";
+import {officialBankTicketUrl,isGuideOverdue} from "@/lib/paymentReferenceDisplay";
 import type {PaymentGuideEntry} from "@/lib/platform";
 
 /** Displays only a canonical persisted instrument: registered MP or a
@@ -12,7 +12,7 @@ import type {PaymentGuideEntry} from "@/lib/platform";
 export function RegisteredPaymentInstrument({guide}:{guide:PaymentGuideEntry}) {
   const [feedback,setFeedback]=useState("");
   const caixa=guide.paymentProvider==="caixa_pix_chave" && guide.providerIssueMethod==="pix" && !guide.bankReference && !guide.bankPaymentId && pixPayloadAmountCents(guide.pixPayload)===Math.round(guide.amount*100);
-  if(import.meta.env.VITE_SIGAPRO_NEON_ISOLATED==="true"||guide.status!=="pendente"||
+  if(import.meta.env.VITE_SIGAPRO_NEON_ISOLATED==="true"||guide.status!=="pendente"||guide.superseded||isGuideOverdue(guide.dueDate)||
      guide.providerEnvironment!=="production"||guide.collectionModeSnapshot==="municipal_system"||
      (!caixa&&(guide.paymentProvider!=="mercado_pago"||!guide.bankReference||!guide.bankPaymentId)))return null;
   const pix=isBankPixPayloadForAmount(guide.pixPayload,Math.round(guide.amount*100))?guide.pixPayload!:"";

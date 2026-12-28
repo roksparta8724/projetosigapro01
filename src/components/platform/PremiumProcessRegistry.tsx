@@ -5,7 +5,7 @@ import {
   ProcessWorkspaceHeader, processIsCritical, processHasRequirement, processPendingGuideCount,
   processAwaitsDecision, processIsUnderAnalysis, processAwaitsInspection, type ProcessQuickFilter, type ProcessMarkerOption, type ProcessWorkspaceAction,
 } from "@/components/platform/ProcessWorkspaceHeader";
-import { statusLabel, formatOfficialProcessNumber, formatOfficialProcessTitle, type ProcessRecord, type SessionUser } from "@/lib/platform";
+import { statusLabel, processReferenceSearchValues, formatOfficialProcessNumber, formatOfficialProcessTitle, type ProcessRecord, type SessionUser } from "@/lib/platform";
 import { hasOperationalUnit, isProcessInMyUnit, isProcessPersonallyLinked } from "@/lib/processPersonalScope";
 import "@/styles/sigapro-process-workspace.css";
 import "@/styles/sigapro-reference-layout.css";
@@ -63,7 +63,7 @@ export function PremiumProcessRegistry({
     const operatorLabel = (operator?.name || operatorName).trim();
     return processes.filter(process => {
       const searchable = [
-        process.protocol, process.externalProtocol, process.title, process.ownerName,
+        ...processReferenceSearchValues(process), process.title, process.ownerName,
         process.technicalLead, process.analysis?.assignedTo, statusLabel(process.status),
         process.sla?.currentStage, process.processControl?.currentFolder, ...(process.tags ?? []),
       ].filter(Boolean).join(" ").toLocaleLowerCase("pt-BR");

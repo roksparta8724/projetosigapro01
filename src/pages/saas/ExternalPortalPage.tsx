@@ -142,7 +142,7 @@ export function ExternalPortalPage() {
     [visibleRecords, tenantSettings],
   );
   const pendingGuides = paymentGuides.filter(
-    (item) => item.guide.status !== "compensada",
+    (item) => !item.guide.superseded && item.guide.status !== "compensada",
   );
   const pendingPayments = pendingGuides.length;
 

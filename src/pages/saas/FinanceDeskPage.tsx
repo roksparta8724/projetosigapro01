@@ -1,3 +1,4 @@
+import {processReferenceSearchValues} from "@/lib/platform";
 import {CaixaPixStatementPanel} from "@/components/platform/CaixaPixStatementPanel";
 import {formatPreProtocolReference} from "@/lib/paymentReferenceDisplay";
 import {
@@ -463,7 +464,7 @@ export function FinanceDeskPage() {
       if (!query) return true;
       const searchableFields = [
         getPaymentGuideDisplayReference(process, guide), guide.code,
-        guide.label, process.protocol, process.preProtocol,
+        guide.label, ...processReferenceSearchValues(process,false),
         process.ownerName, process.title,
       ];
       return searchableFields.some(value => String(value ?? "")
@@ -758,7 +759,7 @@ export function FinanceDeskPage() {
                       </div>
                     ) : (
                       criticalPending.slice(0, 4).map(({ process, guide }) => (
-                        <div key={`${process.id}-${guide.kind}`} className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 lg:flex-row lg:items-center lg:justify-between">
+                        <div key={`${process.id}-${guide.code}`} className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 lg:flex-row lg:items-center lg:justify-between">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <p className="sig-fit-title text-sm font-semibold text-slate-950">{formatOfficialProcessNumber(process.protocol)}</p>
@@ -767,7 +768,7 @@ export function FinanceDeskPage() {
                               </Badge>
                             </div>
                             <p className="mt-1 text-sm text-slate-600">
-                              {guide.code} • {guide.label} • {formatCurrency(guide.amount)}
+                              {getPaymentGuideDisplayReference(process,guide)} • {guide.label} • {formatCurrency(guide.amount)}
                             </p>
                           </div>
                           <Button asChild variant="outline" className="shrink-0 rounded-full">
@@ -1153,7 +1154,7 @@ export function FinanceDeskPage() {
                               </span>
                               {keepsOriginalPreprotocolCode ? (
                                 <span className="sig-finance-ledger__original-reference" title={guide.code}>
-                                  Guia paga no pré-protocolo: {guide.code}
+                                  Guia paga no pré-protocolo: {formatPreProtocolReference(process.preProtocol||process.protocol,process.preProtocolDisplayNumber)}
                                 </span>
                               ) : null}
                               <div className="sig-finance-ledger__mobile-details">
@@ -1269,7 +1270,7 @@ export function FinanceDeskPage() {
                     </div>
                   ) : (
                     pendingGuides.map(({ process, guide }) => (
-                      <div key={`${process.id}-${guide.kind}`} className="sig-dark-panel rounded-2xl border border-slate-200 bg-white p-4">
+                      <div key={`${process.id}-${guide.code}`} className="sig-dark-panel rounded-2xl border border-slate-200 bg-white p-4">
                         <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-start 2xl:justify-between">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
@@ -1286,7 +1287,7 @@ export function FinanceDeskPage() {
                               />
                             </div>
                             <p className="sig-fit-copy mt-1 text-sm leading-6 text-slate-800" title={process.ownerName}>{process.ownerName}</p>
-                            <p className="sig-fit-copy mt-1 text-sm leading-6 text-slate-500" title={guide.code}>{guide.code}</p>
+                            <p className="sig-fit-copy mt-1 text-sm leading-6 text-slate-500" title={guide.code}>{getPaymentGuideDisplayReference(process,guide)}</p>
                           </div>
                           <div className="w-full 2xl:w-auto 2xl:min-w-[620px]">
                             <div className="grid gap-2 text-sm text-slate-600 sm:grid-cols-2 2xl:grid-cols-4">
@@ -1318,7 +1319,7 @@ export function FinanceDeskPage() {
                                   <AlertDialogHeader>
                                     <AlertDialogTitle>Confirmar pagamento?</AlertDialogTitle>
                                     <AlertDialogDescription>
-                                      Esta ação marcará a guia {guide.code} como compensada no processo{" "}
+                                      Esta ação marcará a guia {getPaymentGuideDisplayReference(process,guide)} como compensada no processo{" "}
                                       {formatOfficialProcessNumber(process.protocol)}. Use somente para teste
                                       ou quando o Financeiro tiver conferido o recolhimento.
                                     </AlertDialogDescription>
@@ -1410,12 +1411,12 @@ export function FinanceDeskPage() {
                     </div>
                   ) : (
                     criticalPending.map(({ process, guide }) => (
-                      <div key={`${process.id}-${guide.kind}`} className="sig-dark-panel rounded-2xl border border-slate-200 bg-white p-4">
+                      <div key={`${process.id}-${guide.code}`} className="sig-dark-panel rounded-2xl border border-slate-200 bg-white p-4">
                         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                           <div className="min-w-0">
                             <p className="text-sm font-semibold text-slate-950">{formatOfficialProcessNumber(process.protocol)}</p>
                             <p className="mt-1 text-sm text-slate-800">{guide.label}</p>
-                            <p className="mt-1 sig-fit-copy text-sm text-slate-500" title={guide.code}>{guide.code}</p>
+                            <p className="mt-1 sig-fit-copy text-sm text-slate-500" title={guide.code}>{getPaymentGuideDisplayReference(process,guide)}</p>
                           </div>
                           <div className="grid gap-2 text-sm text-slate-600 md:grid-cols-3">
                             <div className="sig-dark-panel rounded-xl bg-slate-50 px-3 py-2">Valor: {formatCurrency(guide.amount)}</div>

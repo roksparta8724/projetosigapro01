@@ -1,4 +1,4 @@
-import {formatPreProtocolReference} from "@/lib/paymentReferenceDisplay";
+import {formatPreProtocolReference,isGuideOverdue} from "@/lib/paymentReferenceDisplay";
 import {refreshAfterBankConfirmation} from "@/lib/guideRefresh";
 import { useEffect, useMemo, useState } from "react";
 import { Calendar, CreditCard, Eye, FilePenLine, Loader2, Search, ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
@@ -27,6 +27,7 @@ import {
   formatOfficialProcessTitle,
   getOfficialProcessSequence,
   getPaymentGuideDisplayReference,
+  processReferenceSearchValues,
   getExternallyVisibleProcessPaymentGuides,
   getGuideObservation,
   getGuideReference,
@@ -59,10 +60,9 @@ const paymentStatusOptions = [
   { value: "vencida", label: "Vencida" },
 ];
 
-function getGuideStatus(guide: { status: string; dueDate: string }) {
+function getGuideStatus(guide: { status: string; dueDate: string; superseded?:boolean }) {
   if (isReportedCompensatedGuide(guide)) return "compensada";
-  const due = new Date(guide.dueDate);
-  if (!Number.isNaN(due.getTime()) && due.getTime() < Date.now()) return "vencida";
+  if (guide.superseded || isGuideOverdue(guide.dueDate)) return "vencida";
   return "pendente";
 }
 
@@ -75,7 +75,7 @@ function guideProcessTarget(process:ProcessRecord){
     : buildProcessPath(process, "financeiro");
 }
 function hasUnregisteredGuide(guide:PaymentGuideEntry){
-  return !isGuideSettled(guide) && guide.collectionModeSnapshot!=="municipal_system" &&
+  return !guide.superseded && !isGuideSettled(guide) && guide.collectionModeSnapshot!=="municipal_system" &&
     !guide.bankReference && !guide.bankPaymentId && !guide.municipalExternalDocumentId &&
     !guide.pixPayload && !guide.barcode && !guide.digitableLine;
 }
@@ -99,6 +99,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
     processes: allProcesses,
     getInstitutionSettings,
     refreshRemoteStore,
+    reissuePaymentGuide,
   } = usePlatformData();
   const { municipality, scopeId, institutionSettingsCompat, branding } = institution;
   const effectiveScopeId = municipality?.id ?? scopeId ?? session.tenantId ?? null;
@@ -116,7 +117,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
   // Each operation has its own identity. Shared per-guide loading state made
   // "Emitir boleto" and "Gerar PIX" animate at the same time.
   const [busyGuideAction, setBusyGuideAction] = useState<{
-    key: string; action: "boleto" | "pix" | "guide" | "reconcile" | "review";
+    key: string; action: "boleto" | "pix" | "guide" | "reconcile" | "review" | "reissue";
   } | null>(null);
   const [statusGuideKey, setStatusGuideKey] = useState("");
   const [guideActionStatus, setGuideActionStatus] = useState("");
@@ -146,7 +147,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
     collectionConfig.environment==="production" &&
     (method==="pix" && collectionConfig.pix_provider==="caixa_pix_chave" ?
       collectionConfig.pix_key_ready===true && guide.kind==="protocolo" : collectionConfig.bank_ready===true) &&
-    hasUnregisteredGuide(guide) && !isFinancialTestGuide(guide) && guide.status==="pendente" &&
+    hasUnregisteredGuide(guide) && !isFinancialTestGuide(guide) && getGuideStatus(guide)==="pendente" &&
     Number.isFinite(guide.amount) && guide.amount>0 &&
     (!guide.paymentProvider || guide.paymentProvider==="mercado_pago");
   const openOfficialIssue = async(process:ProcessRecord,guide:PaymentGuideEntry,method:"boleto"|"pix")=>{
@@ -702,12 +703,14 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
       const matchesStatus = statusFilter === "todos" || item.status === statusFilter;
       const matchesSearch =
         !term ||
+        processReferenceSearchValues(item.process,false).some(ref=>ref.toLowerCase().includes(term)) ||
         item.process.protocol.toLowerCase().includes(term) ||
         formatPreProtocolReference(item.process.preProtocol||item.process.protocol,item.process.preProtocolDisplayNumber).toLowerCase().includes(term) ||
         getPaymentGuideDisplayReference(item.process,item.guide).toLowerCase().includes(term) ||
         String(item.process.preProtocol || "").toLowerCase().includes(term) ||
         item.process.title.toLowerCase().includes(term) ||
         item.guide.code.toLowerCase().includes(term) ||
+        (item.guide.displayNumber??"").toLowerCase().includes(term) ||
         String(item.guide.officialProcessReference || "").toLowerCase().includes(term);
       return matchesStatus && matchesSearch;
     });
@@ -732,13 +735,33 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
     if(key)next.set("guia",key);else if(view==="resumo")next.set("visao","resumo");
     setParams(next);
   };
-  const renderGuideActions=({process,guide}:GuideListEntry)=>{
+  const renderGuideActions=({process,guide,status}:GuideListEntry)=>{
     const processTarget=guideProcessTarget(process);
     const issuedHere=issuedGuides.has(guideKey(process,guide));
     const awaitingRegistration=!isolatedQaMode && !issuedHere && hasUnregisteredGuide(guide);
+    const canRenew=status==="vencida" && !guide.superseded && hasUnregisteredGuide(guide)
+      && !guide.providerIssueMethod && !guide.municipalExternalDocumentId && !isFinancialTestGuide(guide)
+      && process.isOfficial===false && guide.kind==="protocolo" && !isolatedQaMode;
+    const renew=async()=>{
+      const key=guideKey(process,guide);
+      setBusyGuideAction({key,action:"reissue"});setStatusGuideKey(key);setGuideActionStatus("");
+      try{
+        await reissuePaymentGuide(process.id,session.name,"protocolo");
+        setGuideActionStatus("Nova guia disponível para o mesmo pré-protocolo. A anterior permanece no histórico.");
+        showView("guias");
+      }catch(error){setGuideActionStatus(error instanceof Error?error.message:"Não foi possível renovar a guia. Consulte o Financeiro sem abrir outro processo.");}
+      finally{setBusyGuideAction(null);}
+    };
     const canPay=!issuedHere && (canIssueOfficial(guide,"pix")||canIssueOfficial(guide,"boleto"));
 
+    if(guide.superseded)return <div className="rounded-xl border p-4"><p className="font-semibold">Guia substituída</p><p className="mt-1 text-sm text-muted-foreground">Registro histórico, sem cobrança ativa. O pedido e os documentos permanecem vinculados.</p><Button variant="outline" className="mt-3" onClick={()=>showView("guias")}>Consultar guia atual</Button></div>;
     return <div className="sig-payment-detail-actions flex min-w-0 flex-wrap items-start gap-2">
+      {status==="vencida" && !guide.superseded && <div className="w-full rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+        <p className="font-semibold">Guia vencida</p>
+        <p className="mt-1 text-sm">{canRenew?"Gere uma nova guia no mesmo pré-protocolo, sem perder documentos ou preencher novamente.":"Consulte o Financeiro para verificar a cobrança anterior antes de emitir outra. Não crie outro processo."}</p>
+        {canRenew&&<Button type="button" variant="outline" className="mt-2" disabled={Boolean(busyGuideAction)} onClick={()=>void renew()}>{busyGuideAction?.action==="reissue"?"Gerando…":"Renovar guia"}</Button>}
+      </div>}
+      {guideActionStatus&&statusGuideKey===guideKey(process,guide)&&<p role="status" className="w-full text-sm">{guideActionStatus}</p>}
       {canPay ? <div data-payment-choice-card="true" className="order-[-2] w-full rounded-xl border border-sky-200 bg-sky-50 p-4 dark:border-sky-800 dark:bg-sky-950">
         <p className="font-bold text-sky-950 dark:text-sky-100">Pague esta guia · {formatCurrency(guide.amount)}</p>
         <p className="mt-1 text-sm leading-6 text-sky-900 dark:text-sky-200">Escolha como pagar. A guia será registrada uma única vez e o número oficial do processo será atribuído após a compensação.</p>
@@ -964,7 +987,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
                   <div><dt>Vencimento</dt><dd>{selected.guide.dueDate||"Não informado"}</dd></div>
                   <div><dt>Situação</dt><dd><GuideStatusBadge guide={selected.guide} status={selected.status}/></dd></div>
                 </dl>
-                {selected.guide.officialProcessReference&&selected.guide.officialProcessReference!==selected.guide.code?<p className="text-xs text-muted-foreground">Guia original paga no pré-protocolo: {selected.guide.code}</p>:null}
+
                 <RegisteredPaymentInstrument key={selected.guide.code} guide={selected.guide}/>
                 {renderGuideActions(selected)}
               </div>
@@ -994,12 +1017,12 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
                     return <tr key={key}>
                       <td><Link data-clickable-payment-process="true" className="sig-payment-process-link" to={processTarget} title={process.preProtocol||process.protocol}>{process.isOfficial===false?(formatPreProtocolReference(process.preProtocol||process.protocol,process.preProtocolDisplayNumber)):formatOfficialProcessNumber(process.protocol)}</Link>{process.isOfficial===false&&<small>Pré-protocolo</small>}</td>
                       <td><span className="sig-payment-project-title">{formatOfficialProcessTitle({title:process.title,type:process.type})}</span><small>{process.type}</small></td>
-                      <td><span title={guide.code}>{getPaymentGuideDisplayReference(process,guide)}</span>{guide.officialProcessReference&&guide.officialProcessReference!==guide.code&&<small title={guide.code}>{guide.code}</small>}</td>
+                      <td><span title={guide.code}>{getPaymentGuideDisplayReference(process,guide)}</span></td>
                       <td className="sig-payment-amount">{formatCurrency(guide.amount)}</td>
                       <td className="sig-payment-date">{guide.dueDate||"—"}</td>
                       <td><GuideStatusBadge guide={guide} status={status}/></td>
                       <td><div className="sig-payment-row-actions">
-                        {!isolatedQaMode && hasUnregisteredGuide(guide) && !issuedGuides.has(key) ?
+                        {guide.superseded?<Button type="button" size="sm" variant="outline" onClick={()=>showView("guias",key)}>Histórico</Button>:!isolatedQaMode && hasUnregisteredGuide(guide) && !issuedGuides.has(key) ?
                           <Button type="button" size="sm" data-payment-primary-action="true" data-payment-primary-payable={canIssueOfficial(guide,"pix")||canIssueOfficial(guide,"boleto")?"true":"false"} aria-label={"Pagar ou consultar "+guide.code} disabled={Boolean(busyGuideAction)} onClick={()=>showView("guias",key)} className={canIssueOfficial(guide,"pix")||canIssueOfficial(guide,"boleto")?"bg-sky-700 !text-white hover:bg-sky-800":""}><CreditCard className="size-4"/><span>{canIssueOfficial(guide,"pix")||canIssueOfficial(guide,"boleto")?"Pagar guia":"Consultar guia"}</span></Button> :
                           <Button type="button" variant="outline" size="sm" aria-label={"Visualizar guia "+guide.code} title="Visualizar guia" disabled={Boolean(busyGuideAction)} onClick={()=>void openExternalGuide(process,guide)}>{busyGuideAction?.key===key&&busyGuideAction.action==="guide"?<Loader2 className="size-4 animate-spin"/>:<Eye className="size-4"/>}<span>Guia</span></Button>}
                         <Button type="button" variant="outline" size="icon" aria-label={"Detalhes da guia "+guide.code} title="Detalhes e ações" onClick={()=>showView("guias",key)}><MoreHorizontal className="size-4"/></Button>
