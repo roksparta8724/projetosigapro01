@@ -1,4 +1,4 @@
-import {exactProviderCents,isProviderId,parseMercadoPagoMethods} from "./bank-provider-contract.js";
+import {exactProviderCents,isProviderId,parseMercadoPagoMethods,assertProviderBoletoAmount} from "./bank-provider-contract.js";
 import {readBankJson} from "./bank-json-response.js";
 import { isPersistedGuideSettled } from "./guide-settlement.js";
 import { createHash } from "node:crypto";
@@ -517,6 +517,18 @@ export async function createMercadoPagoGuideBoleto(
 
   const amountText = amount.toFixed(2);
   const externalReference = guideCode;
+
+  // Read the actual live account limits BEFORE any payer bind or bank reservation.
+  if(environment==="production" && method==="boleto"){
+    let methodsResponse:Response;
+    try { methodsResponse=await fetch("https://api.mercadopago.com/v1/payment_methods",{
+      method:"GET",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000),
+      headers:{Accept:"application/json",Authorization:`Bearer ${token}`},
+    }); } catch {throw Error("O Mercado Pago não respondeu à consulta de limites do boleto. Nenhuma cobrança foi iniciada.");}
+    const methodsPayload=await readBankJson(methodsResponse).catch(()=>null);
+    if(!methodsResponse.ok||!methodsPayload)throw Error("O Mercado Pago não confirmou os meios de pagamento desta conta. Nenhuma cobrança foi iniciada.");
+    assertProviderBoletoAmount(methodsPayload, amount);
+  }
 
 
   const payment: Record<string, unknown> = {

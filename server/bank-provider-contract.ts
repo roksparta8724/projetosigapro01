@@ -27,3 +27,23 @@ export function parseMercadoPagoMethods(payload:unknown){
  const pixAvailable=methods.some(m=>m.id.toLowerCase()==="pix"&&(!m.type||m.type.toLowerCase()==="bank_transfer"));
  return {methods,boletoAvailable,pixAvailable};
 }
+
+/** Validate the fee against the actual account's current payment method limits.
+ * No limits are guessed and no municipal amount is silently changed. */
+export function assertProviderBoletoAmount(payload:unknown,amount:unknown){
+ const cents=exactProviderCents(amount);
+ if(cents===null||!Array.isArray(payload))throw Error("Não foi possível confirmar o valor e os meios de pagamento do Mercado Pago.");
+ const candidates=payload.filter(row=>row&&typeof row==="object"&&
+  (row.status==null||String(row.status).toLowerCase()==="active")&&
+  (String(row.id).toLowerCase()==="boleto"||
+   (String(row.payment_type_id).toLowerCase()==="ticket"&&(/boleto/i.test(String(row.name))||String(row.id).toLowerCase()==="bolbradesco"))));
+ const exact=candidates.filter(row=>String(row.id).toLowerCase()==="boleto");
+ const allowed=exact.length?exact:candidates;
+ if(allowed.length===0)throw Error("O Mercado Pago não oferece boleto ativo nesta conta. Nenhuma cobrança foi iniciada.");
+ const ranges=allowed.map(row=>({min:exactProviderCents(row.min_allowed_amount),max:exactProviderCents(row.max_allowed_amount)}));
+ if(ranges.every(r=>r.min!==null&&cents<r.min!)){
+  const minimum=Math.min(...ranges.map(r=>r.min!));
+  throw Error("O Mercado Pago exige boleto a partir de "+(minimum/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})+". O valor desta guia é "+(cents/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})+". Use Pix Caixa ou solicite ao Financeiro a revisão da configuração. Nenhuma cobrança foi iniciada.");
+ }
+ if(ranges.every(r=>r.max!==null&&cents>r.max!))throw Error("O valor desta guia ultrapassa o limite de boleto informado pelo Mercado Pago. Consulte o Financeiro. Nenhuma cobrança foi iniciada.");
+}
