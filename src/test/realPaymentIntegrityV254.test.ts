@@ -50,5 +50,12 @@ describe("V254 official Pix and municipal guide integrity",()=>{
    const page=readFileSync("src/pages/saas/ExternalPaymentsPage.tsx","utf8");
    expect(page).toContain('data-prod-issue-pix="true"');
    expect(page).toContain("openMunicipalCollectionGuideOriginal(persisted,process.documents");
+   const finance=readFileSync("src/pages/saas/FinanceProtocolsPage.tsx","utf8");
+   expect(finance).not.toContain("ensureMercadoPagoGuideCharge");
+   expect(finance).toContain("guide.code === guideCode");
+   expect(finance).toContain("openMunicipalCollectionGuideOriginal(original,match.process.documents");
+   expect(migration).toContain("protect_municipal_guide_document_v254");
+   expect(migration).toContain("Guia de ISSQN / Projeto revisada e liberada pelo analista");
+
  });
 });

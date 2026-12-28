@@ -11,7 +11,9 @@ const guide: PaymentGuideEntry = {
   amount: 125,
   dueDate: "2026-11-10",
   status: "pendente",
-  paymentProvider: "manual",
+  paymentProvider: "mercado_pago",
+  providerEnvironment: "production",
+  bankReference:"ORD_SYNTHETIC", bankPaymentId:"PAY_SYNTHETIC",
 };
 const payload = buildPixPayload({ key: "recebimento@exemplo.gov.br", merchantName: "PREFEITURA DE TESTE", merchantCity: "TESTE", amount: 125, txid: "DAMISS202612345" });
 
@@ -33,7 +35,8 @@ describe("footer zoom and PIX sharing", () => {
     expect(getShareableGuidePix({ guide: { ...guide, providerEnvironment: "test", pixPayload: payload || "" } })).toBe("");
   });
 
-  it("does not invent Mercado Pago PIX from a municipal static key", () => {
+  it("does not share an unregistered manual Pix or invent Mercado Pago Pix from a municipal static key", () => {
+    expect(getShareableGuidePix({guide:{...guide,paymentProvider:"manual",pixPayload:payload||""}})).toBe("");
     const settings = { chavePix: "recebimento@exemplo.gov.br", pixEnabled: true, pixKeyType: "email", beneficiarioArrecadacao: "PREFEITURA QA" } as TenantSettings;
     expect(getShareableGuidePix({ guide: { ...guide, paymentProvider: "mercado_pago" }, settings })).toBe("");
   });

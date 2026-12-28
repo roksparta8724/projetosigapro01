@@ -163,7 +163,7 @@ export function assertOfficialGuideDocument(
   }
   if(!isValidPixPayload(pix))
     throw new Error("PIX Copia e Cola inválido; a DAM não será arquivada.");
-  if(original.provider_environment==="production" && original.payment_provider==="mercado_pago" && !productionPixMatches)
+  if(!qaPixMatches && !productionPixMatches)
     throw new Error("Pix oficial não vinculado à mesma cobrança bancária registrada no Neon.");
   const amount=pixPayloadAmountCents(pix);
   if(amount===null){

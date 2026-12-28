@@ -446,7 +446,11 @@ export async function createMercadoPagoGuideBoleto(
     }
     if(stored.provider_issue_method && stored.provider_issue_method!==method)
       throw Error("Esta guia já está reservada para outra modalidade. Consulte a cobrança existente.");
-    if (isPersistedGuideSettled(stored) || (stored.bank_reference && storedGuideCharge(stored).ok)) {
+    const persistedBank=normalizeOfficialBanking(stored.barcode,stored.digitable_line);
+    const persistedInstrument=Boolean(stored.bank_reference &&
+      ((persistedBank.barcode && persistedBank.digitableLine) ||
+        (stored.bank_payment_id && stored.provider_environment==="production" && isBankPixPayloadForAmount(stored.pix_code,exactProviderCents(stored.amount)||0))));
+    if (isPersistedGuideSettled(stored) || persistedInstrument) {
       return storedGuideCharge(stored);
     }
     if (stored.bank_reference) {

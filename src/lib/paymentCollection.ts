@@ -1,4 +1,4 @@
-import { buildPixPayload, isValidPixPayload } from "@/lib/pix";
+import { isBankPixPayloadForAmount } from "@/lib/pix";
 import { bankDigits, normalizeOfficialBanking } from "@/lib/bankCodes";
 import type { PaymentGuideEntry, TenantSettings } from "@/lib/platform";
 
@@ -110,49 +110,20 @@ export function hasMunicipalBankAgreementConfigured(settings?: TenantSettings | 
   );
 }
 
-function resolvePixTxid(guide: Pick<PaymentGuideEntry, "code">) {
-  const txid = String(guide.code || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z0-9]/g, "")
-    .slice(-25);
-  return txid || "***";
-}
-
+/** Only the exact, already registered production QR can be exposed for payment.
+ * A municipal PIX key describes a bank account; it is not an order receipt. */
 export function buildGuidePixPayload(input: {
   settings?: TenantSettings | null;
-  guide: Pick<PaymentGuideEntry, "code" | "amount" | "pixPayload">;
+  guide: Pick<PaymentGuideEntry, "code" | "amount" | "pixPayload"> & Partial<PaymentGuideEntry>;
   municipalityName?: string | null;
   municipalityCity?: string | null;
 }) {
-  // The isolated QA database contains copied municipal settings. A static PIX
-  // key can still transfer REAL money even when the bank API is in sandbox.
-  // Never present any live merchant PIX from copied settings on localhost:8081.
   if (import.meta.env.VITE_SIGAPRO_NEON_ISOLATED === "true") return "";
-  if (isValidPixPayload(input.guide.pixPayload)) {
-    return input.guide.pixPayload!.trim();
-  }
-
-  const settings = input.settings;
-  if (!isMunicipalPixReady(settings)) return "";
-
-  const pixKey = normalizeMunicipalPixKey(settings?.chavePix, settings?.pixKeyType ?? "random");
-  const validation = validateMunicipalPixKey(pixKey, settings?.pixKeyType ?? "random");
-  if (!validation.valid) return "";
-
-  return buildPixPayload({
-    key: validation.normalized,
-    merchantName:
-      settings?.beneficiarioArrecadacao ||
-      input.municipalityName ||
-      "PREFEITURA MUNICIPAL",
-    merchantCity:
-      settings?.pixMerchantCity ||
-      input.municipalityCity ||
-      "MUNICIPIO",
-    amount: Number(input.guide.amount || 0),
-    txid: resolvePixTxid(input.guide),
-  });
+  const g=input.guide;
+  if(g.status==="compensada" || g.collectionModeSnapshot==="municipal_system" ||
+    g.paymentProvider!=="mercado_pago" || g.providerEnvironment!=="production" ||
+    !g.bankReference || !g.bankPaymentId || !isBankPixPayloadForAmount(g.pixPayload,Math.round(g.amount*100)))return "";
+  return g.pixPayload!.trim();
 }
 
 export function resolveGuideBankingData(input: {

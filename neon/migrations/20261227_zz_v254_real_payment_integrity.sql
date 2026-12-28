@@ -12,6 +12,44 @@ CREATE UNIQUE INDEX IF NOT EXISTS payment_guides_external_document_v254 ON publi
 CREATE UNIQUE INDEX IF NOT EXISTS payment_guides_external_reference_v254 ON public.payment_guides(municipality_id,collection_provider_snapshot,municipal_external_reference) WHERE municipal_external_reference IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS payment_guides_external_hash_v254 ON public.payment_guides(municipality_id,municipal_external_pdf_sha256) WHERE municipal_external_pdf_sha256 IS NOT NULL;
 
+-- The professional who created a process may pay its released guides, never
+-- issue charges for someone else's process or bypass ISS/Habite-se release.
+CREATE OR REPLACE FUNCTION public.assert_dam_writer_v1(_guide public.payment_guides)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'pg_catalog','public' SET row_security TO 'off' AS $writer$
+DECLARE actor uuid:=public.current_profile_id(); released boolean:=false;
+BEGIN
+ IF actor IS NOT NULL AND public.current_role_code()='profissional_externo' THEN
+ SELECT EXISTS (
+   SELECT 1 FROM public.processes p WHERE p.id=_guide.process_id AND p.municipality_id=_guide.municipality_id
+   AND p.tenant_id=_guide.municipality_id AND p.created_by_profile_id=actor AND p.archived_at IS NULL
+   AND (
+     (_guide.guide_kind='protocolo' AND p.officialized_at IS NULL)
+     OR (p.officialized_at IS NOT NULL AND _guide.guide_kind IN ('aprovacao_final','final_approval'))
+     OR (p.officialized_at IS NOT NULL AND _guide.guide_kind IN ('iss_obra','habite_se') AND EXISTS (
+       SELECT 1 FROM public.process_messages m WHERE m.process_id=p.id AND m.tenant_id=p.tenant_id
+       AND m.municipality_id=p.municipality_id AND m.audience IN ('externo','misto') AND m.sender_profile_id IS NOT NULL
+       AND (
+         (_guide.guide_kind='iss_obra' AND m.sender_role IN ('analista','analyst','prefeitura_supervisor','master_admin','master_ops','admin_master')
+          AND strpos(m.message,'Guia de ISSQN / Projeto revisada e liberada pelo analista: '||_guide.guide_number||',')=1)
+         OR (_guide.guide_kind='habite_se' AND m.sender_role IN ('financeiro','financial','master_admin','master_ops','admin_master')
+          AND strpos(m.message,'Guia de Habite-se enviada pelo Setor Financeiro: '||_guide.guide_number||',')=1)
+       )
+     ))
+   )
+ ) INTO released;
+ END IF;
+ IF actor IS NULL OR NOT (public.is_master() OR (
+   public.has_tenant_access(_guide.municipality_id) AND public.has_process_access(_guide.process_id)
+   AND (public.is_internal_municipality_role() OR released)
+ )) THEN RAISE EXCEPTION 'Sem permissão para emissão financeira desta Prefeitura ou guia ainda não liberada pelo setor responsável'; END IF;
+ IF coalesce(_guide.collection_mode_snapshot,'')='municipal_system' OR (
+   _guide.collection_mode_snapshot IS NULL AND EXISTS(SELECT 1 FROM public.municipal_collection_configurations c
+   WHERE c.municipality_id=_guide.municipality_id AND c.status='active' AND c.mode='municipal_system')
+ ) THEN RAISE EXCEPTION 'Arrecadação própria municipal: SIGAPRO não pode emitir cobrança paralela'; END IF;
+END $writer$;
+REVOKE ALL ON FUNCTION public.assert_dam_writer_v1(public.payment_guides) FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION public.reserve_payment_guide_instrument_v254(_municipality_id uuid,_guide_code text,_method text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'pg_catalog','public' SET row_security TO 'off'
@@ -109,6 +147,13 @@ GRANT EXECUTE ON FUNCTION public.persist_payment_guide_provider_pix_v254(uuid,te
 CREATE OR REPLACE FUNCTION public.protect_payment_guide_instrument_v254()
 RETURNS trigger LANGUAGE plpgsql SET search_path TO 'pg_catalog','public' AS $guard$
 BEGIN
+ IF OLD.document_snapshot IS NULL AND NEW.document_snapshot IS NOT NULL AND (
+   OLD.collection_mode_snapshot='municipal_system' OR OLD.payment_provider IS DISTINCT FROM 'mercado_pago'
+   OR OLD.provider_environment IS NULL OR OLD.provider_environment NOT IN ('test','production')
+   OR OLD.bank_reference IS NULL OR OLD.provider_charge_saved_at IS NULL
+   OR NOT ((coalesce(OLD.barcode,'') ~ '^[0-9]{44}$' AND coalesce(OLD.digitable_line,'') ~ '^[0-9]{47,48}$')
+       OR (OLD.bank_payment_id IS NOT NULL AND coalesce(OLD.pix_code,'') ~ '^000201.*BR\.GOV\.BCB\.PIX.*6304[0-9A-Fa-f]{4}$'))
+ ) THEN RAISE EXCEPTION 'Documento DAM exige instrumento bancário registrado'; END IF;
  IF (OLD.provider_issue_method IS NOT NULL OR OLD.municipal_external_document_id IS NOT NULL)
  AND ROW(NEW.guide_number,NEW.amount,NEW.created_at,NEW.due_date,NEW.process_id,NEW.municipality_id) IS DISTINCT FROM ROW(OLD.guide_number,OLD.amount,OLD.created_at,OLD.due_date,OLD.process_id,OLD.municipality_id) THEN RAISE EXCEPTION 'Identidade da guia reservada imutável'; END IF;
  IF OLD.provider_issue_method IS NOT NULL AND (NEW.provider_issue_method IS DISTINCT FROM OLD.provider_issue_method OR NEW.provider_issue_reserved_at IS DISTINCT FROM OLD.provider_issue_reserved_at) THEN RAISE EXCEPTION 'Reserva de cobrança imutável'; END IF;
@@ -165,6 +210,21 @@ END $attach$;
 REVOKE ALL ON FUNCTION public.append_municipal_collection_guide_document_v254(uuid,uuid,text,text,text,jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.append_municipal_collection_guide_document_v254(uuid,uuid,text,text,text,jsonb) TO authenticated;
 REVOKE ALL ON FUNCTION public.append_municipal_collection_guide_document_v1(uuid,uuid,text,text,jsonb) FROM PUBLIC,authenticated;
+-- A PDF linked to a municipal charge cannot be replaced by generic document
+-- editing. Review metadata may still be recorded without changing the bytes.
+CREATE OR REPLACE FUNCTION public.protect_municipal_guide_document_v254()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path TO 'pg_catalog','public' SET row_security TO 'off' AS $document_guard$
+BEGIN
+ IF EXISTS(SELECT 1 FROM public.payment_guides g WHERE g.municipal_external_document_id=OLD.id) AND
+ ROW(NEW.file_path,NEW.file_hash,NEW.file_size_bytes,NEW.mime_type,NEW.source,NEW.process_id,NEW.municipality_id,NEW.tenant_id)
+ IS DISTINCT FROM ROW(OLD.file_path,OLD.file_hash,OLD.file_size_bytes,OLD.mime_type,OLD.source,OLD.process_id,OLD.municipality_id,OLD.tenant_id)
+ THEN RAISE EXCEPTION 'PDF original de guia municipal não pode ser substituído'; END IF;
+ RETURN NEW;
+END $document_guard$;
+DROP TRIGGER IF EXISTS protect_municipal_guide_document_v254 ON public.process_documents;
+CREATE TRIGGER protect_municipal_guide_document_v254 BEFORE UPDATE ON public.process_documents FOR EACH ROW EXECUTE FUNCTION public.protect_municipal_guide_document_v254();
+
 -- The operational mode (not credentials or administrative config) is safe
 -- for an authenticated member of the same municipality, including applicants.
 CREATE OR REPLACE FUNCTION public.get_active_municipal_collection_configuration_v1(_municipality_id uuid)
