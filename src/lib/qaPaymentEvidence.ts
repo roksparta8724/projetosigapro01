@@ -81,6 +81,7 @@ export function isBankVerifiedFinancialGuide(guide:FinancialGuideEvidence|null|u
 export function guideFinancialEvidenceLabel(guide:FinancialGuideEvidence|null|undefined):string{
   if(isFinancialTestGuide(guide))return "Simulação QA — sem arrecadação real";
   if(isBankVerifiedFinancialGuide(guide))return "Liquidação bancária verificada";
+  if(guide?.paymentProvider==="caixa_pix_chave"&&isReportedCompensatedGuide(guide))return "Conferido pelo Financeiro no extrato Caixa";
   const status=normalizeFinancialGuideStatus(guide?.status);
   return status==="compensada"?"Compensada no sistema":status==="pendente"?"Pendente":status==="cancelada"?"Cancelada":"Situação não verificada";
 }

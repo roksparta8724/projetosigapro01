@@ -538,7 +538,7 @@ export interface DepartmentOwnershipEntry {
 
 export type MunicipalPixKeyType = "cpf" | "cnpj" | "email" | "phone" | "random";
 export type MunicipalBankCollectionMode = "manual" | "agreement" | "api";
-export type MunicipalPaymentProvider = "mercado_pago" | "bank_direct" | "manual";
+export type MunicipalPaymentProvider = "mercado_pago" | "bank_direct" | "manual" | "caixa_pix_chave";
 export type MunicipalPaymentProviderEnvironment = "test" | "production";
 export type MunicipalPaymentAuthenticationMode = "automatic" | "manual";
 

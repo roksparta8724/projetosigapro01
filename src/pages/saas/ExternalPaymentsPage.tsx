@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Calendar, CreditCard, Eye, FilePenLine, Loader2, Search, ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { isValidPixPayload } from "@/lib/pix";
+import { isValidPixPayload, pixPayloadAmountCents } from "@/lib/pix";
 import { Badge } from "@/components/ui/badge";
 import { paginateMunicipalItems } from "@/lib/municipalListPagination";
 import { Button } from "@/components/ui/button";
@@ -47,6 +47,7 @@ import { readBoletoPayerContext, type BoletoPayerContext } from "@/lib/mercadoPa
 import {RegisteredPaymentInstrument} from "@/components/platform/RegisteredPaymentInstrument";
 import { RealBoletoPayerDialog } from "@/components/platform/RealBoletoPayerDialog";
 import { normalizeOfficialBanking } from "@/lib/bankCodes";
+import { backendClient } from "@/integrations/backend/databaseClient";
 import { resolveGuideBankingData } from "@/lib/paymentCollection";
 import { archiveAndOpenGuide, readGuideOriginal, openMunicipalCollectionGuideOriginal, openStoredGuide, isGuideSettled } from "@/lib/guideOriginal";
 import {isFinancialTestGuide,isPendingFinancialGuide,isReportedCompensatedGuide,summarizeFinancialGuideEvidence} from "@/lib/qaPaymentEvidence";
@@ -80,7 +81,7 @@ function hasUnregisteredGuide(guide:PaymentGuideEntry){
 }
 function GuideStatusBadge({guide,status}:{guide:PaymentGuideEntry;status:GuideListEntry["status"]}){
   const tone=isFinancialTestGuide(guide)?"test":status==="compensada"?"paid":status==="vencida"?"overdue":"pending";
-  return <Badge variant="outline" data-payment-tone={tone} className="sig-payment-status">{tone==="test"?"Simulação QA — não pagar":tone==="paid"?"Compensada no sistema":tone==="overdue"?"Vencida":hasUnregisteredGuide(guide)?"Aguardando emissão bancária":"Pendente"}</Badge>;
+  return <Badge variant="outline" data-payment-tone={tone} className="sig-payment-status">{tone==="test"?"Simulação QA — não pagar":tone==="paid"?(guide.paymentProvider==="caixa_pix_chave"?"Confirmada por extrato":"Compensada no sistema"):tone==="overdue"?"Vencida":hasUnregisteredGuide(guide)?"Aguardando emissão":guide.paymentProvider==="caixa_pix_chave"?"Aguardando conferência do extrato":"Pendente"}</Badge>;
 }
 
 export function ExternalPaymentsPage() {
@@ -140,9 +141,11 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
   },[effectiveScopeId,realBoletoTarget,payerLoadRetry]);
   const isolatedQaMode = import.meta.env.VITE_SIGAPRO_NEON_ISOLATED === "true";
   const activeTab = getExternalTabByPath(location.pathname);
-  const canIssueOfficial = (guide:PaymentGuideEntry, _method:"boleto"|"pix") =>
+  const canIssueOfficial = (guide:PaymentGuideEntry, method:"boleto"|"pix") =>
     !isolatedQaMode && !collectionLoading && collectionConfig.enabled && collectionConfig.mode==="sigapro" &&
-    collectionConfig.environment==="production" && collectionConfig.bank_ready===true &&
+    collectionConfig.environment==="production" &&
+    (method==="pix" && collectionConfig.pix_provider==="caixa_pix_chave" ?
+      collectionConfig.pix_key_ready===true && guide.kind==="protocolo" : collectionConfig.bank_ready===true) &&
     hasUnregisteredGuide(guide) && !isFinancialTestGuide(guide) && guide.status==="pendente" &&
     Number.isFinite(guide.amount) && guide.amount>0 &&
     (!guide.paymentProvider || guide.paymentProvider==="mercado_pago");
@@ -161,6 +164,21 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
         selected={...guide,providerIssueMethod:undefined};
       }catch(error){setGuideActionStatus(error instanceof Error?error.message:"Não foi possível confirmar a tentativa anterior.");return;}
       finally{setBusyGuideAction(null);}
+    }
+    if(method==="pix" && collectionConfig.pix_provider==="caixa_pix_chave"){
+      const key=guideKey(process,guide);
+      setBusyGuideAction({key,action:"pix"});setStatusGuideKey(key);setGuideActionStatus("");
+      try{
+        if(!backendClient)throw Error("Banco de dados oficial indisponível.");
+        const {data,error}=await backendClient.rpc("issue_caixa_pix_by_key_v260",{_municipality_id:effectiveScopeId,_guide_code:guide.code});
+        if(error||!data||data.payment_provider!=="caixa_pix_chave"||data.guide_number!==guide.code||pixPayloadAmountCents(data.pix_code)!==Math.round(guide.amount*100))throw Error(error?.message||"O Pix da Caixa não foi confirmado no cadastro municipal.");
+        await refreshRemoteStore().catch(()=>undefined);
+        const archived=await openExternalGuide(process,guide,null,true);
+        setGuideActionStatus(archived?"Pix da Caixa disponível. Confira o beneficiário e pague uma única vez. A baixa depende da conferência do extrato pelo Financeiro.":"Pix gerado. Use Visualizar guia para recuperar o PDF original, sem gerar outro Pix.");
+        await refreshRemoteStore().catch(()=>undefined);
+      }catch(error){setGuideActionStatus(error instanceof Error?error.message:"Não foi possível gerar o Pix da Caixa.");}
+      finally{setBusyGuideAction(null);}
+      return;
     }
     setRealBoletoError("");setPayerContext(null);setPayerLoadError("");setPayerLoading(true);setRealBoletoTarget({process,guide:selected,method});
   };
@@ -468,12 +486,16 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
       const productionPixBound = Boolean(!isolatedQa && persisted.payment_provider==="mercado_pago" &&
         persisted.provider_environment==="production" && persisted.bank_reference && persisted.bank_payment_id &&
         persisted.pix_code && isValidPixPayload(persisted.pix_code));
+      const caixaPixBound=Boolean(!isolatedQa && persisted.payment_provider==="caixa_pix_chave" &&
+        persisted.provider_environment==="production" && persisted.provider_issue_method==="pix" &&
+        !persisted.bank_reference && !persisted.bank_payment_id && !storedBank.barcode && !storedBank.digitableLine &&
+        pixPayloadAmountCents(persisted.pix_code)===Math.round(Number(persisted.amount)*100));
       const productionPreview = !isolatedQa && !barcode && !digitableLine &&
         !persisted.bank_reference && !persisted.bank_payment_id && !persisted.pix_code &&
         !persisted.original_pdf_key && !persisted.document_snapshot &&
         ["pendente","pending","aguardando_pagamento"].includes(String(persisted.status||"").toLowerCase());
       const previewOnly = productionPreview || (isolatedQa && !sandboxIssued && !qaPixBound);
-      if (!isolatedQa && !previewOnly && !productionPixBound && (!barcode || !digitableLine)) {
+      if (!isolatedQa && !previewOnly && !productionPixBound && !caixaPixBound && (!barcode || !digitableLine)) {
         throw new Error("A cobrança já possui registro ou documento vinculado, mas os dados bancários ainda não estão completos. Consulte a guia existente; não emita outra cobrança.");
       }
       const logoUrl = await prepareGuideInstitutionalLogo(
@@ -526,28 +548,28 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
             guide.professionalName || process.technicalLead,
           // PIX-only: preserve NULL rather than an invented empty barcode.
           // The Neon freeze RPC compares exact nullable banking fields.
-          codigoBarras: previewOnly ? "" : (qaPixBound || productionPixBound) ? (persisted.barcode || undefined) : barcode,
-          linhaDigitavel: previewOnly ? "" : (qaPixBound || productionPixBound) ? (persisted.digitable_line || undefined) : digitableLine,
+          codigoBarras: previewOnly ? "" : (qaPixBound || productionPixBound || caixaPixBound) ? (persisted.barcode || undefined) : barcode,
+          linhaDigitavel: previewOnly ? "" : (qaPixBound || productionPixBound || caixaPixBound) ? (persisted.digitable_line || undefined) : digitableLine,
           // Never construct PIX from institutional settings. Print a verified
           // payload only when persisted against the same provider order.
-          pixPayload: (qaPixBound || productionPixBound) ? persisted.pix_code || "" : "",
+          pixPayload: (qaPixBound || productionPixBound || caixaPixBound) ? persisted.pix_code || "" : "",
           qaSandboxPixPayload: qaPixBound ? persisted.pix_code || "" : "",
           bankName: isolatedQa
             ? (sandboxIssued ? (charge?.financialInstitution || "Mercado Pago — teste") : "Mercado Pago (conexão de teste)")
-            : charge?.financialInstitution || "Mercado Pago",
-          bankAgreement: banking.bankAgreement,
+            : caixaPixBound ? "Caixa Econômica Federal" : charge?.financialInstitution || "Mercado Pago",
+          bankAgreement: undefined,
           // Display only the municipality's saved administrative bank metadata.
           // These fields DO NOT prove a registered bank-issued boleto.
-          bankMunicipalName: previewOnly ? undefined : tenantSettings?.bankName?.trim() || undefined,
-          bankCode: !previewOnly && barcode?.length===44 && digitableLine?.length===47 ? barcode.slice(0,3) : undefined,
-          bankAgency: previewOnly ? undefined : tenantSettings?.bankAgency?.trim() || undefined,
-          bankAccount: previewOnly ? undefined : tenantSettings?.bankAccount?.trim() || undefined,
-          bankBeneficiary: previewOnly ? undefined : tenantSettings?.beneficiarioArrecadacao?.trim() || undefined,
+          bankMunicipalName: caixaPixBound ? "Caixa Econômica Federal" : undefined,
+          bankCode: caixaPixBound ? "104" : !previewOnly && barcode?.length===44 && digitableLine?.length===47 ? barcode.slice(0,3) : undefined,
+          bankAgency: caixaPixBound ? tenantSettings?.bankAgency?.trim() || undefined : undefined,
+          bankAccount: caixaPixBound ? tenantSettings?.bankAccount?.trim() || undefined : undefined,
+          bankBeneficiary: caixaPixBound ? tenantSettings?.beneficiarioArrecadacao?.trim() || undefined : undefined,
           bankInstructions: productionPreview ? "PRÉVIA NÃO PAGÁVEL. Selecione Pix ou boleto para registrar a cobrança." : isolatedQa
             ? (sandboxIssued
               ? "BOLETO DE HOMOLOGAÇÃO — dados fornecidos pelo Mercado Pago em ambiente de TESTE. NÃO EFETUAR PAGAMENTO."
               : "HOMOLOGAÇÃO SIGAPRO — DOCUMENTO NÃO PAGÁVEL. Nenhuma cobrança foi registrada no banco.")
-            : banking.bankInstructions,
+            : caixaPixBound? "Pix por chave da Caixa. Confirme o beneficiário no aplicativo bancário; pague uma única vez. A baixa depende da conferência do extrato pelo Financeiro. Não é boleto nem cobrança via API bancária." : banking.bankInstructions,
           bankReference: previewOnly ? undefined : (qaPixBound ? persisted.bank_reference : (isolatedQa ? (charge?.orderId || guide.bankReference) : persisted.bank_reference)),
           bankPaymentId: previewOnly ? undefined : (qaPixBound ? persisted.bank_payment_id : (isolatedQa ? (charge?.paymentId || guide.bankPaymentId) : persisted.bank_payment_id)),
           bankStatus: previewOnly ? undefined : (qaPixBound ? persisted.bank_status : (isolatedQa ? (charge?.status || guide.bankStatus) : persisted.bank_status)),
@@ -774,14 +796,14 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
                                 onClick={()=>openOfficialIssue(process,guide,"boleto")}
                               >
                                 <CreditCard className="mr-1.5 size-3.5" />
-                                Emitir boleto oficial
+                                Emitir boleto oficial · Mercado Pago
                               </Button>
                             ) : null}
                             {!issuedHere && canIssueOfficial(guide,"pix") ? (
                               <Button type="button" variant="outline" data-prod-issue-pix="true"
                                 className="order-first rounded-full border-emerald-700 bg-emerald-700 px-4 text-[12px] font-bold !text-white hover:bg-emerald-800"
                                 disabled={Boolean(busyGuideAction)} onClick={()=>openOfficialIssue(process,guide,"pix")}>
-                                Gerar Pix oficial
+                                {collectionConfig.pix_provider==="caixa_pix_chave"?"Gerar Pix Caixa":"Gerar Pix oficial"}
                               </Button>
                             ) : null}
                             <Button
@@ -814,14 +836,14 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
                                 onClick={()=>openOfficialIssue(process,guide,"boleto")}
                               >
                                 <CreditCard className="mr-1.5 size-3.5"/>
-                                Emitir boleto oficial
+                                Emitir boleto oficial · Mercado Pago
                               </Button>
                             ) : null}
                             {!issuedHere && canIssueOfficial(guide,"pix") ? (
                               <Button type="button" variant="outline" data-prod-issue-pix="true"
                                 className="order-first rounded-full border-emerald-700 bg-emerald-700 px-4 text-[12px] font-bold !text-white hover:bg-emerald-800"
                                 disabled={Boolean(busyGuideAction)} onClick={()=>openOfficialIssue(process,guide,"pix")}>
-                                Gerar Pix oficial
+                                {collectionConfig.pix_provider==="caixa_pix_chave"?"Gerar Pix Caixa":"Gerar Pix oficial"}
                               </Button>
                             ) : null}
                             <Button
@@ -850,13 +872,14 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
                             Conferir pagamento
                           </Button>
                         ) : null}
-                        {!isolatedQaMode && !isGuideSettled(guide) && !guide.bankReference && !issuedHere && (
+                        {!isolatedQaMode && !isGuideSettled(guide) && !guide.bankReference && !issuedHere && guide.paymentProvider!=="caixa_pix_chave" && (
                           (guide.collectionModeSnapshot==="municipal_system" || (!guide.collectionModeSnapshot && collectionConfig.enabled && collectionConfig.mode==="municipal_system")) ?
                             <p className="w-full text-xs leading-5 text-slate-600 dark:text-slate-300">{guide.municipalExternalDocumentId ? "Guia municipal original vinculada. Abra o PDF oficial para pagar." : "Aguardando a guia original do sistema de arrecadação da Prefeitura."}</p> :
                             !collectionLoading && (!collectionConfig.enabled || collectionConfig.environment!=="production" || collectionConfig.bank_ready!==true) ?
                               <p className="w-full text-xs leading-5 text-slate-600 dark:text-slate-300">Aguardando a habilitação da arrecadação oficial pela Prefeitura. Seu processo está preservado.</p> :
                               guide.providerIssueMethod ? <div className="w-full space-y-2"><p className="text-xs leading-5 text-slate-600 dark:text-slate-300">Modalidade reservada: {guide.providerIssueMethod==="pix"?"Pix":"boleto"}. Confira a tentativa anterior antes de emitir novamente.</p><Button type="button" variant="outline" data-review-bank-attempt="true" disabled={Boolean(busyGuideAction)} onClick={()=>void reviewPreviousAttempt(process,guide)}>{busyGuideAction?.key===guideKey(process,guide)&&busyGuideAction.action==="review"?<Loader2 className="mr-2 size-4 animate-spin"/>:<Search className="mr-2 size-4"/>}Conferir tentativa anterior</Button></div> : null
                         )}
+                        {!isolatedQaMode&&hasUnregisteredGuide(guide)&&collectionConfig.pix_provider==="caixa_pix_chave"&&<p className="w-full text-xs leading-5 text-slate-600 dark:text-slate-300">{guide.kind!=="protocolo"?"Pix por chave da Caixa disponível para a guia inicial de protocolo. Para as demais taxas, consulte o Financeiro.":collectionConfig.pix_key_ready?"Pix: Caixa Econômica Federal · baixa por extrato. Boleto: Mercado Pago · baixa bancária.":"Pix da Caixa ainda não habilitado: a Prefeitura deve conferir o cadastro da conta arrecadadora."}</p>}
                         {statusGuideKey === `${process.id}:${guide.code}` && guideActionStatus ? (
                           <div role="status" aria-live="polite"
                             data-qa-guide-feedback="true"

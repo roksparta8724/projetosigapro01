@@ -50,7 +50,7 @@ import {
   type ProcessRecord,
 } from "@/lib/platform";
 import { prepareGuideInstitutionalLogo } from "@/lib/guideAssets";
-import { isBankPixPayloadForAmount } from "@/lib/pix";
+import { isBankPixPayloadForAmount, pixPayloadAmountCents } from "@/lib/pix";
 import { useEffectiveCollectionMode } from "@/hooks/useEffectiveCollectionMode";
 import { resolveGuideBankingData } from "@/lib/paymentCollection";
 import { summarizeFinancialGuideEvidence,isFinancialTestGuide,guideFinancialEvidenceLabel } from "@/lib/qaPaymentEvidence";
@@ -327,12 +327,13 @@ function ProjectFinanceProtocols() {
     const bankBound=original.payment_provider==="mercado_pago" && original.provider_environment==="production" && Boolean(original.bank_reference);
     const productionPixBound=bankBound && Boolean(original.bank_payment_id) &&
       isBankPixPayloadForAmount(original.pix_code,Math.round(Number(original.amount)*100));
+    const caixaPixBound=original.payment_provider==="caixa_pix_chave" && original.provider_environment==="production" && original.provider_issue_method==="pix" && !original.bank_reference && !original.bank_payment_id && pixPayloadAmountCents(original.pix_code)===Math.round(Number(original.amount)*100);
     const barcode=banking.barcode;
     const digitableLine=banking.digitableLine;
-    if (!bankBound || (!productionPixBound && (!barcode || !digitableLine))) {
+    if (!caixaPixBound && (!bankBound || (!productionPixBound && (!barcode || !digitableLine)))) {
       throw Error("A DAM foi bloqueada para não emitir uma guia inválida. Aguarde a emissão oficial pelo interessado em Pagamentos ou abra o original do sistema municipal.");
     }
-    const providerName=banking.bankName || "Mercado Pago";
+    const providerName=caixaPixBound?"Caixa Econômica Federal":"Mercado Pago";
     const embeddedGuideLogoUrl = await prepareGuideInstitutionalLogo(
       stableGuideLogoUrl,
       guideLogoUrl,
@@ -379,14 +380,14 @@ function ProjectFinanceProtocols() {
           descontos: 0,
           outrosAcrescimos: 0,
           valorCobrado: canonicalGuide.amount,
-          linhaDigitavel: productionPixBound ? original.digitable_line : digitableLine,
-          codigoBarras: productionPixBound ? original.barcode : barcode,
+          linhaDigitavel: (productionPixBound||caixaPixBound) ? original.digitable_line : digitableLine,
+          codigoBarras: (productionPixBound||caixaPixBound) ? original.barcode : barcode,
           qrCodePixUrl: "",
-          pixPayload: productionPixBound ? original.pix_code || "" : "",
+          pixPayload: (productionPixBound||caixaPixBound) ? original.pix_code || "" : "",
           bankName: providerName,
           bankEnvironment: original.provider_environment,
-          bankAgreement: banking.bankAgreement,
-          bankInstructions: banking.bankInstructions,
+          bankAgreement: undefined,
+          bankInstructions: caixaPixBound?"Pix por chave da Caixa. Confira o beneficiário e pague uma única vez. Baixa por conferência do extrato pelo Financeiro.":undefined,
           bankReference: original.bank_reference,
           bankPaymentId: original.bank_payment_id,
           bankStatus: original.bank_status,
