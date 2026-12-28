@@ -32,7 +32,7 @@ describe("SIGAPRO isolated pre-protocol to non-payable guide", () => {
     expect(paymentPage).toContain('data-qa-issue-boleto="true"');
     expect(paymentPage).toContain('isolatedSandboxOnly: true');
     expect(paymentPage).toContain('nonPayablePreview: previewOnly');
-    expect(paymentPage).toContain('pixPayload: (qaPixBound || productionPixBound) ? persisted.pix_code || "" : ""');
+    expect(paymentPage).toContain('pixPayload: (qaPixBound || productionPixBound || caixaPixBound) ? persisted.pix_code || "" : ""');
     expect(paymentPage).toContain('qaSandboxPixPayload: qaPixBound ? persisted.pix_code || "" : ""');
     expect(paymentPage).not.toContain('pixPayload: isolatedQa ? "" : banking.pixPayload');
     expect(paymentPage).toContain('bankEnvironment: isolatedQa ? "test"');
