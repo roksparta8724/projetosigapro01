@@ -35,7 +35,7 @@ describe("V258 conservative bank recovery",()=>{
  it("only uses the confirmed street, never the property number or personal data in CEP lookup",async()=>{
   expect(parsePropertyStreet("Rua Exemplo, 211")).toEqual({street:"Rua Exemplo",number:"211"});
   expect(parsePropertyStreet("Rua Exemplo")).toBeNull();
-  const fetcher=vi.fn(async()=>new Response(JSON.stringify([...cep,{...cep[0],logradouro:"Rua Outra"}]),{status:200}));
+  const fetcher=vi.fn(async(url:string)=>{expect(url).toContain("viacep.com.br");return new Response(JSON.stringify([...cep,{...cep[0],logradouro:"Rua Outra"}]),{status:200});});
   vi.stubGlobal("fetch",fetcher);
   const result=await findPropertyStreetCep("Rua Exemplo","Campo Limpo Paulista","SP");
   expect(result).toHaveLength(1);expect(String(fetcher.mock.calls[0][0])).not.toContain("211");
