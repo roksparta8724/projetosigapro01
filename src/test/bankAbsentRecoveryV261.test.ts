@@ -13,6 +13,16 @@ describe("V261 ausência de ordem e limites reais",()=>{
    expect(()=>parseCompleteOrderSearch(data,r,[old.id])).toThrow();
   expect(parseCompleteOrderSearch({data:[old,{id:"ORD-NEW1",status:"action_required",external_reference:r}],paging:{total:2}},r,[old.id])).toHaveLength(1);
  });
+ it("accepts documented decimal-string pagination without accepting ambiguous metadata",()=>{
+  expect(parseCompleteOrderSearch({data:[old],paging:{total:"1",total_pages:"1",offset:"0",limit:"100"}},r,[old.id])).toEqual([]);
+  expect(parseCompleteOrderSearch({data:[],paging:{total:"0",total_pages:"0",offset:"0"}},r,[])).toEqual([]);
+  for(const total of [null,undefined,""," ","1e2","1.0","-1","01",true,false,[],{},-1,1.5,Infinity,"9007199254740999"])
+   expect(()=>parseCompleteOrderSearch({data:[],paging:{total}},r,[])).toThrow(/total de ordens válido/);
+  for(const paging of [{total:"0",offset:"1"},{total:"0",total_pages:"2"},{total:"1",total_pages:"0"},{total:"1",offset:null}])
+   expect(()=>parseCompleteOrderSearch({data:paging.total==="1"?[old]:[],paging},r,paging.total==="1"?[old.id]:[])).toThrow(/paginação/);
+  expect(()=>parseCompleteOrderSearch({data:[old],paging:{total:"2"}},r,[old.id])).toThrow(/incompleta/);
+  expect(()=>parseCompleteOrderSearch({paging:{total:"0"}},r,[])).toThrow(/lista/);
+ });
  it("binds the provider search proof to the exact original reservation and history",()=>{
   vi.stubEnv("SIGAPRO_BANK_CHARGE_SIGNING_SECRET","a".repeat(64));
   const p=signAbsentAttempt(guide,[old.id]);expect(p).toMatchObject({generation:"1",method:"boleto",searchCount:2,knownOrderIds:[old.id]});
