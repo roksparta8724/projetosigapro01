@@ -1,6 +1,6 @@
 import {afterEach,describe,expect,it,vi} from "vitest";
 import {readFileSync} from "node:fs";
-import {municipalPaymentSetupProof,assertProductionMunicipalSetupRuntime} from "../../server/municipal-payment-setup-proof";
+import {municipalPaymentSetupProof,assertMunicipalPaymentRuntimeEnvironment,assertProductionMunicipalSetupRuntime} from "../../server/municipal-payment-setup-proof";
 import {testMercadoPagoToken} from "../../server/municipal-payment";
 import {parseMercadoPagoMethods} from "../../server/bank-provider-contract";
 import {createQa04ArchitecturalPdfBytes} from "@/lib/qa04ArchitecturalFixture";
@@ -29,6 +29,14 @@ describe("municipal setup evidence",()=>{
   expect(sql).toContain("extensions.digest(connection.credentials_ciphertext,'sha256')");
   expect(sql).toContain("REVOKE ALL ON FUNCTION public.activate_municipal_payment_connection_v1(uuid) FROM PUBLIC,anonymous");
   expect(sql).not.toContain("UPDATE public.payment_guides");
+ });
+ it("rejeita configuração de teste no site oficial sem afetar a homologação",()=>{
+  expect(()=>assertMunicipalPaymentRuntimeEnvironment("test",{VERCEL_ENV:"production"})).toThrow(/somente arrecadação de produção/);
+  expect(()=>assertMunicipalPaymentRuntimeEnvironment(undefined,{VERCEL_ENV:"production"})).toThrow();
+  expect(()=>assertMunicipalPaymentRuntimeEnvironment("production",{VERCEL_ENV:"production"})).not.toThrow();
+  expect(()=>assertMunicipalPaymentRuntimeEnvironment("test",{VERCEL_ENV:"preview"})).not.toThrow();
+  const api=readFileSync("api/mercadopago.ts","utf8");
+  for(const expression of ["assertMunicipalPaymentRuntimeEnvironment(environment)","assertMunicipalPaymentRuntimeEnvironment(secretConfig.environment)","assertMunicipalPaymentRuntimeEnvironment(prior?.environment)"])expect(api).toContain(expression);
  });
  it("never accepts a production setup on preview",()=>{
   expect(()=>assertProductionMunicipalSetupRuntime({VERCEL_ENV:"preview",VERCEL_GIT_COMMIT_REF:"main"})).toThrow();

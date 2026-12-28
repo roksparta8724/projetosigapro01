@@ -19,7 +19,7 @@ import {assertProdBankReconciliationReady} from "../server/mp-prod-webhook.js";
 import {assertIsolatedQaBankRuntime} from "../server/qa-hosted-bank-guard.js";
 import {qaMercadoPagoPix} from "../server/qa-mercadopago-pix.js";
 import { assertMunicipalCredentialSave, assertMunicipalCredentialActivation } from "../server/municipal-payment-credential-validation.js";
-import { assertProductionMunicipalSetupRuntime, assertProductionMunicipalActivationRuntime, municipalPaymentSetupProof } from "../server/municipal-payment-setup-proof.js";
+import { assertMunicipalPaymentRuntimeEnvironment, assertProductionMunicipalSetupRuntime, assertProductionMunicipalActivationRuntime, municipalPaymentSetupProof } from "../server/municipal-payment-setup-proof.js";
 
 type Req = import("http").IncomingMessage & {
   method?: string;
@@ -203,6 +203,7 @@ export default async function handler(req: Req, res: Res) {
       if (subaction === "save") {
         const provider = String(body.provider || "manual").trim();
         const environment = String(body.environment || "test").trim();
+        assertMunicipalPaymentRuntimeEnvironment(environment);
         const accessToken = String(body.accessToken || "").trim();
         const webhookSecret = String(body.webhookSecret || "").trim();
         if ((body.accessToken != null && typeof body.accessToken !== "string") ||
@@ -249,6 +250,7 @@ export default async function handler(req: Req, res: Res) {
 
       if (subaction === "test") {
         const secretConfig = await getMunicipalPaymentSecretAdmin(req, municipalityId);
+        assertMunicipalPaymentRuntimeEnvironment(secretConfig.environment);
         if (secretConfig.provider !== "mercado_pago") {
           throw new Error("O teste automático atual está disponível para Mercado Pago.");
         }
@@ -281,10 +283,14 @@ export default async function handler(req: Req, res: Res) {
           req, "get_municipal_payment_connection_v1",
           { _municipality_id: municipalityId },
         );
+        assertMunicipalPaymentRuntimeEnvironment(prior?.environment);
         assertMunicipalCredentialActivation(prior);
         let connection: MunicipalPaymentConnection | null;
         if(prior?.provider==="mercado_pago" && prior.environment==="production"){
           assertProductionMunicipalActivationRuntime();
+          const bank=await rpcOrThrow<Record<string,unknown>>(req,"get_municipal_collection_bank_details_v1",{_municipality_id:municipalityId});
+          if(!/^\d{14}$/.test(String(bank?.bankBeneficiaryDocument||"").replace(/\D/g,""))||!String(bank?.beneficiarioArrecadacao||"").trim())
+            throw Error("Informe o beneficiário e o CNPJ oficiais da conta arrecadadora em Guias e Arrecadação antes de ativar a conexão real.");
           try { await assertProdBankReconciliationReady(); }
           catch { throw Error("A infraestrutura de conciliação bancária ainda não foi validada. Nenhuma nova conexão foi ativada."); }
           const exact=await getMunicipalPaymentSecretAdmin(req,municipalityId);

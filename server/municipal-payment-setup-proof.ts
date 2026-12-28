@@ -3,6 +3,12 @@ import type { MunicipalPaymentConnection } from "./municipal-payment.js";
 import { assertBankChargeAttestationReady } from "./guide-persistence.js";
 import { prodDatabaseUrl } from "./mp-prod-webhook.js";
 
+/** The official portal cannot save, validate or activate sandbox credentials.
+ * Legacy test rows may still be read so administrators can replace them. */
+export function assertMunicipalPaymentRuntimeEnvironment(environment:unknown,env:Record<string,string|undefined>=process.env) {
+  if(env.VERCEL_ENV==="production" && environment!=="production")
+    throw Error("O site oficial aceita somente arrecadação de produção. Configure as credenciais reais da Prefeitura; testes são exclusivos da homologação.");
+}
 export function assertProductionMunicipalSetupRuntime(env:Record<string,string|undefined>=process.env) {
   if (env.VERCEL_ENV !== "production" || env.VERCEL_GIT_COMMIT_REF !== "main")
     throw new Error("Configure credenciais reais exclusivamente no site oficial. Na homologação utilize uma conta de teste.");

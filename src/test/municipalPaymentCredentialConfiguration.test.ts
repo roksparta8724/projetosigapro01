@@ -29,7 +29,8 @@ describe("Municipal banking credentials - safe reusable configuration",()=>{
   it("does not preselect any payment provider for a new municipality",()=>{
     const ui=readFileSync("src/components/platform/MunicipalPaymentSettings.tsx","utf8");
     expect(ui).toContain('provider: "" as "" | "mercado_pago" | "bank_direct" | "manual"');
-    expect(ui).toContain('provider: current.provider || ""');
+    expect(ui).toContain('provider: current.status === "inactive" && !current.updated_at && !current.credentials_configured ? "" : current.provider || ""');
+    expect(ui).toContain('environment: officialPortal ? "production"');
     expect(ui).toContain('!connection || !form.provider');
     expect(ui).toContain('<SelectValue placeholder="Selecione a modalidade" />');
   });
