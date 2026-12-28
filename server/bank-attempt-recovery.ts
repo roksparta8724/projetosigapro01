@@ -60,8 +60,29 @@ export function signFailedAttempt(guide:StoredGuide,proof:NonNullable<ReturnType
  const mac=createHmac("sha256",Buffer.from(assertBankChargeAttestationReady(),"hex")).update(fields.join("\n")).digest("hex");
  return {orderId:proof.orderId,status:proof.status,detail:proof.detail,generation,reservedAt,method,epoch,mac};
 }
+/** Every known order must be returned and remain terminal. An incomplete,
+ * duplicated or mismatched bank result cannot authorize release. */
+export function parseCompleteOrderSearch(payload:unknown,reference:string,known:string[]){
+ const search=record(payload),rows=search.data,paging=record(search.paging),total=paging.total;
+ if(!Array.isArray(rows)||!Number.isSafeInteger(total)||total!==rows.length||rows.length>100)throw Error("O banco não confirmou a lista completa de ordens. A reserva foi preservada.");
+ const matches=rows.map(record),ids=matches.map(o=>String(o.id));
+ if(matches.some(o=>o.external_reference!==reference||!isProviderId(o.id))||new Set(ids).size!==ids.length||new Set(known).size!==known.length)throw Error("Retorno da busca divergente da guia municipal.");
+ const previous=new Set(known);
+ if(known.some(id=>!matches.some(o=>o.id===id&&terminal.has(String(o.status)))))throw Error("O banco não confirmou todas as tentativas anteriores encerradas. Encaminhe ao financeiro.");
+ return matches.filter(o=>!previous.has(String(o.id)));
+}
+export function signAbsentAttempt(guide:StoredGuide,knownOrderIds:string[]){
+ if(!guide.provider_issue_reserved_at||!guide.provider_issue_method||knownOrderIds.some(id=>!isProviderId(id)))throw Error("Reserva ou histórico inválidos.");
+ const epoch=String(Math.floor(Date.now()/1000)),generation=String(guide.provider_attempt_generation??0),reservedAt=guide.provider_issue_reserved_at,method=guide.provider_issue_method;
+ const fields=["sigapro-absent-attempt-v261",guide.municipality_id,guide.id,guide.guide_number,generation,reservedAt,method,knownOrderIds.join(","),"2",epoch];
+ if(fields.some(f=>/[\r\n]/.test(f)))throw Error("Comprovação inválida.");
+ const mac=createHmac("sha256",Buffer.from(assertBankChargeAttestationReady(),"hex")).update(fields.join("\n")).digest("hex");
+ return {generation,reservedAt,method,knownOrderIds,searchCount:2,epoch,mac};
+}
 async function bankGet(path:string,token:string){
- const response=await fetch("https://api.mercadopago.com"+path,{method:"GET",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000),headers:{Accept:"application/json",Authorization:"Bearer "+token}});
+ let response:Response;
+ try { response=await fetch("https://api.mercadopago.com"+path,{method:"GET",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000),headers:{Accept:"application/json",Authorization:"Bearer "+token}}); }
+ catch { throw Error("O Mercado Pago não respondeu à consulta no prazo. A guia e a reserva foram preservadas. Tente Conferir tentativa anterior novamente; não crie outro processo."); }
  const data=await readBankJson(response).catch(()=>null);
  if(!response.ok||!data)throw Error("O banco não confirmou a consulta da tentativa anterior (HTTP "+response.status+"). Nenhuma nova cobrança foi criada.");
  return data;
@@ -79,19 +100,28 @@ export async function reviewFailedBankAttempt(req:ApiReq,municipalityId:string,g
   throw Error("Aguarde um minuto após a última tentativa ou solicite conferência ao financeiro para guias antigas.");
  const resolved=await resolveMercadoPagoMunicipalAccessToken(req,municipalityId);
  if(resolved.environment!=="production")throw Error("Consulta exige a credencial municipal de produção.");
- const params=new URLSearchParams({begin_date:new Date(created-60000).toISOString(),end_date:new Date(now).toISOString(),external_reference:guide.guide_number,page:"1",page_size:"100"});
- const search=record(await bankGet("/v1/orders?"+params.toString(),resolved.token));
- const rows=search.data,paging=record(search.paging),total=Number(paging.total);
- if(!Array.isArray(rows)||!Number.isSafeInteger(total)||total!==rows.length||total>100)
-  throw Error("O banco não confirmou a lista completa de ordens. A reserva foi preservada.");
- const matches=rows.map(record);
- if(matches.some(o=>o.external_reference!==guide.guide_number||!isProviderId(o.id)))throw Error("Retorno da busca divergente da guia municipal.");
- const history=await callDataApiRpc<string[]>(req,"get_reviewed_bank_attempts_v258",{_municipality_id:municipalityId,_guide_code:guideCode});
- if(!history.ok||!Array.isArray(history.payload)||history.payload.length!==(guide.provider_attempt_generation??0)||history.payload.some(id=>!isProviderId(id)))throw Error("Histórico bancário não confirmado.");
- const previous=new Set(history.payload);
- if(matches.some(o=>previous.has(String(o.id))&&!terminal.has(String(o.status))))throw Error("Uma tentativa anterior mudou de situação no banco. Encaminhe ao financeiro.");
- const pending=matches.filter(o=>!previous.has(String(o.id)));
- if(pending.length!==1)throw Error(pending.length===0?"O banco não encontrou uma ordem para esta referência. A reserva foi preservada; nenhuma nova cobrança foi criada.":"Há mais de uma ordem para a mesma guia. A conferência financeira é necessária.");
+ const history=await callDataApiRpc<Array<{generation:number;orderId:string|null}>>(req,"get_bank_attempt_history_v261",{_municipality_id:municipalityId,_guide_code:guideCode});
+ if(!history.ok||!Array.isArray(history.payload)||history.payload.length!==(guide.provider_attempt_generation??0)||history.payload.some((row,i)=>!row||row.generation!==i||(row.orderId!==null&&!isProviderId(row.orderId))))throw Error("Histórico bancário não confirmado.");
+ const known=history.payload.flatMap(row=>row.orderId===null?[]:[row.orderId]);
+ const searchOrders=async()=>{
+  const params=new URLSearchParams({begin_date:new Date(created-60000).toISOString(),end_date:new Date().toISOString(),external_reference:guide.guide_number,page:"1",page_size:"100"});
+  return parseCompleteOrderSearch(await bankGet("/v1/orders?"+params.toString(),resolved.token),guide.guide_number,known);
+ };
+ const pending=await searchOrders();
+ if(pending.length===0){
+  // A lost create response may be indexed late. Do not release an immediate
+  // empty search. All historical orders must be present and terminal in both
+  // authenticated complete responses, with no unknown order in either.
+  if(now-reserved<30*60000)throw Error("Nenhuma nova ordem localizada. Aguarde 30 minutos desde a tentativa para a confirmação segura; não gere outro processo.");
+  const checked=await searchOrders();
+  if(checked.length!==0)throw Error("Uma nova ordem foi localizada durante a conferência. Consulte a mesma guia novamente.");
+  const proof=signAbsentAttempt(guide,known);
+  const released=await callDataApiRpc<{released:boolean;guideId:string;generation:number}>(req,"release_absent_payment_attempt_v261",{_municipality_id:municipalityId,_guide_code:guideCode,_proof:proof});
+  if(!released.ok||released.payload?.released!==true||released.payload.guideId!==guide.id||released.payload.generation!==(guide.provider_attempt_generation??0)+1)
+   throw Error("Não foi possível registrar a conferência de ausência de ordem. "+(released.error||""));
+  return {ok:true,outcome:"released",message:"O Mercado Pago confirmou em duas consultas completas que não há nova ordem para esta guia. A reserva foi liberada; use a mesma guia para escolher Pix ou boleto."};
+ }
+ if(pending.length!==1)throw Error("Há mais de uma ordem para a mesma guia. A conferência financeira é necessária.");
  const order=pending[0];
  const full=await bankGet("/v1/orders/"+encodeURIComponent(String(order.id)),resolved.token);
  if(record(full).id!==order.id)throw Error("O identificador bancário não corresponde à consulta.");
