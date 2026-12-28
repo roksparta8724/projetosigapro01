@@ -31,6 +31,7 @@ export function assertMunicipalCredentialSave(
   if (provider !== "mercado_pago") {
     if (accessToken || webhookSecret)
       throw new Error("Credenciais do Mercado Pago não podem ser usadas em bancos ou sistemas municipais diferentes. Configure o conector específico.");
+    if (provider === "bank_direct") throw new Error("Banco direto exige conector específico homologado. A conexão ativa foi preservada; não envie credenciais ainda.");
     return;
   }
   const same = existing?.provider === provider && existing?.environment === environment;

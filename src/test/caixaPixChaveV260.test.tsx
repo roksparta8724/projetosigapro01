@@ -29,7 +29,7 @@ describe("V260 distinct Caixa Pix by key",()=>{
    view.rerender(<RegisteredPaymentInstrument guide={{...entry,status:"compensada"}}/>);
    expect(screen.queryByLabelText("Pix copia e cola")).toBeNull();
    expect(isBankVerifiedFinancialGuide({...entry,status:"compensada"})).toBe(false);
-   expect(guideFinancialEvidenceLabel({...entry,status:"compensada"})).toContain("extrato Caixa");
+   expect(guideFinancialEvidenceLabel({...entry,status:"compensada"})).toContain("Pix Caixa compensado");
  });
  it("authorizes Caixa issue, preserves existing bank reservations, and only Financeiro can confirm statement",()=>{
    const sql=readFileSync("neon/migrations/20261228_v260_caixa_pix_chave.sql","utf8");
