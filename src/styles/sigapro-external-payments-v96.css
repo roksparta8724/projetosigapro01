@@ -55,3 +55,9 @@
 #root .sig-app-frame .sig-main-shell .sig-draft-table .sig-payment-row-actions{flex-wrap:wrap}
 #root .sig-app-frame .sig-main-shell .sig-draft-table .sig-payment-row-actions a{white-space:normal;min-height:32px;height:auto;padding:5px 8px;font-size:11px;border-radius:7px;box-shadow:none!important}
 #root .sig-app-frame .sig-main-shell .sig-draft-filter{min-width:0;min-height:40px;padding:6px 10px;border:1px solid var(--sig-shared-border);border-radius:8px;background:var(--sig-shared-item);color:var(--sig-shared-ink)}
+
+/* V256 — the primary payment action must remain legible in all municipal themes. */
+#root .sig-app-frame .sig-main-shell .sig-payment-row-actions button[data-payment-primary-payable="true"]{background:#075985!important;border-color:#075985!important;color:#fff!important;-webkit-text-fill-color:#fff!important;white-space:nowrap}
+#root .sig-app-frame .sig-main-shell .sig-payment-row-actions button[data-payment-primary-payable="true"] :is(span,svg){color:#fff!important;-webkit-text-fill-color:#fff!important}
+#root .sig-app-frame .sig-main-shell .sig-payment-row-actions button[data-payment-primary-payable="true"]:hover{background:#0c4a6e!important}
+#root .sig-app-frame .sig-main-shell .sig-payment-table .sig-payment-status{max-width:100%;white-space:normal;line-height:1.35;text-align:center}
