@@ -81,7 +81,7 @@ function hasUnregisteredGuide(guide:PaymentGuideEntry){
 }
 function GuideStatusBadge({guide,status}:{guide:PaymentGuideEntry;status:GuideListEntry["status"]}){
   const tone=isFinancialTestGuide(guide)?"test":status==="compensada"?"paid":status==="vencida"?"overdue":"pending";
-  return <Badge variant="outline" data-payment-tone={tone} className="sig-payment-status">{tone==="test"?"Simulação QA — não pagar":tone==="paid"?(guide.paymentProvider==="caixa_pix_chave"?"Confirmada por extrato":"Compensada no sistema"):tone==="overdue"?"Vencida":hasUnregisteredGuide(guide)?"Aguardando emissão":guide.paymentProvider==="caixa_pix_chave"?"Aguardando conferência do extrato":"Pendente"}</Badge>;
+  return <Badge variant="outline" data-payment-tone={tone} className="sig-payment-status">{tone==="test"?"Simulação QA — não pagar":tone==="paid"?(guide.paymentProvider==="caixa_pix_chave"?"Pix compensado":"Compensada no sistema"):tone==="overdue"?"Vencida":hasUnregisteredGuide(guide)?"Aguardando emissão":guide.paymentProvider==="caixa_pix_chave"?"Aguardando conferência do extrato":"Pendente"}</Badge>;
 }
 
 export function ExternalPaymentsPage() {

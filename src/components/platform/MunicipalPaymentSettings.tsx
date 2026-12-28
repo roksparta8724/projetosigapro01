@@ -171,6 +171,7 @@ export function MunicipalPaymentSettings({
   const save = async () => {
     if (loadFailed || !connection) return;
     if (!form.provider) { setMessage("Selecione a modalidade de arrecadação da Prefeitura."); return; }
+    if (form.provider === "bank_direct") { setMessage("A API do banco deve ser homologada antes de cadastrar credenciais. A conexão de boleto atual foi preservada."); return; }
     if (!selectionReady) {
       setMessage(form.environment === "production"
         ? "Informe o Access Token e a chave do Webhook de produção. Credenciais de teste não podem ser reutilizadas."
@@ -394,6 +395,34 @@ export function MunicipalPaymentSettings({
         </div>
       </div>
 
+      <section data-bank-pix-api-onboarding="true" className="rounded-[22px] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base font-extrabold text-slate-950 dark:text-white">Conciliação automática por API Pix</h3>
+            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">Conexão separada da emissão de boleto. A baixa só ocorrerá após confirmação autenticada pelo banco, sem lançamento manual do profissional ou do Financeiro.</p>
+          </div>
+          <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">Aguardando integração bancária</span>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Solicite ao banco</p>
+            <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5 text-slate-600 dark:text-slate-300">
+              <li>API Pix Cobrança e consulta de recebimentos da conta arrecadadora</li>
+              <li>Documentação oficial, Client ID, Client Secret e certificado, quando exigido</li>
+              <li>Notificações de recebimento (webhook) e acesso de homologação</li>
+            </ul>
+          </div>
+          <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Após contratação</p>
+            <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5 text-slate-600 dark:text-slate-300">
+              <li>Homologar o conector e validar a titularidade da conta</li>
+              <li>Conferir identificador, valor e recebimento diretamente na API</li>
+              <li>Baixar a guia e encaminhar o protocolo automaticamente, sem duplicidade</li>
+            </ul>
+          </div>
+        </div>
+        <p className="mt-3 text-xs leading-5 text-slate-600 dark:text-slate-300">A chave Pix atual continua em conferência por extrato. Não substitua o provedor de boleto nem envie credenciais antes de o conector específico ser liberado.</p>
+      </section>
       <div data-collection-payment-card="credentials" className="rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -549,7 +578,7 @@ export function MunicipalPaymentSettings({
           {form.provider === "mercado_pago"
             ? (officialPortal ? "Mercado Pago · Produção: na aplicação da conta arrecadadora institucional, selecione Produção, copie o Access Token e a assinatura secreta de Webhooks. Salve a conexão abaixo, valide e ative. A validação técnica não cria cobrança nem comprova titularidade ou compensação." : "Mercado Pago: utilize a conta de testes na homologação. A conexão técnica verifica a credencial, mas não confirma cobrança real, conciliação ou titularidade municipal.")
             : form.provider === "bank_direct"
-              ? "Banco ou convênio direto: o cadastro identifica o banco escolhido. A emissão automática permanece indisponível até a integração bancária específica ser homologada."
+              ? "Banco ou convênio direto: aguarde o conector específico homologado. A configuração de Pix por API será independente do boleto; nenhuma credencial ou conexão ativa será substituída nesta etapa."
               : form.provider === "manual"
                 ? "PIX/baixa manual: a Tesouraria confere e registra pagamentos. Esta modalidade não consulta pagamentos automaticamente."
                 : "Nenhum provedor selecionado. Cada instituição possui seu próprio contrato e integração; o SIGAPRO não exige Mercado Pago."}
@@ -575,7 +604,7 @@ export function MunicipalPaymentSettings({
           </p>
         ) : null}
         <p className="mt-5 text-sm font-semibold text-slate-700 dark:text-slate-200" data-bank-setup-next-step="true">
-          {readyForModality ? "Conexão ativa. Prossiga para configurar a modalidade de emissão de guias abaixo."
+          {form.provider === "bank_direct" ? "Próximo passo: solicite a documentação e as credenciais de API ao banco escolhido. A conexão atual continua preservada." : readyForModality ? "Conexão ativa. Prossiga para configurar a modalidade de emissão de guias abaixo."
             : !connectionMatchesForm || hasUnsavedCredentials || (form.provider === "mercado_pago" && !connection?.credentials_configured)
               ? "Próximo passo: salve a conexão bancária neste cartão."
               : form.provider === "mercado_pago" && !hasValidTest
@@ -587,7 +616,7 @@ export function MunicipalPaymentSettings({
             type="button"
             variant="outline"
             className="rounded-full"
-            disabled={Boolean(busy) || loadFailed || !connection || !form.provider || (officialPortal && form.environment !== "production")}
+            disabled={Boolean(busy) || loadFailed || !connection || !form.provider || form.provider === "bank_direct" || (officialPortal && form.environment !== "production")}
             onClick={() => void save()}
           >
             {busy === "save" ? "Salvando..." : "Salvar conexão bancária"}
