@@ -45,6 +45,8 @@ type TaxaItem = {
 
 type GuiaData = {
   numeroGuia: string;
+  /** Public display only; original bank key remains numeroGuia. */
+  displayNumber?: string;
   processReference?: string;
   preProtocolReference?: boolean;
   exercicio?: string | number;
@@ -1688,7 +1690,7 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
                 <div className="dam-header-right-grid">
                   <div className="dam-mini-cell">
                     <div className="dam-mini-label">Nº Guia</div>
-                    <div className="dam-mini-value">{guia.numeroGuia}</div>
+                    <div className="dam-mini-value">{guia.displayNumber||guia.numeroGuia}</div>
                   </div>
                   <div className="dam-mini-cell">
                     <div className="dam-mini-label">Exercicio</div>
@@ -1901,7 +1903,7 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
 
             <div className="dam-summary-row">
               {[
-                ["No Guia", guia.numeroGuia],
+                ["No Guia", guia.displayNumber||guia.numeroGuia],
                 ["Vencimento", formatDateBR(guia.vencimento)],
                 ["(+) Outras Acresc.", formatCurrency(outrosAcrescimos)],
                 ["Valor Documento", formatCurrency(totalDocumento)],
@@ -1951,7 +1953,7 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
                   label="Vencimento"
                   value={formatDateBR(guia.vencimento)}
                 />
-                <ReceiptRow label="Nº Guia" value={guia.numeroGuia} />
+                <ReceiptRow label="Nº Guia" value={guia.displayNumber||guia.numeroGuia} />
               </div>
             </div>
 

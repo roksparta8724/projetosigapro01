@@ -1,4 +1,5 @@
 ﻿import { buildMunicipalityPortalUrl } from "@/lib/publicDomain";
+import { formatPendingGuideReference } from "@/lib/paymentReferenceDisplay";
 import { getDefaultMarkerPaletteEntry, getMarkerPaletteEntry } from "@/lib/markerPalette";
 
 export type UserRole =
@@ -844,6 +845,8 @@ export interface ProcessRecord {
   externalProtocol: string;
   /** Número temporário usado somente antes da confirmação da guia inicial. */
   preProtocol?: string;
+  /** Sequential public receipt, independent from official paid protocol. */
+  preProtocolDisplayNumber?: string;
   /** Identidade estável do rascunho que originou o pré-protocolo. */
   clientDraftNumber?: string;
   /** false = pré-protocolo; true = processo municipal já oficializado. */
@@ -1282,7 +1285,7 @@ export function getOfficialProcessSequence(process: Pick<ProcessRecord, "protoco
 }
 
 export function getPaymentGuideDisplayReference(
-  process: Pick<ProcessRecord, "isOfficial">,
+  process: Pick<ProcessRecord, "isOfficial" | "preProtocolDisplayNumber">,
   guide: Pick<PaymentGuideEntry, "kind" | "code" | "officialProcessReference">,
 ) {
   if (
@@ -1292,6 +1295,7 @@ export function getPaymentGuideDisplayReference(
   ) {
     return guide.officialProcessReference.trim();
   }
+  if (guide.kind === "protocolo" && process.isOfficial === false) return formatPendingGuideReference(guide.code,process.preProtocolDisplayNumber);
   return guide.code;
 }
 

@@ -6,7 +6,7 @@ import {RegisteredPaymentInstrument} from "@/components/platform/RegisteredPayme
 import {RealBoletoPayerDialog} from "@/components/platform/RealBoletoPayerDialog";
 import {buildPixPayload} from "@/lib/pix";
 import {barcodeFromDigitableLine} from "@/lib/bankCodes";
-import type {PaymentGuideEntry} from "@/lib/platform";
+import {getPaymentGuideDisplayReference,type PaymentGuideEntry} from "@/lib/platform";
 const ref="PRE-PM-20261227-ABCDEF12";
 const line="23793388096060157364540663333335168400000300000";
 const base:PaymentGuideEntry={code:"DAM-"+ref,kind:"protocolo",label:"Protocolo QA",amount:1,status:"pendente",dueDate:"2026-12-29",paymentProvider:"mercado_pago",providerEnvironment:"production",bankReference:"ORD-QA",bankPaymentId:"PAY-QA"};
@@ -18,6 +18,12 @@ describe("V257 checkout and original bank instrument",()=>{
    expect(formatPendingGuideReference("DAM-"+ref)).toBe("DAM ABCDEF12/2026");
    expect(formatPreProtocolReference("PM-2026-00001")).toBe("PM-2026-00001");
    expect(formatPendingGuideReference("DAM-0001")).toBe("DAM-0001");
+ });
+ it("uses the short stable numeric alias without replacing the bank or official reference",()=>{
+   expect(formatPreProtocolReference(ref,"00002/2026")).toBe("00002/2026");
+   expect(getPaymentGuideDisplayReference({isOfficial:false,preProtocolDisplayNumber:"00002/2026"},base)).toBe("DAM 00002/2026");
+   expect(getPaymentGuideDisplayReference({isOfficial:true,preProtocolDisplayNumber:"00002/2026"},{...base,officialProcessReference:"PM-2026-00010"})).toBe("PM-2026-00010");
+   expect(base.code).toBe("DAM-"+ref);
  });
  it("only accepts the verified provider's HTTPS ticket route",()=>{
    expect(officialBankTicketUrl("https://www.mercadopago.com.br/payments/123/ticket?hash=qa")).toContain("/payments/123/ticket");

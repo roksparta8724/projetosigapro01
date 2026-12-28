@@ -40,14 +40,13 @@ describe("V258 conservative bank recovery",()=>{
   const result=await findPropertyStreetCep("Rua Exemplo","Campo Limpo Paulista","SP");
   expect(result).toHaveLength(1);expect(String(fetcher.mock.calls[0][0])).not.toContain("211");
  });
- it("fills all boleto fields from the expressly confirmed property and unique CEP",async()=>{
+ it("automatically proposes the property address and fills a unique CEP without a second click",async()=>{
   const onConfirm=vi.fn(async()=>{});
   vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify(cep),{status:200})));
   render(<RealBoletoPayerDialog open guideCode="DAM-TEST" method="boleto" payerName="Contribuinte" busy={false} initialValues={{email:"titular@example.invalid"}} propertyAddress="Rua Exemplo, 211" municipalityCity="Campo Limpo Paulista" municipalityState="SP" onOpenChange={()=>{}} onConfirm={onConfirm}/>);
   expect(screen.getByRole("button",{name:"Confirmar emissão bancária"})).toBeDisabled();
-  fireEvent.click(screen.getByRole("button",{name:"Sim, preencher endereço do imóvel"}));
-  await waitFor(()=>expect(screen.getByLabelText("CEP")).toHaveValue("13230-000"));
-  expect(screen.getByLabelText("Número")).toHaveValue("211");
+  await waitFor(()=>expect(screen.getByText(/Rua Exemplo · 211 · Centro · Campo Limpo Paulista · SP · 13230-000/)).toBeInTheDocument());
+  expect(screen.getByRole("button",{name:"Confirmar emissão bancária"})).toBeEnabled();
   expect(onConfirm).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button",{name:"Confirmar emissão bancária"}));
   await waitFor(()=>expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({zip_code:"13230-000",street_number:"211",neighborhood:"Centro",city:"Campo Limpo Paulista",state:"SP"})));

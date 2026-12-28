@@ -1,4 +1,4 @@
-import {formatPreProtocolReference,formatPendingGuideReference} from "@/lib/paymentReferenceDisplay";
+import {formatPreProtocolReference} from "@/lib/paymentReferenceDisplay";
 import {refreshAfterBankConfirmation} from "@/lib/guideRefresh";
 import { useEffect, useMemo, useState } from "react";
 import { Calendar, CreditCard, Eye, FilePenLine, Loader2, Search, ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
@@ -140,16 +140,29 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
   },[effectiveScopeId,realBoletoTarget,payerLoadRetry]);
   const isolatedQaMode = import.meta.env.VITE_SIGAPRO_NEON_ISOLATED === "true";
   const activeTab = getExternalTabByPath(location.pathname);
-  const canIssueOfficial = (guide:PaymentGuideEntry, method:"boleto"|"pix") =>
+  const canIssueOfficial = (guide:PaymentGuideEntry, _method:"boleto"|"pix") =>
     !isolatedQaMode && !collectionLoading && collectionConfig.enabled && collectionConfig.mode==="sigapro" &&
     collectionConfig.environment==="production" && collectionConfig.bank_ready===true &&
     hasUnregisteredGuide(guide) && !isFinancialTestGuide(guide) && guide.status==="pendente" &&
     Number.isFinite(guide.amount) && guide.amount>0 &&
-    (!guide.providerIssueMethod || guide.providerIssueMethod===method) &&
     (!guide.paymentProvider || guide.paymentProvider==="mercado_pago");
-  const openOfficialIssue = (process:ProcessRecord,guide:PaymentGuideEntry,method:"boleto"|"pix")=>{
-    if(!canIssueOfficial(guide,method))return;
-    setRealBoletoError("");setPayerContext(null);setPayerLoadError("");setPayerLoading(true);setRealBoletoTarget({process,guide,method});
+  const openOfficialIssue = async(process:ProcessRecord,guide:PaymentGuideEntry,method:"boleto"|"pix")=>{
+    if(!canIssueOfficial(guide,method)||!effectiveScopeId||busyGuideAction)return;
+    let selected=guide;
+    // Automatically recover a failed reservation before showing either payment
+    // method. The provider decides if the order is terminal; no blind retry.
+    if(guide.providerIssueMethod){
+      const key=guideKey(process,guide);
+      setBusyGuideAction({key,action:"review"});setStatusGuideKey(key);setGuideActionStatus("");
+      try{
+        const result=await reviewBankAttempt({municipalityId:effectiveScopeId,guideCode:guide.code});
+        await refreshRemoteStore().catch(()=>undefined);
+        if(result.outcome!=="released"){setGuideActionStatus(result.message);return;}
+        selected={...guide,providerIssueMethod:undefined};
+      }catch(error){setGuideActionStatus(error instanceof Error?error.message:"Não foi possível confirmar a tentativa anterior.");return;}
+      finally{setBusyGuideAction(null);}
+    }
+    setRealBoletoError("");setPayerContext(null);setPayerLoadError("");setPayerLoading(true);setRealBoletoTarget({process,guide:selected,method});
   };
 
   const reviewPreviousAttempt=async(process:ProcessRecord,guide:PaymentGuideEntry)=>{
@@ -262,9 +275,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
     setStatusGuideKey(actionKey);
     setRealBoletoError("");
     setGuideActionStatus("");
-    // Reserve the tab inside the consent gesture, before the first await.
-    const boletoWindow=window.open("", "_blank");
-    if(boletoWindow)boletoWindow.opener=null;
+    // Stay on the payment screen; archive the original without a blank tab.
     let issued=false;
     try {
       const stored=await readGuideOriginal(effectiveScopeId,guide.code);
@@ -278,7 +289,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
       const result=await ensureMercadoPagoGuideCharge({
         municipalityId:effectiveScopeId,guideCode:stored.guide_number,
         amount:Number(stored.amount),dueDate:stored.due_date,
-        description:`${guide.label} · ${process.preProtocol||process.title}`,
+        description:`${guide.label} · ${process.preProtocolDisplayNumber||process.title}`,
         payer, paymentMethod:selected.method,
       });
       if (result.environment!=="production" || !result.orderId)
@@ -289,15 +300,11 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
       setRealBoletoTarget(null);
       // O PDF usa uma nova leitura autorizada da guia, independente da lista.
       await refreshRemoteStore().catch(()=>undefined);
-      if(boletoWindow&&!boletoWindow.closed){
-        const archived=await openExternalGuide(process,guide,boletoWindow);
-        if(!archived)throw Error("Cobrança registrada, mas o PDF original ainda não está disponível. Use Visualizar guia para recuperar a DAM sem emitir outro boleto ou Pix.");
-        await reconcileArchivedProductionGuide(guide.code);
-      }else{
-        setGuideActionStatus("Cobrança registrada no banco. Permita a nova aba e use Visualizar guia para arquivar a DAM original, sem emitir outra cobrança.");
-      }
+      const archived=await openExternalGuide(process,guide,null,true);
+      if(!archived)throw Error("Cobrança registrada, mas o PDF original ainda não está disponível. Use Visualizar guia para recuperar a DAM sem emitir outro boleto ou Pix.");
+      await reconcileArchivedProductionGuide(guide.code);
+      await refreshRemoteStore().catch(()=>undefined);
     } catch(error) {
-      if(boletoWindow&&!boletoWindow.closed)boletoWindow.close();
       const message=error instanceof Error?error.message:"Falha na emissão bancária.";
       if(issued)setGuideActionStatus("Cobrança já registrada. "+message);
       else {setRealBoletoError(message);await refreshRemoteStore().catch(()=>undefined);}
@@ -358,9 +365,9 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
   const openExternalGuide = async (
     process: ProcessRecord,
     guide: PaymentGuideEntry,
-    reservedWindow?: Window | null,
+    reservedWindow?: Window | null, archiveOnly=false,
   ): Promise<boolean> => {
-    if (!effectiveScopeId || (busyGuideAction && !reservedWindow)) return false;
+    if (!effectiveScopeId || (busyGuideAction && !reservedWindow && !archiveOnly)) return false;
 
     const actionKey=`${process.id}:${guide.code}`;
     setBusyGuideAction({key:actionKey,action:"guide"});
@@ -370,16 +377,16 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
     // Reserve the output tab synchronously in both environments. An issued
     // QA PIX opens its immutable watermarked PDF; an unissued guide retains
     // the explicit NON-PAYABLE HTML preview using this same reserved tab.
-    const officialWindow = reservedWindow || window.open("", "_blank");
+    const officialWindow = archiveOnly ? null : reservedWindow || window.open("", "_blank");
     if (officialWindow) officialWindow.opener = null;
     try {
-      if (!officialWindow)
+      if (!officialWindow && !archiveOnly)
         throw new Error("O navegador bloqueou a guia. Permita a nova aba do SIGAPRO.");
       // Both production and sandbox PDF issuance use the same canonical
       // payment guide (never a client-side amount or an unsaved QR).
       let persisted = await readGuideOriginal(effectiveScopeId, guide.code);
       if(persisted.collection_mode_snapshot==="municipal_system"){
-        if(await openMunicipalCollectionGuideOriginal(persisted,process.documents,officialWindow))return true;
+        if(officialWindow && await openMunicipalCollectionGuideOriginal(persisted,process.documents,officialWindow))return true;
         throw Error("A guia pertence ao sistema de arrecadação da Prefeitura. Aguarde o PDF original do setor responsável.");
       }
       if(!persisted.collection_mode_snapshot && !persisted.bank_reference && collectionConfig.enabled && collectionConfig.mode==="municipal_system")
@@ -399,7 +406,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
       if (persisted?.original_pdf_key) {
         // Viewing an issued guide must not call the bank again, not even to
         // refresh boleto metadata. Reopen only the immutable original.
-        if (!await openStoredGuide(persisted, officialWindow!))
+        if (!await openStoredGuide(persisted, officialWindow||undefined))
           throw new Error("O original autorizado não foi localizado no armazenamento.");
         if(isolatedQaMode && persisted.payment_provider==="mercado_pago" &&
            persisted.provider_environment==="test" && !isGuideSettled(persisted))
@@ -506,7 +513,8 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
         },
         guia: {
           numeroGuia: persisted.guide_number,
-          processReference: process.isOfficial===false ? formatPreProtocolReference(process.preProtocol||process.protocol) : formatOfficialProcessNumber(process.protocol),
+          displayNumber: getPaymentGuideDisplayReference(process,guide),
+          processReference: process.isOfficial===false ? formatPreProtocolReference(process.preProtocol||process.protocol,process.preProtocolDisplayNumber) : formatOfficialProcessNumber(process.protocol),
           preProtocolReference: process.isOfficial===false,
           nonPayablePreview: previewOnly,
           exercicio: year,
@@ -573,6 +581,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
         // An actual A4 PDF for consultation, never frozen/archived as a payable DAM.
         const pdf=await renderGuideOriginalPdf(guideDocument);
         const url=URL.createObjectURL(pdf);
+        if(!officialWindow)throw Error("Abra a prévia pela opção Visualizar guia.");
         officialWindow.location.replace(url);
         window.setTimeout(()=>URL.revokeObjectURL(url),120000);
         setGuideActionStatus(collectionConfig.bank_ready===true
@@ -582,19 +591,21 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
         // This is a provider-issued sandbox QR with a matching Neon record,
         // not a synthetic QR or a production receivable. Freeze the exact
         // watermarked QA PDF before a signed webhook can finalize the test.
+        if(!officialWindow)throw Error("Abra a guia pela opção Visualizar guia.");
         await archiveAndOpenGuide(effectiveScopeId,guideDocument,officialWindow);
         await reconcileArchivedQaPix(guide.code);
       } else if (isolatedQa) {
         // Sandbox boleto / nonpayable preview uses the same vector A4 renderer.
         const pdf=await renderGuideOriginalPdf(guideDocument);
         const url=URL.createObjectURL(pdf);
+        if(!officialWindow)throw Error("Abra a prévia pela opção Visualizar guia.");
         officialWindow.location.replace(url);
         window.setTimeout(()=>URL.revokeObjectURL(url),120000);
       } else {
         // The only real-world viewing route: canonical Neon guide →
         // immutable PDF bytes in R2/S3 → signed, municipality-authorized GET.
         // Never expose a live payable HTML facsimile as the official record.
-        await archiveAndOpenGuide(effectiveScopeId, guideDocument, officialWindow!);
+        await archiveAndOpenGuide(effectiveScopeId, guideDocument, officialWindow||undefined);
       }
       return true;
     } catch (error) {
@@ -670,8 +681,8 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
       const matchesSearch =
         !term ||
         item.process.protocol.toLowerCase().includes(term) ||
-        formatPreProtocolReference(item.process.preProtocol||item.process.protocol).toLowerCase().includes(term) ||
-        formatPendingGuideReference(item.guide.code).toLowerCase().includes(term) ||
+        formatPreProtocolReference(item.process.preProtocol||item.process.protocol,item.process.preProtocolDisplayNumber).toLowerCase().includes(term) ||
+        getPaymentGuideDisplayReference(item.process,item.guide).toLowerCase().includes(term) ||
         String(item.process.preProtocol || "").toLowerCase().includes(term) ||
         item.process.title.toLowerCase().includes(term) ||
         item.guide.code.toLowerCase().includes(term) ||
@@ -689,7 +700,8 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
   const paged=useMemo(()=>paginateMunicipalItems(filteredGuides,page,pageSize),[filteredGuides,page,pageSize]);
   const selectedKey=params.get("guia");
   const linkedPreprotocol=params.get("preprotocolo");
-  useEffect(()=>{if(linkedPreprotocol){setSearch(linkedPreprotocol);setPage(1);}},[linkedPreprotocol]);
+  const linkedDisplay=guides.find(item=>item.process.preProtocol===linkedPreprotocol)?.process.preProtocolDisplayNumber;
+  useEffect(()=>{if(linkedPreprotocol){setSearch(linkedDisplay||linkedPreprotocol);setPage(1);}},[linkedPreprotocol,linkedDisplay]);
   const selected=selectedKey?guides.find(item=>guideKey(item.process,item.guide)===selectedKey):undefined;
   const summary=params.get("visao")==="resumo"&&!selectedKey;
   const showView=(view:"guias"|"resumo",key?:string)=>{
@@ -922,9 +934,9 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
             {selected ? (
               <div className="sig-payment-detail">
                 <dl className="sig-payment-detail-facts">
-                  <div><dt>{selected.process.isOfficial===false?"Pré-protocolo · referência":"Processo municipal"}</dt><dd><Link to={guideProcessTarget(selected.process)} title={selected.process.preProtocol||selected.process.protocol}>{selected.process.isOfficial===false?(formatPreProtocolReference(selected.process.preProtocol||selected.process.protocol)):formatOfficialProcessNumber(selected.process.protocol)}</Link></dd></div>
+                  <div><dt>{selected.process.isOfficial===false?"Pré-protocolo · referência":"Processo municipal"}</dt><dd><Link to={guideProcessTarget(selected.process)} title={selected.process.preProtocol||selected.process.protocol}>{selected.process.isOfficial===false?(formatPreProtocolReference(selected.process.preProtocol||selected.process.protocol,selected.process.preProtocolDisplayNumber)):formatOfficialProcessNumber(selected.process.protocol)}</Link></dd></div>
                   <div><dt>Projeto</dt><dd>{formatOfficialProcessTitle({title:selected.process.title,type:selected.process.type})}</dd></div>
-                  <div><dt>Guia</dt><dd title={selected.guide.code}>{selected.process.isOfficial===false?formatPendingGuideReference(selected.guide.code):getPaymentGuideDisplayReference(selected.process,selected.guide)}</dd></div>
+                  <div><dt>Guia</dt><dd title={selected.guide.code}>{getPaymentGuideDisplayReference(selected.process,selected.guide)}</dd></div>
                   <div><dt>Valor</dt><dd>{formatCurrency(selected.guide.amount)}</dd></div>
                   <div><dt>Vencimento</dt><dd>{selected.guide.dueDate||"Não informado"}</dd></div>
                   <div><dt>Situação</dt><dd><GuideStatusBadge guide={selected.guide} status={selected.status}/></dd></div>
@@ -957,9 +969,9 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
                     const processTarget=guideProcessTarget(process);
                     const key=guideKey(process,guide);
                     return <tr key={key}>
-                      <td><Link data-clickable-payment-process="true" className="sig-payment-process-link" to={processTarget} title={process.preProtocol||process.protocol}>{process.isOfficial===false?(formatPreProtocolReference(process.preProtocol||process.protocol)):formatOfficialProcessNumber(process.protocol)}</Link>{process.isOfficial===false&&<small>Pré-protocolo</small>}</td>
+                      <td><Link data-clickable-payment-process="true" className="sig-payment-process-link" to={processTarget} title={process.preProtocol||process.protocol}>{process.isOfficial===false?(formatPreProtocolReference(process.preProtocol||process.protocol,process.preProtocolDisplayNumber)):formatOfficialProcessNumber(process.protocol)}</Link>{process.isOfficial===false&&<small>Pré-protocolo</small>}</td>
                       <td><span className="sig-payment-project-title">{formatOfficialProcessTitle({title:process.title,type:process.type})}</span><small>{process.type}</small></td>
-                      <td><span title={guide.code}>{process.isOfficial===false?formatPendingGuideReference(guide.code):getPaymentGuideDisplayReference(process,guide)}</span>{guide.officialProcessReference&&guide.officialProcessReference!==guide.code&&<small title={guide.code}>{guide.code}</small>}</td>
+                      <td><span title={guide.code}>{getPaymentGuideDisplayReference(process,guide)}</span>{guide.officialProcessReference&&guide.officialProcessReference!==guide.code&&<small title={guide.code}>{guide.code}</small>}</td>
                       <td className="sig-payment-amount">{formatCurrency(guide.amount)}</td>
                       <td className="sig-payment-date">{guide.dueDate||"—"}</td>
                       <td><GuideStatusBadge guide={guide} status={status}/></td>
@@ -993,6 +1005,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
       open={Boolean(realBoletoTarget)}
       onOpenChange={open=>{if(!open){setRealBoletoTarget(null);setRealBoletoError("");}}}
       guideCode={realBoletoTarget?.guide.code||""}
+      displayNumber={realBoletoTarget?getPaymentGuideDisplayReference(realBoletoTarget.process,realBoletoTarget.guide):undefined}
       amount={realBoletoTarget?.guide.amount}
       method={realBoletoTarget?.method}
       payerName={payerContext?.payerName||realBoletoTarget?.process.ownerName||""}
