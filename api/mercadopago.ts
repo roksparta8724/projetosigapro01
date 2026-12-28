@@ -244,7 +244,12 @@ export default async function handler(req: Req, res: Res) {
             _webhook_fingerprint: webhookFingerprint,
           },
         );
-        json(res, 200, connection || {});
+        if (connection?.municipality_id !== municipalityId || connection.provider !== provider ||
+            connection.environment !== environment ||
+            (provider === "mercado_pago" && (!connection.credentials_configured ||
+              (environment === "production" && !connection.webhook_configured))))
+          throw new Error("O banco de dados não confirmou a gravação da conexão desta Prefeitura. Consulte o cadastro antes de repetir.");
+        json(res, 200, connection);
         return;
       }
 
@@ -307,7 +312,8 @@ export default async function handler(req: Req, res: Res) {
 
       json(res, 400, { error: "Ação de pagamento inválida." });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Falha ao configurar pagamentos.";
+      const detail = error instanceof Error ? error.message : "Falha ao configurar pagamentos.";
+      const message = /query returned no rows/i.test(detail) ? "Conexão bancária ainda não cadastrada. Salve as credenciais no cartão de conexão antes de validar ou ativar." : detail;
       console.warn("[SIGAPRO][MunicipalPayment] configuração não confirmada");
       json(res, 400, { error: message });
     }

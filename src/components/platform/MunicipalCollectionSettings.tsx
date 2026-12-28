@@ -33,6 +33,7 @@ export function MunicipalCollectionSettings({ municipalityId, municipalityName, 
   const [activeConfiguration, setActiveConfiguration] = useState<Configuration | null>(null);
   const [busy, setBusy] = useState(""); const [message, setMessage] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
+  const [bankConnectionReady, setBankConnectionReady] = useState(false);
   const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
   const [providerStatusError, setProviderStatusError] = useState("");
   const [govbrResult, setGovbrResult] = useState<GovbrReadResult | null>(null);
@@ -43,6 +44,7 @@ export function MunicipalCollectionSettings({ municipalityId, municipalityName, 
     const generation = ++requestGeneration.current;
     setConfiguration(null);
     setActiveConfiguration(null);
+    setBankConnectionReady(false);
     setForm(v => ({ ...v, mode: "sigapro", supplierCode: "", supplierName: "", apiBaseUrl: "", environment: defaultEnvironment, integrationType: "automatic", secret: "",govbrReadPath:"",govbrAuthMode:"bearer" }));
     setMessage(""); setGovbrResult(null);
     setLoadFailed(false);
@@ -88,8 +90,16 @@ export function MunicipalCollectionSettings({ municipalityId, municipalityName, 
   },[municipalityId,form.mode,form.supplierCode,loadFailed]);
   const providerProfile = getMunicipalIntegrationProfile(form.supplierCode);
   const status = configuration?.status || "not_configured";
+  const bankStepPending = officialPortal && form.mode === "sigapro" && !bankConnectionReady;
+  const hasSavedModality = Boolean(configuration?.status && configuration.status !== "not_configured" &&
+    configuration.version && configuration.mode === form.mode &&
+    configuration.environment === form.environment && configuration.integration_type === form.integrationType &&
+    (form.mode === "sigapro" || (
+      (configuration.supplier_code || "") === form.supplierCode.trim() &&
+      (configuration.supplier_name || "") === form.supplierName.trim() &&
+      (configuration.api_base_url || "") === form.apiBaseUrl.trim() && !form.secret.trim())));
   const statusTone = useMemo(() => status === "active" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : status === "error" ? "border-rose-200 bg-rose-50 text-rose-800" : "border-amber-200 bg-amber-50 text-amber-900", [status]);
-  const save = async () => { setBusy("save"); setMessage(""); setGovbrResult(null); try { const next=await request(municipalityId,"save",{...form, publicParameters:{enabledMethods:{boleto:form.boleto,pix:form.pix}, ...(form.supplierCode==="govbr_ar" ? {govbrAr:{authMode:form.govbrAuthMode,readPath:form.govbrReadPath}} : {})},capabilities: form.mode==="municipal_system" && form.integrationType==="controlled_import" ? {query:false,pdf:false,payment:false,reissue:false,cancel:false,manualPdfImport:true} : {query:form.query,pdf:form.pdf,payment:form.payment,reissue:form.reissue,cancel:form.cancel}}); setConfiguration(next); setForm(v=>({...v,secret:""})); setMessage("Configuração salva como nova versão "+(form.environment==="production"?"de produção, pendente de validação":"de homologação")+". Guias existentes permanecem intactas."); } catch(e){setMessage(municipalCollectionError(e));} finally{setBusy("");} };
+  const save = async () => { if (bankStepPending) {setMessage("Salve, valide e ative a conexão bancária antes de salvar a modalidade SIGAPRO."); return;} setBusy("save"); setMessage(""); setGovbrResult(null); try { const next=await request(municipalityId,"save",{...form, publicParameters:{enabledMethods:{boleto:form.boleto,pix:form.pix}, ...(form.supplierCode==="govbr_ar" ? {govbrAr:{authMode:form.govbrAuthMode,readPath:form.govbrReadPath}} : {})},capabilities: form.mode==="municipal_system" && form.integrationType==="controlled_import" ? {query:false,pdf:false,payment:false,reissue:false,cancel:false,manualPdfImport:true} : {query:form.query,pdf:form.pdf,payment:form.payment,reissue:form.reissue,cancel:form.cancel}}); setConfiguration(next); setForm(v=>({...v,secret:""})); setMessage("Configuração salva como nova versão "+(form.environment==="production"?"de produção, pendente de validação":"de homologação")+". Guias existentes permanecem intactas."); } catch(e){setMessage(municipalCollectionError(e));} finally{setBusy("");} };
   const testGovbrRead = async () => {
     if (busy || readOnly || !municipalityId || form.supplierCode !== "govbr_ar") return;
     setBusy("govbr-read"); setMessage(""); setGovbrResult(null);
@@ -105,8 +115,8 @@ export function MunicipalCollectionSettings({ municipalityId, municipalityName, 
       setMessage(municipalCollectionError(error));
     } finally { setBusy(""); }
   };
-  const validate = async () => { setBusy("validate"); setMessage(""); try { const next=await request(municipalityId,"validate"); setConfiguration(next); setMessage(next.validation_message || "Configuração validada."); } catch(e){setMessage(municipalCollectionError(e));} finally{setBusy("");} };
-  const activate = async () => { setBusy("activate"); setMessage(""); try { const next=await request(municipalityId,"activate"); setConfiguration(next); setActiveConfiguration(next); setMessage("Modalidade ativada somente para novas emissões."); } catch(e){setMessage(municipalCollectionError(e));} finally{setBusy("");} };
+  const validate = async () => { if (!hasSavedModality || bankStepPending) {setMessage("Salve a modalidade de arrecadação após ativar a conexão bancária, quando aplicável, antes de validar."); return;} setBusy("validate"); setMessage(""); try { const next=await request(municipalityId,"validate"); setConfiguration(next); setMessage(next.validation_message || "Configuração validada."); } catch(e){setMessage(municipalCollectionError(e));} finally{setBusy("");} };
+  const activate = async () => { if (!hasSavedModality || bankStepPending || configuration?.status!=="validated") {setMessage("Salve e valide a modalidade atual antes de ativar novas emissões."); return;} setBusy("activate"); setMessage(""); try { const next=await request(municipalityId,"activate"); setConfiguration(next); setActiveConfiguration(next); setMessage("Modalidade ativada somente para novas emissões."); } catch(e){setMessage(municipalCollectionError(e));} finally{setBusy("");} };
   return <div className="sig-collection-premium space-y-6" data-municipal-collection="true">
     <div data-collection-tone="dark" data-collection-module-header="true" className="flex min-w-0 flex-col items-start gap-3 rounded-2xl border border-sky-400/30 bg-gradient-to-br from-slate-950 via-blue-950 to-cyan-900 p-4 !text-white shadow-md sm:p-5 lg:flex-row lg:justify-between">
       <div className="min-w-0 flex-1"><p className="sig-collection-eyebrow text-xs font-bold uppercase tracking-[.18em] !text-cyan-100">Configuração de guias e arrecadação</p><h2 className="sig-collection-title mt-2 break-words text-xl font-extrabold sm:text-2xl !text-white">{municipalityName || "Prefeitura Municipal"}</h2><p className="sig-collection-description mt-2 max-w-3xl text-sm leading-6 !text-slate-200">A modalidade ativa é registrada em cada nova guia. Documentos emitidos, pagos ou arquivados não são alterados por mudanças futuras.</p></div>
@@ -129,7 +139,7 @@ export function MunicipalCollectionSettings({ municipalityId, municipalityName, 
     {!loadFailed && configuration && busy !== "load" && (form.mode === "sigapro" ? <div className="space-y-5">
       {officialPortal && <div role="status" className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm font-semibold text-sky-950">Arrecadação SIGAPRO · Produção. Cadastre o beneficiário e CNPJ oficiais, valide e ative o provedor bancário; depois salve, valide e ative a modalidade para novas guias.</div>}
       <MunicipalBankDetailsSettings municipalityId={municipalityId} readOnly={readOnly} />
-      {readOnly ? <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">Credenciais bancárias: alteração restrita ao administrador municipal.</p> : <MunicipalPaymentSettings municipalityId={municipalityId} municipalityName={municipalityName}/>}
+      {readOnly ? <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">Credenciais bancárias: alteração restrita ao administrador municipal.</p> : <MunicipalPaymentSettings municipalityId={municipalityId} municipalityName={municipalityName} onConnectionReadyChange={setBankConnectionReady}/>}
     </div> : <div className="rounded-[26px] border border-slate-200 bg-white p-6 shadow-sm">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4">
         <div className="min-w-0 flex-1">
@@ -188,6 +198,15 @@ export function MunicipalCollectionSettings({ municipalityId, municipalityName, 
       {form.integrationType==="automatic" ? <div className="mt-5 grid gap-2 sm:grid-cols-5">{([['query','Consulta'],['pdf','PDF'],['payment','Pagamento'],['reissue','Reemissão'],['cancel','Cancelamento']] as const).map(([key,label])=><label key={key} className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm"><input disabled={readOnly} type="checkbox" checked={form[key]} onChange={e=>setForm(v=>({...v,[key]:e.target.checked}))}/>{label}</label>)}</div> : <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-950">Importação controlada: a Prefeitura emite a guia no seu sistema oficial; o SIGAPRO recebe e vincula o PDF ao processo. Sem emissão ou baixa bancária automática pelo SIGAPRO.</p>}
     </div>)}
     {message?<div role="status" className={`rounded-2xl border px-4 py-3 text-sm ${isCollectionSuccessMessage(message) ? "border-emerald-300 bg-emerald-50 text-emerald-950" : "border-amber-300 bg-amber-50 text-amber-950"}`}>{message}</div>:null}
-    <div className="flex flex-wrap justify-end gap-2">{readOnly?<span className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-4 py-2 text-sm text-slate-700"><ShieldCheck className="h-4 w-4"/>Somente leitura</span>:<><Button variant="outline" disabled={!!busy||loadFailed||!configuration} onClick={()=>void save()}>{busy==="save"?"Salvando...":"Salvar configuração"}</Button><Button variant="outline" disabled={!!busy||loadFailed||!configuration||(form.supplierCode==="govbr_ar"&&form.integrationType==="automatic")} onClick={()=>void validate()}><RefreshCw className="mr-2 h-4 w-4"/>Validar configuração</Button><Button data-collection-action="dark" className="sig-collection-dark-action !bg-sky-900 !text-white hover:!bg-sky-800" disabled={!!busy||loadFailed||configuration?.status!=="validated"} onClick={()=>void activate()}><BadgeCheck className="mr-2 h-4 w-4"/>Ativar para novas guias</Button></>}</div>
+    {!readOnly && !loadFailed && configuration && busy !== "load" ? <section data-collection-modality-step="true" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+      <h3 className="text-base font-bold text-slate-950 dark:text-slate-100">Modalidade de emissão de guias</h3>
+      <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">{bankStepPending
+        ? "Conclua primeiro a conexão bancária no cartão acima: salvar, validar e ativar. Só então será possível configurar a modalidade de emissão."
+        : !hasSavedModality ? "Salve a modalidade selecionada antes de validar."
+        : status === "validated" ? "Modalidade validada. Ative para novas guias."
+        : status === "active" ? "Modalidade ativa. Alterações futuras exigem uma nova versão."
+        : "A modalidade foi salva. Valide a configuração antes de ativá-la."}</p>
+    </section> : null}
+    <div className="flex flex-wrap justify-end gap-2">{readOnly?<span className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-4 py-2 text-sm text-slate-700"><ShieldCheck className="h-4 w-4"/>Somente leitura</span>:<><Button variant="outline" disabled={!!busy||loadFailed||!configuration||bankStepPending} onClick={()=>void save()}>{busy==="save"?"Salvando...":"Salvar modalidade"}</Button><Button variant="outline" disabled={!!busy||loadFailed||!hasSavedModality||bankStepPending||configuration?.status==="active"||(form.supplierCode==="govbr_ar"&&form.integrationType==="automatic")} onClick={()=>void validate()}><RefreshCw className="mr-2 h-4 w-4"/>Validar modalidade</Button><Button data-collection-action="dark" className="sig-collection-dark-action !bg-sky-900 !text-white hover:!bg-sky-800" disabled={!!busy||loadFailed||!hasSavedModality||bankStepPending||configuration?.status!=="validated"} onClick={()=>void activate()}><BadgeCheck className="mr-2 h-4 w-4"/>Ativar para novas guias</Button></>}</div>
   </div>;
 }

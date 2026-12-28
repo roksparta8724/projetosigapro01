@@ -146,6 +146,8 @@ export default async function handler(req: Req, res: Res) {
         const payment = await rpc<Record<string, unknown>>(
           req, "get_municipal_payment_connection_v1", { _municipality_id: municipalityId },
         );
+        if (input.environment === "production" && (payment?.status !== "active" || payment.environment !== "production"))
+          throw new Error("Salve, valide e ative a conexão bancária de produção antes de salvar a modalidade SIGAPRO.");
         if (payment?.provider !== "mercado_pago" ||
             payment?.status !== "active" ||
             payment?.environment !== (input.environment === "production" ? "production" : "test")) {
@@ -164,6 +166,9 @@ export default async function handler(req: Req, res: Res) {
       return json(res, 200, saved || {});
     }
     if (action === "validate") {
+      const current = await rpc<Record<string,unknown>>(req,"get_municipal_collection_configuration_v1",{_municipality_id:municipalityId});
+      if (!current?.version || current.status === "not_configured")
+        throw new Error("Nenhuma modalidade de emissão foi salva. Salve a modalidade antes de validar; se usar o SIGAPRO, ative primeiro a conexão bancária.");
       const config = await rpc<Record<string, unknown> & { capabilities?: { query?: boolean; payment?: boolean } }>(req, "get_municipal_collection_secret_admin_v1", { _municipality_id: municipalityId });
       if (!config) throw new Error("Configuração não encontrada.");
       if (config.mode === "sigapro") {
@@ -223,12 +228,14 @@ export default async function handler(req: Req, res: Res) {
     }
     if (action === "activate") {
       const config=await rpc<Record<string,unknown>>(req,"get_municipal_collection_configuration_v1",{_municipality_id:municipalityId});
+      if(!config?.version || config.status !== "validated") throw new Error("Salve e valide a modalidade de arrecadação antes de ativar novas guias.");
       if(config?.mode==="sigapro")assertMunicipalPaymentRuntimeEnvironment(config.environment);
       return json(res, 200, await rpc(req, "activate_municipal_collection_configuration_v1", { _municipality_id: municipalityId }) || {});
     }
     throw new Error("Ação de arrecadação inválida.");
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Falha na configuração de arrecadação.";
+    const detail = error instanceof Error ? error.message : "Falha na configuração de arrecadação.";
+    const message = /query returned no rows/i.test(detail) ? "Nenhuma configuração de arrecadação foi encontrada. Salve a modalidade antes de validar ou ativar." : detail;
     const unauthorized = /jwk\s+not\s+found|jwt|jwks|invalid\s+token|invalid\s+signature|autentica[cç][aã]o necess[aá]ria|unauthorized/i.test(message);
     const schemaMissing = /PGRST202|PGRST205|schema\s+cache|function\s+.*does\s+not\s+exist|relation\s+.*does\s+not\s+exist/i.test(message);
     json(res, unauthorized ? 401 : schemaMissing ? 503 : 400, { error: message });

@@ -72,9 +72,11 @@ function providerLabel(provider?: PaymentConnection["provider"] | "") {
 export function MunicipalPaymentSettings({
   municipalityId,
   municipalityName,
+  onConnectionReadyChange,
 }: {
   municipalityId: string;
   municipalityName?: string | null;
+  onConnectionReadyChange?: (ready: boolean) => void;
 }) {
   const officialPortal = typeof window !== "undefined" &&
     (window.location.hostname === "sigapromunicipal.com.br" || window.location.hostname.endsWith(".sigapromunicipal.com.br")) &&
@@ -107,6 +109,15 @@ export function MunicipalPaymentSettings({
   const hasUnsavedCredentials = Boolean(form.accessToken.trim() || form.webhookSecret.trim());
   const selectionReady = Boolean(form.provider) && (form.provider !== "mercado_pago" ||
     (hasAccessToken && (form.environment !== "production" || hasWebhookSecret)));
+  const readyForModality = Boolean(!loadFailed && !busy && isActive && !hasUnsavedCredentials &&
+    (!officialPortal || connection?.environment === "production") &&
+    (connection?.provider === "manual" || (connection?.provider === "mercado_pago" &&
+      connection.credentials_configured && (!officialPortal || connection.webhook_configured) &&
+      connection.last_test_status === "ok" && (!officialPortal || productionRuntimeReady))));
+  useEffect(() => {
+    onConnectionReadyChange?.(readyForModality);
+    return () => onConnectionReadyChange?.(false);
+  }, [onConnectionReadyChange, readyForModality]);
   const webhookUrl = `https://sigapromunicipal.com.br/api/mercadopago-webhook?municipality_id=${encodeURIComponent(municipalityId)}`;
 
   const statusLabel = useMemo(() => {
@@ -467,7 +478,7 @@ export function MunicipalPaymentSettings({
                   }
                 />
                 <p className="text-xs leading-5 text-slate-500 dark:text-slate-300">
-                  Nunca é exibido novamente após salvar.
+                  Copie o Access Token da aba de produção da aplicação, não a Public Key nem o Client Secret. Nunca é exibido novamente após salvar.
                 </p>
               </div>
               <div className="space-y-2">
@@ -489,7 +500,7 @@ export function MunicipalPaymentSettings({
                   }
                 />
                 <p className="text-xs leading-5 text-slate-500 dark:text-slate-300">
-                  Usada para validar notificações de pagamento no backend.
+                  Copie a assinatura secreta da configuração de Webhooks do mesmo ambiente, não a URL. Usada para validar notificações no backend.
                 </p>
               </div>
             </>
@@ -536,7 +547,7 @@ export function MunicipalPaymentSettings({
         ) : null}
         <div role="status" data-municipal-provider-capabilities="true" className="mt-4 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6 text-sky-950 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100">
           {form.provider === "mercado_pago"
-            ? "Mercado Pago: utilize a conta de testes na homologação. A conexão técnica verifica a credencial, mas não confirma uma cobrança real, conciliação ou titularidade municipal. Tokens antigos do ambiente local não são vinculados automaticamente a uma Prefeitura."
+            ? (officialPortal ? "Mercado Pago · Produção: na aplicação da conta arrecadadora institucional, selecione Produção, copie o Access Token e a assinatura secreta de Webhooks. Salve a conexão abaixo, valide e ative. A validação técnica não cria cobrança nem comprova titularidade ou compensação." : "Mercado Pago: utilize a conta de testes na homologação. A conexão técnica verifica a credencial, mas não confirma cobrança real, conciliação ou titularidade municipal.")
             : form.provider === "bank_direct"
               ? "Banco ou convênio direto: o cadastro identifica o banco escolhido. A emissão automática permanece indisponível até a integração bancária específica ser homologada."
               : form.provider === "manual"
@@ -563,7 +574,15 @@ export function MunicipalPaymentSettings({
             O teste anterior venceu ou não tem data válida. Teste a conexão novamente para ativar.
           </p>
         ) : null}
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <p className="mt-5 text-sm font-semibold text-slate-700 dark:text-slate-200" data-bank-setup-next-step="true">
+          {readyForModality ? "Conexão ativa. Prossiga para configurar a modalidade de emissão de guias abaixo."
+            : !connectionMatchesForm || hasUnsavedCredentials || (form.provider === "mercado_pago" && !connection?.credentials_configured)
+              ? "Próximo passo: salve a conexão bancária neste cartão."
+              : form.provider === "mercado_pago" && !hasValidTest
+                ? "Próximo passo: valide a conexão salva. Nenhum pagamento será gerado."
+                : "Próximo passo: ative a conexão da Prefeitura."}
+        </p>
+        <div className="mt-3 flex flex-wrap justify-end gap-2">
           <Button
             type="button"
             variant="outline"
@@ -571,7 +590,7 @@ export function MunicipalPaymentSettings({
             disabled={Boolean(busy) || loadFailed || !connection || !form.provider || (officialPortal && form.environment !== "production")}
             onClick={() => void save()}
           >
-            {busy === "save" ? "Salvando..." : "Salvar conexão"}
+            {busy === "save" ? "Salvando..." : "Salvar conexão bancária"}
           </Button>
           <Button
             type="button"
