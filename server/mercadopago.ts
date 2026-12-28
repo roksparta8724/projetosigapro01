@@ -552,9 +552,10 @@ export async function createMercadoPagoGuideBoleto(
       }
     : method==="pix" ? buildProductionPixPayer(stored!,input.payer) : buildProductionBoletoPayer(stored!,input.payer);
   if(environment==="production" && req && stored){
-    const bound=method==="pix"
-      ? await callDataApiRpc<typeof stored>(req,"bind_payment_guide_pix_payer_v256",{_municipality_id:stored.municipality_id,_guide_code:stored.guide_number,_email:payer.email})
-      : await callDataApiRpc<typeof stored>(req,"bind_payment_guide_payer_v251",{_municipality_id:stored.municipality_id,_guide_code:stored.guide_number,_contact:{email:payer.email,...("address" in payer ? payer.address : {})}});
+    const bound=await callDataApiRpc<typeof stored>(req,"bind_payment_guide_payer_v251",{
+      _municipality_id:stored.municipality_id,_guide_code:stored.guide_number,
+      _contact:{paymentMethod:method,email:payer.email,...(method==="boleto" && "address" in payer ? payer.address : {})},
+    });
     if(!bound.ok||!bound.payload||bound.payload.id!==stored.id||bound.payload.process_id!==stored.process_id||
        bound.payload.municipality_id!==stored.municipality_id||bound.payload.guide_number!==stored.guide_number||
        Number(bound.payload.amount)!==Number(stored.amount)||

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import {formatPreProtocolReference,formatPendingGuideReference} from "@/lib/paymentReferenceDisplay";
 import { Input } from "@/components/ui/input";
 import { paginateMunicipalItems } from "@/lib/municipalListPagination";
 import { Building2, FilePenLine, FilePlus2, FolderKanban, ChevronLeft, ChevronRight, Search } from "lucide-react";
@@ -57,7 +58,7 @@ export function ExternalDraftsPage() {
     })
   ];
   const term=search.trim().toLocaleLowerCase("pt-BR");
-  const filtered=rows.filter(row=>(filter==="todos"||row.kind===filter)&&[row.reference,row.title,row.address,row.type,row.guide].some(value=>String(value??"").toLocaleLowerCase("pt-BR").includes(term)));
+  const filtered=rows.filter(row=>(filter==="todos"||row.kind===filter)&&[row.reference,formatPreProtocolReference(row.reference),row.title,row.address,row.type,row.guide,formatPendingGuideReference(row.guide||"")].some(value=>String(value??"").toLocaleLowerCase("pt-BR").includes(term)));
   const paged=paginateMunicipalItems(filtered,page,pageSize);
 
 
@@ -142,9 +143,9 @@ export function ExternalDraftsPage() {
               <thead><tr><th scope="col">Referência</th><th scope="col">Projeto</th><th scope="col">Documentos</th><th scope="col">Guia / atualização</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>
               <tbody>
                 {paged.items.map(row=><tr key={row.key} data-external-in-progress-preprotocol={row.kind==="pending"?"true":undefined}>
-                  <td><Link to={row.route} className="sig-payment-process-link">{row.reference}</Link>{row.kind==="pending"&&<small>Referência temporária</small>}</td>
+                  <td><Link to={row.route} className="sig-payment-process-link" title={row.reference}>{row.kind==="pending"?formatPreProtocolReference(row.reference):row.reference}</Link>{row.kind==="pending"&&<small>Referência temporária</small>}</td>
                   <td><span className="sig-payment-project-title">{row.title}</span><small>{row.type}</small>{row.address&&<small>{row.address}</small>}</td>
-                  <td>{row.files}</td><td>{row.guide&&<span>{row.guide}</span>}<small>{row.secondary}</small></td>
+                  <td>{row.files}</td><td>{row.guide&&<span title={row.guide}>{formatPendingGuideReference(row.guide)}</span>}<small>{row.secondary}</small></td>
                   <td><span className="sig-payment-status" data-payment-tone={row.kind==="pending"?"pending":"test"}>{row.kind==="pending"?"Aguardando pagamento":"Rascunho"}</span>{row.linkedDrafts.length>0&&<small className="mt-1">Rascunho local vinculado · sem nova guia</small>}</td>
                   <td><div className="sig-payment-row-actions"><Button asChild size="sm" variant="outline" data-preprotocol-edit-action={row.kind==="pending"?"true":undefined} data-draft-dark-action="true"><Link to={row.linkedDraft ? `${row.route.split("?")[0]}?rascunho=${encodeURIComponent(row.linkedDraft.draftNumber)}` : row.route}>{row.kind==="pending"?"Editar rascunho":"Continuar"}</Link></Button>{row.paymentRoute&&<Button asChild size="sm" variant="outline"><Link to={row.paymentRoute}>Ver guia e pagar</Link></Button>}</div>{row.linkedDrafts.filter(draft=>draft.draftNumber!==row.linkedDraft?.draftNumber).map((draft,index)=><Link key={draft.draftNumber} className="mt-1 block text-xs font-medium underline underline-offset-2" to={`${row.route.split("?")[0]}?rascunho=${encodeURIComponent(draft.draftNumber)}`}>Revisar cópia local{row.linkedDrafts.length>1?` ${index+1}`:""}</Link>)}</td>
                 </tr>)}

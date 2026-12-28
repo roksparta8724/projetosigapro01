@@ -1,11 +1,14 @@
 import {useEffect,useRef,useState,type FormEvent} from "react";
-import {Loader2,ShieldCheck,CheckCircle2,Pencil} from "lucide-react";
+import {Loader2,CheckCircle2,Pencil,Search} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
 import {
   Dialog,DialogContent,DialogDescription,DialogFooter,DialogHeader,DialogTitle,
 } from "@/components/ui/dialog";
+import {formatCep} from "@/lib/cep";
+import {useBillingCepLookup} from "@/hooks/useBillingCepLookup";
+import {formatPendingGuideReference} from "@/lib/paymentReferenceDisplay";
 import type {BoletoPayerForm} from "@/lib/mercadoPagoGuide";
 
 const blank: BoletoPayerForm = {
@@ -25,9 +28,13 @@ const fields: Array<{key:Field,label:string,placeholder:string,autocomplete?:str
 function validField(key:Field,value:string|undefined){
   const v=(value||"").trim();
   if(!v)return false;
-  if(key==="email")return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+  if(key==="email")return v.length<=120&&/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
   if(key==="zip_code")return /^\d{8}$/.test(v.replace(/\D/g,""));
   if(key==="state")return /^[A-Z]{2}$/.test(v.toUpperCase());
+  if(key==="street_name")return v.length<=100;
+  if(key==="street_number")return v.length<=10;
+  if(key==="neighborhood")return v.length<=55;
+  if(key==="city")return v.length<=40;
   return true;
 }
 export function RealBoletoPayerDialog(props:{
@@ -48,12 +55,21 @@ export function RealBoletoPayerDialog(props:{
   const [form,setForm]=useState<BoletoPayerForm>(blank);
   const [editing,setEditing]=useState(false);
   const submitting=useRef(false);
+  const cepLookup=useBillingCepLookup();
+  const guideIdentity=useRef(props.guideCode);guideIdentity.current=props.guideCode;
   useEffect(()=>{setForm({...blank,...props.initialValues});setEditing(false);},[props.open,props.guideCode,props.initialValues]);
   const requiredFields=props.method==="pix"?fields.filter(field=>field.key==="email"):fields;
   const missing=requiredFields.filter(({key})=>!validField(key,form[key]));
   const displayedFields=editing||!props.initialValues?requiredFields:requiredFields.filter(({key})=>!validField(key,props.initialValues?.[key]));
   const update=(key:Field,value:string)=>{
-    setForm(current=>({...current,[key]:key==="state"?value.toUpperCase().slice(0,2):value}));
+    setForm(current=>({...current,[key]:key==="state"?value.toUpperCase().slice(0,2):key==="zip_code"?formatCep(value):value}));
+  };
+  const searchCep=()=>{
+    const requested=form.zip_code,code=props.guideCode;
+    void cepLookup.lookup(requested,address=>setForm(current=>{
+      if(guideIdentity.current!==code||current.zip_code.replace(/\D/g,"")!==requested.replace(/\D/g,""))return current;
+      return {...current,street_name:address.street||current.street_name,neighborhood:address.neighborhood||current.neighborhood,city:address.city||current.city,state:address.state||current.state};
+    }));
   };
   const submit=(event:FormEvent)=>{
     event.preventDefault();
@@ -62,50 +78,53 @@ export function RealBoletoPayerDialog(props:{
     void props.onConfirm({...form}).finally(()=>{submitting.current=false;});
   };
   return <Dialog open={props.open} onOpenChange={open=>{if(!props.busy)props.onOpenChange(open);}}>
-    <DialogContent className="max-h-[92dvh] max-w-xl overflow-y-auto border-slate-200 bg-white text-slate-950 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-50">
-      <DialogHeader>
+    <DialogContent data-bank-payer-dialog="true" className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-2xl border-slate-200 bg-white p-0 text-slate-950 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-50">
+      <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12 sm:px-6 sm:pr-12">
         <DialogTitle className="text-xl">{props.method==="pix"?"Gerar Pix oficial":"Emitir boleto oficial"}</DialogTitle>
         <DialogDescription className="leading-relaxed">
-          Guia {props.guideCode} · Titular cadastrado: {props.payerName||"Confira o cadastro"}.
-          {props.method==="pix"?"Confira o e-mail do titular para gerar o Pix.":"Confira os dados de correspondência do titular."} A cobrança bancária só será criada após sua confirmação.
+          <span title={props.guideCode}>{formatPendingGuideReference(props.guideCode)}</span> · Nenhuma cobrança é criada antes da confirmação.
         </DialogDescription>
       </DialogHeader>
-      <div className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0"/>
-        {props.method==="pix"?"O titular e seu CPF/CNPJ vêm do processo. O Pix não exige endereço de correspondência.":"O titular e seu CPF/CNPJ vêm do processo, e os dados já cadastrados são reaproveitados. Não utilize o endereço da obra se ele não for o endereço do titular."}
-      </div>
-      {typeof props.amount==="number" && Number.isFinite(props.amount) ? <div className="flex items-center justify-between gap-2 rounded-xl border bg-slate-50 p-3 dark:bg-slate-900"><span className="text-sm font-medium">Valor da guia</span><strong className="text-lg tabular-nums">{props.amount.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</strong></div>:null}
-      {props.loading ? <div role="status" className="flex items-center gap-2 rounded-xl border p-4 text-sm"><Loader2 className="size-4 animate-spin"/>Consultando cadastro do titular…</div> : props.loadError ? <div role="alert" className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100"><p>{props.loadError}</p><Button type="button" variant="outline" onClick={props.onRetry}>Tentar novamente</Button></div> :
-      <form onSubmit={submit} className="space-y-4" data-real-boleto-payer-form="true">
-        {props.initialValues && !editing && (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900">
-            <div className="flex items-center justify-between gap-2">
-              <p className="flex items-center gap-2 text-sm font-semibold"><CheckCircle2 className="size-4 text-emerald-600"/>Dados recuperados do cadastro</p>
-              <Button type="button" variant="ghost" size="sm" onClick={()=>setEditing(true)}><Pencil className="mr-1 size-3.5"/>Editar</Button>
-            </div>
-            {form.email&&<p className="mt-1 text-sm break-all">{form.email}</p>}
-            {props.method!=="pix"&&form.street_name&&<p className="mt-1 text-sm">{[form.street_name,form.street_number,form.neighborhood,form.city,form.state,form.zip_code].filter(Boolean).join(" · ")}</p>}
-            {missing.length>0&&<p className="mt-2 text-xs font-medium text-amber-800 dark:text-amber-200">Somente os dados abaixo ainda faltam no cadastro do titular.</p>}
+      {props.loading ? <div role="status" className="m-5 flex items-center gap-2 rounded-xl border p-4 text-sm"><Loader2 className="size-4 animate-spin"/>Consultando cadastro do titular…</div> : props.loadError ? <div role="alert" className="m-5 space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100"><p>{props.loadError}</p><Button type="button" variant="outline" onClick={props.onRetry}>Tentar novamente</Button></div> :
+      <form onSubmit={submit} className="flex min-h-0 flex-col" data-real-boleto-payer-form="true">
+        <div className="min-h-0 space-y-4 overflow-y-auto px-5 py-4 sm:px-6">
+          <div className="grid gap-2 rounded-xl border bg-slate-50 p-3 dark:bg-slate-900 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="min-w-0"><p className="text-xs text-muted-foreground">Titular da guia</p><p className="break-words text-sm font-semibold">{props.payerName||"Confira o cadastro"}</p></div>
+            {typeof props.amount==="number" && Number.isFinite(props.amount) ? <div className="sm:text-right"><p className="text-xs text-muted-foreground">Valor da guia</p><strong className="text-xl tabular-nums">{props.amount.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</strong></div>:null}
           </div>
-        )}
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {displayedFields.map(({key,label,placeholder,autocomplete})=>(
-            <div key={key} className={key==="street_name"||key==="email"?"sm:col-span-2":""}>
-              <Label htmlFor={"boleto-payer-"+key} className="mb-1.5 block font-semibold">{label}</Label>
-              <Input id={"boleto-payer-"+key} required type={key==="email"?"email":"text"} inputMode={key==="zip_code"?"numeric":undefined}
-                value={form[key]} onChange={e=>update(key,e.target.value)}
-                placeholder={placeholder} autoComplete={autocomplete}
-                maxLength={key==="zip_code"?9:key==="state"?2:key==="street_number"?16:key==="email"?120:key==="city"||key==="neighborhood"?100:150}
-                className="border-slate-300 bg-white text-slate-950 placeholder:text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-white"
-                disabled={props.busy}/>
+          {props.initialValues && !editing && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900">
+              <div className="flex items-center justify-between gap-2">
+                <p className="flex items-center gap-2 text-sm font-semibold"><CheckCircle2 className="size-4 shrink-0 text-emerald-600"/>Dados recuperados do cadastro</p>
+                <Button type="button" variant="ghost" size="sm" onClick={()=>setEditing(true)}><Pencil className="mr-1 size-3.5"/>Editar</Button>
+              </div>
+              {form.email&&<p className="mt-1 break-all text-sm">{form.email}</p>}
+              {props.method!=="pix"&&form.street_name&&<p className="mt-1 text-sm">{[form.street_name,form.street_number,form.neighborhood,form.city,form.state,form.zip_code].filter(Boolean).join(" · ")}</p>}
+              {missing.length>0&&<p className="mt-2 text-xs font-medium text-amber-800 dark:text-amber-200">{props.method==="pix"?"Confirme o e-mail do titular.":"O endereço de correspondência ainda não foi cadastrado por completo. Informe o CEP para preenchimento automático."}</p>}
             </div>
-          ))}
+          )}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-6">
+            {displayedFields.map(({key,label,placeholder,autocomplete})=>(
+              <div key={key} className={key==="email"||key==="zip_code"?"sm:col-span-6":key==="street_name"?"sm:col-span-4":key==="street_number"||key==="state"?"sm:col-span-2":"sm:col-span-3"}>
+                <Label htmlFor={"boleto-payer-"+key} className="mb-1.5 block font-semibold">{label}</Label>
+                <div className="flex min-w-0 gap-2">
+                  <Input id={"boleto-payer-"+key} required type={key==="email"?"email":"text"} inputMode={key==="zip_code"?"numeric":undefined}
+                    value={form[key]} onChange={e=>{if(key==="zip_code")cepLookup.reset();update(key,e.target.value);}}
+                    placeholder={placeholder} autoComplete={autocomplete}
+                    maxLength={key==="zip_code"?9:key==="state"?2:key==="street_number"?10:key==="email"?120:key==="city"?40:key==="neighborhood"?55:100}
+                    className="min-w-0 border-slate-300 bg-white text-slate-950 placeholder:text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-white"
+                    disabled={props.busy}/>
+                  {key==="zip_code"&&<Button type="button" variant="outline" disabled={props.busy||cepLookup.busy||form.zip_code.replace(/\D/g,"").length!==8} onClick={searchCep}>{cepLookup.busy?<Loader2 className="size-4 animate-spin"/>:<Search className="size-4"/>}Buscar CEP</Button>}
+                </div>
+                {key==="zip_code"&&cepLookup.message&&<p role="status" className="mt-1 text-xs text-muted-foreground">{cepLookup.message}</p>}
+              </div>
+            ))}
+          </div>
+          {props.error?<p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm font-medium text-rose-900 dark:border-rose-700 dark:bg-rose-950/40 dark:text-rose-100">{props.error}</p>:null}
         </div>
-        {props.error?<p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm font-medium text-rose-900 dark:border-rose-700 dark:bg-rose-950/40 dark:text-rose-100">{props.error}</p>:null}
-        <DialogFooter>
+        <DialogFooter className="shrink-0 border-t bg-white px-5 py-3 dark:bg-slate-950 sm:px-6">
           <Button type="button" variant="outline" disabled={props.busy} onClick={()=>props.onOpenChange(false)}>Cancelar</Button>
-          <Button type="submit" disabled={props.busy||missing.length>0} className="bg-sky-700 text-white hover:bg-sky-800">
+          <Button type="submit" disabled={props.busy||missing.length>0||cepLookup.busy} className="bg-sky-700 text-white hover:bg-sky-800">
             {props.busy?<Loader2 className="mr-2 size-4 animate-spin"/>:null}
             Confirmar emissão bancária
           </Button>

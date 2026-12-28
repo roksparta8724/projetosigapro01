@@ -75,12 +75,13 @@ export function buildProductionPixPayer(guide:StoredGuide,raw:unknown){
 export function buildProductionBoletoPayer(guide:StoredGuide,raw:unknown){
   const identity=buildProductionPixPayer(guide,raw);
   const f=raw as Record<string,unknown>;
-  const street_name=clean(f.street_name,150);
-  const street_number=clean(f.street_number,16);
-  const neighborhood=clean(f.neighborhood,100);
-  const city=clean(f.city,100);
-  const state=clean(f.state,2).toUpperCase();
+  const street_name=clean(f.street_name,151);
+  const street_number=clean(f.street_number,17);
+  const neighborhood=clean(f.neighborhood,101);
+  const city=clean(f.city,101);
+  const state=clean(f.state,3).toUpperCase();
   const zip_code=digits(f.zip_code);
+  if(street_name.length>100||street_number.length>10||neighborhood.length>55||city.length>40)throw Error("Confira o comprimento do endereço do titular: rua até 100, número até 10, bairro até 55 e cidade até 40 caracteres.");
   if(!street_name||!street_number||!neighborhood||!city||
      !/^[A-Z]{2}$/.test(state)||!/^[0-9]{8}$/.test(zip_code))
     throw new Error("Complete CEP, rua, número, bairro, cidade e UF do titular para o boleto real.");

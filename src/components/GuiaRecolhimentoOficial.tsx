@@ -45,6 +45,8 @@ type TaxaItem = {
 
 type GuiaData = {
   numeroGuia: string;
+  processReference?: string;
+  preProtocolReference?: boolean;
   exercicio?: string | number;
   dataDocumento: string;
   vencimento?: string;

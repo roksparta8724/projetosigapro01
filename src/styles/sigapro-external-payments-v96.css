@@ -61,3 +61,12 @@
 #root .sig-app-frame .sig-main-shell .sig-payment-row-actions button[data-payment-primary-payable="true"] :is(span,svg){color:#fff!important;-webkit-text-fill-color:#fff!important}
 #root .sig-app-frame .sig-main-shell .sig-payment-row-actions button[data-payment-primary-payable="true"]:hover{background:#0c4a6e!important}
 #root .sig-app-frame .sig-main-shell .sig-payment-table .sig-payment-status{max-width:100%;white-space:normal;line-height:1.35;text-align:center}
+
+/* V257 — preserve fixed payment dialog controls across mobile and themes. */
+[data-bank-payer-dialog="true"]{top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important;width:min(680px,calc(100vw - 32px))!important;max-height:calc(100dvh - 32px)!important;display:flex!important;flex-direction:column;overflow:hidden!important;padding:0!important;gap:0!important}
+#root .sig-app-frame .sig-main-shell .sig-payment-detail-actions [data-prod-issue-boleto="true"],
+#root .sig-app-frame .sig-main-shell .sig-payment-detail-actions [data-prod-issue-boleto-official-process="true"],
+#root .sig-app-frame .sig-main-shell .sig-payment-detail-actions [data-prod-issue-pix="true"]{background:#075985!important;border-color:#075985!important;color:#fff!important;-webkit-text-fill-color:#fff!important;min-height:42px;box-shadow:none!important}
+#root .sig-app-frame .sig-main-shell .sig-payment-detail-actions [data-prod-issue-pix="true"]{background:#047857!important;border-color:#047857!important}
+#root .sig-app-frame .sig-main-shell .sig-payment-detail-actions :is([data-prod-issue-pix="true"],[data-prod-issue-boleto="true"],[data-prod-issue-boleto-official-process="true"]) :is(span,svg){color:#fff!important;-webkit-text-fill-color:#fff!important}
+#root .sig-app-frame .sig-main-shell .sig-payment-detail-actions [data-payment-choice-card="true"]{order:-3!important}

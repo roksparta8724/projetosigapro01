@@ -1,3 +1,4 @@
+import {formatPreProtocolReference,formatPendingGuideReference} from "@/lib/paymentReferenceDisplay";
 import {refreshAfterBankConfirmation} from "@/lib/guideRefresh";
 import { useEffect, useMemo, useState } from "react";
 import { Calendar, CreditCard, Eye, FilePenLine, Loader2, Search, ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
@@ -43,6 +44,7 @@ import { useInstitutionBranding } from "@/hooks/useInstitutionBranding";
 import { ensureMercadoPagoGuideCharge, recoverRegisteredGuideCharge, requestQaPixCharge, reconcileQaPixAfterPdf, reconcileProductionAfterPdf, type QaPixCharge, type MercadoPagoGuideCharge, type BoletoPayerForm } from "@/lib/mercadoPagoGuide";
 import { renderGuideOriginalPdf } from "@/lib/guidePdf";
 import { readBoletoPayerContext, type BoletoPayerContext } from "@/lib/mercadoPagoGuide";
+import {RegisteredPaymentInstrument} from "@/components/platform/RegisteredPaymentInstrument";
 import { RealBoletoPayerDialog } from "@/components/platform/RealBoletoPayerDialog";
 import { normalizeOfficialBanking } from "@/lib/bankCodes";
 import { resolveGuideBankingData } from "@/lib/paymentCollection";
@@ -486,13 +488,12 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
           nome: process.ownerName,
           cpfCnpj: process.ownerDocument,
           endereco: process.address,
-          numeroCadastro:
-            process.property.registration ||
-            process.preProtocol ||
-            "Pré-protocolo",
+          numeroCadastro: process.property.registration || "Não informado",
         },
         guia: {
           numeroGuia: persisted.guide_number,
+          processReference: process.isOfficial===false ? formatPreProtocolReference(process.preProtocol||process.protocol) : formatOfficialProcessNumber(process.protocol),
+          preProtocolReference: process.isOfficial===false,
           nonPayablePreview: previewOnly,
           exercicio: year,
           dataDocumento: issuedAt,
@@ -511,16 +512,16 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
           qaSandboxPixPayload: qaPixBound ? persisted.pix_code || "" : "",
           bankName: isolatedQa
             ? (sandboxIssued ? (charge?.financialInstitution || "Mercado Pago — teste") : "Mercado Pago (conexão de teste)")
-            : charge?.financialInstitution || banking.bankName || "Mercado Pago",
+            : charge?.financialInstitution || "Mercado Pago",
           bankAgreement: banking.bankAgreement,
           // Display only the municipality's saved administrative bank metadata.
           // These fields DO NOT prove a registered bank-issued boleto.
           bankMunicipalName: previewOnly ? undefined : tenantSettings?.bankName?.trim() || undefined,
-          bankCode: tenantSettings?.bankCode?.trim() || undefined,
+          bankCode: !previewOnly && barcode?.length===44 && digitableLine?.length===47 ? barcode.slice(0,3) : undefined,
           bankAgency: previewOnly ? undefined : tenantSettings?.bankAgency?.trim() || undefined,
           bankAccount: previewOnly ? undefined : tenantSettings?.bankAccount?.trim() || undefined,
           bankBeneficiary: previewOnly ? undefined : tenantSettings?.beneficiarioArrecadacao?.trim() || undefined,
-          bankInstructions: productionPreview ? "PRÉVIA NÃO PAGÁVEL. Emita o boleto oficial no SIGAPRO para receber a linha digitável." : isolatedQa
+          bankInstructions: productionPreview ? "PRÉVIA NÃO PAGÁVEL. Selecione Pix ou boleto para registrar a cobrança." : isolatedQa
             ? (sandboxIssued
               ? "BOLETO DE HOMOLOGAÇÃO — dados fornecidos pelo Mercado Pago em ambiente de TESTE. NÃO EFETUAR PAGAMENTO."
               : "HOMOLOGAÇÃO SIGAPRO — DOCUMENTO NÃO PAGÁVEL. Nenhuma cobrança foi registrada no banco.")
@@ -655,6 +656,8 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
       const matchesSearch =
         !term ||
         item.process.protocol.toLowerCase().includes(term) ||
+        formatPreProtocolReference(item.process.preProtocol||item.process.protocol).toLowerCase().includes(term) ||
+        formatPendingGuideReference(item.guide.code).toLowerCase().includes(term) ||
         String(item.process.preProtocol || "").toLowerCase().includes(term) ||
         item.process.title.toLowerCase().includes(term) ||
         item.guide.code.toLowerCase().includes(term) ||
@@ -686,10 +689,11 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
     const issuedHere=issuedGuides.has(guideKey(process,guide));
     const awaitingRegistration=!isolatedQaMode && !issuedHere && hasUnregisteredGuide(guide);
     const canPay=!issuedHere && (canIssueOfficial(guide,"pix")||canIssueOfficial(guide,"boleto"));
+
     return <div className="sig-payment-detail-actions flex min-w-0 flex-wrap items-start gap-2">
       {canPay ? <div data-payment-choice-card="true" className="order-[-2] w-full rounded-xl border border-sky-200 bg-sky-50 p-4 dark:border-sky-800 dark:bg-sky-950">
         <p className="font-bold text-sky-950 dark:text-sky-100">Pague esta guia · {formatCurrency(guide.amount)}</p>
-        <p className="mt-1 text-sm leading-6 text-sky-900 dark:text-sky-200">Escolha Pix ou boleto. Após sua confirmação, o SIGAPRO solicitará uma única cobrança bancária e abrirá a DAM oficial com os dados retornados pelo banco. Nenhuma cobrança é criada só por abrir a prévia.</p>
+        <p className="mt-1 text-sm leading-6 text-sky-900 dark:text-sky-200">Escolha como pagar. A guia será registrada uma única vez e o número oficial do processo será atribuído após a compensação.</p>
       </div>:null}
                         {process.isOfficial === false ? (
                           <>
@@ -904,14 +908,15 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
             {selected ? (
               <div className="sig-payment-detail">
                 <dl className="sig-payment-detail-facts">
-                  <div><dt>Processo / referência</dt><dd><Link to={guideProcessTarget(selected.process)}>{selected.process.isOfficial===false?(selected.process.preProtocol||selected.process.protocol):formatOfficialProcessNumber(selected.process.protocol)}</Link></dd></div>
+                  <div><dt>{selected.process.isOfficial===false?"Pré-protocolo · referência":"Processo municipal"}</dt><dd><Link to={guideProcessTarget(selected.process)} title={selected.process.preProtocol||selected.process.protocol}>{selected.process.isOfficial===false?(formatPreProtocolReference(selected.process.preProtocol||selected.process.protocol)):formatOfficialProcessNumber(selected.process.protocol)}</Link></dd></div>
                   <div><dt>Projeto</dt><dd>{formatOfficialProcessTitle({title:selected.process.title,type:selected.process.type})}</dd></div>
-                  <div><dt>Guia</dt><dd>{getPaymentGuideDisplayReference(selected.process,selected.guide)}</dd></div>
+                  <div><dt>Guia</dt><dd title={selected.guide.code}>{selected.process.isOfficial===false?formatPendingGuideReference(selected.guide.code):getPaymentGuideDisplayReference(selected.process,selected.guide)}</dd></div>
                   <div><dt>Valor</dt><dd>{formatCurrency(selected.guide.amount)}</dd></div>
                   <div><dt>Vencimento</dt><dd>{selected.guide.dueDate||"Não informado"}</dd></div>
                   <div><dt>Situação</dt><dd><GuideStatusBadge guide={selected.guide} status={selected.status}/></dd></div>
                 </dl>
                 {selected.guide.officialProcessReference&&selected.guide.officialProcessReference!==selected.guide.code?<p className="text-xs text-muted-foreground">Guia original paga no pré-protocolo: {selected.guide.code}</p>:null}
+                <RegisteredPaymentInstrument key={selected.guide.code} guide={selected.guide}/>
                 {renderGuideActions(selected)}
               </div>
             ):<p role="status" className="text-sm text-muted-foreground">Guia não disponível neste acesso. Volte à listagem para consultar os registros autorizados.</p>}
@@ -932,15 +937,15 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
             {guideActionStatus&&statusGuideKey?<div role="status" data-qa-guide-feedback="true" className="sig-payment-feedback">{guideActionStatus}</div>:null}
             <div className="sig-payment-table-wrap" role="region" aria-label="Guias de pagamento" tabIndex={0}>
               <table className="sig-payment-table" data-payment-registry="compact-v96">
-                <thead><tr><th scope="col">Processo</th><th scope="col">Projeto</th><th scope="col">Guia</th><th scope="col" className="sig-payment-amount">Valor</th><th scope="col">Vencimento</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>
+                <thead><tr><th scope="col">Protocolo / processo</th><th scope="col">Projeto</th><th scope="col">Guia</th><th scope="col" className="sig-payment-amount">Valor</th><th scope="col">Vencimento</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>
                 <tbody>
                   {paged.items.map(({process,guide,status})=>{
                     const processTarget=guideProcessTarget(process);
                     const key=guideKey(process,guide);
                     return <tr key={key}>
-                      <td><Link data-clickable-payment-process="true" className="sig-payment-process-link" to={processTarget}>{process.isOfficial===false?(process.preProtocol||process.protocol):formatOfficialProcessNumber(process.protocol)}</Link>{process.isOfficial===false&&<small>Pré-protocolo</small>}</td>
+                      <td><Link data-clickable-payment-process="true" className="sig-payment-process-link" to={processTarget} title={process.preProtocol||process.protocol}>{process.isOfficial===false?(formatPreProtocolReference(process.preProtocol||process.protocol)):formatOfficialProcessNumber(process.protocol)}</Link>{process.isOfficial===false&&<small>Pré-protocolo</small>}</td>
                       <td><span className="sig-payment-project-title">{formatOfficialProcessTitle({title:process.title,type:process.type})}</span><small>{process.type}</small></td>
-                      <td><span>{getPaymentGuideDisplayReference(process,guide)}</span>{guide.officialProcessReference&&guide.officialProcessReference!==guide.code&&<small title={guide.code}>{guide.code}</small>}</td>
+                      <td><span title={guide.code}>{process.isOfficial===false?formatPendingGuideReference(guide.code):getPaymentGuideDisplayReference(process,guide)}</span>{guide.officialProcessReference&&guide.officialProcessReference!==guide.code&&<small title={guide.code}>{guide.code}</small>}</td>
                       <td className="sig-payment-amount">{formatCurrency(guide.amount)}</td>
                       <td className="sig-payment-date">{guide.dueDate||"—"}</td>
                       <td><GuideStatusBadge guide={guide} status={status}/></td>
