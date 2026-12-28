@@ -63,7 +63,7 @@ export async function createGuidePdf(props:GuiaRecolhimentoOficialProps):Promise
   const sum=(k:keyof typeof itens[number])=>itens.reduce((s,a)=>s+Number(a[k]||0),0);
   const total=Number(g.valorCobrado??g.valorDocumento??sum("total"));
   const title="GUIA DE ARRECADAÇÃO MUNICIPAL — DAM";
-  const displayGuide=formatPendingGuideReference(g.numeroGuia);
+  const displayGuide=g.displayNumber||formatPendingGuideReference(g.numeroGuia);
   pdf.setProperties({title:"DAM "+clean(g.numeroGuia),subject:preview?"Prévia administrativa não pagável":"Original da guia municipal"});
   const issued=new Date(g.dataDocumento||"2000-01-01T00:00:00.000Z");
   pdf.setCreationDate(Number.isNaN(issued.getTime())?new Date("2000-01-01T00:00:00.000Z"):issued);

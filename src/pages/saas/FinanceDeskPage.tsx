@@ -1,4 +1,5 @@
-﻿import {
+﻿import {formatPreProtocolReference} from "@/lib/paymentReferenceDisplay";
+import {
   ArrowRight,
   Archive,
   Banknote,
@@ -1086,7 +1087,7 @@ export function FinanceDeskPage() {
                       ) : paginatedIssuedProcessGroups.map(({ process, guides }) => (
                         <div role="rowgroup" key={process.id}
                           data-finance-process-group="true"
-                          aria-label={"Processo " + (getOfficialProcessSequence(process) ? formatOfficialProcessNumber(process.protocol) : (process.preProtocol || process.protocol)) + " com " + guides.length + " guia(s) exibida(s)"}
+                          aria-label={"Processo " + (getOfficialProcessSequence(process) ? formatOfficialProcessNumber(process.protocol) : formatPreProtocolReference(process.preProtocol || process.protocol,process.preProtocolDisplayNumber)) + " com " + guides.length + " guia(s) exibida(s)"}
                           className="sig-finance-ledger__process-group">
                           {guides.map((guide, guideIndex) => {
                         const isPrimaryProcessGuide = guideIndex === 0;
@@ -1103,7 +1104,7 @@ export function FinanceDeskPage() {
                           guide.officialProcessReference !== guide.code;
                         const processDisplayLabel = sequence
                           ? formatOfficialProcessNumber(process.protocol)
-                          : "Pré-protocolo " + (process.preProtocol || process.protocol);
+                          : "Pré-protocolo " + formatPreProtocolReference(process.preProtocol || process.protocol,process.preProtocolDisplayNumber);
                         const guideLink = buildProcessPath(process, "financeiro") +
                           "&guia=" + encodeURIComponent(guide.code) + "#guia-selecionada";
                         const canSelect = canRequestUnitCompletion && process.isOfficial !== false && Boolean(sequence);

@@ -1618,6 +1618,7 @@ export async function loadRemotePlatformStore(focusProcessRouteKey?: string | nu
       protocol: process.protocol_number,
       externalProtocol: process.external_protocol_number ?? process.protocol_number,
       preProtocol: process.pre_protocol_number ?? undefined,
+      preProtocolDisplayNumber: typeof process.preprotocol_display_number==="string" ? process.preprotocol_display_number : undefined,
       clientDraftNumber: typeof process.preprotocol_payload?.clientDraftNumber === "string" ? process.preprotocol_payload.clientDraftNumber : undefined,
       isOfficial: Boolean(process.officialized_at),
       officializedAt: process.officialized_at ?? undefined,

@@ -1,10 +1,12 @@
 /** Presentation only: legacy references stay immutable in URLs, bank
  * external_reference and database. Never present a draft as an official number. */
-export function formatPreProtocolReference(raw: string): string {
+export function formatPreProtocolReference(raw: string, display?: string): string {
+  if (display && /^\d{5,}\/\d{4}$/.test(display)) return display;
   const match = raw.match(/^PRE-(?:PM-)?(\d{4})(?:\d{4})?-([A-Z0-9]+)$/i);
   return match ? `${match[2].toUpperCase()}/${match[1]}` : raw;
 }
-export function formatPendingGuideReference(raw: string): string {
+export function formatPendingGuideReference(raw: string, display?: string): string {
+  if (display && /^\d{5,}\/\d{4}$/.test(display)) return "DAM "+display;
   if (!/^DAM-PRE-/i.test(raw)) return raw;
   const reference = formatPreProtocolReference(raw.replace(/^DAM-/i, ""));
   return reference.startsWith("PRE-") ? raw : `DAM ${reference}`;
