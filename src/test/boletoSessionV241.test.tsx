@@ -23,7 +23,7 @@ it("não transmite o formulário se a sessão falhar ou faltar a prefeitura",asy
 it("bloqueia submissões simultâneas e limpa o pagador na troca da guia",async()=>{
  let finish!:()=>void;
  const onConfirm=vi.fn(()=>new Promise<void>(r=>{finish=r;}));
- const dialog=(code:string)=><RealBoletoPayerDialog open onOpenChange={()=>{}} guideCode={code} payerName="QA" busy={false} onConfirm={onConfirm}/>;
+ const dialog=(code:string)=><RealBoletoPayerDialog open onOpenChange={()=>{}} guideCode={code} method="pix" payerName="QA" busy={false} onConfirm={onConfirm}/>;
  const view=render(dialog("G1"));
  const email=screen.getByLabelText("E-mail do pagador");
  fireEvent.change(email,{target:{value:"qa@example.org"}});

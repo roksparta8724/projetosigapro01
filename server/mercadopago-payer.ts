@@ -53,21 +53,28 @@ function payerDocumentFromGuide(guide:StoredGuide){
   if(docs.length===0||docs.some(d=>d!==docs[0]))throw new Error("Documento do contribuinte divergente ou não cadastrado no Neon.");
   const doc=docs[0];
   if(!validCpf(doc)&&!validCnpj(doc))
-    throw new Error("CPF ou CNPJ do contribuinte precisa ser válido antes de emitir boleto real.");
+    throw new Error("CPF ou CNPJ do contribuinte precisa ser válido antes de emitir cobrança real.");
   return {type:doc.length===11?"CPF":"CNPJ",number:doc};
 }
-export function buildProductionBoletoPayer(guide:StoredGuide,raw:unknown){
+/** Pix requires email, and uses the same canonical municipal taxpayer.
+ * Boleto-only address fields are neither required nor transmitted for Pix. */
+export function buildProductionPixPayer(guide:StoredGuide,raw:unknown){
   if(!raw||typeof raw!=="object"||Array.isArray(raw))
-    throw new Error("Informe os dados reais do pagador antes de emitir o boleto.");
+    throw new Error("Confirme os dados reais do titular antes de emitir a cobrança.");
   const f=raw as Record<string,unknown>;
   const name=clean(guide.owner_name_snapshot||guide.contribuinte_nome,150);
   const names=name.split(" ").filter(Boolean);
   if(names.length<2)
-    throw new Error("Cadastre nome completo do titular da guia antes de emitir o boleto.");
+    throw new Error("Cadastre nome completo do titular da guia antes de emitir a cobrança.");
   const identification=payerDocumentFromGuide(guide);
   const email=clean(f.email,120).toLowerCase();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))
     throw new Error("Informe um e-mail válido do pagador.");
+  return {email,first_name:names.slice(0,-1).join(" "),last_name:names.at(-1)!,identification};
+}
+export function buildProductionBoletoPayer(guide:StoredGuide,raw:unknown){
+  const identity=buildProductionPixPayer(guide,raw);
+  const f=raw as Record<string,unknown>;
   const street_name=clean(f.street_name,150);
   const street_number=clean(f.street_number,16);
   const neighborhood=clean(f.neighborhood,100);
@@ -78,10 +85,7 @@ export function buildProductionBoletoPayer(guide:StoredGuide,raw:unknown){
      !/^[A-Z]{2}$/.test(state)||!/^[0-9]{8}$/.test(zip_code))
     throw new Error("Complete CEP, rua, número, bairro, cidade e UF do titular para o boleto real.");
   return {
-    email,
-    first_name:names.slice(0,-1).join(" "),
-    last_name:names.at(-1)!,
-    identification,
+    ...identity,
     address:{street_name,street_number,zip_code,neighborhood,state,city},
   };
 }

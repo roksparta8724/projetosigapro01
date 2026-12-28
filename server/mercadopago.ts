@@ -7,7 +7,7 @@ import { resolveMercadoPagoMunicipalAccessToken } from "./municipal-payment.js";
 import { assertBankChargeAttestationReady, assertGuideProviderSyncAccess, assertGuideProviderWriteAccess, persistGuideCharge, readStoredGuide, storedGuideCharge } from "./guide-persistence.js";
 import { isValidPixPayload, isBankPixPayloadForAmount } from "../src/lib/pix.js";
 import { normalizeOfficialBanking } from "../src/lib/bankCodes.js";
-import { buildProductionBoletoPayer, assertProductionBankIssueAllowed } from "./mercadopago-payer.js";
+import { buildProductionBoletoPayer, buildProductionPixPayer, assertProductionBankIssueAllowed } from "./mercadopago-payer.js";
 import {assertIsolatedQaBankRuntime} from "./qa-hosted-bank-guard.js";
 type MercadoPagoEnvironment = "test" | "production";
 
@@ -550,10 +550,11 @@ export async function createMercadoPagoGuideBoleto(
           zip_code:"06233903",neighborhood:"Bonfim",state:"SP",city:"Osasco",
         },
       }
-    : buildProductionBoletoPayer(stored!,input.payer);
+    : method==="pix" ? buildProductionPixPayer(stored!,input.payer) : buildProductionBoletoPayer(stored!,input.payer);
   if(environment==="production" && req && stored){
-    const contact={email:payer.email,...payer.address};
-    const bound=await callDataApiRpc<typeof stored>(req,"bind_payment_guide_payer_v251",{_municipality_id:stored.municipality_id,_guide_code:stored.guide_number,_contact:contact});
+    const bound=method==="pix"
+      ? await callDataApiRpc<typeof stored>(req,"bind_payment_guide_pix_payer_v256",{_municipality_id:stored.municipality_id,_guide_code:stored.guide_number,_email:payer.email})
+      : await callDataApiRpc<typeof stored>(req,"bind_payment_guide_payer_v251",{_municipality_id:stored.municipality_id,_guide_code:stored.guide_number,_contact:{email:payer.email,...("address" in payer ? payer.address : {})}});
     if(!bound.ok||!bound.payload||bound.payload.id!==stored.id||bound.payload.process_id!==stored.process_id||
        bound.payload.municipality_id!==stored.municipality_id||bound.payload.guide_number!==stored.guide_number||
        Number(bound.payload.amount)!==Number(stored.amount)||
@@ -580,7 +581,7 @@ export async function createMercadoPagoGuideBoleto(
     description:
       String(input.description || `SIGAPRO - ${guideCode}`).slice(0, 120),
     payer,
-    ...(environment==="production" ? {config:{location:{state_id:"BR-"+payer.address.state}}} : {}),
+    ...(environment==="production" && method==="boleto" && "address" in payer ? {config:{location:{state_id:"BR-"+payer.address.state}}} : {}),
     transactions: {
       payments: [payment],
     },

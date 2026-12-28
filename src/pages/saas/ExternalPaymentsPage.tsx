@@ -71,9 +71,14 @@ function guideProcessTarget(process:ProcessRecord){
     ? `${isHabiteSe?"/externo/habite-se":"/externo/protocolar"}?preprotocolo=${encodeURIComponent(process.preProtocol||process.protocol)}`
     : buildProcessPath(process, "financeiro");
 }
+function hasUnregisteredGuide(guide:PaymentGuideEntry){
+  return !isGuideSettled(guide) && guide.collectionModeSnapshot!=="municipal_system" &&
+    !guide.bankReference && !guide.bankPaymentId && !guide.municipalExternalDocumentId &&
+    !guide.pixPayload && !guide.barcode && !guide.digitableLine;
+}
 function GuideStatusBadge({guide,status}:{guide:PaymentGuideEntry;status:GuideListEntry["status"]}){
   const tone=isFinancialTestGuide(guide)?"test":status==="compensada"?"paid":status==="vencida"?"overdue":"pending";
-  return <Badge variant="outline" data-payment-tone={tone} className="sig-payment-status">{tone==="test"?"Simulação QA — não pagar":tone==="paid"?"Compensada no sistema":tone==="overdue"?"Vencida":"Pendente"}</Badge>;
+  return <Badge variant="outline" data-payment-tone={tone} className="sig-payment-status">{tone==="test"?"Simulação QA — não pagar":tone==="paid"?"Compensada no sistema":tone==="overdue"?"Vencida":hasUnregisteredGuide(guide)?"Aguardando emissão bancária":"Pendente"}</Badge>;
 }
 
 export function ExternalPaymentsPage() {
@@ -134,13 +139,14 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
   const isolatedQaMode = import.meta.env.VITE_SIGAPRO_NEON_ISOLATED === "true";
   const activeTab = getExternalTabByPath(location.pathname);
   const canIssueOfficial = (guide:PaymentGuideEntry, method:"boleto"|"pix") =>
-    !isolatedQaMode && !collectionLoading && collectionConfig.enabled && collectionConfig.mode==="sigapro" && collectionConfig.environment==="production" &&
-    !isGuideSettled(guide) && guide.collectionModeSnapshot!=="municipal_system" &&
-    !guide.bankReference && !guide.bankPaymentId && !guide.municipalExternalDocumentId &&
-    !guide.pixPayload && !guide.barcode && !guide.digitableLine &&
+    !isolatedQaMode && !collectionLoading && collectionConfig.enabled && collectionConfig.mode==="sigapro" &&
+    collectionConfig.environment==="production" && collectionConfig.bank_ready===true &&
+    hasUnregisteredGuide(guide) && !isFinancialTestGuide(guide) && guide.status==="pendente" &&
+    Number.isFinite(guide.amount) && guide.amount>0 &&
     (!guide.providerIssueMethod || guide.providerIssueMethod===method) &&
-    (guide.paymentProvider || tenantSettings?.paymentProvider || "mercado_pago")==="mercado_pago";
+    (!guide.paymentProvider || guide.paymentProvider==="mercado_pago");
   const openOfficialIssue = (process:ProcessRecord,guide:PaymentGuideEntry,method:"boleto"|"pix")=>{
+    if(!canIssueOfficial(guide,method))return;
     setRealBoletoError("");setPayerContext(null);setPayerLoadError("");setPayerLoading(true);setRealBoletoTarget({process,guide,method});
   };
 
@@ -236,7 +242,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
     if (!selected || isolatedQaMode || !effectiveScopeId || busyGuideAction || !payerContext || payerLoading || payerLoadError) return;
     const {process,guide}=selected;
     const actionKey=`${process.id}:${guide.code}`;
-    setBusyGuideAction({key:actionKey,action:"boleto"});
+    setBusyGuideAction({key:actionKey,action:selected.method});
     setStatusGuideKey(actionKey);
     setRealBoletoError("");
     setGuideActionStatus("");
@@ -269,7 +275,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
       await refreshRemoteStore().catch(()=>undefined);
       if(boletoWindow&&!boletoWindow.closed){
         const archived=await openExternalGuide(process,guide,boletoWindow);
-        if(!archived)throw Error("Cobrança registrada, mas o PDF original ainda não está disponível. Use Visualizar guia para recuperar a DAM sem emitir outro boleto.");
+        if(!archived)throw Error("Cobrança registrada, mas o PDF original ainda não está disponível. Use Visualizar guia para recuperar a DAM sem emitir outro boleto ou Pix.");
         await reconcileArchivedProductionGuide(guide.code);
       }else{
         setGuideActionStatus("Cobrança registrada no banco. Permita a nova aba e use Visualizar guia para arquivar a DAM original, sem emitir outra cobrança.");
@@ -554,7 +560,9 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
         const url=URL.createObjectURL(pdf);
         officialWindow.location.replace(url);
         window.setTimeout(()=>URL.revokeObjectURL(url),120000);
-        setGuideActionStatus("Prévia da guia disponível em PDF. Nenhuma cobrança foi emitida. Quando a arrecadação oficial estiver habilitada, escolha Pix ou boleto para obter a guia pagável.");
+        setGuideActionStatus(collectionConfig.bank_ready===true
+          ? "Prévia não pagável aberta. Para obter os dados bancários oficiais, volte à guia e escolha Gerar Pix oficial ou Emitir boleto oficial."
+          : "Prévia não pagável aberta. A emissão depende da habilitação bancária pela Prefeitura.");
       } else if (isolatedQa && qaPixBound) {
         // This is a provider-issued sandbox QR with a matching Neon record,
         // not a synthetic QR or a production receivable. Freeze the exact
@@ -676,7 +684,13 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
   const renderGuideActions=({process,guide}:GuideListEntry)=>{
     const processTarget=guideProcessTarget(process);
     const issuedHere=issuedGuides.has(guideKey(process,guide));
+    const awaitingRegistration=!isolatedQaMode && !issuedHere && hasUnregisteredGuide(guide);
+    const canPay=!issuedHere && (canIssueOfficial(guide,"pix")||canIssueOfficial(guide,"boleto"));
     return <div className="sig-payment-detail-actions flex min-w-0 flex-wrap items-start gap-2">
+      {canPay ? <div data-payment-choice-card="true" className="order-[-2] w-full rounded-xl border border-sky-200 bg-sky-50 p-4 dark:border-sky-800 dark:bg-sky-950">
+        <p className="font-bold text-sky-950 dark:text-sky-100">Pague esta guia · {formatCurrency(guide.amount)}</p>
+        <p className="mt-1 text-sm leading-6 text-sky-900 dark:text-sky-200">Escolha Pix ou boleto. Após sua confirmação, o SIGAPRO solicitará uma única cobrança bancária e abrirá a DAM oficial com os dados retornados pelo banco. Nenhuma cobrança é criada só por abrir a prévia.</p>
+      </div>:null}
                         {process.isOfficial === false ? (
                           <>
                             <Button
@@ -725,7 +739,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
                                 type="button"
                                 variant="outline"
                                 data-prod-issue-boleto="true"
-                                className="rounded-full border-sky-600 px-4 text-[12px] font-semibold text-sky-800 hover:bg-sky-50 dark:border-sky-500 dark:text-sky-200"
+                                className="order-first rounded-full border-sky-700 bg-sky-700 px-4 text-[12px] font-bold !text-white hover:bg-sky-800"
                                 disabled={Boolean(busyGuideAction)}
                                 onClick={()=>openOfficialIssue(process,guide,"boleto")}
                               >
@@ -735,7 +749,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
                             ) : null}
                             {!issuedHere && canIssueOfficial(guide,"pix") ? (
                               <Button type="button" variant="outline" data-prod-issue-pix="true"
-                                className="rounded-full border-emerald-600 px-4 text-[12px] font-semibold text-emerald-800 hover:bg-emerald-50 dark:text-emerald-200"
+                                className="order-first rounded-full border-emerald-700 bg-emerald-700 px-4 text-[12px] font-bold !text-white hover:bg-emerald-800"
                                 disabled={Boolean(busyGuideAction)} onClick={()=>openOfficialIssue(process,guide,"pix")}>
                                 Gerar Pix oficial
                               </Button>
@@ -743,7 +757,8 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
                             <Button
                               type="button"
                               data-preprotocol-guide-action="true"
-                              className="rounded-full bg-sky-700 px-4 text-[12px] font-bold !text-white shadow-[0_8px_20px_rgba(3,105,161,0.20)] hover:bg-sky-800 [&_*]:!text-white"
+                              variant={awaitingRegistration?"outline":"default"}
+                              className={awaitingRegistration?"rounded-full px-4 text-[12px] font-medium":"rounded-full bg-sky-700 px-4 text-[12px] font-bold !text-white hover:bg-sky-800"}
                               disabled={Boolean(busyGuideAction)}
                               onClick={() => void openExternalGuide(process, guide)}
                             >
@@ -752,7 +767,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
                               ) : (
                                 <Eye className="mr-1.5 h-3.5 w-3.5" />
                               )}
-                              Visualizar guia
+                              {awaitingRegistration?"Prévia (não pagável)":"Visualizar guia"}
                             </Button>
                           </>
                         ) : (
@@ -764,7 +779,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
                               <Button
                                 type="button" variant="outline"
                                 data-prod-issue-boleto-official-process="true"
-                                className="rounded-full border-sky-600 px-4 text-[12px] font-semibold text-sky-800 dark:border-sky-500 dark:text-sky-200"
+                                className="order-first rounded-full border-sky-700 bg-sky-700 px-4 text-[12px] font-bold !text-white hover:bg-sky-800"
                                 disabled={Boolean(busyGuideAction)}
                                 onClick={()=>openOfficialIssue(process,guide,"boleto")}
                               >
@@ -774,7 +789,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
                             ) : null}
                             {!issuedHere && canIssueOfficial(guide,"pix") ? (
                               <Button type="button" variant="outline" data-prod-issue-pix="true"
-                                className="rounded-full border-emerald-600 px-4 text-[12px] font-semibold text-emerald-800 hover:bg-emerald-50 dark:text-emerald-200"
+                                className="order-first rounded-full border-emerald-700 bg-emerald-700 px-4 text-[12px] font-bold !text-white hover:bg-emerald-800"
                                 disabled={Boolean(busyGuideAction)} onClick={()=>openOfficialIssue(process,guide,"pix")}>
                                 Gerar Pix oficial
                               </Button>
@@ -790,7 +805,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
                                busyGuideAction.action==="guide"
                                 ? <Loader2 className="mr-1.5 size-3.5 animate-spin"/>
                                 : <Eye className="mr-1.5 size-3.5"/>}
-                              Visualizar guia
+                              {awaitingRegistration?"Prévia (não pagável)":"Visualizar guia"}
                             </Button>
                           </>
                         )}
@@ -808,7 +823,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
                         {!isolatedQaMode && !isGuideSettled(guide) && !guide.bankReference && !issuedHere && (
                           (guide.collectionModeSnapshot==="municipal_system" || (!guide.collectionModeSnapshot && collectionConfig.enabled && collectionConfig.mode==="municipal_system")) ?
                             <p className="w-full text-xs leading-5 text-slate-600 dark:text-slate-300">{guide.municipalExternalDocumentId ? "Guia municipal original vinculada. Abra o PDF oficial para pagar." : "Aguardando a guia original do sistema de arrecadação da Prefeitura."}</p> :
-                            !collectionLoading && (!collectionConfig.enabled || collectionConfig.environment!=="production") ?
+                            !collectionLoading && (!collectionConfig.enabled || collectionConfig.environment!=="production" || collectionConfig.bank_ready!==true) ?
                               <p className="w-full text-xs leading-5 text-slate-600 dark:text-slate-300">Aguardando a habilitação da arrecadação oficial pela Prefeitura. Seu processo está preservado.</p> :
                               guide.providerIssueMethod ? <p className="w-full text-xs leading-5 text-slate-600 dark:text-slate-300">Modalidade reservada: {guide.providerIssueMethod==="pix"?"Pix":"boleto"}. Continue pela mesma cobrança.</p> : null
                         )}
@@ -930,7 +945,9 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
                       <td className="sig-payment-date">{guide.dueDate||"—"}</td>
                       <td><GuideStatusBadge guide={guide} status={status}/></td>
                       <td><div className="sig-payment-row-actions">
-                        <Button type="button" variant="outline" size="sm" aria-label={"Visualizar guia "+guide.code} title="Visualizar guia" disabled={Boolean(busyGuideAction)} onClick={()=>void openExternalGuide(process,guide)}>{busyGuideAction?.key===key&&busyGuideAction.action==="guide"?<Loader2 className="size-4 animate-spin"/>:<Eye className="size-4"/>}<span>Guia</span></Button>
+                        {!isolatedQaMode && hasUnregisteredGuide(guide) && !issuedGuides.has(key) ?
+                          <Button type="button" size="sm" data-payment-primary-action="true" data-payment-primary-payable={canIssueOfficial(guide,"pix")||canIssueOfficial(guide,"boleto")?"true":"false"} aria-label={"Pagar ou consultar "+guide.code} disabled={Boolean(busyGuideAction)} onClick={()=>showView("guias",key)} className={canIssueOfficial(guide,"pix")||canIssueOfficial(guide,"boleto")?"bg-sky-700 !text-white hover:bg-sky-800":""}><CreditCard className="size-4"/><span>{canIssueOfficial(guide,"pix")||canIssueOfficial(guide,"boleto")?"Pagar guia":"Consultar guia"}</span></Button> :
+                          <Button type="button" variant="outline" size="sm" aria-label={"Visualizar guia "+guide.code} title="Visualizar guia" disabled={Boolean(busyGuideAction)} onClick={()=>void openExternalGuide(process,guide)}>{busyGuideAction?.key===key&&busyGuideAction.action==="guide"?<Loader2 className="size-4 animate-spin"/>:<Eye className="size-4"/>}<span>Guia</span></Button>}
                         <Button type="button" variant="outline" size="icon" aria-label={"Detalhes da guia "+guide.code} title="Detalhes e ações" onClick={()=>showView("guias",key)}><MoreHorizontal className="size-4"/></Button>
                       </div></td>
                     </tr>;
@@ -957,13 +974,14 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
       open={Boolean(realBoletoTarget)}
       onOpenChange={open=>{if(!open){setRealBoletoTarget(null);setRealBoletoError("");}}}
       guideCode={realBoletoTarget?.guide.code||""}
+      amount={realBoletoTarget?.guide.amount}
       method={realBoletoTarget?.method}
       payerName={payerContext?.payerName||realBoletoTarget?.process.ownerName||""}
       initialValues={payerContext?.contact}
       loading={payerLoading||Boolean(realBoletoTarget&&!payerContext&&!payerLoadError)}
       loadError={payerLoadError}
       onRetry={()=>setPayerLoadRetry(n=>n+1)}
-      busy={Boolean(busyGuideAction&&busyGuideAction.action==="boleto")}
+      busy={Boolean(busyGuideAction&&(busyGuideAction.action==="boleto"||busyGuideAction.action==="pix"))}
       error={realBoletoError}
       onConfirm={issueRealBoleto}
     />

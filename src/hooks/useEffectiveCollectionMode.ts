@@ -11,6 +11,7 @@ export type EffectiveMunicipalCollection = {
   integration_type?: "automatic" | "controlled_import";
   version?: number;
   environment?: "test" | "production";
+  bank_ready?: boolean;
 };
 
 const inactive: EffectiveMunicipalCollection = {
@@ -56,6 +57,7 @@ export function useEffectiveCollectionMode(municipalityId?: string | null) {
           integration_type: body.integration_type === "controlled_import" ? "controlled_import" : "automatic",
           version: Number(body.version) || 0,
           environment: body.environment==="production"?"production":"test",
+          bank_ready: body.bank_ready===true,
         });
       } catch {
         if (!cancelled) setConfiguration(inactive);
