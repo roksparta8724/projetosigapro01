@@ -11,7 +11,7 @@ const barcode=barcodeFromDigitableLine(line);
 const sample:GuiaRecolhimentoOficialProps={
  prefeitura:{nome:"PREFEITURA MUNICIPAL — EXEMPLO",secretaria:"SECRETARIA DE DESENVOLVIMENTO URBANO, HABITAÇÃO E MEIO AMBIENTE",endereco:"Avenida Exemplo, 255 - Centro",telefone:"(11) 4000-0000",cadastroTitulo:"Cadastro eventual"},
  contribuinte:{nome:"Titular fictício do processo administrativo",cpfCnpj:"000.000.000-00",endereco:"Rua Exemplo de Conferência, 211 - Bairro Exemplo",numeroCadastro:"QA-001"},
- guia:{numeroGuia:"DAM-PRE-20261227-QA252ABC",dataDocumento:"2026-12-27",vencimento:"2026-12-29",proprietario:"Titular fictício do processo administrativo",profissionalResponsavel:"Profissional fictício responsável",observacao:"Documento de arrecadação municipal vinculado à abertura do protocolo administrativo.",valorDocumento:1,valorCobrado:1,bankEnvironment:"production",nonPayablePreview:true,codigoBarras:barcode,linhaDigitavel:line,pixPayload:pix},
+ guia:{numeroGuia:"DAM-PRE-20261227-QA252ABC",processReference:"QA252ABC/2026",preProtocolReference:true,dataDocumento:"2026-12-27",vencimento:"2026-12-29",proprietario:"Titular fictício do processo administrativo",profissionalResponsavel:"Profissional fictício responsável",observacao:"Documento de arrecadação municipal vinculado à abertura do protocolo administrativo.",valorDocumento:1,valorCobrado:1,bankEnvironment:"production",nonPayablePreview:true,codigoBarras:barcode,linhaDigitavel:line,pixPayload:pix},
  itens:[{ano:2026,divida:"Guia de Recolhimento de Protocolo",tabela:"DAM",principal:1,multa:0,juros:0,correcao:0,total:1}],
 };
 function save(pdf:Awaited<ReturnType<typeof createGuidePdf>>,name:string){
@@ -64,6 +64,17 @@ describe("DAM institucional vetorial A4 com duas vias e códigos do provedor",()
   expect(guidePaymentMarks(props).pix).toBe("");
   expect(guidePaymentMarks({...props,guia:{...props.guia,codigoBarras:"0".repeat(44)}}).barcode).toBe("");
   save(await createGuidePdf(props),"v252-boleto");
+ });
+ it("mantém uma via Pix legível separada do boleto e preserva a referência original",async()=>{
+  const props={...sample,guia:{...sample.guia,nonPayablePreview:false,codigoBarras:undefined,linhaDigitavel:undefined,bankName:"Mercado Pago QA",bankReference:"ORD-QA",bankPaymentId:"PAY-QA"}};
+  const pdf=await createGuidePdf(props);
+  expect(pdf.getNumberOfPages()).toBe(1);
+  const page=(pdf.internal as unknown as {pages:string[][]}).pages[1].join("\n");
+  expect(page).toContain("VIA DE PAGAMENTO PIX");
+  expect(page).toContain("DAM-PRE-20261227-QA252ABC");
+  expect(page).toContain("QA252ABC/2026");
+  expect(page).not.toContain("BOLETO BANC");
+  save(pdf,"v257-pix-only");
  });
  it("não mostra informação de produção em PDF isolado e rejeita QR inválido",async()=>{
   const props={...sample,guia:{...sample.guia,bankEnvironment:"test" as const,nonPayablePreview:false,qaSandboxPixPayload:""}};

@@ -1,4 +1,6 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import {formatCep} from "@/lib/cep";
+import {useBillingCepLookup} from "@/hooks/useBillingCepLookup";
 import {
   AlertCircle,
   ArrowLeft,
@@ -225,6 +227,7 @@ export function ProtocolarProjetoPage({
   const profileRegistrationNumber = profile?.registrationNumber ?? "";
   const profilePhone = profile?.phone ?? "";
   const profileEmail = profile?.email ?? "";
+  const billingCepLookup=useBillingCepLookup();
   const clerkIdentity = {
     names: [session.name, profileFullName],
     emails: [session.email, profileEmail],
@@ -871,12 +874,34 @@ export function ProtocolarProjetoPage({
     [missingRequired.length, requiredDocuments.length, uploadedDocumentCount, fieldIssues.length],
   );
 
+  const sameOwnerAccount=Boolean(profile?.cpfCnpj && [11,14].includes(form.documento.replace(/\D/g,"").length) && profile.cpfCnpj.replace(/\D/g,"")===form.documento.replace(/\D/g,""));
+  const completeAccountAddress=Boolean(sameOwnerAccount&&profile?.addressLine&&profile.addressNumber&&profile.zipCode&&profile.neighborhood&&profile.city&&profile.state);
+  const appliedOwnerAccount=useRef("");
+  const ownerDocDigits=form.documento.replace(/\D/g,"");
+  useEffect(()=>{
+    if(!sameOwnerAccount){appliedOwnerAccount.current="";return;}
+    if(!profile||appliedOwnerAccount.current===ownerDocDigits)return;
+    appliedOwnerAccount.current=ownerDocDigits;
+    setForm(current=>{
+      if(current.documento.replace(/\D/g,"")!==ownerDocDigits)return current;
+      const hasManualAddress=[current.proprietarioEnderecoCobranca,current.proprietarioNumeroCobranca,current.proprietarioCepCobranca,current.proprietarioBairroCobranca,current.proprietarioCidadeCobranca,current.proprietarioUfCobranca].some(Boolean);
+      return {...current,proprietarioEmail:current.proprietarioEmail||profile.email,
+        ...(completeAccountAddress&&!hasManualAddress?{proprietarioEnderecoCobranca:profile.addressLine,proprietarioNumeroCobranca:profile.addressNumber,proprietarioCepCobranca:formatCep(profile.zipCode),proprietarioBairroCobranca:profile.neighborhood,proprietarioCidadeCobranca:profile.city,proprietarioUfCobranca:profile.state}:{})};
+    });
+  },[sameOwnerAccount,completeAccountAddress,ownerDocDigits,profile]);
+  const findOwnerCep=()=>{
+    const cep=form.proprietarioCepCobranca,doc=form.documento.replace(/\D/g,"");
+    void billingCepLookup.lookup(cep,address=>setForm(current=>{
+      if(current.documento.replace(/\D/g,"")!==doc||String(current.proprietarioCepCobranca||"").replace(/\D/g,"")!==cep.replace(/\D/g,""))return current;
+      return {...current,proprietarioEnderecoCobranca:address.street||current.proprietarioEnderecoCobranca,proprietarioBairroCobranca:address.neighborhood||current.proprietarioBairroCobranca,proprietarioCidadeCobranca:address.city||current.proprietarioCidadeCobranca,proprietarioUfCobranca:address.state||current.proprietarioUfCobranca};
+    }));
+  };
   const setField = (field: keyof ProtocolDraftForm, value: string) => {
     setDuplicateReference(null);
     setForm((current) => ({
       ...current,
       ...(field === "documento" && current.documento.replace(/\D/g,"") !== value.replace(/\D/g,"") ? {
-        proprietarioEnderecoCobranca:"",proprietarioNumeroCobranca:"",proprietarioCepCobranca:"",
+        proprietarioEmail:"",proprietarioEnderecoCobranca:"",proprietarioNumeroCobranca:"",proprietarioCepCobranca:"",
         proprietarioBairroCobranca:"",proprietarioCidadeCobranca:"",proprietarioUfCobranca:"",
       } : {}),
       [field]: value,
@@ -1920,17 +1945,19 @@ export function ProtocolarProjetoPage({
                 placeholder="titular@exemplo.com"
               />
             </div>
-            <details className="md:col-span-2 xl:col-span-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-              <summary className="cursor-pointer font-semibold text-sm">Endereço de correspondência do titular (para emissão da guia)</summary>
-              <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Informe apenas se o titular ainda não tiver endereço cadastrado. Os dados serão reaproveitados na emissão bancária, sem novo preenchimento. O endereço da obra não é automaticamente o endereço do titular.</p>
-              {profile?.cpfCnpj && form.documento.replace(/\D/g,"").length>=11 && profile.cpfCnpj.replace(/\D/g,"")===form.documento.replace(/\D/g,"") && <Button type="button" variant="outline" size="sm" className="mt-3" onClick={()=>setForm(current=>({...current,proprietarioEmail:current.proprietarioEmail||profile.email,proprietarioEnderecoCobranca:profile.addressLine,proprietarioNumeroCobranca:profile.addressNumber,proprietarioCepCobranca:profile.zipCode,proprietarioBairroCobranca:profile.neighborhood,proprietarioCidadeCobranca:profile.city,proprietarioUfCobranca:profile.state}))}>Usar meu endereço cadastrado</Button>}
-              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {([
-                  ["proprietarioCepCobranca","CEP"],["proprietarioEnderecoCobranca","Rua ou avenida"],["proprietarioNumeroCobranca","Número"],
-                  ["proprietarioBairroCobranca","Bairro"],["proprietarioCidadeCobranca","Cidade"],["proprietarioUfCobranca","UF"],
-                ] as const).map(([field,label])=><div key={field} className="space-y-1"><Label htmlFor={field}>{label}</Label><Input id={field} value={form[field]||""} maxLength={field==="proprietarioUfCobranca"?2:field==="proprietarioCepCobranca"?9:150} onChange={e=>setField(field,field==="proprietarioUfCobranca"?e.target.value.toUpperCase():e.target.value)}/></div>)}
+            <div className="md:col-span-2 xl:col-span-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-700 dark:bg-slate-900/40" data-owner-billing-address="true">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div><p className="font-semibold text-sm">Endereço de correspondência do titular</p><p className="mt-1 text-xs text-muted-foreground">Cadastre uma única vez para receber o boleto preenchido. O Pix não exige endereço. Não confunda com o endereço da obra.</p></div>
+                {completeAccountAddress&&profile&&<Button type="button" variant="outline" size="sm" onClick={()=>setForm(current=>({...current,proprietarioEmail:current.proprietarioEmail||profile.email,proprietarioEnderecoCobranca:profile.addressLine,proprietarioNumeroCobranca:profile.addressNumber,proprietarioCepCobranca:formatCep(profile.zipCode),proprietarioBairroCobranca:profile.neighborhood,proprietarioCidadeCobranca:profile.city,proprietarioUfCobranca:profile.state}))}>Usar meu endereço cadastrado</Button>}
               </div>
-            </details>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="space-y-1"><Label htmlFor="proprietarioCepCobranca">CEP</Label><div className="flex gap-2"><Input id="proprietarioCepCobranca" inputMode="numeric" value={form.proprietarioCepCobranca||""} maxLength={9} placeholder="00000-000" onChange={e=>{billingCepLookup.reset();setField("proprietarioCepCobranca",formatCep(e.target.value));}}/><Button type="button" variant="outline" disabled={billingCepLookup.busy||String(form.proprietarioCepCobranca||"").replace(/\D/g,"").length!==8} onClick={findOwnerCep}>{billingCepLookup.busy?"Consultando…":"Buscar CEP"}</Button></div>{billingCepLookup.message&&<p role="status" className="text-xs text-muted-foreground">{billingCepLookup.message}</p>}</div>
+                {([
+                  ["proprietarioEnderecoCobranca","Rua ou avenida",100],["proprietarioNumeroCobranca","Número",10],
+                  ["proprietarioBairroCobranca","Bairro",55],["proprietarioCidadeCobranca","Cidade",40],["proprietarioUfCobranca","UF",2],
+                ] as const).map(([field,label,max])=><div key={field} className="space-y-1"><Label htmlFor={field}>{label}</Label><Input id={field} value={form[field]||""} maxLength={max} onChange={e=>setField(field,field==="proprietarioUfCobranca"?e.target.value.toUpperCase():e.target.value)}/></div>)}
+              </div>
+            </div>
           </SectionCard>
 
           {isHabiteSeMode ? (

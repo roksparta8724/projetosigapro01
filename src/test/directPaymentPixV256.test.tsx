@@ -46,6 +46,7 @@ describe("V256 real payment journey",()=>{
    expect(page).toContain("collectionConfig.bank_ready===true");
    expect(page).toContain("Prévia (não pagável)");
    const server=readFileSync("server/mercadopago.ts","utf8");
-   expect(server).toContain("bind_payment_guide_pix_payer_v256");
+   expect(server).toContain("bind_payment_guide_payer_v251");
+   expect(server).toContain("paymentMethod:method,email:payer.email");
  });
 });

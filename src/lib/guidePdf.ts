@@ -1,3 +1,4 @@
+import {formatPendingGuideReference} from "@/lib/paymentReferenceDisplay";
 import type { GuiaRecolhimentoOficialProps } from "@/components/GuiaRecolhimentoOficial";
 import type { jsPDF as Pdf } from "jspdf";
 import { createElement } from "react";
@@ -62,6 +63,7 @@ export async function createGuidePdf(props:GuiaRecolhimentoOficialProps):Promise
   const sum=(k:keyof typeof itens[number])=>itens.reduce((s,a)=>s+Number(a[k]||0),0);
   const total=Number(g.valorCobrado??g.valorDocumento??sum("total"));
   const title="GUIA DE ARRECADAÇÃO MUNICIPAL — DAM";
+  const displayGuide=formatPendingGuideReference(g.numeroGuia);
   pdf.setProperties({title:"DAM "+clean(g.numeroGuia),subject:preview?"Prévia administrativa não pagável":"Original da guia municipal"});
   const issued=new Date(g.dataDocumento||"2000-01-01T00:00:00.000Z");
   pdf.setCreationDate(Number.isNaN(issued.getTime())?new Date("2000-01-01T00:00:00.000Z"):issued);
@@ -144,9 +146,10 @@ export async function createGuidePdf(props:GuiaRecolhimentoOficialProps):Promise
     });y+=h+1;
   }
   header();
-  row([{label:"NÚMERO DA GUIA",value:g.numeroGuia,w:82,size:11,bold:true},
+  row([{label:"NÚMERO DA GUIA",value:displayGuide,w:82,size:11,bold:true},
     {label:"EMISSÃO",value:date(g.dataDocumento),w:32},{label:"VENCIMENTO",value:date(g.vencimento),w:36,bold:true},
     {label:preview?"VALOR REFERENCIAL":"VALOR DA GUIA",value:money(total),w:40,size:11,bold:true}]);
+  if(g.processReference)row([{label:g.preProtocolReference?"PRÉ-PROTOCOLO · REFERÊNCIA TEMPORÁRIA":"PROCESSO MUNICIPAL",value:g.processReference,w:190,bold:true}]);
   section("CONTRIBUINTE");
   row([{label:"NOME / RAZÃO SOCIAL",value:c.nome,w:120},{label:"CPF / CNPJ",value:c.cpfCnpj,w:70}]);
   row([{label:"ENDEREÇO VINCULADO AO PROCESSO",value:c.endereco,w:142},{label:p.cadastroTitulo?.toUpperCase()||"INSCRIÇÃO / CADASTRO",value:c.numeroCadastro,w:48}]);
@@ -200,11 +203,11 @@ export async function createGuidePdf(props:GuiaRecolhimentoOficialProps):Promise
   const firstRevenue=clean(itens[0]?.divida)||clean(g.referencia)||"Arrecadação municipal";
   const distinctRevenue=itens.length>1?firstRevenue+" · "+itens.length+" itens discriminados na via do contribuinte":firstRevenue;
   const slipRows:Cell[][]=[
-    [{label:"NÚMERO DA GUIA",value:g.numeroGuia,w:91,size:9,bold:true},{label:"VENCIMENTO",value:date(g.vencimento),w:49,size:9,bold:true},{label:preview?"VALOR REFERENCIAL":"VALOR DA GUIA",value:money(total),w:50,size:10,bold:true}],
+    [{label:"NÚMERO DA GUIA",value:displayGuide,w:91,size:9,bold:true},{label:"VENCIMENTO",value:date(g.vencimento),w:49,size:9,bold:true},{label:preview?"VALOR REFERENCIAL":"VALOR DA GUIA",value:money(total),w:50,size:10,bold:true}],
     [{label:"CONTRIBUINTE",value:c.nome,w:118,size:8},{label:"CPF / CNPJ",value:c.cpfCnpj,w:72,size:8}],
     [{label:"NATUREZA DA ARRECADAÇÃO",value:distinctRevenue,w:190,size:8}],
   ];
-  const bankInfo=lines([bankLabel,g.bankCode&&!preview?"Banco "+g.bankCode:"",g.bankReference&&!preview?"Referência: "+g.bankReference:"",g.bankPaymentId&&!preview?"Pagamento: "+g.bankPaymentId:""].filter(Boolean).join(" · "),W-6,7.5);
+  const bankInfo=lines([bankLabel,displayGuide!==g.numeroGuia?"Ref. original: "+g.numeroGuia:"",g.bankCode&&!preview?"Banco "+g.bankCode:"",g.bankReference&&!preview?"Referência: "+g.bankReference:"",g.bankPaymentId&&!preview?"Pagamento: "+g.bankPaymentId:""].filter(Boolean).join(" · "),W-6,7.5);
   const instructions=g.bankInstructions&&!preview?lines(g.bankInstructions,W-6,7):[];
   const receiptHead=Math.max(14,receiptName.length*lh(10)+8);
   const bankHeight=4+bankInfo.length*lh(7.5);
@@ -217,7 +220,7 @@ export async function createGuidePdf(props:GuiaRecolhimentoOficialProps):Promise
   print(["CORTE AQUI"],M+W/2,y+.4,6.8,true,MUTED,"center");y+=6;
   const slipLogo=crest(M,y,17,12);
   print(receiptName,M+slipLogo,y,10,true,NAVY);
-  print(["VIA DE ARRECADAÇÃO / FICHA DE COMPENSAÇÃO"],M+slipLogo,y+receiptName.length*lh(10)+.8,8.4,true,NAVY);
+  print([hasPix&&!hasBar?"VIA DE PAGAMENTO PIX":"VIA DE ARRECADAÇÃO / FICHA DE COMPENSAÇÃO"],M+slipLogo,y+receiptName.length*lh(10)+.8,8.4,true,NAVY);
   y+=receiptHead;
   pdf.setFillColor(PALE);pdf.rect(M,y,W,6,"F");
   print([preview?"PRÉVIA NÃO PAGÁVEL · AGUARDA REGISTRO":qa?"HOMOLOGAÇÃO · NÃO PAGAR":paid?"COMPENSADA · NÃO PAGAR NOVAMENTE":"DOCUMENTO DE ARRECADAÇÃO MUNICIPAL"],M+2,y+.9,7.6,true,preview||qa?"#92400e":NAVY);y+=7;
@@ -228,7 +231,7 @@ export async function createGuidePdf(props:GuiaRecolhimentoOficialProps):Promise
     if(hasBar){
       const barcode=encodeBankBarcodeI25(marks.barcode)!;
       rect(M,y,width-1,41);
-      print(["BOLETO · LINHA DIGITÁVEL"],M+3,y+1.1,7.6,true,NAVY);
+      print([marks.digitableLine.length===47?"BOLETO BANCÁRIO · BANCO "+marks.barcode.slice(0,3)+" · LINHA DIGITÁVEL":"ARRECADAÇÃO · LINHA DIGITÁVEL"],M+3,y+1.1,7.6,true,NAVY);
       const lineLines=lines(lineFormat(marks.digitableLine),width-8,8.7,true);
       print(lineLines,M+3,y+5,8.7,true);
       const barW=Math.min(width-8,126),x=M+(width-1-barW)/2,barY=y+7+lineLines.length*lh(8.7),barH=14;
@@ -239,8 +242,14 @@ export async function createGuidePdf(props:GuiaRecolhimentoOficialProps):Promise
     if(hasPix){
       const x=hasBar?M+width:M,w=hasBar?W-width:W;
       rect(x,y,w,41);
-      const code=guideQrGeometry(marks.pix),side=33,qx=x+(w-side)/2,qy=y+6;
-      print(["PIX · QR CODE"],x+w/2,y+.9,7.6,true,NAVY,"center");
+      const code=guideQrGeometry(marks.pix),side=33,qx=hasBar?x+(w-side)/2:x+w-side-5,qy=y+6;
+      print(["PIX · QR CODE"],qx+side/2,y+.9,7.6,true,NAVY,"center");
+      if(!hasBar){
+        print(["PAGAMENTO VIA PIX"],x+5,y+4,11,true,NAVY);
+        print(["Escaneie o código com o aplicativo do seu banco."],x+5,y+12,8.5,false,INK);
+        print(["Confira o beneficiário e o valor antes de confirmar."],x+5,y+18,8.5,false,INK);
+        print([money(total)],x+5,y+26,15,true,NAVY);
+      }
       pdf.setFillColor("#ffffff");pdf.rect(qx,qy,side,side,"F");pdf.setFillColor("#000000");
       const unit=side/code.size;
       code.runs.forEach(r=>pdf.rect(qx+r.x*unit,qy+r.y*unit,r.w*unit,unit,"F"));
