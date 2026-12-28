@@ -149,3 +149,16 @@ export function isPixConfigured(key: string | null | undefined) {
   const normalized = key?.trim() ?? "";
   return normalized.length > 0 && normalized.length <= 77;
 }
+
+/** Provider-originated Pix must encode the canonical amount or use a dynamic
+ * account URL; a zero-value or amount-free static key never qualifies. */
+export function isBankPixPayloadForAmount(payload:string|null|undefined,cents:number):boolean{
+  const fields=verifiedPixFields(payload);
+  if(!fields||!Number.isSafeInteger(cents)||cents<=0)return false;
+  if(fields.has("54"))return pixPayloadAmountCents(payload)===cents;
+  return fields.get("01")==="12" && Array.from({length:26},(_,i)=>String(i+26)).some(id=>{
+    const account=fields.get(id);
+    const detail=account&&parsePixTlv(account);
+    return Boolean(detail&&detail.get("00")?.toUpperCase()==="BR.GOV.BCB.PIX"&&detail.get("25"));
+  });
+}

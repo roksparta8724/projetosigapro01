@@ -1,10 +1,13 @@
 import { backendClient } from "@/integrations/backend/databaseClient";
+import { isBankPixPayloadForAmount } from "@/lib/pix";
 import { normalizeOfficialBanking } from "@/lib/bankCodes";
 
 export type MercadoPagoGuideCharge = {
   ok: boolean;
   environment: "test" | "production";
   orderId?: string;
+  paymentMethod?: "boleto" | "pix";
+  qrCode?: string;
   paymentId?: string;
   externalReference?: string;
   status?: string;
@@ -138,6 +141,7 @@ export type MercadoPagoGuideChargeInput = {
   dueDate?: string;
   description?: string;
   payer?: BoletoPayerForm;
+  paymentMethod?: "boleto" | "pix";
 };
 
 function cacheKey(input: MercadoPagoGuideChargeInput) {
@@ -263,6 +267,13 @@ export async function ensureMercadoPagoGuideCharge(
   if (!response.ok || !payload.ok) {
     throw new Error(payload.error || "Mercado Pago recusou a cobrança da guia.");
   }
+  if(input.paymentMethod==="pix"){
+    if(payload.environment!=="production" || payload.paymentMethod!=="pix" || !payload.orderId || !payload.paymentId ||
+      payload.externalReference!==input.guideCode || Number(payload.amount)!==input.amount ||
+      !isBankPixPayloadForAmount(payload.qrCode,Math.round(input.amount*100)))
+      throw Error("O banco ainda não confirmou o Pix da guia original. Consulte a mesma cobrança.");
+    return payload;
+  }
   const banking = normalizeOfficialBanking(payload.barcodeContent, payload.digitableLine);
   if (!banking.barcode || !banking.digitableLine) {
     throw new Error(
@@ -275,4 +286,18 @@ export async function ensureMercadoPagoGuideCharge(
 
   writeCachedCharge(input, payload);
   return payload;
+}
+
+/** Refresh an incomplete registered order without creating another charge. */
+export async function recoverRegisteredGuideCharge(input:{municipalityId:string;guideCode:string;orderId:string;amount:number}){
+  const session=(await backendClient.auth.getSession())?.data?.session;
+  const token=session?.access_token||session?.accessToken||session?.token;
+  if(!token)throw Error("Entre novamente para consultar a cobrança registrada.");
+  const response=await fetch("/api/mercadopago/guide-status",{method:"POST",cache:"no-store",
+    headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(input)});
+  const result=await response.json().catch(()=>null) as MercadoPagoGuideCharge|null;
+  if(!response.ok||!result?.ok||result.environment!=="production"||result.orderId!==input.orderId||
+    result.externalReference!==input.guideCode||Number(result.amount)!==input.amount)
+    throw Error(result?.error||"A cobrança permanece em conferência no banco. Não emita outra guia.");
+  return result;
 }

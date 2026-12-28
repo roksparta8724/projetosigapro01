@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { callDataApiRpc, type ApiReq } from "./municipal-storage.js";
 import type { MercadoPagoGuideBoletoResult } from "./mercadopago.js";
+import { isBankPixPayloadForAmount } from "../src/lib/pix.js";
 import { normalizeOfficialBanking } from "../src/lib/bankCodes.js";
 
 export type StoredGuide = {
@@ -28,6 +29,9 @@ export type StoredGuide = {
   bank_authenticated_at?: string;
   payment_provider?: string;
   provider_environment?: "test" | "production";
+  pix_code?: string;
+  payment_method?: string;
+  provider_issue_method?: "boleto" | "pix";
   barcode?: string;
   digitable_line?: string;
   ticket_url?: string;
@@ -82,15 +86,18 @@ export async function assertGuideProviderSyncAccess(req: ApiReq, guide: StoredGu
 
 export function storedGuideCharge(guide: StoredGuide): MercadoPagoGuideBoletoResult {
   const banking = normalizeOfficialBanking(guide.barcode, guide.digitable_line);
+  const pix = Boolean(guide.provider_environment==="production" && guide.bank_payment_id && guide.payment_method==="pix" && isBankPixPayloadForAmount(guide.pix_code,guideCents(guide.amount)||0) && !banking.barcode && !banking.digitableLine);
   const complete = Boolean(
     guide.bank_reference && guide.payment_provider === "mercado_pago" &&
     (guide.provider_environment === "test" || guide.provider_environment === "production") &&
-    banking.barcode && banking.digitableLine,
+    (pix || (banking.barcode && banking.digitableLine)),
   );
   return {
     ok: complete, environment: guide.provider_environment || "test",
     externalReference: guide.guide_number, amount: Number(guide.amount).toFixed(2),
     orderId: guide.bank_reference, paymentId: guide.bank_payment_id,
+    paymentMethod: pix || guide.provider_issue_method==="pix" ? "pix" : "boleto",
+    qrCode: pix ? guide.pix_code : undefined,
     status: guide.bank_status, statusDetail: guide.bank_status_detail,
     authenticatedAt: guide.bank_authenticated_at, barcodeContent: banking.barcode,
     digitableLine: banking.digitableLine, ticketUrl: guide.ticket_url,
@@ -148,6 +155,16 @@ export function assertProviderChargeMatchesGuide(
   if (guide.bank_payment_id && guide.bank_payment_id !== charge.paymentId) {
     throw Error("Guia já vinculada a outro pagamento bancário.");
   }
+  const method=charge.paymentMethod||"boleto";
+  if(guide.provider_issue_method && guide.provider_issue_method!==method)
+    throw Error("Modalidade bancária divergente da reserva da guia.");
+  if(method==="pix"){
+    if(sandboxOnly||charge.environment!=="production"||guide.provider_issue_method!=="pix"||
+       guide.barcode||guide.digitable_line||charge.barcodeContent||charge.digitableLine)
+      throw Error("Pix não corresponde à modalidade oficial reservada.");
+    if(charge.qrCode&&(!charge.paymentId||!isBankPixPayloadForAmount(charge.qrCode,guideCents(guide.amount)||0)))throw Error("QR Pix bancário inválido.");
+    if(guide.pix_code && guide.pix_code!==charge.qrCode)throw Error("QR Pix original não pode ser substituído.");
+  }
   const amount = exactChargeCents(charge.amount);
   const original = guideCents(guide.amount);
   if (amount===null || original===null || amount!==original) {
@@ -169,12 +186,12 @@ export function signVerifiedBankCharge(guide: StoredGuide, charge: MercadoPagoGu
   const secret = assertBankChargeAttestationReady();
   const stamp = String(Math.floor(Date.now() / 1000));
   const fields = [
-    "sigapro-charge-v1", guide.municipality_id, guide.guide_number,
+    charge.paymentMethod==="pix" ? "sigapro-pix-charge-v254" : "sigapro-charge-v1", guide.municipality_id, guide.guide_number,
     String(charge.externalReference || ""), String(charge.amount || ""),
     String(charge.orderId || ""), String(charge.environment || ""),
     String(charge.paymentId || ""), String(charge.status || ""),
     String(charge.statusDetail || ""), String(charge.authenticatedAt || ""),
-    String(charge.barcodeContent || ""), String(charge.digitableLine || ""),
+    ...(charge.paymentMethod==="pix" ? [String(charge.qrCode || "")] : [String(charge.barcodeContent || ""), String(charge.digitableLine || "")]),
     String(charge.ticketUrl || ""), stamp,
   ];
   if (fields.some((value) => /[\r\n]/.test(value))) {
@@ -189,7 +206,7 @@ export async function persistGuideCharge(req: ApiReq, guide: StoredGuide, charge
   assertProviderChargeMatchesGuide(guide, charge, sandboxOnly);
   const saved = await callDataApiRpc(req, sandboxOnly
     ? "qa_persist_payment_guide_provider_charge_v1"
-    : "persist_payment_guide_provider_charge_v2", {
+    : charge.paymentMethod==="pix" ? "persist_payment_guide_provider_pix_v254" : "persist_payment_guide_provider_charge_v2", {
     _municipality_id: guide.municipality_id, _guide_code: guide.guide_number,
     _charge: sandboxOnly ? charge : signVerifiedBankCharge(guide, charge),
   });
@@ -200,6 +217,7 @@ export async function persistGuideCharge(req: ApiReq, guide: StoredGuide, charge
       persisted.payment_provider !== "mercado_pago" || persisted.provider_environment !== charge.environment ||
       persisted.process_id!==guide.process_id ||
       (charge.paymentId && persisted.bank_payment_id!==charge.paymentId) ||
+      (charge.paymentMethod==="pix" && (persisted.payment_method!=="pix" || (charge.qrCode && persisted.pix_code!==charge.qrCode))) ||
       guideCents(persisted.amount)===null || guideCents(persisted.amount)!==guideCents(guide.amount)) {
     throw new Error("O Neon não confirmou a persistência da cobrança na guia original.");
   }

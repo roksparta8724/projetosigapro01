@@ -64,13 +64,13 @@ describe("municipal collection configuration", () => {
   });
   it("rejects cross-municipality municipal-guide uploads on the server", () => {
     expect(api).toContain('action === "attach"');
-    expect(api).toContain("append_municipal_collection_guide_document_v1");
+    expect(api).toContain("append_municipal_collection_guide_document_v254");
     expect(secureImportMigration).toContain("coalesce(_process.municipality_id,_process.tenant_id)<>_municipality_id");
     expect(secureImportMigration).toContain("_mode.mode <> 'municipal_system'");
     expect(secureImportMigration).toContain("_mode.integration_type <> 'controlled_import'");
     expect(secureImportMigration).toContain("Guia ja importada neste processo");
     expect(secureImportMigration).not.toContain("update public.payment_guides");
-    expect(bridge).toContain("onAppend(document, normalizedReference, guideKind)");
+    expect(bridge).toContain("onAppend(document, normalizedReference, guideKind, existingSameKind.code)");
   });
   it("maintains real municipal banking data on the SIGAPRO PDF without manufacturing barcodes", () => {
     expect(processDetail).toContain("bankMunicipalName: tenantSettings?.bankName");

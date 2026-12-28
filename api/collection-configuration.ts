@@ -212,9 +212,10 @@ export default async function handler(req: Req, res: Res) {
       const document = input.document && typeof input.document === "object" && !Array.isArray(input.document)
         ? input.document : null;
       if (!document) throw new Error("Dados da guia municipal inválidos.");
-      return json(res, 200, await rpc(req, "append_municipal_collection_guide_document_v1", {
+      return json(res, 200, await rpc(req, "append_municipal_collection_guide_document_v254", {
         _municipality_id: municipalityId,
         _process_id: processId,
+        _guide_code: String(input.guideCode || ""),
         _reference: String(input.reference || ""),
         _guide_kind: String(input.guideKind || ""),
         _document: document,

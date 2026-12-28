@@ -1657,10 +1657,10 @@ export function ProtocolDeskPage() {
                       actorName={session.name}
                       canImport={session.role !== "prefeitura_admin" && session.id !== "unknown"}
                       existingGuides={getProcessPaymentGuides(selected, tenantSettings)}
-                      onAppend={async (document, reference, guideKind) => {
+                      onAppend={async (document, reference, guideKind, guideCode) => {
                         const result = await attachMunicipalCollectionGuide({
                           municipalityId: effectiveScopeId || selected.tenantId,
-                          processId: selected.id, reference, guideKind, document,
+                          processId: selected.id, reference, guideKind, guideCode, document,
                         });
                         await refreshRemoteStore();
                         return result;

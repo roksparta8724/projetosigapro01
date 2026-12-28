@@ -689,6 +689,10 @@ export interface PaymentGuideEntry {
   constructionStandard?: string;
   revision?: number;
   paymentMethod?: string;
+  providerIssueMethod?: "boleto" | "pix";
+  collectionModeSnapshot?: "sigapro" | "municipal_system";
+  municipalExternalDocumentId?: string;
+  municipalExternalReference?: string;
   pixPayload?: string;
   barcode?: string;
   digitableLine?: string;

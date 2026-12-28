@@ -34,6 +34,7 @@ export function RealBoletoPayerDialog(props:{
   open:boolean;
   onOpenChange:(open:boolean)=>void;
   guideCode:string;
+  method?: "boleto" | "pix";
   payerName:string;
   busy:boolean;
   onConfirm:(fields:BoletoPayerForm)=>Promise<void>;
@@ -61,7 +62,7 @@ export function RealBoletoPayerDialog(props:{
   return <Dialog open={props.open} onOpenChange={open=>{if(!props.busy)props.onOpenChange(open);}}>
     <DialogContent className="max-h-[92dvh] max-w-xl overflow-y-auto border-slate-200 bg-white text-slate-950 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-50">
       <DialogHeader>
-        <DialogTitle className="text-xl">Emitir boleto oficial</DialogTitle>
+        <DialogTitle className="text-xl">{props.method==="pix"?"Gerar Pix oficial":"Emitir boleto oficial"}</DialogTitle>
         <DialogDescription className="leading-relaxed">
           Guia {props.guideCode} · Titular cadastrado: {props.payerName||"Confira o cadastro"}.
           Confira os dados de correspondência do titular. A cobrança bancária só será criada após sua confirmação.
