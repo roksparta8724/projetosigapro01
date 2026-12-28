@@ -39,7 +39,7 @@ export type GuideOriginal = {
   digitable_line?: string;
   pix_code?: string;
   provider_environment?: "test" | "production";
-  payment_provider?: "mercado_pago" | "bank_direct" | "manual" | null;
+  payment_provider?: "mercado_pago" | "bank_direct" | "manual" | "caixa_pix_chave" | null;
   bank_reference?: string;
   bank_payment_id?: string;
   bank_status?: string;
@@ -156,6 +156,13 @@ export function assertOfficialGuideDocument(
   if(original.provider_environment==="test" && !qaPixMatches && pix){
     throw new Error("PIX de teste exige order, pagamento e QR reais vinculados à guia no Neon.");
   }
+  const caixaPixMatches=Boolean(original.payment_provider==="caixa_pix_chave" &&
+    original.provider_environment==="production" && original.provider_issue_method==="pix" &&
+    props.guia.paymentProvider==="caixa_pix_chave" && props.guia.bankEnvironment==="production" &&
+    props.guia.bankName==="Caixa Econômica Federal" && pix===original.pix_code &&
+    !original.bank_reference && !original.bank_payment_id && !storedBank.barcode && !storedBank.digitableLine &&
+    !printedBank.barcode && !printedBank.digitableLine &&
+    pixPayloadAmountCents(pix)===guideCentavos(original.amount));
   if(!pix){
     if(!bankMatches)
       throw new Error("DAM sem PIX só pode ser emitida com boleto bancário registrado e conferido no Neon.");
@@ -163,7 +170,7 @@ export function assertOfficialGuideDocument(
   }
   if(!isValidPixPayload(pix))
     throw new Error("PIX Copia e Cola inválido; a DAM não será arquivada.");
-  if(!qaPixMatches && !productionPixMatches)
+  if(!qaPixMatches && !productionPixMatches && !caixaPixMatches)
     throw new Error("Pix oficial não vinculado à mesma cobrança bancária registrada no Neon.");
   const amount=pixPayloadAmountCents(pix);
   if(amount===null){

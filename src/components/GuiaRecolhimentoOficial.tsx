@@ -83,7 +83,7 @@ type GuiaData = {
   bankStatus?: string;
   bankStatusDetail?: string;
   bankAuthenticatedAt?: string;
-  paymentProvider?: "mercado_pago" | "bank_direct" | "manual";
+  paymentProvider?: "mercado_pago" | "bank_direct" | "manual" | "caixa_pix_chave";
   valorDocumento?: number;
   descontos?: number;
   outrosAcrescimos?: number;

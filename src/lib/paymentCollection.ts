@@ -1,4 +1,4 @@
-import { isBankPixPayloadForAmount } from "@/lib/pix";
+import { isBankPixPayloadForAmount, pixPayloadAmountCents } from "@/lib/pix";
 import { bankDigits, normalizeOfficialBanking } from "@/lib/bankCodes";
 import type { PaymentGuideEntry, TenantSettings } from "@/lib/platform";
 
@@ -120,6 +120,7 @@ export function buildGuidePixPayload(input: {
 }) {
   if (import.meta.env.VITE_SIGAPRO_NEON_ISOLATED === "true") return "";
   const g=input.guide;
+  if(g.paymentProvider==="caixa_pix_chave" && g.providerEnvironment==="production" && g.providerIssueMethod==="pix" && g.status==="pendente" && g.collectionModeSnapshot!=="municipal_system" && !g.bankReference && !g.bankPaymentId && pixPayloadAmountCents(g.pixPayload)===Math.round(g.amount*100)) return g.pixPayload!.trim();
   if(g.status==="compensada" || g.collectionModeSnapshot==="municipal_system" ||
     g.paymentProvider!=="mercado_pago" || g.providerEnvironment!=="production" ||
     !g.bankReference || !g.bankPaymentId || !isBankPixPayloadForAmount(g.pixPayload,Math.round(g.amount*100)))return "";

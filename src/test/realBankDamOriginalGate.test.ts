@@ -90,7 +90,7 @@ describe("SIGAPRO: cobrança real somente com DAM original persistida",()=>{
     expect(page).toContain("await archiveAndOpenGuide(effectiveScopeId");
     // Live issuance must not invent PIX. An already-issued sandbox QR
     // may be archived only when the canonical Neon order+payment+QR match.
-    expect(page).toContain('pixPayload: (qaPixBound || productionPixBound) ? persisted.pix_code || "" : ""');
+    expect(page).toContain('pixPayload: (qaPixBound || productionPixBound || caixaPixBound) ? persisted.pix_code || "" : ""');
     expect(page).toContain("if (isolatedQa && qaPixBound)");
     expect(page).toContain("if (isolatedQa && qaPixBound) {");
     expect(page).toContain("sandboxPix.paymentId === persisted.bank_payment_id");

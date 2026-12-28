@@ -1,4 +1,5 @@
-﻿import {formatPreProtocolReference} from "@/lib/paymentReferenceDisplay";
+import {CaixaPixStatementPanel} from "@/components/platform/CaixaPixStatementPanel";
+import {formatPreProtocolReference} from "@/lib/paymentReferenceDisplay";
 import {
   ArrowRight,
   Archive,
@@ -1248,6 +1249,7 @@ export function FinanceDeskPage() {
                 description="Situação de baixa, confirmação e acompanhamento das guias emitidas."
                 icon={Banknote}
               >
+                {session.role==="financeiro" && canConfirmManualPayment && effectiveScopeId && <CaixaPixStatementPanel municipalityId={effectiveScopeId} onConfirmed={refreshRemoteStore}/>}
                 {manualPaymentStatus ? (
                   <div
                     className={`mb-4 rounded-2xl border px-4 py-3 text-sm font-medium ${

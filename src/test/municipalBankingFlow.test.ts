@@ -125,7 +125,7 @@ describe("municipal bank and payment guide flow", () => {
     expect(guide).toContain("data-dam-payment-mode=\"boleto-only\"");
     // Administrative financial screens retain municipal PIX for official
     // configurations, but sandbox DAM rendering never creates a payable QR.
-    expect(finance).toContain('pixPayload: productionPixBound ? original.pix_code || "" : ""');
+    expect(finance).toContain('pixPayload: (productionPixBound||caixaPixBound) ? original.pix_code || "" : ""');
     expect(processDetail).toContain("banking.pixPayload");
   });
 
@@ -212,7 +212,7 @@ describe("municipal bank and payment guide flow", () => {
     expect(guide).toContain("isValidPixPayload(guia.pixPayload)");
     expect(guide).toContain('guia.bankEnvironment !== "test"');
     expect(guide).not.toContain("PIX cadastrado pode ser real");
-    expect(finance).toContain('pixPayload: productionPixBound ? original.pix_code || "" : ""');
+    expect(finance).toContain('pixPayload: (productionPixBound||caixaPixBound) ? original.pix_code || "" : ""');
     expect(processDetail).toContain("banking.pixPayload");
     expect(guide).toContain("VALIDAÇÃO ELETRÔNICA PELO PROVEDOR DE PAGAMENTO");
     expect(guide).toContain("Tesouraria / baixa manual");

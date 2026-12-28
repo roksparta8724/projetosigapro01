@@ -219,7 +219,7 @@ export function MunicipalBankDetailsSettings({
           <div className="flex items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4">
             <div>
               <p className="text-sm font-bold text-sky-950">PIX municipal</p>
-              <p className="mt-1 text-xs text-slate-700">Usar chave oficial nas novas DAMs</p>
+              <p className="mt-1 text-xs text-slate-700">Usar chave oficial da conta arrecadadora</p>
             </div>
             <Switch checked={form.pixEnabled} disabled={disabled} onCheckedChange={(v) => setField("pixEnabled", v)}/>
           </div>
@@ -273,7 +273,7 @@ export function MunicipalBankDetailsSettings({
               </Select>
             </div>
             <div className="flex items-center rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
-              O cadastro aceita qualquer instituição autorizada, mesmo fora da lista. Selecione ou preencha o código e o nome do banco contratado.
+              Para Pix por chave da Caixa, selecione 104 e PIX / baixa municipal. O boleto registrado continua no provedor Mercado Pago configurado separadamente.
             </div>
           </div>
           <div className="grid gap-4 md:grid-cols-4">
@@ -297,7 +297,7 @@ export function MunicipalBankDetailsSettings({
         </div>
         <div role="status" data-bank-integration-readiness="true" className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6 text-sky-950">
           <strong>Modalidade bancária selecionada:</strong> {describeMunicipalBankChannel(form.bankCollectionMode).explanation}
-          <p className="mt-2 text-xs text-slate-700">O banco cadastrado pode ser diferente em cada Prefeitura. O cadastro não significa autorização para emitir boletos registrados ou executar baixas automáticas.</p>
+          <p className="mt-2 text-xs text-slate-700">A Caixa com Pix por chave gera BR Code real da guia inicial; a confirmação depende da conferência do extrato. O boleto registrado utiliza a conexão Mercado Pago. Uma chave salva não habilita uma API bancária.</p>
         </div>
         <div className="mt-4"><BankReturnPreviewPanel municipalityId={municipalityId} bankCode={form.bankCode} readOnly={readOnly}/></div>
         {form.pixEnabled && (
@@ -309,7 +309,7 @@ export function MunicipalBankDetailsSettings({
           </div>
         )}
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-950">
-          <strong>Integridade bancária:</strong> banco, agência, conta e convênio não criam automaticamente um boleto registrado. Linha digitável, código de barras e QR Code de cobrança só podem usar dados oficiais fornecidos pelo banco ou provedor.
+          <strong>Integridade bancária:</strong> banco, agência, conta e convênio não criam automaticamente um boleto registrado. O código de barras e a linha digitável exigem boleto registrado. O Pix por chave da Caixa utiliza o padrão BR Code e a chave cadastrada, mas não confirma pagamento automaticamente.
         </div>
         {message ? <p role="status" className={`rounded-xl border p-3 text-sm font-medium ${saved ? "border-emerald-200 bg-emerald-50 text-emerald-950" : "border-amber-200 bg-amber-50 text-amber-950"}`}>{message}</p> : null}
         {loadFailed ? <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3">

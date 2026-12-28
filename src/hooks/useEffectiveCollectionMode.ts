@@ -12,6 +12,8 @@ export type EffectiveMunicipalCollection = {
   version?: number;
   environment?: "test" | "production";
   bank_ready?: boolean;
+  pix_provider?: "mercado_pago" | "caixa_pix_chave";
+  pix_key_ready?: boolean;
 };
 
 const inactive: EffectiveMunicipalCollection = {
@@ -58,6 +60,8 @@ export function useEffectiveCollectionMode(municipalityId?: string | null) {
           version: Number(body.version) || 0,
           environment: body.environment==="production"?"production":"test",
           bank_ready: body.bank_ready===true,
+          pix_provider: body.pix_provider==="caixa_pix_chave"?"caixa_pix_chave":"mercado_pago",
+          pix_key_ready: body.pix_key_ready===true,
         });
       } catch {
         if (!cancelled) setConfiguration(inactive);
