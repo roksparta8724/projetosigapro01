@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import {formatCep} from "@/lib/cep";
 import {useBillingCepLookup} from "@/hooks/useBillingCepLookup";
+import {parsePropertyStreet,findPropertyStreetCep,type BillingStreetResult} from "@/lib/billingPropertyAddress";
 import {formatPendingGuideReference} from "@/lib/paymentReferenceDisplay";
 import type {BoletoPayerForm} from "@/lib/mercadoPagoGuide";
 
@@ -51,13 +52,23 @@ export function RealBoletoPayerDialog(props:{
   loading?:boolean;
   loadError?:string;
   onRetry?:()=>void;
+  onReview?:()=>void;
+  propertyAddress?:string;
+  municipalityCity?:string;
+  municipalityState?:string;
 }){
   const [form,setForm]=useState<BoletoPayerForm>(blank);
   const [editing,setEditing]=useState(false);
   const submitting=useRef(false);
+  const [streetBusy,setStreetBusy]=useState(false);
+  const [streetChoices,setStreetChoices]=useState<BillingStreetResult[]>([]);
+  const [streetMessage,setStreetMessage]=useState("");
+  const streetRequest=useRef(0);
+  const property=parsePropertyStreet(props.propertyAddress);
+
   const cepLookup=useBillingCepLookup();
   const guideIdentity=useRef(props.guideCode);guideIdentity.current=props.guideCode;
-  useEffect(()=>{setForm({...blank,...props.initialValues});setEditing(false);},[props.open,props.guideCode,props.initialValues]);
+  useEffect(()=>{setForm({...blank,...props.initialValues});setEditing(false);streetRequest.current++;setStreetBusy(false);setStreetChoices([]);setStreetMessage("");},[props.open,props.guideCode,props.initialValues]);
   const requiredFields=props.method==="pix"?fields.filter(field=>field.key==="email"):fields;
   const missing=requiredFields.filter(({key})=>!validField(key,form[key]));
   const displayedFields=editing||!props.initialValues?requiredFields:requiredFields.filter(({key})=>!validField(key,props.initialValues?.[key]));
@@ -71,9 +82,23 @@ export function RealBoletoPayerDialog(props:{
       return {...current,street_name:address.street||current.street_name,neighborhood:address.neighborhood||current.neighborhood,city:address.city||current.city,state:address.state||current.state};
     }));
   };
+  const fillPropertyAddress=async()=>{
+    if(!property||!props.municipalityCity||!props.municipalityState)return;
+    const id=++streetRequest.current,city=props.municipalityCity,state=props.municipalityState.toUpperCase();
+    setEditing(true);setStreetBusy(true);setStreetChoices([]);setStreetMessage("");
+    setForm(current=>({...current,street_name:property.street,street_number:property.number,city,state,zip_code:"",neighborhood:""}));
+    try{
+      const matches=await findPropertyStreetCep(property.street,city,state);
+      if(streetRequest.current!==id)return;
+      if(matches.length===1){setForm(current=>({...current,...matches[0]}));setStreetMessage("Endereço do imóvel preenchido. Confira se corresponde ao endereço do titular.");}
+      else if(matches.length>1){setStreetChoices(matches);setStreetMessage("Selecione o CEP correto do imóvel.");}
+      else setStreetMessage("Rua e número preenchidos. Não foi possível confirmar um CEP único; informe o CEP correto.");
+    }catch{if(streetRequest.current===id)setStreetMessage("Rua e número preenchidos. Informe o CEP para completar o endereço.");}
+    finally{if(streetRequest.current===id)setStreetBusy(false);}
+  };
   const submit=(event:FormEvent)=>{
     event.preventDefault();
-    if(props.busy||props.loading||props.loadError||submitting.current||missing.length>0)return;
+    if(props.busy||props.loading||props.loadError||submitting.current||missing.length>0||streetBusy)return;
     submitting.current=true;
     void props.onConfirm({...form}).finally(()=>{submitting.current=false;});
   };
@@ -103,28 +128,35 @@ export function RealBoletoPayerDialog(props:{
               {missing.length>0&&<p className="mt-2 text-xs font-medium text-amber-800 dark:text-amber-200">{props.method==="pix"?"Confirme o e-mail do titular.":"O endereço de correspondência ainda não foi cadastrado por completo. Informe o CEP para preenchimento automático."}</p>}
             </div>
           )}
+          {props.method!=="pix"&&missing.some(f=>f.key!=="email")&&property&&props.municipalityCity&&props.municipalityState&&<div className="space-y-2 rounded-xl border bg-slate-50 p-3 dark:bg-slate-900">
+            <p className="text-sm font-semibold">O endereço de correspondência é o mesmo do imóvel?</p>
+            <p className="text-xs text-muted-foreground">{props.propertyAddress} · {props.municipalityCity}/{props.municipalityState}</p>
+            <Button type="button" size="sm" variant="outline" disabled={streetBusy||props.busy} onClick={()=>void fillPropertyAddress()}>{streetBusy?<Loader2 className="mr-2 size-4 animate-spin"/>:<CheckCircle2 className="mr-2 size-4"/>}Sim, preencher endereço do imóvel</Button>
+            {streetMessage&&<p role="status" className="text-xs">{streetMessage}</p>}
+            {streetChoices.length>1&&<div className="space-y-1">{streetChoices.map(choice=><Button key={choice.zip_code} type="button" size="sm" variant="outline" className="w-full justify-start" onClick={()=>{setForm(current=>({...current,...choice}));setStreetChoices([]);setStreetMessage("Endereço selecionado. Confira os dados.");}}>{choice.zip_code} · {choice.neighborhood}</Button>)}</div>}
+          </div>}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-6">
             {displayedFields.map(({key,label,placeholder,autocomplete})=>(
               <div key={key} className={key==="email"||key==="zip_code"?"sm:col-span-6":key==="street_name"?"sm:col-span-4":key==="street_number"||key==="state"?"sm:col-span-2":"sm:col-span-3"}>
                 <Label htmlFor={"boleto-payer-"+key} className="mb-1.5 block font-semibold">{label}</Label>
                 <div className="flex min-w-0 gap-2">
                   <Input id={"boleto-payer-"+key} required type={key==="email"?"email":"text"} inputMode={key==="zip_code"?"numeric":undefined}
-                    value={form[key]} onChange={e=>{if(key==="zip_code")cepLookup.reset();update(key,e.target.value);}}
+                    value={form[key]} onChange={e=>{if(key==="zip_code")cepLookup.reset();streetRequest.current++;setStreetBusy(false);setStreetChoices([]);setStreetMessage("");update(key,e.target.value);}}
                     placeholder={placeholder} autoComplete={autocomplete}
                     maxLength={key==="zip_code"?9:key==="state"?2:key==="street_number"?10:key==="email"?120:key==="city"?40:key==="neighborhood"?55:100}
                     className="min-w-0 border-slate-300 bg-white text-slate-950 placeholder:text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-white"
-                    disabled={props.busy}/>
+                    disabled={props.busy||streetBusy}/>
                   {key==="zip_code"&&<Button type="button" variant="outline" disabled={props.busy||cepLookup.busy||form.zip_code.replace(/\D/g,"").length!==8} onClick={searchCep}>{cepLookup.busy?<Loader2 className="size-4 animate-spin"/>:<Search className="size-4"/>}Buscar CEP</Button>}
                 </div>
                 {key==="zip_code"&&cepLookup.message&&<p role="status" className="mt-1 text-xs text-muted-foreground">{cepLookup.message}</p>}
               </div>
             ))}
           </div>
-          {props.error?<p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm font-medium text-rose-900 dark:border-rose-700 dark:bg-rose-950/40 dark:text-rose-100">{props.error}</p>:null}
+          {props.error?<div role="alert" className="space-y-2 rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm font-medium text-rose-900 dark:border-rose-700 dark:bg-rose-950/40 dark:text-rose-100"><p>{props.error}</p>{props.onReview&&<Button type="button" size="sm" variant="outline" disabled={props.busy} onClick={props.onReview}>Conferir tentativa anterior no banco</Button>}</div>:null}
         </div>
         <DialogFooter className="shrink-0 border-t bg-white px-5 py-3 dark:bg-slate-950 sm:px-6">
           <Button type="button" variant="outline" disabled={props.busy} onClick={()=>props.onOpenChange(false)}>Cancelar</Button>
-          <Button type="submit" disabled={props.busy||missing.length>0||cepLookup.busy} className="bg-sky-700 text-white hover:bg-sky-800">
+          <Button type="submit" disabled={props.busy||missing.length>0||cepLookup.busy||streetBusy} className="bg-sky-700 text-white hover:bg-sky-800">
             {props.busy?<Loader2 className="mr-2 size-4 animate-spin"/>:null}
             Confirmar emissão bancária
           </Button>
