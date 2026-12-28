@@ -63,8 +63,16 @@ export function signFailedAttempt(guide:StoredGuide,proof:NonNullable<ReturnType
 /** Every known order must be returned and remain terminal. An incomplete,
  * duplicated or mismatched bank result cannot authorize release. */
 export function parseCompleteOrderSearch(payload:unknown,reference:string,known:string[]){
- const search=record(payload),rows=search.data,paging=record(search.paging),total=paging.total;
- if(!Array.isArray(rows)||!Number.isSafeInteger(total)||total!==rows.length||rows.length>100)throw Error("O banco não confirmou a lista completa de ordens. A reserva foi preservada.");
+ const search=record(payload),rows=search.data,paging=record(search.paging);
+ // Orders API documents paging totals as decimal strings. Never coerce null,
+ // empty strings, booleans, fractional values or other ambiguous metadata.
+ const count=(raw:unknown):number=>typeof raw==="number"?raw:typeof raw==="string"&&/^(0|[1-9][0-9]{0,15})$/.test(raw)?Number(raw):NaN;
+ const total=count(paging.total);
+ const incomplete=" A reserva foi preservada.";
+ if(!Array.isArray(rows))throw Error("O banco não retornou uma lista de ordens reconhecível."+incomplete);
+ if(!Number.isSafeInteger(total)||total<0)throw Error("O banco não retornou um total de ordens válido."+incomplete);
+ if(total!==rows.length||rows.length>100)throw Error("O banco retornou "+rows.length+" de "+total+" ordens informadas. A consulta está incompleta."+incomplete);
+ if(("offset" in paging&&count(paging.offset)!==0)||("total_pages" in paging&&(![0,1].includes(count(paging.total_pages))||(total>0&&count(paging.total_pages)!==1))))throw Error("A paginação bancária não confirmou uma consulta completa."+incomplete);
  const matches=rows.map(record),ids=matches.map(o=>String(o.id));
  if(matches.some(o=>o.external_reference!==reference||!isProviderId(o.id))||new Set(ids).size!==ids.length||new Set(known).size!==known.length)throw Error("Retorno da busca divergente da guia municipal.");
  const previous=new Set(known);
