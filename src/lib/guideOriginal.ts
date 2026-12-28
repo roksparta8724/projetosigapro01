@@ -16,7 +16,7 @@ export async function openLegacyGuideOriginal(documents: ProcessDocument[], code
   const objectKey = matches[0].filePath!.replace(/^r2:/, "");
   const url = await getSignedUrlForObjectStrict({ bucket: "process-documents", objectKey });
   if (!url) throw new Error("PDF original legado indisponível.");
-  target.location.replace(url);
+  if(target) target.location.replace(url);
   return true;
 }
 
@@ -63,7 +63,7 @@ export async function openMunicipalCollectionGuideOriginal(original: GuideOrigin
     throw Error("PDF municipal fora do escopo autorizado.");
   const url=await getSignedUrlForObjectStrict({bucket:"process-documents",objectKey});
   if(!url) throw Error("O PDF original da Prefeitura está indisponível.");
-  target.location.replace(url);
+  if(target) target.location.replace(url);
   return true;
 }
 
@@ -188,14 +188,14 @@ export function readGuideOriginal(municipalityId: string, guideCode: string) {
   return guideRpc("get_payment_guide_original_v1", municipalityId, guideCode);
 }
 
-export async function openStoredGuide(original: GuideOriginal, target: Window) {
+export async function openStoredGuide(original: GuideOriginal, target?: Window) {
   if (!original.original_pdf_key) return false;
   if (!original.original_pdf_sha256 || original.original_pdf_key !== originalObjectKey(original, original.original_pdf_sha256)) {
     throw new Error("A referência permanente do PDF original está inconsistente no Neon.");
   }
   const url = await getSignedUrlForObjectStrict({ bucket: "process-documents", objectKey: original.original_pdf_key });
   if (!url) throw new Error("PDF original indisponível no armazenamento. A guia não será regenerada.");
-  target.location.replace(url);
+  if(target) target.location.replace(url);
   return true;
 }
 
@@ -204,11 +204,11 @@ export async function archiveAndOpenGuide(
 ) {
   const code = props.guia.numeroGuia;
   let original = await readGuideOriginal(municipalityId, code);
-  if (target ? await openStoredGuide(original, target) : Boolean(original.original_pdf_key && original.original_pdf_sha256)) return;
+  if (await openStoredGuide(original, target)) return;
   if (isGuideSettled(original)) throw new Error("Guia paga sem PDF original arquivado. Não será recriada.");
   assertOfficialGuideDocument(original,props,municipalityId);
   original = await guideRpc("freeze_payment_guide_document_v1", municipalityId, code, { _snapshot: props });
-  if (target ? await openStoredGuide(original, target) : Boolean(original.original_pdf_key && original.original_pdf_sha256)) return;
+  if (await openStoredGuide(original, target)) return;
   if (isGuideSettled(original))
     throw new Error("Guia paga sem PDF original arquivado. Não será recriada.");
   if (!original.document_snapshot) throw new Error("Snapshot original não persistido.");
@@ -226,5 +226,5 @@ export async function archiveAndOpenGuide(
   if (!original.original_pdf_key || !original.original_pdf_sha256) {
     throw new Error("O Neon não confirmou o PDF original arquivado no R2.");
   }
-  if (target && !await openStoredGuide(original, target)) throw new Error("PDF não vinculado à guia no Neon.");
+  if (!await openStoredGuide(original, target)) throw new Error("PDF não vinculado à guia no Neon.");
 }

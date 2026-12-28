@@ -406,8 +406,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
       if (persisted?.original_pdf_key) {
         // Viewing an issued guide must not call the bank again, not even to
         // refresh boleto metadata. Reopen only the immutable original.
-        if(archiveOnly){if(!persisted.original_pdf_sha256)throw Error("PDF original sem integridade confirmada.");return true;}
-        if (!await openStoredGuide(persisted, officialWindow!))
+        if (!await openStoredGuide(persisted, officialWindow||undefined))
           throw new Error("O original autorizado não foi localizado no armazenamento.");
         if(isolatedQaMode && persisted.payment_provider==="mercado_pago" &&
            persisted.provider_environment==="test" && !isGuideSettled(persisted))
