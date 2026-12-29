@@ -7,7 +7,7 @@ import { ProtocolarProjetoPage } from "@/pages/saas/ProtocolarProjetoPage";
 import { FileDropZone, type UploadedFileItem } from "@/components/platform/FileDropZone";
 import { defaultProtocolDraftForm, readProtocolDraft, saveProtocolDraft } from "@/lib/protocolDraft";
 import { getChecklistTemplate } from "@/lib/platform";
-import { validateProtocolIntake } from "@/lib/protocolIntakeValidation";
+import { protocolDocumentId, validateProtocolIntake } from "@/lib/protocolIntakeValidation";
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(), register: vi.fn(), upload: vi.fn(), remove: vi.fn(), remote: vi.fn(),
@@ -137,6 +137,13 @@ describe("V246 - recuperação do protocolo",()=>{
     expect(screen.getByRole("button",{name:/Projetos e Alvarás/})).toBeDisabled();
     expect(screen.getByRole("combobox",{name:"Serviço / atividade municipal *"})).toBeDisabled();
     expect(screen.getByRole("button",{name:"Substituir projeto-qa.pdf"})).toBeEnabled();
+    expect(screen.queryByRole("button",{name:"Corrigir primeira pendência"})).not.toBeInTheDocument();
+    expect(screen.getByRole("button",{name:"Salvar alterações"})).toBeEnabled();
+    const payment=screen.getByRole("button",{name:"Prosseguir para pagamento"});
+    expect(payment).toBeEnabled();
+    fireEvent.click(payment);
+    expect(screen.getByText(/Faltam documentos obrigatórios:/)).toBeInTheDocument();
+    expect(screen.getByRole("button",{name:"Corrigir primeira pendência"})).toBeInTheDocument();
     expect(mocks.create).not.toHaveBeenCalled();
   });
   it("mantém o arquivo anterior no rascunho quando a substituição falha",async()=>{
@@ -158,10 +165,61 @@ describe("V246 - recuperação do protocolo",()=>{
       expect(mocks.remove).not.toHaveBeenCalled();
     }finally{cleanup();URL.createObjectURL=originalCreate;URL.revokeObjectURL=originalRevoke;}
   });
-  it("leva o profissional ao campo ausente, sem chamar o banco",()=>{
+  it("V268 só apresenta erros após tentar gerar a guia de um novo projeto",()=>{
     render(<MemoryRouter initialEntries={["/externo/protocolar"]}><ProtocolarProjetoPage/></MemoryRouter>);
-    fireEvent.click(screen.getByRole("button",{name:"Corrigir primeira pendência"}));
+    expect(screen.queryByRole("button",{name:"Corrigir primeira pendência"})).not.toBeInTheDocument();
+    expect(screen.queryByText("Pendências atuais · clique para corrigir")).not.toBeInTheDocument();
+    expect(screen.queryByText("Pendente",{exact:true})).not.toBeInTheDocument();
+    expect(screen.getAllByText("Em preenchimento",{exact:true})).toHaveLength(2);
+    const submit=screen.getByRole("button",{name:"Gerar guia e pré-protocolo"});
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+    expect(screen.getByRole("button",{name:"Corrigir primeira pendência"})).toBeInTheDocument();
     expect(screen.getByRole("button",{name:/Projetos e Alvarás/})).toHaveFocus();
+    expect(screen.getByText("Pendências atuais · clique para corrigir")).toBeInTheDocument();
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.register).not.toHaveBeenCalled();
+  });
+  it("V268 Habite-se exibe abertura neutra e destaca somente após tentativa",()=>{
+    render(<MemoryRouter initialEntries={["/externo/habite-se"]}><ProtocolarProjetoPage mode="habite-se"/></MemoryRouter>);
+    const origin=screen.getByLabelText("Processo de aprovação / regularização de origem *");
+    expect(origin).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByRole("button",{name:"Corrigir primeira pendência"})).not.toBeInTheDocument();
+    expect(screen.queryByText("Pendente",{exact:true})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button",{name:"Gerar guia e pré-protocolo"}));
+    expect(origin).toHaveAttribute("aria-invalid","true");
+    expect(screen.getByText("Pendências atuais · clique para corrigir")).toBeInTheDocument();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+  it("V268 permite tentar com campos completos, mas foca o primeiro documento que falta sem criar cobrança",()=>{
+    const draftNumber="PRE-QA-DOC-MISSING";
+    const required=getChecklistTemplate(valid.tipo,mocks.session.tenantId)!.items.filter(item=>item.required);
+    const files=Object.fromEntries(required.slice(1).map((item,index)=>[item.label,[{...file,id:`qa-${index}`,fileName:`doc-${index}.pdf`,storagePath:`qa/doc-${index}.pdf`}]]));
+    saveProtocolDraft(mocks.session.id,mocks.session.tenantId,{draftNumber,entryMode:"projeto",form:valid,files,updatedAt:new Date().toISOString()});
+    render(<MemoryRouter initialEntries={[`/externo/protocolar?rascunho=${draftNumber}`]}><ProtocolarProjetoPage/></MemoryRouter>);
+    expect(screen.queryByRole("button",{name:"Corrigir primeira pendência"})).not.toBeInTheDocument();
+    const submit=screen.getByRole("button",{name:"Gerar guia e pré-protocolo"});
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+    expect(screen.getByText(/Faltam documentos obrigatórios:/)).toBeInTheDocument();
+    expect(document.getElementById(protocolDocumentId(required[0].label))).toHaveFocus();
+    expect(screen.getByRole("button",{name:`Anexo: ${required[0].label}`})).toBeInTheDocument();
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.register).not.toHaveBeenCalled();
+  });
+  it("V268 remove o alerta assim que o último campo obrigatório é corrigido",()=>{
+    const draftNumber="PRE-QA-LAST-FIELD";
+    const required=getChecklistTemplate(valid.tipo,mocks.session.tenantId)!.items.filter(item=>item.required);
+    const files=Object.fromEntries(required.map((item,index)=>[item.label,[{...file,id:`qa-${index}`,storagePath:`qa/doc-${index}.pdf`}]]));
+    saveProtocolDraft(mocks.session.id,mocks.session.tenantId,{draftNumber,entryMode:"projeto",form:{...valid,titulo:""},files,updatedAt:new Date().toISOString()});
+    render(<MemoryRouter initialEntries={[`/externo/protocolar?rascunho=${draftNumber}`]}><ProtocolarProjetoPage/></MemoryRouter>);
+    const title=screen.getByLabelText("Título do projeto *");
+    fireEvent.click(screen.getByRole("button",{name:"Gerar guia e pré-protocolo"}));
+    expect(title).toHaveAttribute("aria-invalid","true");
+    fireEvent.change(title,{target:{value:"Projeto corrigido"}});
+    expect(title).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByRole("button",{name:"Corrigir primeira pendência"})).not.toBeInTheDocument();
+    expect(screen.queryByText("Pendências atuais · clique para corrigir")).not.toBeInTheDocument();
     expect(mocks.create).not.toHaveBeenCalled();
   });
   it("substitui somente o arquivo escolhido e mantém os demais",async()=>{

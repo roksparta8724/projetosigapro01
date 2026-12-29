@@ -100,8 +100,8 @@ describe("Habite-se independent workflow", () => {
     const backend = read("src/integrations/backend/platformImpl.ts");
     const migration = read("neon/migrations/20261018_habite_se_submission_preflight.sql");
 
-    expect(protocolPage).toContain('data-habite-se-document-lock="true"');
-    expect(protocolPage).toContain('data-protocol-required-documents-locked=');
+    expect(protocolPage).toContain('data-protocol-validation-feedback="true"');
+    expect(protocolPage).toContain("validationAttempted && pendingCount > 0");
     expect(protocolPage).toContain("missingRequired.length > 0");
     expect(protocolPage).toContain("Faltam documentos obrigatórios:");
     expect(backend).toContain("validate_habite_se_submission_v1");

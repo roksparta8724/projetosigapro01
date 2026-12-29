@@ -323,7 +323,10 @@ export function ProtocolarProjetoPage({
   const [localDraftSaved, setLocalDraftSaved] = useState(false);
   const isResumingDraft = Boolean(resumeDraftNumber || remotePreProtocolNumber || localDraftSaved);
   const remoteHydratedRef = useRef("");
-  useEffect(() => { setDuplicateReference(null); }, [resumeDraftNumber, remotePreProtocolNumber]);
+  useEffect(() => {
+    setDuplicateReference(null);
+    setValidationAttempted(false);
+  }, [resumeDraftNumber, remotePreProtocolNumber]);
   const [remoteDraftLoading, setRemoteDraftLoading] = useState(false);
   const [remoteDraftWritable, setRemoteDraftWritable] = useState(!remotePreProtocolNumber);
   const [categoryChoice, setCategoryChoice] = useState<MunicipalServiceCategoryId | "">("");
@@ -815,6 +818,8 @@ export function ProtocolarProjetoPage({
     habiteSe: isHabiteSeMode, counter: isCounterProtocol,
     registrationRequired: Boolean(tenantSettings?.registroProfissionalObrigatorio),
   }), [form, isHabiteSeMode, isCounterProtocol, remotePreProtocolNumber, tenantSettings?.registroProfissionalObrigatorio]);
+  const pendingCount = fieldIssues.length + missingRequired.length;
+  const showValidationIssues = validationAttempted && pendingCount > 0;
   const fieldProps = (field: keyof ProtocolDraftForm) => ({
     id: protocolFieldId(field),
     "aria-invalid": validationAttempted && fieldIssues.some(issue => issue.field === field) || undefined,
@@ -878,9 +883,11 @@ export function ProtocolarProjetoPage({
     () => [
       { label: "Obrigatórios enviados", value: `${requiredDocuments.length - missingRequired.length}/${requiredDocuments.length}` },
       { label: "Total anexado", value: String(uploadedDocumentCount) },
-      { label: "Pendências", value: String(missingRequired.length + fieldIssues.length) },
+      showValidationIssues
+        ? { label: "Pendências", value: String(pendingCount) }
+        : { label: "Situação", value: validationAttempted ? "Preenchimento completo" : "Em preenchimento" },
     ],
-    [missingRequired.length, requiredDocuments.length, uploadedDocumentCount, fieldIssues.length],
+    [missingRequired.length, requiredDocuments.length, uploadedDocumentCount, pendingCount, showValidationIssues, validationAttempted],
   );
 
   const sameOwnerAccount=Boolean(profile?.cpfCnpj && [11,14].includes(form.documento.replace(/\D/g,"").length) && profile.cpfCnpj.replace(/\D/g,"")===form.documento.replace(/\D/g,""));
@@ -1302,10 +1309,10 @@ export function ProtocolarProjetoPage({
       return;
     }
 
-    // The same field-level issues are shown in the live pending list.
+    // Expose validation only after an attempted submission. Never create a
+    // guide or send an incomplete intake to the backend.
     if (!remotePreProtocolNumber && fieldIssues.length > 0) {
       setValidationAttempted(true);
-      setStatus("Revise os campos destacados antes de gerar o pré-protocolo.");
       focusIssue(protocolFieldId(fieldIssues[0].field));
       return;
     }
@@ -1314,11 +1321,12 @@ export function ProtocolarProjetoPage({
       return;
     }
     if ((!remotePreProtocolNumber || remoteDraftAction === "payment") && missingRequired.length > 0) {
-      setStatus(`Faltam documentos obrigatórios: ${missingRequired.map((item) => item.label).join(", ")}.`);
+      setValidationAttempted(true);
       focusIssue(protocolDocumentId(missingRequired[0].label));
       return;
     }
 
+    setValidationAttempted(false);
     const detachedUploads = documentItems.filter((item) => {
       const selected = findFilesForLabel(item.label);
       return selected.length > 0 && selected.some((file) => !file.file && !file.storagePath);
@@ -1716,20 +1724,28 @@ export function ProtocolarProjetoPage({
                     ? "Progresso dos obrigatórios desta abertura"
                     : index === 1
                       ? "Arquivos enviados para compor o protocolo"
-                      : "Itens ainda exigidos antes da confirmação"
+                      : showValidationIssues
+                        ? "Itens ainda exigidos antes da confirmação"
+                        : validationAttempted ? "Campos e anexos obrigatórios preenchidos" : "Preencha os dados e anexe os documentos"
                 }
-                icon={index === 0 ? CheckCircle2 : index === 1 ? UploadCloud : AlertCircle}
-                tone={index === 0 ? "emerald" : index === 1 ? "blue" : "amber"}
+                icon={index === 0 ? CheckCircle2 : index === 1 ? UploadCloud : showValidationIssues ? AlertCircle : ClipboardList}
+                tone={index === 0 ? "emerald" : index === 1 ? "blue" : showValidationIssues ? "amber" : "default"}
                 valueClassName="text-xl md:text-2xl"
               />
             ))}
           </PageStatsRow>
 
-          {!remotePreProtocolNumber && (fieldIssues.length > 0 || missingRequired.length > 0) ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-500/30 dark:bg-amber-400/10 dark:text-amber-100">
-              <span><strong>{fieldIssues.length} campo(s)</strong> e <strong>{missingRequired.length} documento(s)</strong> a conferir antes de gerar a guia.</span>
+          {showValidationIssues ? (
+            <div role="alert" data-protocol-validation-feedback="true" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-500/30 dark:bg-amber-400/10 dark:text-amber-100">
+              <span>
+                {fieldIssues.length > 0 ? <>Revise <strong>{fieldIssues.length} campo(s)</strong> obrigatório(s). </> : null}
+                {missingRequired.length > 0 ? <>Faltam documentos obrigatórios: <strong>{missingRequired.length}</strong>. </> : null}
+                O envio não foi concluído. Seus dados e anexos continuam no formulário.
+                {isHabiteSeMode && remotePreProtocolNumber && missingRequired.length > 0 ? (
+                  <> Enquanto faltarem os documentos obrigatórios, o pagamento não poderá transformar esta abertura em processo.</>
+                ) : null}
+              </span>
               <Button type="button" size="sm" variant="outline" onClick={() => {
-                setValidationAttempted(true);
                 focusIssue(fieldIssues.length ? protocolFieldId(fieldIssues[0].field) : protocolDocumentId(missingRequired[0].label));
               }}>Corrigir primeira pendência</Button>
             </div>
@@ -2247,7 +2263,7 @@ export function ProtocolarProjetoPage({
 
           <SectionCard
             title="Status do envio"
-            description="Acompanhe obrigatórios enviados, anexos totais e pendências antes de protocolar."
+            description="Acompanhe o preenchimento e o envio de documentos obrigatórios."
             icon={ShieldCheck}
             contentClassName="space-y-4"
           >
@@ -2260,30 +2276,25 @@ export function ProtocolarProjetoPage({
               ))}
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/12 dark:bg-white/[0.04]">
-              <p className="sig-label">Pendências atuais · clique para corrigir</p>
-              <div className="mt-3 space-y-2">
-                {fieldIssues.map(issue => (
-                  <button type="button" key={issue.field} onClick={() => { setValidationAttempted(true); focusIssue(protocolFieldId(issue.field)); }}
-                    className="flex w-full items-center gap-2 rounded-lg p-2 text-left text-sm font-medium text-amber-800 hover:bg-amber-50 focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-amber-200 dark:hover:bg-amber-400/10">
-                    <AlertCircle className="h-4 w-4 shrink-0" />{issue.message}
-                  </button>
-                ))}
-                {missingRequired.length === 0 && fieldIssues.length === 0 ? (
-                  <div className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-200">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-300" />
-                    {remotePreProtocolNumber ? "Todos os documentos obrigatórios já foram anexados." : "Dados obrigatórios e documentos conferidos."}
-                  </div>
-                ) : (
-                  missingRequired.map((item) => (
-                    <button type="button" key={item.label} onClick={() => focusIssue(protocolDocumentId(item.label))}
+            {showValidationIssues ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/12 dark:bg-white/[0.04]">
+                <p className="sig-label">Pendências atuais · clique para corrigir</p>
+                <div className="mt-3 space-y-2">
+                  {fieldIssues.map(issue => (
+                    <button type="button" key={issue.field} onClick={() => focusIssue(protocolFieldId(issue.field))}
                       className="flex w-full items-center gap-2 rounded-lg p-2 text-left text-sm font-medium text-amber-800 hover:bg-amber-50 focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-amber-200 dark:hover:bg-amber-400/10">
-                      <AlertCircle className="h-4 w-4 shrink-0" />Anexo: {item.label}
+                      <AlertCircle className="h-4 w-4 shrink-0" />{issue.message}
                     </button>
-                  ))
-                )}
+                  ))}
+                  {missingRequired.map((item) => (
+                    <button type="button" key={item.label} onClick={() => focusIssue(protocolDocumentId(item.label))}
+                        className="flex w-full items-center gap-2 rounded-lg p-2 text-left text-sm font-medium text-amber-800 hover:bg-amber-50 focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-amber-200 dark:hover:bg-amber-400/10">
+                        <AlertCircle className="h-4 w-4 shrink-0" />Anexo: {item.label}
+                      </button>
+                    ))}
+                </div>
               </div>
-            </div>
+            ) : null}
           </SectionCard>
 
           <SectionCard
@@ -2317,7 +2328,7 @@ export function ProtocolarProjetoPage({
                       const itemStatus =
                         itemFiles.length > 0
                           ? "enviado"
-                          : item.required
+                          : item.required && validationAttempted
                             ? "pendente"
                             : "nao_enviado";
 
@@ -2347,7 +2358,7 @@ export function ProtocolarProjetoPage({
                               {item.required ? (
                                 <span
                                   data-required-document="true"
-                                  className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.12em] text-amber-800 dark:border-amber-500/30 dark:bg-amber-400/10 dark:text-amber-200"
+                                  className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.12em] text-slate-700 dark:border-white/12 dark:bg-white/[0.06] dark:text-slate-200"
                                 >
                                   Obrigatório
                                 </span>
@@ -2467,21 +2478,10 @@ export function ProtocolarProjetoPage({
                 </Button>
               ) : null}
               <div className="flex flex-col items-end gap-2">
-                {!remotePreProtocolNumber && (fieldIssues.length > 0 || missingRequired.length > 0) ? (
+                {showValidationIssues ? (
                   <Button type="button" variant="outline" className="rounded-full" onClick={() => {
-                    setValidationAttempted(true);
                     focusIssue(fieldIssues.length ? protocolFieldId(fieldIssues[0].field) : protocolDocumentId(missingRequired[0].label));
                   }}>Revisar {fieldIssues.length + missingRequired.length} pendência(s)</Button>
-                ) : null}
-                {isHabiteSeMode && missingRequired.length > 0 ? (
-                  <p
-                    data-habite-se-document-lock="true"
-                    className="max-w-[520px] text-right text-xs font-semibold leading-5 text-amber-700 dark:text-amber-300"
-                  >
-                    {remotePreProtocolNumber
-                      ? `Você pode salvar o rascunho agora, mas o pagamento não poderá transformar esta abertura em processo enquanto faltarem: ${missingRequired.map((item) => item.label).join(", ")}.`
-                      : `O pré-protocolo só será liberado quando todos os documentos obrigatórios estiverem anexados. Pendentes: ${missingRequired.map((item) => item.label).join(", ")}.`}
-                  </p>
                 ) : null}
                 {remotePreProtocolNumber ? (
                   <div className="flex flex-wrap justify-end gap-2">
@@ -2515,17 +2515,12 @@ export function ProtocolarProjetoPage({
                         submitting ||
                         remoteDraftLoading ||
                         !remoteDraftWritable ||
-                        hasPendingDocumentUpload ||
-                        missingRequired.length > 0
+                        hasPendingDocumentUpload
                       }
                       onClick={() => {
                         remoteDraftActionRef.current = "payment";
                       }}
-                      title={
-                        missingRequired.length > 0
-                          ? `Anexe todos os documentos obrigatórios antes de prosseguir para o pagamento: ${missingRequired.map((item) => item.label).join(", ")}.`
-                          : "Salva a última versão do rascunho e abre a guia de pagamento."
-                      }
+                      title="Confere os documentos, salva o rascunho e abre a guia de pagamento."
                     >
                       {submitting && remoteDraftActionRef.current === "payment"
                         ? "Preparando pagamento..."
@@ -2537,21 +2532,10 @@ export function ProtocolarProjetoPage({
                     type="submit"
                     data-protocol-primary-action="true"
                     className="sig-protocol-primary-action rounded-full font-bold"
-                    data-protocol-required-documents-locked={
-                      missingRequired.length > 0 ? "true" : "false"
-                    }
                     disabled={
                       submitting ||
                       remoteDraftLoading ||
-                      hasPendingDocumentUpload ||
-                      missingRequired.length > 0
-                    }
-                    title={
-                      missingRequired.length > 0
-                        ? isHabiteSeMode
-                          ? "Anexe todos os documentos obrigatórios antes de gerar o pré-protocolo do Habite-se."
-                          : "Anexe todos os documentos obrigatórios antes de gerar o pré-protocolo."
-                        : undefined
+                      hasPendingDocumentUpload
                     }
                   >
                     {remoteDraftLoading
