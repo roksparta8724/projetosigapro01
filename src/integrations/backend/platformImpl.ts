@@ -1882,7 +1882,7 @@ export async function loadRemotePlatformStore(focusProcessRouteKey?: string | nu
           primaryGuide?.paid === true
             ? "compensada"
             : "pendente",
-        dueDate: primaryGuide?.due_date ? new Date(primaryGuide.due_date).toLocaleDateString("pt-BR") : "",
+        dueDate: primaryGuide?.due_date ? String(primaryGuide.due_date).slice(0,10).split("-").reverse().join("/") : "",
         issuedAt: primaryGuide?.created_at ?? undefined,
         expiresAt: undefined,
         guides: operationalGuideRows.map((guide) => {
@@ -1906,18 +1906,22 @@ export async function loadRemotePlatformStore(focusProcessRouteKey?: string | nu
                     ? "Guia de Pagamento - Aprovação / Alvará"
                     : "Guia de Recolhimento de Protocolo",
             code: String(guide.guide_number ?? ""),
+            displayNumber: typeof guide.guide_display_number==="string" ? guide.guide_display_number : undefined,
+            originalDisplayNumber: typeof guide.document_snapshot?.guia?.displayNumber==="string" ? guide.document_snapshot.guia.displayNumber : undefined,
+            superseded: Boolean(guide.superseded_at),
+
             officialProcessReference: guide.official_process_reference
               ? String(guide.official_process_reference)
               : undefined,
             amount: Number(guide.amount ?? 0),
             status:
-              guide.status === "compensada" ||
+              guide.superseded_at ? "vencida" : guide.status === "compensada" ||
               guide.status === "confirmed" ||
               guide.status === "paid" ||
               guide.paid === true
                 ? "compensada"
                 : "pendente",
-            dueDate: guide.due_date ? new Date(guide.due_date).toLocaleDateString("pt-BR") : "",
+            dueDate: guide.due_date ? String(guide.due_date).slice(0,10).split("-").reverse().join("/") : "",
             issuedAt: guide.created_at ?? undefined,
             paidAt: guide.paid_at ?? undefined,
             expiresAt: undefined,

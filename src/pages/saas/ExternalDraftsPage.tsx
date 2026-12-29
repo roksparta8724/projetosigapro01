@@ -16,7 +16,7 @@ import { usePlatformSession } from "@/hooks/usePlatformSession";
 import { externalTabs, getExternalTabByPath } from "@/lib/externalTabs";
 import { inferProtocolDraftEntryMode, listProtocolDrafts } from "@/lib/protocolDraft";
 import { buildExternalPreprotocolRegistry } from "@/lib/externalPreprotocolRegistry";
-import { formatCurrency, getVisibleProcessesByScope } from "@/lib/platform";
+import { formatCurrency, getVisibleProcessesByScope, getPaymentGuideDisplayReference } from "@/lib/platform";
 
 export function ExternalDraftsPage() {
   const navigate = useNavigate();
@@ -49,16 +49,16 @@ export function ExternalDraftsPage() {
       const isHabiteSe=String(process.type||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").includes("habite");
       const linkedDrafts = linkedByProcess.get(process.id) ?? [];
       const linkedDraft = linkedDrafts.find(draft => !draft.linkedPreProtocol);
-      return {key:"pre:"+process.id,reference:preProtocol,displayNumber:process.preProtocolDisplayNumber,title:process.title,type:process.type,address:process.address,files:process.documents.filter(doc=>doc.uploaded && doc.filePath && doc.source==="profissional").length,linkedDraft,linkedDrafts,kind:"pending" as const,secondary:formatCurrency(process.payment.amount),guide:process.payment.guideNumber||"Guia emitida",route:`${isHabiteSe?"/externo/habite-se":"/externo/protocolar"}?preprotocolo=${encodeURIComponent(preProtocol)}`,paymentRoute:`/externo/pagamentos?preprotocolo=${encodeURIComponent(preProtocol)}`};
+      return {key:"pre:"+process.id,reference:preProtocol,displayNumber:process.preProtocolDisplayNumber,title:process.title,type:process.type,address:process.address,files:process.documents.filter(doc=>doc.uploaded && doc.filePath && doc.source==="profissional").length,linkedDraft,linkedDrafts,kind:"pending" as const,secondary:formatCurrency(process.payment.amount),guide:process.payment.guideNumber||"",guideDisplay:(()=>{const g=process.payment.guides?.find(g=>g.kind==="protocolo"&&!g.superseded);return g?getPaymentGuideDisplayReference(process,g):formatPendingGuideReference(process.payment.guideNumber||"",process.preProtocolDisplayNumber)})(),route:`${isHabiteSe?"/externo/habite-se":"/externo/protocolar"}?preprotocolo=${encodeURIComponent(preProtocol)}`,paymentRoute:`/externo/pagamentos?preprotocolo=${encodeURIComponent(preProtocol)}`};
     }),
     ...standaloneDrafts.map(draft=>{
       const isHabiteSeDraft=inferProtocolDraftEntryMode(draft)==="habite-se";
       const date=new Date(draft.updatedAt);
-      return {key:"draft:"+draft.draftNumber,reference:draft.draftNumber,displayNumber:undefined,title:draft.form.titulo?.trim()||(isHabiteSeDraft?`Habite-se - ${draft.form.endereco?.trim()||"imóvel não informado"}`:"Projeto sem título"),type:isHabiteSeDraft?"Habite-se independente":"Projeto",address:draft.form.endereco||"",files:Object.values(draft.files).reduce((total,items)=>total+items.length,0),linkedDraft:undefined,linkedDrafts:[] as typeof drafts,kind:"draft" as const,secondary:Number.isFinite(date.getTime())?date.toLocaleDateString("pt-BR"):"Data não informada",guide:"",route:`${isHabiteSeDraft?"/externo/habite-se":"/externo/protocolar"}?rascunho=${encodeURIComponent(draft.draftNumber)}`,paymentRoute:""};
+      return {key:"draft:"+draft.draftNumber,reference:draft.draftNumber,displayNumber:undefined,title:draft.form.titulo?.trim()||(isHabiteSeDraft?`Habite-se - ${draft.form.endereco?.trim()||"imóvel não informado"}`:"Projeto sem título"),type:isHabiteSeDraft?"Habite-se independente":"Projeto",address:draft.form.endereco||"",files:Object.values(draft.files).reduce((total,items)=>total+items.length,0),linkedDraft:undefined,linkedDrafts:[] as typeof drafts,kind:"draft" as const,secondary:Number.isFinite(date.getTime())?date.toLocaleDateString("pt-BR"):"Data não informada",guide:"",guideDisplay:"",route:`${isHabiteSeDraft?"/externo/habite-se":"/externo/protocolar"}?rascunho=${encodeURIComponent(draft.draftNumber)}`,paymentRoute:""};
     })
   ];
   const term=search.trim().toLocaleLowerCase("pt-BR");
-  const filtered=rows.filter(row=>(filter==="todos"||row.kind===filter)&&[row.reference,formatPreProtocolReference(row.reference,row.displayNumber),row.title,row.address,row.type,row.guide,formatPendingGuideReference(row.guide||"",row.displayNumber)].some(value=>String(value??"").toLocaleLowerCase("pt-BR").includes(term)));
+  const filtered=rows.filter(row=>(filter==="todos"||row.kind===filter)&&[row.reference,formatPreProtocolReference(row.reference,row.displayNumber),row.title,row.address,row.type,row.guide,row.guideDisplay,row.secondary].some(value=>String(value??"").toLocaleLowerCase("pt-BR").includes(term)));
   const paged=paginateMunicipalItems(filtered,page,pageSize);
 
 
@@ -143,10 +143,10 @@ export function ExternalDraftsPage() {
               <thead><tr><th scope="col">Referência</th><th scope="col">Projeto</th><th scope="col">Documentos</th><th scope="col">Guia / atualização</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>
               <tbody>
                 {paged.items.map(row=><tr key={row.key} data-external-in-progress-preprotocol={row.kind==="pending"?"true":undefined}>
-                  <td><Link to={row.route} className="sig-payment-process-link" title={row.reference}>{row.kind==="pending"?formatPreProtocolReference(row.reference,row.displayNumber):row.reference}</Link>{row.kind==="pending"&&<small>Referência temporária</small>}</td>
+                  <td><Link to={row.route} className="sig-payment-process-link" title={row.kind==="pending"?"Pré-protocolo":"Continuar rascunho"}>{row.kind==="pending"?formatPreProtocolReference(row.reference,row.displayNumber):"Rascunho"}</Link>{row.kind==="pending"&&<small>Referência temporária</small>}</td>
                   <td><span className="sig-payment-project-title">{row.title}</span><small>{row.type}</small>{row.address&&<small>{row.address}</small>}</td>
-                  <td>{row.files}</td><td>{row.guide&&<span title={row.guide}>{formatPendingGuideReference(row.guide,row.displayNumber)}</span>}<small>{row.secondary}</small></td>
-                  <td><span className="sig-payment-status" data-payment-tone={row.kind==="pending"?"pending":"test"}>{row.kind==="pending"?"Aguardando pagamento":"Rascunho"}</span>{row.linkedDrafts.length>0&&<small className="mt-1">Rascunho local vinculado · sem nova guia</small>}</td>
+                  <td>{row.files}</td><td>{row.guide&&<span title={row.guide}>{row.guideDisplay}</span>}<small>{row.secondary}</small></td>
+                  <td><span className="sig-payment-status" data-payment-tone={row.kind==="pending"?"pending":"draft"}>{row.kind==="pending"?"Aguardando pagamento":"Rascunho"}</span>{row.linkedDrafts.length>0&&<small className="mt-1">Rascunho local vinculado · sem nova guia</small>}</td>
                   <td><div className="sig-payment-row-actions"><Button asChild size="sm" variant="outline" data-preprotocol-edit-action={row.kind==="pending"?"true":undefined} data-draft-dark-action="true"><Link to={row.linkedDraft ? `${row.route.split("?")[0]}?rascunho=${encodeURIComponent(row.linkedDraft.draftNumber)}` : row.route}>{row.kind==="pending"?"Editar rascunho":"Continuar"}</Link></Button>{row.paymentRoute&&<Button asChild size="sm" variant="outline"><Link to={row.paymentRoute}>Ver guia e pagar</Link></Button>}</div>{row.linkedDrafts.filter(draft=>draft.draftNumber!==row.linkedDraft?.draftNumber).map((draft,index)=><Link key={draft.draftNumber} className="mt-1 block text-xs font-medium underline underline-offset-2" to={`${row.route.split("?")[0]}?rascunho=${encodeURIComponent(draft.draftNumber)}`}>Revisar cópia local{row.linkedDrafts.length>1?` ${index+1}`:""}</Link>)}</td>
                 </tr>)}
                 {!paged.total&&<tr><td colSpan={6} className="sig-payment-empty" role="status">{platformLoading&&!inProgressCount?"Consultando processos em andamento…":dataError&&!inProgressCount?"Consulta indisponível":inProgressCount?"Nenhum registro corresponde aos filtros.":"Nenhum processo em andamento"}</td></tr>}

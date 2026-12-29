@@ -1,3 +1,4 @@
+import {processReferenceSearchValues} from "@/lib/platform";
 import { archiveAndOpenGuide, openMunicipalCollectionGuideOriginal, openStoredGuide, readGuideOriginal, isGuideSettled } from "@/lib/guideOriginal";
 import {
   Building2,
@@ -223,7 +224,7 @@ function ProjectFinanceProtocols() {
 
       const process = ledger.process;
       return [
-        process.protocol,
+        ...processReferenceSearchValues(process),
         formatOfficialProcessNumber(process.protocol),
         process.title,
         process.ownerName,
@@ -366,6 +367,7 @@ function ProjectFinanceProtocols() {
         },
         guia: {
           numeroGuia: canonicalGuide.code,
+          displayNumber: getPaymentGuideDisplayReference(match.process,canonicalGuide),
           exercicio: new Date(
             canonicalGuide.issuedAt,
           )
@@ -832,7 +834,7 @@ function ProjectFinanceProtocols() {
                                           {guide.officialProcessReference &&
                                           guide.officialProcessReference !== guide.code ? (
                                             <p className="mt-1 text-[10px] text-slate-400 dark:text-slate-500">
-                                              Origem: {guide.code}
+                                              Vinculada ao pré-protocolo
                                             </p>
                                           ) : null}
                                           <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">

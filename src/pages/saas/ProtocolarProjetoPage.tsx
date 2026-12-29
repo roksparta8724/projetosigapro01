@@ -828,11 +828,13 @@ export function ProtocolarProjetoPage({
   const isExternalFlow = location.pathname.startsWith("/externo");
   const activeTab = getExternalTabByPath(location.pathname);
 
+  const linkedProcess = processes.find(p=>p.preProtocol===remotePreProtocolNumber && p.isOfficial===false && (p.municipalityId??p.tenantId)===effectiveScopeId);
+  const draftDisplay = remotePreProtocolNumber ? formatPreProtocolReference(remotePreProtocolNumber,linkedProcess?.preProtocolDisplayNumber) : "Rascunho ainda não protocolado";
   const protocolSummary = useMemo(
     () =>
       isHabiteSeMode
         ? [
-            { label: "Pré-protocolo", value: draftNumber },
+            { label: remotePreProtocolNumber ? "Pré-protocolo" : "Situação", value: draftDisplay },
             { label: "Serviço", value: effectiveProcessType },
             { label: "Processo de aprovação", value: form.processoAprovacao || "Não informado" },
             { label: "Alvará de origem", value: form.numeroAlvara || "Não informado" },
@@ -841,7 +843,7 @@ export function ProtocolarProjetoPage({
             { label: "Imóvel", value: form.endereco || "Não preenchido" },
           ]
         : [
-            { label: "Pré-protocolo", value: draftNumber },
+            { label: remotePreProtocolNumber ? "Pré-protocolo" : "Situação", value: draftDisplay },
             { label: "Projeto", value: form.titulo || "Não preenchido" },
             { label: "Tipo de processo", value: form.tipo || "Não preenchido" },
             { label: "Natureza da obra", value: form.tipoObra || "Não preenchido" },
@@ -851,7 +853,8 @@ export function ProtocolarProjetoPage({
             { label: "Imóvel", value: form.endereco || "Não preenchido" },
           ],
     [
-      draftNumber,
+      draftDisplay,
+      remotePreProtocolNumber,
       effectiveProcessType,
       form.endereco,
       form.numeroAlvara,
@@ -1602,7 +1605,7 @@ export function ProtocolarProjetoPage({
     if (remotePreProtocolNumber && remoteDraftAction === "save") {
       remoteDraftActionRef.current = "payment";
       setStatus(
-        `Rascunho salvo com sucesso. A guia ${remoteSeed.guideNumber || "inicial"} permanece vinculada e você pode continuar editando ou prosseguir para o pagamento quando estiver pronto.`,
+        `Rascunho salvo com sucesso. A guia inicial permanece vinculada e você pode continuar editando ou prosseguir para o pagamento quando estiver pronto.`,
       );
       return;
     }

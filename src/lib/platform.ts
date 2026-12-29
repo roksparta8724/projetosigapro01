@@ -671,10 +671,16 @@ export interface PaymentGuideEntry {
   kind: PaymentGuideKind;
   label: string;
   code: string;
+  /** Independent public DAM number, never a bank or process identifier. */
+  displayNumber?: string;
+  /** Legacy archived PDF number; persisted original has precedence. */
+  originalDisplayNumber?: string;
+  /** Vencida/substituída remains visible in history but is not payable. */
+  superseded?: boolean;
   /** Referência sequencial do processo após a oficialização. O código original da guia permanece imutável. */
   officialProcessReference?: string;
   amount: number;
-  status: "pendente" | "compensada";
+  status: "pendente" | "compensada" | "vencida";
   dueDate: string;
   issuedAt?: string;
   paidAt?: string;
@@ -1286,17 +1292,21 @@ export function getOfficialProcessSequence(process: Pick<ProcessRecord, "protoco
 
 export function getPaymentGuideDisplayReference(
   process: Pick<ProcessRecord, "isOfficial" | "preProtocolDisplayNumber">,
-  guide: Pick<PaymentGuideEntry, "kind" | "code" | "officialProcessReference">,
+  guide: Pick<PaymentGuideEntry, "kind" | "code" | "officialProcessReference" | "displayNumber" | "originalDisplayNumber">,
 ) {
-  if (
-    guide.kind === "protocolo" &&
-    process.isOfficial !== false &&
-    guide.officialProcessReference?.trim()
-  ) {
-    return guide.officialProcessReference.trim();
-  }
-  if (guide.kind === "protocolo" && process.isOfficial === false) return formatPendingGuideReference(guide.code,process.preProtocolDisplayNumber);
+  if (guide.originalDisplayNumber?.trim()) return guide.originalDisplayNumber.trim();
+  if (guide.displayNumber?.trim()) return guide.displayNumber.trim();
+  // Historical identifiers remain searchable. Never adopt the process number as a DAM.
+  if (/^DAM-PRE-/i.test(guide.code)) return formatPendingGuideReference(guide.code,process.preProtocolDisplayNumber);
   return guide.code;
+}
+
+/** Search both permanent public identifiers and original administrative references. */
+export function processReferenceSearchValues(process: ProcessRecord, includeGuides=true): string[] {
+  return [process.protocol, process.externalProtocol, process.preProtocol ?? "",
+    process.preProtocolDisplayNumber ?? "",
+    process.isOfficial === false ? "" : formatOfficialProcessNumber(process.protocol),
+    ...(includeGuides ? process.payment?.guides ?? [] : []).flatMap(guide=>[guide.code,getPaymentGuideDisplayReference(process,guide),guide.officialProcessReference??""])];
 }
 
 export function getProcessPaymentGuides(process: ProcessRecord, settings?: TenantSettings | null): PaymentGuideEntry[] {
@@ -2913,7 +2923,7 @@ export function isProcessOwnedBySessionDepartment(session: SessionUser, process:
   }
 
   const issuedIssGuide = process.payment?.guides?.find(
-    (guide) => guide.kind === "iss_obra" && guide.status !== "compensada",
+    (guide) => guide.kind === "iss_obra" && !guide.superseded && guide.status !== "compensada",
   );
   const holdsPrivateIssInAnalysis =
     Boolean(issuedIssGuide) &&
@@ -3093,7 +3103,7 @@ export function canAccessProcess(session: SessionUser, process: ProcessRecord, s
   }
 
   const issuedIssGuide = process.payment.guides?.find(
-    (guide) => guide.kind === "iss_obra" && guide.status !== "compensada",
+    (guide) => guide.kind === "iss_obra" && !guide.superseded && guide.status !== "compensada",
   );
   const holdsPrivateIssInAnalysis =
     Boolean(issuedIssGuide) &&

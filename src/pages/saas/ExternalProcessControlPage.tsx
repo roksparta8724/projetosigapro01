@@ -1,3 +1,4 @@
+import {processReferenceSearchValues} from "@/lib/platform";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, AlertTriangle, Calendar, Clock3, CreditCard, Eye, FileBarChart2, FileCheck, FilePenLine, FileText, Filter, FolderKanban, ListChecks, Search, TrendingUp, Workflow, X } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -193,7 +194,7 @@ export function ExternalProcessControlPage() {
       const matchesStage = stageFilter === "todos" || process.sla?.currentStage === stageFilter;
       const matchesSearch =
         !normalizedSearch ||
-        process.protocol.toLowerCase().includes(normalizedSearch) ||
+        processReferenceSearchValues(process).some(ref=>ref.toLowerCase().includes(normalizedSearch)) ||
         process.externalProtocol.toLowerCase().includes(normalizedSearch) ||
         process.title.toLowerCase().includes(normalizedSearch) ||
         process.address.toLowerCase().includes(normalizedSearch);
@@ -249,7 +250,7 @@ export function ExternalProcessControlPage() {
   const paymentCount = useMemo(
     () =>
       processes.filter((process) =>
-        getExternallyVisibleProcessPaymentGuides(process, tenantSettings).some((guide) => guide.status !== "compensada"),
+        getExternallyVisibleProcessPaymentGuides(process, tenantSettings).some((guide) => !guide.superseded && guide.status !== "compensada"),
       ).length,
     [processes, tenantSettings],
   );
