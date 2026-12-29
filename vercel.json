@@ -82,7 +82,11 @@
       ]
     }
   ],
+  "crons": [
+    { "path": "/api/commercial-email-retry", "schedule": "0 12 * * *" }
+  ],
   "rewrites": [
+    { "source": "/api/commercial-email-retry", "destination": "/api/storage-connection?action=commercial-email-drain" },
     {
       "source": "/api/health",
       "destination": "/api/storage-connection?action=health"
