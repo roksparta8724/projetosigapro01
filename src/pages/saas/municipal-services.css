@@ -23,3 +23,30 @@
 
 /* V81 — administrative diagnostics stay accessible without occupying the operational queue. */
 .ms-routing-compact{padding:10px 12px;gap:0}.ms-routing-compact details{min-width:0}.ms-routing-compact summary{cursor:pointer;font-size:12px;font-weight:650;color:hsl(var(--foreground));overflow-wrap:anywhere}.ms-routing-compact summary span{display:inline-block;margin-left:8px;font-size:11px;font-weight:400;color:hsl(var(--muted-foreground))}.ms-routing-compact details[open]>summary{margin-bottom:10px}.ms-routing-compact .ms-heading{margin-bottom:10px}.ms-routing-compact .ms-routing-unit{padding:8px;gap:4px}.ms-routing-compact .ms-actions{margin-top:10px}.ms-card .registry-query-status{font-weight:500;letter-spacing:0;font-size:12px}.ms-heading>div{min-width:0}.ms-field,.ms-grid>*{min-width:0}.ms-field input,.ms-field select,.ms-field textarea{max-width:100%;min-width:0}.ms-tabs button{max-width:100%;overflow-wrap:anywhere}.ms-search input{min-width:0}.ms-card .ms-actions button{max-width:100%}
+
+/* V274 — Atendimento cidadão: detalhes em lista sem cartões redundantes. */
+.fisc-detail-card{gap:12px}
+.fisc-detail-title{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-block:5px}
+.fisc-detail-title>div:first-child{min-width:0;flex:1;overflow-wrap:anywhere}
+.fisc-detail-title h3{font-size:clamp(17px,2.4vw,21px);line-height:1.3;margin-top:3px}
+.fisc-detail-state,.fisc-archived-label{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.fisc-archived-label{font-size:11px;font-weight:650;color:hsl(var(--muted-foreground));padding:3px 8px;border:1px solid hsl(var(--border));border-radius:6px}
+.fisc-detail-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid hsl(var(--border));border-radius:10px;overflow:hidden;margin:0}
+.fisc-detail-fields>div{display:grid;gap:4px;min-width:0;padding:10px 12px;border-bottom:1px solid hsl(var(--border))}
+.fisc-detail-fields>div:nth-child(odd){border-right:1px solid hsl(var(--border))}
+.fisc-detail-fields>div:nth-last-child(-n+2){border-bottom:0}
+.fisc-detail-fields dt{font-size:11px;font-weight:650;color:hsl(var(--muted-foreground))}
+.fisc-detail-fields dd{margin:0;font-size:13px;color:hsl(var(--foreground));overflow-wrap:anywhere}
+.fisc-detail-body{padding:12px;background:hsl(var(--muted)/.35);border:1px solid hsl(var(--border));border-radius:10px;min-width:0}
+.fisc-detail-body h4,.fisc-marker-section h4{margin:0 0 6px;font-size:13px;font-weight:700}
+.fisc-detail-body p,.fisc-history-list p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:hsl(var(--foreground));font-size:13px;line-height:1.55}
+.fisc-marker-section{min-width:0;display:grid;gap:5px}
+.fisc-marker-section .mc-expedient-marker-bar{margin:0}
+.fisc-history-list{list-style:none;margin:0;padding:0;border:1px solid hsl(var(--border));border-radius:10px;overflow:hidden}
+.fisc-history-list li{display:grid;grid-template-columns:minmax(130px,1fr) minmax(120px,.8fr) minmax(0,2fr);align-items:start;gap:10px;padding:10px 12px;border-bottom:1px solid hsl(var(--border));min-width:0}
+.fisc-history-list li:last-child{border-bottom:0}
+.fisc-history-list li:nth-child(even){background:hsl(var(--muted)/.35)}
+.fisc-history-event{min-width:0;overflow-wrap:anywhere}.fisc-history-event strong,.fisc-history-event small{display:block}
+.fisc-history-event strong{font-size:12px}.fisc-history-list time{font-size:11px;color:hsl(var(--muted-foreground))}
+.fisc-unit-archive-button svg{flex-shrink:0}
+@media(max-width:650px){.fisc-detail-fields{grid-template-columns:1fr}.fisc-detail-fields>div:nth-child(n){border-right:0;border-bottom:1px solid hsl(var(--border))}.fisc-detail-fields>div:last-child{border-bottom:0}.fisc-history-list li{grid-template-columns:1fr;gap:4px}.fisc-detail-title>div:first-child{flex-basis:100%}.fisc-detail-title .ms-actions{width:100%}}
