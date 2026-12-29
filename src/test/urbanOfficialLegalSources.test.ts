@@ -44,7 +44,7 @@ describe("SIGAPRO — official urban law reading catalog", () => {
     const readiness=read("src/components/platform/UrbanAiReadinessPanel.tsx");
     expect(library).toContain('baseLawNumber: "379/2009"');
     expect(library).toContain('reviewStatus: "Aguardando sua análise"');
-    expect(library).toContain('checkedOn: "08/11/2026"');
+    expect(library).toContain('checkedOn: "29/12/2026"');
     expect(library).toContain("Não foi identificada nova LPUOS promulgada");
     expect(readiness).toContain('data-urban-law-awaiting-review="true"');
     expect(readiness).toContain("CAMPO_LIMPO_LPUOS_REVIEW.baseLawLabel");

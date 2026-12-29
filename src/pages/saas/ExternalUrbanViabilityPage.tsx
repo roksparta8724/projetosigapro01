@@ -1,3 +1,4 @@
+import {UrbanTerritorialPanel} from "@/components/platform/UrbanTerritorialPanel";
 import {getRenderedMunicipalityLogoDataUrl} from "@/lib/guideAssets";
 import {useEffect,useRef,useState} from "react";
 import {Link} from "react-router-dom";
@@ -88,6 +89,7 @@ function ViabilityWorkspace({municipalityId,municipalityName,sessionId}:{municip
     {validViabilityIptu(iptu)&&<Button asChild variant={parameters?"default":"outline"}><Link to="/externo/protocolar" state={{viabilityIptu:iptu.trim(),municipalityId,sessionId}}><FilePlus2 className="mr-2 h-4 w-4"/>Iniciar protocolo com este IPTU</Link></Button>}
    </div>
   </SectionPanel>}
+  <UrbanTerritorialPanel key={municipalityId} municipalityId={municipalityId}/>
   <div className="flex gap-3 rounded-xl border border-border bg-muted/30 p-4 text-sm leading-relaxed text-muted-foreground"><AlertCircle className="mt-0.5 h-5 w-5 shrink-0"/><p>Consulta exclusivamente informativa. Não substitui certidão de uso do solo, não autoriza obras e não comprova viabilidade ou aprovação. Condicionantes e permissibilidade dependem da análise municipal.</p></div>
  </div>
 }

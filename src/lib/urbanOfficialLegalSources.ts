@@ -155,18 +155,18 @@ export const CAMPO_LIMPO_OFFICIAL_URBAN_SOURCES: readonly UrbanOfficialLegalSour
 ] as const;
 
 /**
- * Documentary reference offered to the municipal reviewer as of 08/11/2026.
+ * Documentary reference offered to the municipal reviewer as of 29/12/2026.
  * This does not create a registry record, certify current legal scope or approve
  * any urban regulation. Future publications require a NEW verification.
  */
 export const CAMPO_LIMPO_LPUOS_REVIEW = {
-  checkedOn: "08/11/2026",
+  checkedOn: "29/12/2026",
   baseLawNumber: "379/2009",
   baseLawLabel: "LC nº 379/2009",
   planLawLabel: "LC nº 613/2023",
   reviewStatus: "Aguardando sua análise",
   revisionStatus: "Não foi identificada nova LPUOS promulgada nas fontes oficiais consultadas.",
-  revisionDetail: "A revisão de 2026 segue apresentada pela Prefeitura como minuta, com previsão de encaminhamento à Câmara em 15/12/2026.",
+  revisionDetail: "O portal da Prefeitura distingue a minuta de 2026 da legislação publicada; a 3ª audiência ocorreu em 16/12/2026. Não foi localizada nova lei promulgada que substitua a LPUOS nas fontes consultadas.",
   amendmentChain: "LC 440/2011 · LC 501/2016 · LC 507/2017 (revogação da LC 473/2014) · LC 566/2022",
   officialLawUrl: "https://camaracampolimpo.sp.gov.br/legislacao/detalhe/1830/institui-a-lei-complementar-de-parcelamento-uso-e-ocupacao-do-solo-de-campo-limpo-paulista/",
   revisionPageUrl: "https://www.campolimpopaulista.sp.gov.br/leis-urbanisticas",
