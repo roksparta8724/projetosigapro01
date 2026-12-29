@@ -69,3 +69,10 @@ it("V273 preserva todos os fragmentos de campos extensos e manifestação, com o
  expect(pages.at(-1)).toContain("AO SOLICITANTE");
  for(const page of pages)expect(page).toContain("FISC-000001/2026");
 });
+
+it("V275 inclui tipo, assunto classificado e período informado no comprovante original",async()=>{
+ const pdf=await createFiscalReceipt({...data,case:{...data.case,nature_code:"denuncia",category_code:"ruido",occurrence_period:"Sexta à noite"}});
+ const text=(pdf.internal as unknown as {pages:string[][]}).pages.slice(1).map(p=>p.join("\n")).join("\n");
+ expect(text).toContain("Denúncia");expect(text).toContain("Som alto e perturbação do sossego");expect(text).toContain("Sexta à noite");
+ expect(pdf.getNumberOfPages()).toBe(1);
+});

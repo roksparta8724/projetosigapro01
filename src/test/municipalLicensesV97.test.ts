@@ -87,7 +87,7 @@ describe("V126 — estabilidade das páginas e isolamento das consultas",()=>{
  });
  it("mantém somente a fila confirmada para o mesmo filtro",()=>{
    const fiscal=read("src/pages/saas/CitizenFiscalChannelPage.tsx");
-   expect(fiscal).toContain("JSON.stringify([offset,serverQuery,filter,archiveView,unitArchive])");
+   expect(fiscal).toContain("JSON.stringify([offset,serverQuery,filter,archiveView,unitArchive,natureFilter,categoryFilter])");
    expect(fiscal).toContain("confirmedScope===listScope");
    expect(fiscal).toContain("rows={(currentList?rows:[]).slice");
    expect(fiscal).toContain("disabled={!currentList||loading||busy");

@@ -1,7 +1,8 @@
+import {fiscalClassificationLabel,validFiscalClassification} from "./fiscalClassification";
 export function fiscalProtocol(row:{number:number|string;created_at:string}){
  return "FISC-"+String(row.number).padStart(6,"0")+"/"+new Intl.DateTimeFormat("pt-BR",{year:"numeric",timeZone:"America/Sao_Paulo"}).format(new Date(row.created_at));
 }
-export type FiscalReceiptRecord={id:string;number:number|string;created_at:string;subject:string;address:string;author_name:string;unit:string;body:string};
+export type FiscalReceiptRecord={id:string;number:number|string;created_at:string;subject:string;address:string;author_name:string;unit:string;body:string;nature_code?:string|null;category_code?:string|null;occurrence_period?:string|null};
 export type FiscalReceiptInstitution={municipalityId:string;name:string;city?:string|null;state?:string|null;address?:string|null;phone?:string|null;email?:string|null;cnpj?:string|null;parentUnit?:string|null;logoConfigured:boolean};
 export type FiscalReceiptData={case:FiscalReceiptRecord;institution:FiscalReceiptInstitution};
 export function validInstitutionCnpj(value?:string|null){
@@ -113,6 +114,8 @@ export async function createFiscalReceipt(data:FiscalReceiptData,logoData="",iss
  field("Solicitante",record.author_name);
  field("Assunto",record.subject);
  field("Local da ocorrência",record.address);
+ if(validFiscalClassification(record.nature_code,record.category_code))field("Tipo e assunto informados",fiscalClassificationLabel(record.nature_code,record.category_code));
+ if(clean(record.occurrence_period))field("Período da ocorrência",clean(record.occurrence_period));
  y+=7;
  // Manifestation fragments retain paragraphs, with repeated section labels
  // and a final-page notice immediately after the narrative (not detached).
