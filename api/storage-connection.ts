@@ -1,4 +1,4 @@
-import {dispatchCommercialEmail} from "../server/commercial-email.js";
+import { authorizeCommercialDrain, dispatchCommercialEmail, drainCommercialEmailQueue } from "../server/commercial-email.js";
 import {
   municipalStorageCommand,
   credentialFingerprint,
@@ -64,6 +64,20 @@ export default async function handler(req: Req, res: Res) {
     // storage providers, API credentials, or which services are configured.
     // Restricted operational diagnostics use authenticated admin workflows.
     json(res, 200, { ok: true, service: "sigapro", status: "alive" });
+    return;
+  }
+
+  if (req.method === "GET" && actionFromQuery === "commercial-email-drain") {
+    if (!authorizeCommercialDrain(req.headers.authorization)) {
+      json(res, 401, { error: "Acesso não autorizado." });
+      return;
+    }
+    try {
+      const summary = await drainCommercialEmailQueue();
+      json(res, 200, { ok: true, ...summary });
+    } catch {
+      json(res, 503, { error: "Fila comercial temporariamente indisponível." });
+    }
     return;
   }
 
