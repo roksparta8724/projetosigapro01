@@ -1,3 +1,4 @@
+import {readViabilityProtocolHandoff} from "@/lib/urbanViability";
 import {formatPreProtocolReference} from "@/lib/paymentReferenceDisplay";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {formatCep} from "@/lib/cep";
@@ -301,8 +302,10 @@ export function ProtocolarProjetoPage({
   const [draftNumber, setDraftNumber] = useState(() =>
     createDraftNumber(draftEntryMode),
   );
+  const consultationIptu = !isCounterProtocol && !isHabiteSeMode && !new URLSearchParams(location.search).has("rascunho") && !new URLSearchParams(location.search).has("preprotocolo") ? readViabilityProtocolHandoff(location.state,effectiveScopeId,session.id) : "";
   const [form, setForm] = useState<ProtocolDraftForm>({
     ...defaultProtocolDraftForm,
+    iptu: consultationIptu,
     tipo: isHabiteSeMode ? "Habite-se" : defaultProtocolDraftForm.tipo,
     tipoObra: isHabiteSeMode ? "Conclusão da obra" : defaultProtocolDraftForm.tipoObra,
     padraoConstrutivo: isHabiteSeMode ? "" : defaultProtocolDraftForm.padraoConstrutivo,
@@ -635,6 +638,7 @@ export function ProtocolarProjetoPage({
     replaceFiles({});
     setForm({
       ...defaultProtocolDraftForm,
+      iptu: consultationIptu,
       tipo: isHabiteSeMode ? "Habite-se" : defaultProtocolDraftForm.tipo,
       tipoObra: isHabiteSeMode ? "Conclusão da obra" : defaultProtocolDraftForm.tipoObra,
       padraoConstrutivo: isHabiteSeMode ? "" : defaultProtocolDraftForm.padraoConstrutivo,
@@ -662,6 +666,7 @@ export function ProtocolarProjetoPage({
     session.tenantId,
     isHabiteSeMode,
     draftEntryMode,
+    consultationIptu,
     navigate,
   ]);
 

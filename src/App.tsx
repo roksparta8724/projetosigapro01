@@ -118,6 +118,7 @@ const ProtocolDeskPage = lazy(() => import("@/pages/saas/ProtocolDeskPage").then
 const IptuDeskPage = lazy(() => import("@/pages/saas/IptuDeskPage").then((module) => ({ default: module.IptuDeskPage })));
 const ExternalPortalPage = lazy(() => import("@/pages/saas/ExternalPortalPage").then((module) => ({ default: module.ExternalPortalPage })));
 const ExternalProcessControlPage = lazy(() => import("@/pages/saas/ExternalProcessControlPage").then((module) => ({ default: module.ExternalProcessControlPage })));
+const ExternalUrbanViabilityPage = lazy(() => import("@/pages/saas/ExternalUrbanViabilityPage").then((module) => ({ default: module.ExternalUrbanViabilityPage })));
 const ExternalDraftsPage = lazy(() => import("@/pages/saas/ExternalDraftsPage").then((module) => ({ default: module.ExternalDraftsPage })));
 const ExternalPaymentsPage = lazy(() => import("@/pages/saas/ExternalPaymentsPage").then((module) => ({ default: module.ExternalPaymentsPage })));
 const ExternalHistoryPage = lazy(() => import("@/pages/saas/ExternalHistoryPage").then((module) => ({ default: module.ExternalHistoryPage })));
@@ -178,6 +179,7 @@ function preloadCurrentInternalRoute(pathname: string): Promise<unknown> | null 
   if (pathname === "/externo/comunicacoes") return import("@/pages/saas/ExternalMunicipalCommunicationsPage");
   if (pathname.startsWith("/externo/controle")) return import("@/pages/saas/ExternalProcessControlPage");
   if (pathname === "/externo/protocolar" || pathname === "/externo/habite-se") return import("@/pages/saas/ProtocolarProjetoPage");
+  if (pathname === "/externo/viabilidade") return import("@/pages/saas/ExternalUrbanViabilityPage");
   if (pathname.startsWith("/externo/pagamentos")) return import("@/pages/saas/ExternalPaymentsPage");
   if (pathname.startsWith("/externo/historico")) return import("@/pages/saas/ExternalHistoryPage");
   if (pathname.startsWith("/externo/mensagens")) return import("@/pages/saas/ExternalMessagesPage");
@@ -658,6 +660,7 @@ const AppRoutes = () => {
           path="/externo/controle/rascunhos"
           element={<Navigate to="/externo/controle/em-andamento" replace />}
         />
+        <Route path="/externo/viabilidade" element={<PermissionRoute permission="submit_processes"><PlanModuleRoute module="Acesso externo"><ExternalUrbanViabilityPage /></PlanModuleRoute></PermissionRoute>} />
         <Route
           path="/externo/pagamentos"
           element={

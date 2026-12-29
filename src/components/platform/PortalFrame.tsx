@@ -214,6 +214,7 @@ const navItems = [
       module: "Acesso externo" as PlanModuleName,
       children: [
         { to: "/externo/controle", label: "Meus processos", icon: FileBarChart2 },
+        { to: "/externo/viabilidade", label: "Consulta prévia", icon: MapPin },
         { to: "/externo/protocolar", label: "Novo protocolo", icon: ListChecks },
         { to: "/externo/habite-se", label: "Habite-se", icon: FileText },
         { to: "/externo/servicos", label: "Numeração predial", icon: FileText },
