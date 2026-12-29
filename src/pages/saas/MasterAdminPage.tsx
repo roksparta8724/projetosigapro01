@@ -198,6 +198,7 @@ export function MasterAdminPage() {
   const formRef = useRef<HTMLDivElement | null>(null);
   const hydratedEditTenantRef = useRef<string | null>(null);
   const formIdentityRef = useRef("novo");
+  const newInstitutionIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     // Remove rascunhos operacionais do fluxo antigo. Prefeituras agora só existem
@@ -327,6 +328,7 @@ export function MasterAdminPage() {
     const formIdentity = isCreatingNewInstitution ? "novo" : "editar:" + explicitTenantId;
     if (formIdentityRef.current !== formIdentity) {
       formIdentityRef.current = formIdentity;
+      newInstitutionIdRef.current = null;
       hydratedEditTenantRef.current = null;
       setForm({ ...emptyTenantForm });
       setAdmins([createAdminDraft()]);
@@ -599,6 +601,11 @@ export function MasterAdminPage() {
       setSaving(false);
       return;
     }
+    if (isCreatingNewInstitution && form.status !== "implantacao") {
+      setStatusMessage("Cadastre a Prefeitura em Implantação. A ativação ficará disponível no cadastro existente após a configuração municipal.");
+      setSaving(false);
+      return;
+    }
     if (!form.name.trim()) {
       setStatusMessage("Informe o nome institucional antes de salvar.");
       setSaving(false);
@@ -661,10 +668,13 @@ export function MasterAdminPage() {
 
       await ensureBackendAvailable();
       saveStage = "Gravacao institucional";
+      // Maintain the same identity across timeouts and retries of a new signup.
+      if (isCreatingNewInstitution && !newInstitutionIdRef.current) newInstitutionIdRef.current = crypto.randomUUID();
       const remoteInstitution = await withRetry(() =>
         withTimeout(
           upsertRemoteInstitution({
             institutionId: isCreatingNewInstitution ? undefined : selectedTenantId || undefined,
+            tenantId: isCreatingNewInstitution ? newInstitutionIdRef.current ?? undefined : undefined,
             name: form.name,
             city: form.city,
             state: form.state,
@@ -714,8 +724,8 @@ export function MasterAdminPage() {
 
       planConfirmed = true;
       saveStage = "Configuracoes institucionais";
-      const nextSettings = { tenantId: savedTenantId, cnpj: form.cnpj || currentSettings?.cnpj || "", endereco: form.address || currentSettings?.endereco || "", telefone: form.phone || currentSettings?.telefone || "", email: form.email || currentSettings?.email || "", site: form.site || currentSettings?.site || "", secretariaResponsavel: form.secretariat || currentSettings?.secretariaResponsavel || "", secretariaTelefone: currentSettings?.secretariaTelefone || currentSettings?.telefone || "", secretariaEmail: currentSettings?.secretariaEmail || currentSettings?.email || "", footerContactSource: currentSettings?.footerContactSource || "diretoria", diretoriaResponsavel: form.directorate || currentSettings?.diretoriaResponsavel || "", diretoriaTelefone: form.directorPhone || currentSettings?.diretoriaTelefone || "", diretoriaEmail: form.directorEmail || currentSettings?.diretoriaEmail || "", horarioAtendimento: currentSettings?.horarioAtendimento || "", brasaoUrl: currentSettings?.brasaoUrl || "", bandeiraUrl: currentSettings?.bandeiraUrl || "", logoUrl: currentSettings?.logoUrl || "", imagemHeroUrl: currentSettings?.imagemHeroUrl || "", resumoPlanoDiretor: currentSettings?.resumoPlanoDiretor || "", resumoUsoSolo: currentSettings?.resumoUsoSolo || "", leisComplementares: currentSettings?.leisComplementares || "", linkPortalCliente: buildTenantLink(slug, form.site || currentSettings?.site), protocoloPrefixo: currentSettings?.protocoloPrefixo || "PM", guiaPrefixo: currentSettings?.guiaPrefixo || "DAM", chavePix: currentSettings?.chavePix || "", beneficiarioArrecadacao: currentSettings?.beneficiarioArrecadacao || form.name, taxaProtocolo: currentSettings?.taxaProtocolo ?? 35.24, taxaIssPorMetroQuadrado: currentSettings?.taxaIssPorMetroQuadrado ?? 0, issRateProfiles: currentSettings?.issRateProfiles, issStageEnabled: currentSettings?.issStageEnabled ?? true, taxaAprovacaoFinal: currentSettings?.taxaAprovacaoFinal ?? 0, approvalRateProfiles: currentSettings?.approvalRateProfiles, finalApprovalFeeEnabled: currentSettings?.finalApprovalFeeEnabled ?? true, registroProfissionalObrigatorio: currentSettings?.registroProfissionalObrigatorio ?? true, contractNumber: form.contractNumber || currentSettings?.contractNumber || "", contractStart: form.contractStart || currentSettings?.contractStart || "", contractEnd: form.contractEnd || currentSettings?.contractEnd || "", monthlyFee: Number(form.monthlyFee || 0), setupFee: Number(form.setupFee || 0), signatureMode: form.signatureMode, clientDeliveryLink: form.clientDeliveryLink || buildTenantLink(slug, form.site || currentSettings?.site), logoScale: currentSettings?.logoScale ?? 1, logoOffsetX: currentSettings?.logoOffsetX ?? 0, logoOffsetY: currentSettings?.logoOffsetY ?? 0, headerLogoScale: currentSettings?.headerLogoScale ?? currentSettings?.logoScale ?? 1, headerLogoOffsetX: currentSettings?.headerLogoOffsetX ?? currentSettings?.logoOffsetX ?? 0, headerLogoOffsetY: currentSettings?.headerLogoOffsetY ?? currentSettings?.logoOffsetY ?? 0, footerLogoScale: currentSettings?.footerLogoScale ?? currentSettings?.logoScale ?? 1, footerLogoOffsetX: currentSettings?.footerLogoOffsetX ?? currentSettings?.logoOffsetX ?? 0, footerLogoOffsetY: currentSettings?.footerLogoOffsetY ?? currentSettings?.logoOffsetY ?? 0, logoAlt: currentSettings?.logoAlt || `Logo institucional de ${form.name}`, logoUpdatedAt: currentSettings?.logoUpdatedAt || "", logoUpdatedBy: currentSettings?.logoUpdatedBy || "", logoFrameMode: currentSettings?.logoFrameMode || "soft-square", logoFitMode: currentSettings?.logoFitMode || "contain", headerLogoFrameMode: currentSettings?.headerLogoFrameMode || currentSettings?.logoFrameMode || "soft-square", headerLogoFitMode: currentSettings?.headerLogoFitMode || currentSettings?.logoFitMode || "contain", footerLogoFrameMode: currentSettings?.footerLogoFrameMode || currentSettings?.logoFrameMode || "soft-square", footerLogoFitMode: currentSettings?.footerLogoFitMode || currentSettings?.logoFitMode || "contain", planoDiretorArquivoNome: currentSettings?.planoDiretorArquivoNome || "", planoDiretorArquivoUrl: currentSettings?.planoDiretorArquivoUrl || "", usoSoloArquivoNome: currentSettings?.usoSoloArquivoNome || "", usoSoloArquivoUrl: currentSettings?.usoSoloArquivoUrl || "", leisArquivoNome: currentSettings?.leisArquivoNome || "", leisArquivoUrl: currentSettings?.leisArquivoUrl || "", adminContacts: normalizedAdminContacts };
-      await withRetry(() => withTimeout(saveRemoteInstitutionSettings(nextSettings)));
+      const nextSettings = { ...currentSettings, tenantId: savedTenantId, cnpj: form.cnpj || currentSettings?.cnpj || "", endereco: form.address || currentSettings?.endereco || "", telefone: form.phone || currentSettings?.telefone || "", email: form.email || currentSettings?.email || "", site: form.site || currentSettings?.site || "", secretariaResponsavel: form.secretariat || currentSettings?.secretariaResponsavel || "", secretariaTelefone: currentSettings?.secretariaTelefone || currentSettings?.telefone || "", secretariaEmail: currentSettings?.secretariaEmail || currentSettings?.email || "", footerContactSource: currentSettings?.footerContactSource || "diretoria", diretoriaResponsavel: form.directorate || currentSettings?.diretoriaResponsavel || "", diretoriaTelefone: form.directorPhone || currentSettings?.diretoriaTelefone || "", diretoriaEmail: form.directorEmail || currentSettings?.diretoriaEmail || "", horarioAtendimento: currentSettings?.horarioAtendimento || "", brasaoUrl: currentSettings?.brasaoUrl || "", bandeiraUrl: currentSettings?.bandeiraUrl || "", logoUrl: currentSettings?.logoUrl || "", imagemHeroUrl: currentSettings?.imagemHeroUrl || "", resumoPlanoDiretor: currentSettings?.resumoPlanoDiretor || "", resumoUsoSolo: currentSettings?.resumoUsoSolo || "", leisComplementares: currentSettings?.leisComplementares || "", linkPortalCliente: buildTenantLink(slug, form.site || currentSettings?.site), protocoloPrefixo: currentSettings?.protocoloPrefixo || "PM", guiaPrefixo: currentSettings?.guiaPrefixo || "DAM", chavePix: currentSettings?.chavePix || "", beneficiarioArrecadacao: currentSettings?.beneficiarioArrecadacao || form.name, taxaProtocolo: currentSettings?.taxaProtocolo ?? 35.24, taxaIssPorMetroQuadrado: currentSettings?.taxaIssPorMetroQuadrado ?? 0, issRateProfiles: currentSettings?.issRateProfiles, issStageEnabled: currentSettings?.issStageEnabled ?? true, taxaAprovacaoFinal: currentSettings?.taxaAprovacaoFinal ?? 0, approvalRateProfiles: currentSettings?.approvalRateProfiles, finalApprovalFeeEnabled: currentSettings?.finalApprovalFeeEnabled ?? true, registroProfissionalObrigatorio: currentSettings?.registroProfissionalObrigatorio ?? true, contractNumber: form.contractNumber || currentSettings?.contractNumber || "", contractStart: form.contractStart || currentSettings?.contractStart || "", contractEnd: form.contractEnd || currentSettings?.contractEnd || "", monthlyFee: Number(form.monthlyFee || 0), setupFee: Number(form.setupFee || 0), signatureMode: form.signatureMode, clientDeliveryLink: form.clientDeliveryLink || buildTenantLink(slug, form.site || currentSettings?.site), logoScale: currentSettings?.logoScale ?? 1, logoOffsetX: currentSettings?.logoOffsetX ?? 0, logoOffsetY: currentSettings?.logoOffsetY ?? 0, headerLogoScale: currentSettings?.headerLogoScale ?? currentSettings?.logoScale ?? 1, headerLogoOffsetX: currentSettings?.headerLogoOffsetX ?? currentSettings?.logoOffsetX ?? 0, headerLogoOffsetY: currentSettings?.headerLogoOffsetY ?? currentSettings?.logoOffsetY ?? 0, footerLogoScale: currentSettings?.footerLogoScale ?? currentSettings?.logoScale ?? 1, footerLogoOffsetX: currentSettings?.footerLogoOffsetX ?? currentSettings?.logoOffsetX ?? 0, footerLogoOffsetY: currentSettings?.footerLogoOffsetY ?? currentSettings?.logoOffsetY ?? 0, logoAlt: currentSettings?.logoAlt || `Logo institucional de ${form.name}`, logoUpdatedAt: currentSettings?.logoUpdatedAt || "", logoUpdatedBy: currentSettings?.logoUpdatedBy || "", logoFrameMode: currentSettings?.logoFrameMode || "soft-square", logoFitMode: currentSettings?.logoFitMode || "contain", headerLogoFrameMode: currentSettings?.headerLogoFrameMode || currentSettings?.logoFrameMode || "soft-square", headerLogoFitMode: currentSettings?.headerLogoFitMode || currentSettings?.logoFitMode || "contain", footerLogoFrameMode: currentSettings?.footerLogoFrameMode || currentSettings?.logoFrameMode || "soft-square", footerLogoFitMode: currentSettings?.footerLogoFitMode || currentSettings?.logoFitMode || "contain", planoDiretorArquivoNome: currentSettings?.planoDiretorArquivoNome || "", planoDiretorArquivoUrl: currentSettings?.planoDiretorArquivoUrl || "", usoSoloArquivoNome: currentSettings?.usoSoloArquivoNome || "", usoSoloArquivoUrl: currentSettings?.usoSoloArquivoUrl || "", leisArquivoNome: currentSettings?.leisArquivoNome || "", leisArquivoUrl: currentSettings?.leisArquivoUrl || "", adminContacts: normalizedAdminContacts };
+      await withRetry(() => withTimeout(saveRemoteInstitutionSettings(nextSettings, { masterCommercialOnly: true })));
 
       saveStage = "Administradores da Prefeitura";
       const adminWarnings: string[] = [];
@@ -778,6 +788,7 @@ export function MasterAdminPage() {
     if (saving || savingPlanOnly || orgBusy) return;
     hydratedEditTenantRef.current = null;
     formIdentityRef.current = "novo";
+    newInstitutionIdRef.current = null;
     setForm({ ...emptyTenantForm });
     navigate({ pathname: location.pathname, search: masterWorkspaceSearch(location.search, "cadastro", selectedTenantId, "novo") }, { replace: true, preventScrollReset: true });
     setAdmins([createAdminDraft()]);
@@ -1116,6 +1127,18 @@ export function MasterAdminPage() {
                     <span><strong>Plano:</strong> {form.plan || "A definir"}</span>
                     <span><strong>Contrato:</strong> {form.contractEnd || "Sem vencimento"}</span>
                   </div>
+                  {(isCreatingNewInstitution || activeTenant?.status === "implantacao") && (
+                    <details className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                      <summary className="cursor-pointer font-semibold">Roteiro de implantação para nova Prefeitura</summary>
+                      <ol className="ml-5 mt-3 list-decimal space-y-2 leading-6 text-slate-700 dark:text-slate-300">
+                        <li>Confirme instituição, endereço do portal, contrato e plano contratado.</li>
+                        <li>Vincule o administrador autorizado e configure o organograma e as competências.</li>
+                        <li>Cadastre normas, zoneamento, documentos, valores e identidade oficial do município.</li>
+                        <li>Configure a arrecadação e a assinatura conforme os serviços contratados. Valide a baixa e os documentos antes de operar.</li>
+                        <li>Registre o aceite da Prefeitura e revise a prontidão antes de alterar o status para Ativa.</li>
+                      </ol>
+                    </details>
+                  )}
                   <div className="border-b border-slate-200 pb-3 dark:border-slate-700">
                     <h3 className="text-base font-bold text-[#153b55] dark:text-white">01 · Dados institucionais e plano</h3>
                     <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Identificação, nível contratado e dados de acesso municipal.</p>
@@ -1137,7 +1160,7 @@ export function MasterAdminPage() {
                     <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-12">
                       <div className="space-y-2 xl:col-span-3">
                         <Label>Status</Label>
-                        <Select value={form.status} onValueChange={(value) => handleSetForm("status", value as Institution["status"])}>
+                        <Select disabled={isCreatingNewInstitution} value={form.status} onValueChange={(value) => handleSetForm("status", value as Institution["status"])}>
                           <SelectTrigger className="sig-admin-input">
                             <SelectValue />
                           </SelectTrigger>
@@ -1147,6 +1170,7 @@ export function MasterAdminPage() {
                             <SelectItem value="suspenso">Suspensa</SelectItem>
                           </SelectContent>
                         </Select>
+                        {isCreatingNewInstitution && <p className="text-xs leading-relaxed text-muted-foreground">A nova Prefeitura começa em implantação. Revise os responsáveis e as configurações antes de ativá-la.</p>}
                       </div>
                     <div className="space-y-2 xl:col-span-9">
                       <Label>Plano contratado</Label>

@@ -4419,6 +4419,7 @@ export async function saveRemoteInstitutionSettings(
   },
   options?: {
     saveMasterFeeFields?: boolean;
+    masterCommercialOnly?: boolean;
     skipMunicipalityUpdate?: boolean;
     skipMunicipalitySettings?: boolean;
     skipMunicipalityBranding?: boolean;
@@ -4444,6 +4445,42 @@ export async function saveRemoteInstitutionSettings(
       },
     );
     throw new Error("Tenant inválido para salvar o branding institucional.");
+  }
+
+  // The Master contract form has no authority to replay operational snapshots.
+  // A separate, scoped, atomic RPC accepts only commercial/contact fields.
+  if (options?.masterCommercialOnly) {
+    if (!isNeonBackend) throw new Error("O cadastro comercial requer o banco oficial.");
+    const { data, error } = await db.rpc("save_municipality_commercial_settings_v270", {
+      _municipality_id: remoteTenantId,
+      _contact: {
+        secretariat: settings.secretariaResponsavel || null,
+        email: settings.email || null,
+        phone: settings.telefone || null,
+        address: settings.endereco || null,
+        site: settings.site || null,
+      },
+      _commercial: {
+        admin_contacts: settings.adminContacts ?? [],
+        cnpj: settings.cnpj || null,
+        site: settings.site || null,
+        directorship: settings.diretoriaResponsavel || null,
+        directorship_phone: settings.diretoriaTelefone || null,
+        directorship_email: settings.diretoriaEmail || null,
+        contract_number: settings.contractNumber || null,
+        contract_start: settings.contractStart || null,
+        contract_end: settings.contractEnd || null,
+        monthly_fee: settings.monthlyFee ?? 0,
+        setup_fee: settings.setupFee ?? 0,
+        signature_mode: settings.signatureMode || "eletronica",
+        client_delivery_link: settings.clientDeliveryLink || null,
+      },
+    });
+    if (error) throw new Error(formatDatabaseError(error));
+    if (String(data?.municipality_id ?? "") !== remoteTenantId) {
+      throw new Error("O banco não confirmou o cadastro comercial desta Prefeitura.");
+    }
+    return;
   }
 
   console.log("[SIGAPRO][Database] Salvando branding institucional", {
