@@ -1741,6 +1741,9 @@ export function ProtocolarProjetoPage({
                 {fieldIssues.length > 0 ? <>Revise <strong>{fieldIssues.length} campo(s)</strong> obrigatório(s). </> : null}
                 {missingRequired.length > 0 ? <>Faltam documentos obrigatórios: <strong>{missingRequired.length}</strong>. </> : null}
                 O envio não foi concluído. Seus dados e anexos continuam no formulário.
+                {isHabiteSeMode && remotePreProtocolNumber && missingRequired.length > 0 ? (
+                  <> Enquanto faltarem os documentos obrigatórios, o pagamento não poderá transformar esta abertura em processo.</>
+                ) : null}
               </span>
               <Button type="button" size="sm" variant="outline" onClick={() => {
                 focusIssue(fieldIssues.length ? protocolFieldId(fieldIssues[0].field) : protocolDocumentId(missingRequired[0].label));
