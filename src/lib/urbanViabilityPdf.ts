@@ -32,7 +32,7 @@ export async function buildUrbanViabilityPdf(input:UrbanViabilityResult,iptu:str
  y+=3;
  for(const item of result.parameters){
   if(y>footer-48)nextPage();
-  pdf.setDrawColor(207,219,230);pdf.line(left,y-3,left+width,y-3);
+  pdf.setDrawColor(207,219,230);pdf.line(left,y-5.5,left+width,y-5.5);
   const info=viabilityParameterLabel(item);write(info.label+" — "+info.direction+": "+info.value,12,[11,48,70],true);
   write(item.reference);write(item.documentTitle+" · Página "+item.page,9);write("SHA-256: "+item.documentSha256,8);y+=4;
  }
