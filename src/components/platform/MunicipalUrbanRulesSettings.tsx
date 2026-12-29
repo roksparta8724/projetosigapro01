@@ -1,3 +1,4 @@
+import {UrbanTerritorialPanel} from "@/components/platform/UrbanTerritorialPanel";
 import {MunicipalViabilityReadiness} from "@/components/platform/UrbanViabilityReadiness";
 import { useEffect, useRef, useState } from "react";
 import { BookOpenCheck, CheckCircle2, Loader2, Save, ShieldAlert } from "lucide-react";
@@ -377,6 +378,7 @@ export function MunicipalUrbanRulesSettings({
       ) : null}
 
       {canEdit && municipalityId && <MunicipalViabilityReadiness key={municipalityId} municipalityId={municipalityId} />}
+      {canEdit && municipalityId && <UrbanTerritorialPanel key={"territorial:"+municipalityId} municipalityId={municipalityId} admin />}
       <UrbanZoningMapManagerPanel municipalityId={municipalityId} canEdit={canEdit} />
 
       <div data-urban-regulation-versions="true" className="mt-6 scroll-mt-24 border-t border-slate-200 pt-4 dark:border-slate-700">
