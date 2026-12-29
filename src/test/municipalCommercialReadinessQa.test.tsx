@@ -17,7 +17,7 @@ const data=(municipalityId=tenantA,parts:Record<string,unknown>={})=>({
   financialProvider:{provider:"not_configured",environment:"not_configured",
     activeAndTestedForProduction:false},
   municipalCollection:{mode:"not_configured",environment:"not_configured",active:false,integrationType:"not_configured",controlledImportActive:false},
-  bankAuthenticatedOriginalsProduction:0,officialLegalEvidenceCount:0,
+  bankAuthenticatedOriginalsProduction:0,paymentEvidence:{mercadoPagoSettled:0,caixaPixIssued:0,caixaPixManualSettled:0,caixaPixApiSettled:0},officialLegalEvidenceCount:0,
   activatedNonFixtureUrbanRules:0,historicalAnalystSignatures:0,
   historicalDirectorSignatures:0,independentR2ByteAuditVerified:false,
   newAuthenticatedEndToEndVerified:false,officialMunicipalAcceptanceVerified:false,
@@ -47,7 +47,7 @@ describe("SIGAPRO: one municipal commercial readiness evidence source",()=>{
     mocks.request.mockResolvedValue(data(tenantA,{
       financialProvider:{provider:"mercado_pago",environment:"production",
         activeAndTestedForProduction:true},
-      bankAuthenticatedOriginalsProduction:2,officialLegalEvidenceCount:3,
+      bankAuthenticatedOriginalsProduction:2,paymentEvidence:{mercadoPagoSettled:2,caixaPixIssued:0,caixaPixManualSettled:0,caixaPixApiSettled:0},officialLegalEvidenceCount:3,
       activatedNonFixtureUrbanRules:1,historicalAnalystSignatures:2,
       historicalDirectorSignatures:1,
     }));
@@ -74,6 +74,36 @@ describe("SIGAPRO: one municipal commercial readiness evidence source",()=>{
     expect(screen.getByText(/não existe webhook bancário automático nesta modalidade/)).toBeInTheDocument();
   });
 
+  it("distinguishes a connection and a key-based QR from automated settlement",async()=>{
+    mocks.request.mockResolvedValue(data(tenantA,{
+      financialProvider:{provider:"mercado_pago",environment:"production",activeAndTestedForProduction:true},
+      paymentEvidence:{mercadoPagoSettled:0,caixaPixIssued:2,caixaPixManualSettled:1,caixaPixApiSettled:0},
+    }));
+    view();await screen.findByText(/Liberação comercial não certificada/);
+    expect(screen.getByText(/não comprova titularidade municipal nem pagamento recebido/)).toBeInTheDocument();
+    expect(screen.getByText(/Ainda não há liquidação bancária automática comprovada/)).toBeInTheDocument();
+    expect(screen.getByText("Caixa · conferências manuais registradas").nextElementSibling).toHaveTextContent("1");
+    expect(screen.getByText("Caixa · liquidações automáticas por API").nextElementSibling).toHaveTextContent("0");
+  });
+
+  it("fails closed when the old backend lacks receipt evidence",async()=>{
+    mocks.request.mockResolvedValue(data(tenantA,{bankAuthenticatedOriginalsProduction:9,paymentEvidence:undefined}));
+    view();await screen.findByText(/Comprovações detalhadas de liquidação ainda indisponíveis/);
+    expect(screen.getByText(/Ainda não há liquidação bancária automática comprovada/)).toBeInTheDocument();
+    expect(screen.getByText(/não verificado\. Evidências legais/)).toBeInTheDocument();
+  });
+
+  it("rejects financial evidence that conflicts with the totals or exceeds issued Pix guides",async()=>{
+    for(const paymentEvidence of [
+      {mercadoPagoSettled:1,caixaPixIssued:0,caixaPixManualSettled:0,caixaPixApiSettled:0},
+      {mercadoPagoSettled:0,caixaPixIssued:0,caixaPixManualSettled:1,caixaPixApiSettled:0},
+      null,
+    ]){
+      mocks.request.mockResolvedValueOnce(data(tenantA,{paymentEvidence}));
+      const rendered=view();await screen.findByRole("alert");rendered.unmount();
+    }
+  });
+
   it("denies mismatched tenant response and does not show unrelated data",async()=>{
     mocks.request.mockResolvedValue(data(tenantB));
     view(tenantA);
@@ -93,7 +123,7 @@ describe("SIGAPRO: one municipal commercial readiness evidence source",()=>{
   });
 
   it("clears previous municipality evidence before a delayed new response",async()=>{
-    mocks.request.mockResolvedValueOnce(data(tenantA,{bankAuthenticatedOriginalsProduction:99}));
+    mocks.request.mockResolvedValueOnce(data(tenantA,{bankAuthenticatedOriginalsProduction:99,paymentEvidence:{mercadoPagoSettled:99,caixaPixIssued:0,caixaPixManualSettled:0,caixaPixApiSettled:0}}));
     const rendered=view();await screen.findByText(/99\. Evidências legais/);
     let finish:(value:unknown)=>void=()=>{};
     mocks.request.mockReturnValueOnce(new Promise(resolve=>{finish=resolve;}));
