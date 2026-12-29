@@ -28,11 +28,44 @@ describe("Comprovante fiscal institucional V57",()=>{
  });
 });
 
-it("V78 mantém orientação no rodapé da última folha e preserva o texto da manifestação",async()=>{
+it("V78 mantém orientação na última folha e preserva o texto da manifestação",async()=>{
  const receipt=await createFiscalReceipt(data,"",new Date("2026-12-04T11:00:00Z"));
  const pages=(receipt.internal as unknown as {pages:string[][]}).pages;
  const page=pages[1].join("\n");expect(page).toContain("AO SOLICITANTE");expect(page).toContain("de teste.");expect(page).toContain("FISC-000001/2026");
  const long=await createFiscalReceipt({...data,case:{...data.case,body:("Manifestação extensa de teste. ").repeat(400)}});
  const longPages=(long.internal as unknown as {pages:string[][]}).pages.slice(1).map(p=>p.join("\n"));
  expect(longPages.length).toBeGreaterThan(1);expect(longPages.slice(0,-1).every(p=>!p.includes("AO SOLICITANTE"))).toBe(true);expect(longPages.at(-1)).toContain("AO SOLICITANTE");
+});
+
+it("V273 centraliza título e protocolo e alinha valores e rótulos",async()=>{
+ const pdf=await createFiscalReceipt(data,"",new Date("2026-12-04T11:00:00Z"));
+ const pages=(pdf.internal as unknown as {pages:string[][]}).pages;
+ const textPosition=(value:string)=>{
+  const command=pages[1].find(part=>part.includes("("+value+") Tj"));
+  expect(command).toBeDefined();
+  const result=command!.match(/([\d.]+) ([\d.]+) Td/);
+  expect(result).not.toBeNull();
+  return {x:Number(result![1])/pdf.internal.scaleFactor,y:Number(result![2])/pdf.internal.scaleFactor};
+ };
+ for(const [value,fontSize] of [["Comprovante de registro de manifestação",16],["FISC-000001/2026",14]] as const){
+  pdf.setFont("helvetica","bold");pdf.setFontSize(fontSize);
+  expect(textPosition(value).x+pdf.getTextWidth(value)/2).toBeCloseTo(105,1);
+ }
+ expect(Math.abs(textPosition("Solicitante").y-textPosition("Solicitante de teste").y)).toBeLessThan(.3);
+ expect(Math.abs(textPosition("Assunto").y-textPosition("Atendimento de teste").y)).toBeLessThan(.3);
+});
+
+it("V273 preserva todos os fragmentos de campos extensos e manifestação, com orientação na última página",async()=>{
+ const markers=Array.from({length:180},(_,i)=>"IDENTIFICADOR-"+String(i).padStart(3,"0"));
+ const bodyMarkers=Array.from({length:240},(_,i)=>"MANIFESTACAO-"+String(i).padStart(3,"0"));
+ const pdf=await createFiscalReceipt({...data,case:{...data.case,subject:markers.join(" "),body:bodyMarkers.join(" ")},
+ institution:{...data.institution,email:"atendimento@municipio.exemplo.gov.br",parentUnit:"Secretaria de Desenvolvimento Urbano e Gestão Territorial"}});
+ const pages=(pdf.internal as unknown as {pages:string[][]}).pages.slice(1).map(page=>page.join("\n"));
+ expect(pages.length).toBeGreaterThan(2);
+ const full=pages.join("\n");
+ for(const marker of [...markers,...bodyMarkers])expect(full.split(marker)).toHaveLength(2);
+ expect(full).toContain("Assunto \\(continuação\\)");
+ expect(pages.slice(0,-1).every(p=>!p.includes("AO SOLICITANTE"))).toBe(true);
+ expect(pages.at(-1)).toContain("AO SOLICITANTE");
+ for(const page of pages)expect(page).toContain("FISC-000001/2026");
 });
