@@ -10,6 +10,7 @@ type Readiness = {
   financialProvider: {provider:string; environment:string; activeAndTestedForProduction:boolean};
   municipalCollection: {mode:string;environment:string;active:boolean;integrationType:string;controlledImportActive:boolean};
   bankAuthenticatedOriginalsProduction:number;
+  paymentEvidence?: {mercadoPagoSettled:number;caixaPixIssued:number;caixaPixManualSettled:number;caixaPixApiSettled:number};
   officialLegalEvidenceCount:number;
   activatedNonFixtureUrbanRules:number;
   historicalAnalystSignatures:number;
@@ -22,8 +23,12 @@ type Readiness = {
 
 function validReadiness(value:unknown,municipalityId:string):value is Readiness{
  if(!value||typeof value!=="object"||Array.isArray(value))return false;
- const r=value as Partial<Readiness>,f=r.financialProvider,c=r.municipalCollection;
- return r.kind==="sigapro.municipal.commercial-readiness.v1"&&r.municipalityId===municipalityId&&
+ const r=value as Partial<Readiness>,f=r.financialProvider,c=r.municipalCollection,e=r.paymentEvidence;
+ const count=(n:unknown):n is number=>typeof n==="number"&&Number.isSafeInteger(n)&&n>=0;
+ const evidenceValid=e===undefined||(!!e&&[e.mercadoPagoSettled,e.caixaPixIssued,e.caixaPixManualSettled,e.caixaPixApiSettled].every(count)&&
+ e.mercadoPagoSettled+e.caixaPixApiSettled===r.bankAuthenticatedOriginalsProduction&&
+ e.caixaPixManualSettled+e.caixaPixApiSettled<=e.caixaPixIssued);
+ return evidenceValid&&r.kind==="sigapro.municipal.commercial-readiness.v1"&&r.municipalityId===municipalityId&&
  typeof r.checkedAt==="string"&&Number.isFinite(Date.parse(r.checkedAt))&&
  !!f&&typeof f.provider==="string"&&typeof f.environment==="string"&&typeof f.activeAndTestedForProduction==="boolean"&&
  (!f.activeAndTestedForProduction||f.environment==="production")&&
@@ -71,24 +76,25 @@ export function MunicipalCommercialReadiness({municipalityId}:{
   },[check]);
   const bank=readiness?.financialProvider.activeAndTestedForProduction===true;
   const municipalImport=readiness?.municipalCollection.controlledImportActive===true;
-  const payment=Number(readiness?.bankAuthenticatedOriginalsProduction||0)>0;
+  const evidence=readiness?.paymentEvidence;
+  const payment=!!evidence&&evidence.mercadoPagoSettled+evidence.caixaPixApiSettled>0;
   const legal=Number(readiness?.officialLegalEvidenceCount||0)>0 &&
     Number(readiness?.activatedNonFixtureUrbanRules||0)>0;
   const signed=Number(readiness?.historicalAnalystSignatures||0)>0 &&
     Number(readiness?.historicalDirectorSignatures||0)>0;
   const milestones=[
-    {label:municipalImport?"Importação controlada da Prefeitura":"Conta arrecadadora de produção",
+    {label:municipalImport?"Importação controlada da Prefeitura":"Conexão arrecadadora de produção",
       found:bank||municipalImport,
       detail:municipalImport
         ?"Sistema municipal oficial em produção, com importação controlada. Não há emissão ou baixa automática no SIGAPRO."
-        :bank?"Credencial municipal ativa e último teste técnico aprovado."
+        :bank?"Conexão ativa e teste técnico vigente. Isso não comprova titularidade municipal nem pagamento recebido."
         :"Cadastre e teste a conta bancária da Prefeitura em produção ou habilite importação controlada de guias oficiais."},
     {label:municipalImport?"Guia oficial e conferência da Tesouraria":"Cobrança autenticada e DAM registrada",
       found:payment&&!municipalImport,
       detail:municipalImport
         ?"Importe o PDF realmente emitido pelo sistema municipal e confira a baixa com a Tesouraria; não existe webhook bancário automático nesta modalidade."
-        :payment?"Há metadados de pagamento bancário autenticado e de PDF original; falta auditoria independente dos bytes."
-        :"Comprove uma cobrança piloto com confirmação do banco e PDF imutável no R2."},
+        :payment?"Há comprovante de liquidação bancária autenticada vinculado ao PDF original; falta auditoria independente dos bytes."
+        :"Ainda não há liquidação bancária automática comprovada neste painel. Emissão de guia não equivale a pagamento."},
     {label:"Legislação e parâmetros municipais",found:legal,
       detail:legal?"Há evidências conferidas e regras ativas não fictícias; exige aceite da autoridade.":"A Prefeitura deve cadastrar as normas oficiais com artigo, página, vigência e zoneamento."},
     {label:"Histórico de assinaturas por perfil",found:signed,
@@ -133,8 +139,22 @@ export function MunicipalCommercialReadiness({municipalityId}:{
           </div>
         </div>)}
       </div>
+      {evidence?<div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+        <h3 className="text-sm font-bold">Comprovações financeiras · guias do fluxo principal</h3>
+        <dl className="mt-3 grid min-w-0 grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+          {[
+            ["Mercado Pago · liquidações autenticadas",evidence.mercadoPagoSettled],
+            ["Caixa · guias Pix emitidas com original",evidence.caixaPixIssued],
+            ["Caixa · conferências manuais registradas",evidence.caixaPixManualSettled],
+            ["Caixa · liquidações automáticas por API",evidence.caixaPixApiSettled],
+          ].map(([label,total])=><div key={label} className="min-w-0 rounded-lg bg-slate-50 p-3 dark:bg-slate-950">
+            <dt className="break-words">{label}</dt><dd className="mt-1 text-lg font-bold tabular-nums">{total}</dd>
+          </div>)}
+        </dl>
+        <p className="mt-3 text-xs leading-5 text-slate-600 dark:text-slate-300">Pix por chave permite pagamento real, mas não confirma recebimento sozinho. A baixa automática exige integração bancária homologada; a conferência manual é uma modalidade distinta.</p>
+      </div>:<p className="text-xs leading-5 text-amber-800 dark:text-amber-300" role="status">Comprovações detalhadas de liquidação ainda indisponíveis. Nenhum pagamento automático foi certificado por esta consulta.</p>}
       <p className="text-xs leading-5 text-slate-600 dark:text-slate-300">
-        Pagamentos com comprovação bancária e metadados do original: {readiness.bankAuthenticatedOriginalsProduction}.
+        Pagamentos com comprovação bancária automática e metadados do original: {evidence?readiness.bankAuthenticatedOriginalsProduction:"não verificado"}.
         Evidências legais conferidas: {readiness.officialLegalEvidenceCount}.
         Regras municipais não fictícias ativadas: {readiness.activatedNonFixtureUrbanRules}.
         Registros históricos de assinaturas (analista/diretoria): {readiness.historicalAnalystSignatures}/{readiness.historicalDirectorSignatures}.
