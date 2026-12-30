@@ -4,7 +4,9 @@ describe("SIGAPRO — estabilidade da navegação global",()=>{
  const read=(path:string)=>readFileSync(path,"utf8");
  it("preserva o quadro institucional e só reinicia a rolagem de novas rotas",()=>{
   const frame=read("src/components/platform/PortalFrame.tsx");
-  expect(frame).toContain('previous !== location.pathname && navigationType !== "POP"');
+  expect(frame).toContain("usePortalPageScroll();");
+  const scroll=read("src/hooks/usePortalPageScroll.ts");
+  expect(scroll).toContain('previous !== page && navigationType !== "POP"');
   expect(frame).toContain('data-sigapro-route-reserve="true"');
   expect(frame).toContain("<Outlet />");
   const css=read("src/styles/sigapro-stable-navigation-20261203.css");

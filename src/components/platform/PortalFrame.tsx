@@ -41,7 +41,8 @@ import {
   useLayoutEffect, useMemo, useRef, useState,
 } from "react";
 import { Network } from "lucide-react";
-import { Link, Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { usePortalPageScroll } from "@/hooks/usePortalPageScroll";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -451,17 +452,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
   );
   const navigate = useNavigate();
   const location = useLocation();
-  const navigationType = useNavigationType();
-  const previousPagePath = useRef(location.pathname);
-  // A fresh page begins at its own top, before paint. Preserve F5, same-page
-  // filters and native back/forward restoration; never scroll the sidebar.
-  useLayoutEffect(() => {
-    const previous = previousPagePath.current;
-    previousPagePath.current = location.pathname;
-    if (previous !== location.pathname && navigationType !== "POP") {
-      window.scrollTo({top: 0, left: 0, behavior: "instant" as ScrollBehavior});
-    }
-  }, [location.pathname, navigationType]);
+  usePortalPageScroll();
   const communicationReading = isCommunicationReadingRoute(location.pathname, location.search);
   const effectiveSidebarExpanded = communicationSidebarExpanded(sidebarExpanded, communicationReading, readingSidebarExpanded);
   useLayoutEffect(() => {
