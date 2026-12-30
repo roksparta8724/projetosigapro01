@@ -1,5 +1,5 @@
 import {MunicipalDepartmentName} from "@/components/platform/MunicipalDepartmentName";
-import { useEffect, useState } from "react";
+import type { MunicipalDepartmentMenuResult } from "@/hooks/useMunicipalDepartmentMenu";
 import { flushSync } from "react-dom";
 import { preloadLoginLanding } from "@/lib/loginLandingAccess";
 import {beginMunicipalContextTransition,finishMunicipalContextTransition,isCurrentMunicipalContextTransition,useMunicipalContextTransition} from "@/lib/municipalContextTransition";
@@ -21,37 +21,30 @@ import {
   type MunicipalStaffAssignment,
 } from "@/lib/municipalStaffAssignments";
 
-export function MunicipalDepartmentSwitcher({ dark }: { dark: boolean }) {
+export function MunicipalDepartmentSwitcher({ dark, result }: { dark: boolean; result: MunicipalDepartmentMenuResult }) {
   const { session } = usePlatformSession();
   const { refreshRemoteStore } = usePlatformData();
   const navigate = useNavigate();
-  const [rowState, setRowState] = useState<{profileId:string;municipalityId:string;rows:MunicipalStaffAssignment[]}|null>(null);
   const transition = useMunicipalContextTransition(session.id);
   const busyId = transition?.assignmentId ?? null;
   const municipalityId = session.municipalityId || session.tenantId || "";
   const canSwitchOperational = isSwitchableMunicipalStaffRole(session.role) || session.role === "prefeitura_supervisor";
-  const rows = rowState?.profileId===session.id && rowState.municipalityId===municipalityId ? rowState.rows : [];
+  const rows = result.status === "ready" ? getMunicipalAssignmentForAccount(result.rows,session.id,municipalityId) : [];
   const landingFor = (assignment:MunicipalStaffAssignment) => getSessionLandingPath({...session,role:assignment.role,department:assignment.departmentName,title:roleLabels[assignment.role]});
 
-  useEffect(() => {
-    let alive = true;
-    if (!session.id || session.id === "unknown" || !municipalityId ||
-        !canSwitchOperational || session.accountStatus !== "active") {
-      return () => { alive = false; };
-    }
-    // Only authenticated, scoped assignments; refresh renamed units without switching context.
-    let epoch=0;
-    const refresh=()=>{const request=++epoch;void listRemoteMunicipalStaffAssignments()
-      .then((all)=>{if(alive&&request===epoch){const scoped=getMunicipalAssignmentForAccount(all,session.id,municipalityId);setRowState({profileId:session.id,municipalityId,rows:scoped});
-        const paths=[...new Set(scoped.map(landingFor))];void Promise.allSettled(paths.map(preloadLoginLanding));}})
-      .catch(()=>{if(alive&&request===epoch)setRowState(null);});};
-    const onChange=(event:Event)=>{if((event as CustomEvent<{municipalityId?:string}>).detail?.municipalityId===municipalityId)refresh();};
-    const onStorage=(event:StorageEvent)=>{if(event.key==="sigapro:municipal-organogram:revision:"+municipalityId)refresh();};
-    refresh();window.addEventListener("sigapro:municipal-organogram-updated",onChange);window.addEventListener("storage",onStorage);window.addEventListener("focus",refresh);
-    return()=>{alive=false;window.removeEventListener("sigapro:municipal-organogram-updated",onChange);window.removeEventListener("storage",onStorage);window.removeEventListener("focus",refresh);};
-  }, [session.id,session.role,session.department,session.accountStatus,municipalityId,canSwitchOperational]);
-
-  if (!hasMunicipalAssignmentChoice(rows) || !canSwitchOperational || session.accountStatus!=="active") return null;
+  if (!canSwitchOperational || session.accountStatus !== "active" || result.status === "idle" || result.status === "loading") return null;
+  if (result.status === "error") return (
+    <div data-municipal-department-switcher="true" className="mt-3">
+      <DropdownMenuSeparator className={dark ? "bg-white/15" : "bg-slate-200"} />
+      <DropdownMenuLabel className={dark ? "px-3 py-2 text-slate-100" : "px-3 py-2 text-slate-900"}>
+        Departamentos autorizados
+        <span role="status" className={dark ? "mt-1 block text-xs font-normal text-amber-200" : "mt-1 block text-xs font-normal text-amber-800"}>
+          Não foi possível confirmar as lotações. A consulta será refeita automaticamente.
+        </span>
+      </DropdownMenuLabel>
+    </div>
+  );
+  if (!hasMunicipalAssignmentChoice(rows)) return null;
 
   const switchTo = async (assignment: MunicipalStaffAssignment) => {
     if (busyId || !assignment.isActive || assignment.isCurrent || assignment.profileId!==session.id || assignment.municipalityId!==municipalityId) return;
@@ -82,7 +75,7 @@ export function MunicipalDepartmentSwitcher({ dark }: { dark: boolean }) {
           throw new Error("O departamento ativo não foi confirmado pelo banco.");
         }
         await routeReady;
-        if(isCurrentMunicipalContextTransition(operation))setRowState({profileId:session.id,municipalityId,rows:verified});
+        // The persistent scoped menu revalidates after the confirmed context changes.
       };
       // These read-only requests are independent after the transactional switch.
       // The provider waits for confirmation BEFORE publishing the scoped store.

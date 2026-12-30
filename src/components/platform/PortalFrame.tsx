@@ -94,6 +94,9 @@ import { InstitutionalLogo } from "@/components/platform/InstitutionalLogo";
 import { UserAvatar } from "@/components/platform/UserAvatar";
 import { TopbarBrandMark } from "@/components/platform/TopbarBrandMark";
 import { MunicipalDepartmentSwitcher } from "@/components/platform/MunicipalDepartmentSwitcher";
+import { useMunicipalDepartmentMenu } from "@/hooks/useMunicipalDepartmentMenu";
+import { useAtomicAccountMenu } from "@/hooks/useAtomicAccountMenu";
+import { useMunicipalSessionGeneration } from "@/lib/municipalSessionCache";
 import { SecureRoutePending } from "@/components/platform/SecureRoutePending";
 import { composeProfessionalMarkerLabel, canApplyPersonalProcessMarker, MAX_PERSONAL_PROCESS_MARKERS, parseProfessionalMarkerSymbol } from "@/lib/processMarkerLimits";
 import { MARKER_COLOR_OPTIONS, SYSTEM_MARKER_IDS, useMarkerPresets, type MarkerPreset } from "@/hooks/useMarkerPresets";
@@ -993,7 +996,23 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
     return Array.from(groups.entries());
   }, [filteredSearchItems]);
 
-  const ownLeadership=useOwnMunicipalLeadership(session.municipalityId||session.tenantId||"",session.id,["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"].includes(session.role)&&session.id!=="unknown"&&(authenticatedProfileId===session.id||(!authenticatedProfileId&&authenticatedUserId===session.id)));
+  const accountIdentityConfirmed = session.id !== "unknown" && (authenticatedProfileId === session.id || (!authenticatedProfileId && authenticatedUserId === session.id));
+  const accountMunicipalityId = session.municipalityId || session.tenantId || "";
+  const accountGeneration = useMunicipalSessionGeneration();
+  const accountContextKey = JSON.stringify([session.id, accountMunicipalityId, session.role, session.department, session.accountStatus, accountIdentityConfirmed, accountGeneration]);
+  const ownLeadershipLive = useOwnMunicipalLeadership(accountMunicipalityId, session.id,
+    ["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"].includes(session.role) &&
+      accountIdentityConfirmed && session.accountStatus === "active", accountContextKey);
+  const departmentMenuLive = useMunicipalDepartmentMenu(session, accountIdentityConfirmed);
+  const accountContent = useMemo(() => ({leadership:ownLeadershipLive,departments:departmentMenuLive}), [ownLeadershipLive, departmentMenuLive]);
+  const accountMenu = useAtomicAccountMenu(
+    JSON.stringify([accountContextKey,location.pathname]),
+    isDesktopTopbarViewport ? "desktop" : "mobile",
+    Boolean(accountDock) && ownLeadershipLive.status !== "loading" && departmentMenuLive.status !== "loading",
+    accountContent, JSON.stringify(accountContent),
+  );
+  const ownLeadership = accountMenu.content?.leadership ?? ownLeadershipLive;
+  const departmentMenu = accountMenu.content?.departments ?? departmentMenuLive;
   const authorityIdentity=useMunicipalIdentityBadges(session.municipalityId||session.tenantId||"",session.id,isInternalRole(session.role)&&session.id!=="unknown"&&(authenticatedProfileId===session.id||(!authenticatedProfileId&&authenticatedUserId===session.id))?[session.id]:[],session.department||"").get(session.id);
   const fullUserName = displayProfile?.fullName?.trim() || session.name || "Usuário institucional";
   const displayUserName = formatDisplayText(fullUserName, "name", {
@@ -1023,7 +1042,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
       editorSize: DEFAULT_AVATAR_EDITOR_DIAMETER,
     };
   }, [topbarAvatarImageUrl, displayProfile?.avatarOffsetX, displayProfile?.avatarOffsetY, displayProfile?.avatarScale]);
-  const activeLeadership=ownLeadership.rows.find(row=>row.isCurrent&&row.canManage);
+  const activeLeadership=ownLeadershipLive.rows.find(row=>row.isCurrent&&row.canManage);
   const activeLeadershipTitle=activeLeadership?({diretoria:"Diretor",secretaria:"Secretário",diretoria_adjunta:"Diretor adjunto",secretaria_adjunta:"Secretário adjunto"} as const)[activeLeadership.kind]:null;
   const roleLabel = humanizeRoleLabel(session.role==="prefeitura_supervisor"?(activeLeadershipTitle||session.profileLabel||roleLabels[session.role]):userProfile?.professionalType?.trim() || roleLabels[session.role], "Usuário");
   const displaySessionEmail = formatDisplayText(session.email, "email", {
@@ -1672,7 +1691,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
           </div>
           <div data-topbar-account-viewport="mobile" className="min-w-0 shrink-0 lg:hidden"
             style={{ display: isDesktopTopbarViewport ? "none" : undefined }}>
-            <DropdownMenu modal={false}>
+            <DropdownMenu modal={false} open={accountMenu.open("mobile")} onOpenChange={(next) => accountMenu.change("mobile", next)}>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
@@ -1681,6 +1700,9 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
                     topbarGhostButton,
                   )}
                   aria-label="Abrir conta do usuário"
+                    data-account-menu-trigger="mobile"
+                    aria-busy={accountMenu.pending("mobile") || undefined}
+                  title={accountMenu.pending("mobile") ? "Consultando departamentos autorizados…" : "Abrir conta do usuário"}
                 >
                   <UserAvatar
                     key={authenticatedAvatarOwnerId || session.id}
@@ -1694,7 +1716,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
                     className="sig-topbar-user-avatar"
                     fallbackClassName="sig-topbar-user-avatar-fallback !bg-[linear-gradient(180deg,#ffffff_0%,#e7edf3_100%)] !text-black"
                   />
-                  <ChevronDown className="h-3 w-3 text-white/80" />
+                  {accountMenu.pending("mobile") ? <span className="w-3 text-center text-xs text-white/80" role="status" aria-label="Consultando departamentos autorizados">…</span> : <ChevronDown className="h-3 w-3 text-white/80" />}
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
@@ -1718,7 +1740,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
                   </DropdownMenuItem>
                 ) : null}
                 <MunicipalLeadershipSummary result={ownLeadership} dark={true}/>
-                <MunicipalDepartmentSwitcher dark={true} />
+                <MunicipalDepartmentSwitcher dark={true} result={departmentMenu} />
                 <DropdownMenuSeparator className="bg-white/10" />
                 <DropdownMenuItem data-mobile-overflow-action="true" className="rounded-xl px-3 py-2.5 focus:bg-white/10" onSelect={() => setCommandOpen(true)}>
                   <Search className="mr-2 h-4 w-4" />Pesquisar
@@ -2315,7 +2337,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
 
               {/* Non-modal: opening the account menu does not synchronously block
                   outside pointer events / trap focus in the full 120 KB shell. */}
-              <DropdownMenu modal={false}>
+              <DropdownMenu modal={false} open={accountMenu.open("desktop")} onOpenChange={(next) => accountMenu.change("desktop", next)}>
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
@@ -2324,7 +2346,9 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
                       topbarProfileButton,
                     )}
                     aria-label="Abrir conta do usuário"
-                    title={authorityIdentity?.code ? authorityIdentity.code+" · "+fullUserName : fullUserName}
+                    data-account-menu-trigger="desktop"
+                    aria-busy={accountMenu.pending("desktop") || undefined}
+                    title={accountMenu.pending("desktop") ? "Consultando departamentos autorizados…" : authorityIdentity?.code ? authorityIdentity.code+" · "+fullUserName : fullUserName}
                   >
                     <UserAvatar
                       key={authenticatedAvatarOwnerId || session.id}
@@ -2338,7 +2362,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
                       className="sig-topbar-user-avatar"
                       fallbackClassName="sig-topbar-user-avatar-fallback !bg-[linear-gradient(180deg,#ffffff_0%,#e7edf3_100%)] !text-black"
                     />
-                    <ChevronDown className={cn("h-3.5 w-3.5", darkTopbar ? "text-white/75" : "text-slate-700/75")} />
+                    {accountMenu.pending("desktop") ? <span className="w-3.5 text-center text-xs" role="status" aria-label="Consultando departamentos autorizados">…</span> : <ChevronDown className={cn("h-3.5 w-3.5", darkTopbar ? "text-white/75" : "text-slate-700/75")} />}
                   </button>
                 </DropdownMenuTrigger>
               <DropdownMenuContent
@@ -2439,7 +2463,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
                   </DropdownMenuItem>
                  ) : null}
                 <MunicipalLeadershipSummary result={ownLeadership} dark={darkTopbar}/>
-                <MunicipalDepartmentSwitcher dark={darkTopbar} />
+                <MunicipalDepartmentSwitcher dark={darkTopbar} result={departmentMenu} />
                 <div className="mt-2 space-y-1">
                   <DropdownMenuItem
                     className={cn(

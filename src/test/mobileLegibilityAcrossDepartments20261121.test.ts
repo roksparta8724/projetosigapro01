@@ -48,7 +48,7 @@ describe("SIGAPRO — auditoria de leitura mobile 320/360/390/430/640/768/1024",
     const frame = read("src/components/platform/PortalFrame.tsx");
     expect(frame).toContain('data-mobile-topbar-search="true"');
     expect(frame).toContain('data-mobile-topbar-organogram="true"');
-    expect(frame).toContain('<MunicipalDepartmentSwitcher dark={true} />');
+    expect(frame).toContain('<MunicipalDepartmentSwitcher dark={true} result={departmentMenu} />');
     expect(frame).toContain('data-topbar-account-viewport="mobile"');
     expect(frame.match(/data-mobile-overflow-action="true"/g)).toHaveLength(2);
     // 320px: 16px padding + 12px shell gaps + 92px actions + 44px

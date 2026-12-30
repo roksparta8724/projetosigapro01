@@ -1,5 +1,7 @@
 import {MunicipalDepartmentName} from "@/components/platform/MunicipalDepartmentName";
 import {useEffect,useState} from "react";
+import {boundedMunicipalMenuRead} from "@/lib/municipalMenuReadTimeout";
+import {useMunicipalSessionGeneration} from "@/lib/municipalSessionCache";
 import {BriefcaseBusiness,CheckCircle2,ChevronRight} from "lucide-react";
 import {useNavigate} from "react-router-dom";
 import {flushSync} from "react-dom";
@@ -26,17 +28,19 @@ export function parseOwnLeadership(value:unknown,m:string,p:string):LeadershipRo
  }).filter(item=>item.isActive);
 }
 type Result={rows:LeadershipRow[];status:"idle"|"loading"|"ready"|"error"};
-export function useOwnMunicipalLeadership(m:string,p:string,enabled:boolean):Result{
- const scope=JSON.stringify([m,p,enabled]);
+export function useOwnMunicipalLeadership(m:string,p:string,enabled:boolean,context=""):Result{
+ const generation=useMunicipalSessionGeneration();
+ const canQuery=Boolean(enabled&&m&&p&&db&&isNeonBackend);
+ const scope=JSON.stringify([m,p,canQuery,context,generation]);
  const [state,setState]=useState<(Result&{scope:string})|null>(null);
  useEffect(()=>{
-  if(!enabled||!m||!p||!db||!isNeonBackend)return;
+  if(!canQuery||!db)return;
   let alive=true,epoch=0;
   setState({scope,rows:[],status:"loading"});
   const refresh=async()=>{
    const request=++epoch;
    try{
-    const {data,error}=await db.rpc("list_municipal_department_leadership_v191",{m,p});
+    const {data,error}=await boundedMunicipalMenuRead<{data:unknown;error:unknown}>(db.rpc("list_municipal_department_leadership_v191",{m,p}));
     if(error)throw Error("Consulta de cargos indisponível.");
     const rows=parseOwnLeadership(data,m,p);
     if(alive&&request===epoch)setState({scope,rows,status:"ready"});
@@ -52,8 +56,8 @@ export function useOwnMunicipalLeadership(m:string,p:string,enabled:boolean):Res
   document.addEventListener("visibilitychange",onRefresh);
   const timer=window.setInterval(onRefresh,30000);
   return()=>{alive=false;window.clearInterval(timer);window.removeEventListener("focus",onRefresh);window.removeEventListener("sigapro:registry-department-links-updated",onRefresh);window.removeEventListener("sigapro:municipal-organogram-updated",onRefresh);window.removeEventListener("storage",onStorage);document.removeEventListener("visibilitychange",onRefresh);};
- },[m,p,enabled,scope]);
- return enabled&&state?.scope===scope?state:{rows:[],status:enabled?"loading":"idle"};
+ },[m,p,canQuery,scope]);
+ return canQuery&&state?.scope===scope?state:{rows:[],status:canQuery?"loading":"idle"};
 }
 export function MunicipalLeadershipSummary({result,dark}:{result:Result;dark:boolean}){
  const {session}=usePlatformSession();

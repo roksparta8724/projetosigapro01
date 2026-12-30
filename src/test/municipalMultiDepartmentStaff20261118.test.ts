@@ -61,8 +61,8 @@ describe("SIGAPRO — um login, múltiplas lotações com permissão real",()=>{
     expect(api).toContain('db.rpc("activate_municipal_staff_assignment_v1"');
   });
   it("topbar fica único; seletor não faz login, reload, mudança de senha ou troca de identidade",()=>{
-    expect(portal).toContain("<MunicipalDepartmentSwitcher dark={darkTopbar} />");
-    expect(switcher).toContain("if (!hasMunicipalAssignmentChoice(rows) ||");
+    expect(portal).toContain("<MunicipalDepartmentSwitcher dark={darkTopbar} result={departmentMenu} />");
+    expect(switcher).toContain("if (!hasMunicipalAssignmentChoice(rows)) return null;");
     expect(switcher).not.toContain("window.location.reload");
     expect(switcher).not.toContain("signOut");
     expect(switcher).not.toContain("signIn");
