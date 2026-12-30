@@ -73,9 +73,10 @@ describe("SIGAPRO Master — Gestão por prefeitura e identidade premium", () =>
   });
 
   it("corrige a proporção do logo Master sem interferir no brasão das prefeituras", () => {
-    expect(frame).toContain('variant={isMasterUser ? "compact" : "header"}');
+    expect(frame).toContain('<MasterPortalBrandMark />');
+    expect(frame).toContain('contextScope="municipality"');
     expect(frame).toContain('contextScope={isMasterUser ? "master" : "municipality"}');
-    expect(frame).toContain('!h-[56px] !w-[56px]');
+    expect(readFileSync("src/components/platform/MasterPortalBrandMark.tsx", "utf8")).toContain("width: 56, height: 56");
     expect(frame).toContain("compactHeader &&");
   });
 

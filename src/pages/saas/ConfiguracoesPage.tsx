@@ -10,6 +10,7 @@ import { canEditUrbanLegislationManagement } from "@/lib/urbanLegislationAccess"
 import { FileDropZone, type UploadedFileItem } from "@/components/platform/FileDropZone";
 import { ImageFrameEditor } from "@/components/platform/ImageFrameEditor";
 import { InstitutionalLogo } from "@/components/platform/InstitutionalLogo";
+import { MasterPortalBrandMark } from "@/components/platform/MasterPortalBrandMark";
 import { MunicipalStorageSettings } from "@/components/platform/MunicipalStorageSettings";
 import { MunicipalCertificateReadiness } from "@/components/platform/MunicipalCertificateReadiness";
 import { MunicipalUrbanRulesSettings } from "@/components/platform/MunicipalUrbanRulesSettings";
@@ -999,10 +1000,9 @@ function InstitutionalSettingsPage({ legislationWorkspace = false }: { legislati
     offsetX: masterBranding.footerLogoOffsetX ?? masterBranding.logoOffsetX ?? 0,
     offsetY: masterBranding.footerLogoOffsetY ?? masterBranding.logoOffsetY ?? 0,
   });
-  const [masterHeaderStatus, setMasterHeaderStatus] = useState("");
+  const [, setMasterHeaderStatus] = useState("");
   const [masterFooterStatus, setMasterFooterStatus] = useState("");
   const [masterLogoSaving, setMasterLogoSaving] = useState<InstitutionalLogoConfigVariant | null>(null);
-  const masterHeaderStatusIsSuccess = masterHeaderStatus.toLowerCase().includes("sucesso");
   const masterFooterStatusIsSuccess = masterFooterStatus.toLowerCase().includes("sucesso");
   const [brasaoFiles, setBrasaoFiles] = useState<UploadedFileItem[]>(imageFiles(settings?.brasaoUrl ?? "", "brasao"));
   const [bandeiraFiles, setBandeiraFiles] = useState<UploadedFileItem[]>(imageFiles(settings?.bandeiraUrl ?? "", "bandeira"));
@@ -1392,44 +1392,13 @@ function InstitutionalSettingsPage({ legislationWorkspace = false }: { legislati
       setDraftMasterHeaderConfig(next);
     };
 
-  const masterHeaderPreviewUrl = useMemo(() => {
-    const entry = draftMasterHeaderLogoFiles[0];
-    const url = entry?.previewUrl ?? "";
-    const isLocalPreview = Boolean(entry?.file) || url.startsWith("blob:") || url.startsWith("data:");
-    return isLocalPreview && isRenderablePreviewUrl(url) ? url : "";
-  }, [draftMasterHeaderLogoFiles]);
   const masterFooterPreviewUrl = useMemo(() => {
     const entry = draftMasterFooterLogoFiles[0];
     const url = entry?.previewUrl ?? "";
     const isLocalPreview = Boolean(entry?.file) || url.startsWith("blob:") || url.startsWith("data:");
     return isLocalPreview && isRenderablePreviewUrl(url) ? url : "";
   }, [draftMasterFooterLogoFiles]);
-  const masterHeaderActiveUrl = masterHeaderPreviewUrl || masterHeaderLockedUrl || masterHeaderPersistedUrl;
   const masterFooterActiveUrl = masterFooterPreviewUrl || masterFooterLockedUrl || masterFooterPersistedUrl;
-
-  const previewMasterHeaderBranding = useMemo(() => {
-    const draftLogoUrl = masterHeaderActiveUrl || "";
-    const safeDraftLogoUrl = isRenderablePreviewUrl(draftLogoUrl) ? draftLogoUrl : "";
-    const nextState = updateMasterBranding(masterBranding, {
-      logoUrl: safeDraftLogoUrl || masterBranding.logoUrl,
-      headerLogoUrl: safeDraftLogoUrl || masterBranding.headerLogoUrl,
-      logoAlt: "Logo institucional do SIGAPRO",
-      footerText: masterFooterText,
-      headerLogoScale: draftMasterHeaderConfig.scale,
-      headerLogoOffsetX: draftMasterHeaderConfig.offsetX,
-      headerLogoOffsetY: draftMasterHeaderConfig.offsetY,
-      footerLogoScale: draftMasterFooterConfig.scale,
-      footerLogoOffsetX: draftMasterFooterConfig.offsetX,
-      footerLogoOffsetY: draftMasterFooterConfig.offsetY,
-    });
-    return getMasterInstitutionBranding(nextState, "header");
-  }, [
-    draftMasterFooterConfig,
-    draftMasterHeaderConfig,
-    masterBranding,
-    masterFooterText,
-    masterHeaderActiveUrl,
-  ]);
 
   const previewMasterFooterBranding = useMemo(() => {
     const draftLogoUrl = masterFooterActiveUrl || "";
@@ -1453,37 +1422,6 @@ function InstitutionalSettingsPage({ legislationWorkspace = false }: { legislati
     masterBranding,
     masterFooterText,
     masterFooterActiveUrl,
-  ]);
-
-  useEffect(() => {
-    if (!isMasterRole) return;
-    console.log("[MasterHeaderPreview] src", {
-      persistedUrl: platformBranding?.headerLogoUrl,
-      objectKey: platformBranding?.headerLogoObjectKey,
-      previewUrl: masterHeaderPreviewUrl,
-      finalSrc: previewMasterHeaderBranding.logoUrl,
-    });
-    console.log("[MasterFooterPreview] src", {
-      persistedUrl: platformBranding?.footerLogoUrl,
-      objectKey: platformBranding?.footerLogoObjectKey,
-      previewUrl: masterFooterPreviewUrl,
-      finalSrc: previewMasterFooterBranding.logoUrl,
-    });
-    console.log("[ProfilePreviewReference] Perfil usado como referencia de preview do Master");
-    console.log("[LogoRender] master previews atualizados", {
-      headerSrc: previewMasterHeaderBranding.logoUrl,
-      footerSrc: previewMasterFooterBranding.logoUrl,
-    });
-  }, [
-    isMasterRole,
-    masterFooterPreviewUrl,
-    masterHeaderPreviewUrl,
-    platformBranding?.footerLogoObjectKey,
-    platformBranding?.footerLogoUrl,
-    platformBranding?.headerLogoObjectKey,
-    platformBranding?.headerLogoUrl,
-    previewMasterFooterBranding.logoUrl,
-    previewMasterHeaderBranding.logoUrl,
   ]);
 
   useEffect(() => {
@@ -4119,7 +4057,7 @@ function InstitutionalSettingsPage({ legislationWorkspace = false }: { legislati
                     <p className="min-w-0 break-words text-sm text-slate-900">Logo institucional da plataforma (Master)</p>
                   </div>
                   <p className="mt-2 max-w-2xl break-words text-sm leading-6 text-slate-500">
-                    Configure o logo exibido no cabeçalho e no rodapé do ambiente Master, sem misturar com a Prefeitura.
+                    O cabeçalho utiliza a marca oficial fixa do SIGAPRO. Personalize o rodapé do ambiente Master, sem alterar a identidade das prefeituras.
                   </p>
                   <div className="mt-4 grid min-w-0 gap-6 2xl:grid-cols-[minmax(460px,0.9fr)_minmax(560px,1.1fr)]">
                     <div
@@ -4133,13 +4071,8 @@ function InstitutionalSettingsPage({ legislationWorkspace = false }: { legislati
                         <p className="text-[10px] uppercase tracking-[0.12em] text-[#d4e7f7]">Visual institucional</p>
                         <p className="sig-dark-preview-title mt-2 text-sm leading-6 md:text-[15px]">Cabeçalho Master</p>
                       </div>
-                      <div className="mt-6 grid min-w-0 gap-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-center xl:grid-cols-[240px_minmax(0,1fr)]">
-                        <InstitutionalLogo
-                          branding={previewMasterHeaderBranding}
-                          fallbackLabel="SIGAPRO"
-                          variant="header"
-                          className="mx-auto shrink-0 lg:mx-0"
-                        />
+                      <div className="mt-6 flex min-w-0 items-center gap-5">
+                        <MasterPortalBrandMark />
                         <div className="min-w-0 flex-1 text-white">
                           <p className="text-balance break-words text-[15px] font-semibold leading-tight text-white md:text-[17px] xl:text-[18px]">
                             SIGAPRO
@@ -4153,53 +4086,13 @@ function InstitutionalSettingsPage({ legislationWorkspace = false }: { legislati
                         </div>
                       </div>
                     </div>
-                    <div className="min-w-0 space-y-3">
-                      <ImageFrameEditor
-                        imageUrl={masterHeaderActiveUrl}
-                        scale={draftMasterHeaderConfig.scale}
-                        offsetX={draftMasterHeaderConfig.offsetX}
-                        offsetY={draftMasterHeaderConfig.offsetY}
-                        onChange={updateMasterLogoFrame("header")}
-                        label="Enquadramento do cabeçalho"
-                        hint="Clique e arraste o logo para posicionar. Use – e + para ajustar o zoom com precisão."
-                        fitMode="contain"
-                        minScale={0.35}
-                        maxScale={5}
-                        zoomStep={0.1}
-                        frameClassName="justify-center"
-                        wrapperClassName="sig-master-logo-editor"
-                        viewportClassName="h-[300px] w-full max-w-[560px]"
-                        darkLogoPreview
-                      />
-                      <div className="flex flex-wrap gap-3">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="rounded-2xl"
-                          onClick={() => setDraftMasterHeaderConfig({ scale: 1, offsetX: 0, offsetY: 0 })}
-                        >
-                          Resetar posição
-                        </Button>
-                        <Button
-                          type="button"
-                          className="sig-force-dark-action rounded-2xl bg-slate-950 !text-white hover:bg-slate-900"
-                          onClick={() => handleConfirmMasterLogo("header")}
-                          disabled={masterLogoSaving === "header"}
-                        >
-                          {masterLogoSaving === "header" ? "Aplicando..." : "Confirmar logo"}
-                        </Button>
+                    <div className="flex min-w-0 items-center rounded-[24px] border border-slate-200 bg-white p-5">
+                      <div className="min-w-0 space-y-2">
+                        <p className="text-sm font-semibold text-slate-900">Marca oficial do cabeçalho</p>
+                        <p className="text-sm leading-6 text-slate-600">
+                          O símbolo do SIGAPRO mantém o mesmo tamanho e enquadramento em todas as páginas do ambiente Master, desde a primeira abertura.
+                        </p>
                       </div>
-                      {masterHeaderStatus ? (
-                        <div
-                          className={`rounded-2xl px-4 py-3 text-sm ${
-                            masterHeaderStatusIsSuccess
-                              ? "border border-emerald-200 bg-emerald-50/90 text-emerald-700"
-                              : "border border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-400"
-                          }`}
-                        >
-                          {masterHeaderStatus}
-                        </div>
-                      ) : null}
                     </div>
                   </div>
                   <div className="mt-6 grid min-w-0 gap-5 xl:grid-cols-[minmax(320px,0.9fr)_minmax(0,1.1fr)]">
@@ -4261,16 +4154,7 @@ function InstitutionalSettingsPage({ legislationWorkspace = false }: { legislati
                     </div>
                   </div>
                   <div className="mt-6 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
-                    <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-                      <FileDropZone
-                        title="Logo do cabeçalho Master"
-                        description="Logo usado no cabeçalho institucional do SIGAPRO."
-                        accept="image/*"
-                        multiple={false}
-                        allowPreview
-                        files={draftMasterHeaderLogoFiles}
-                        onFilesSelected={setDraftMasterHeaderLogoFiles}
-                      />
+                    <div className="min-w-0">
                       <FileDropZone
                         title="Logo do rodapé Master"
                         description="Logo usado no rodapé institucional do SIGAPRO."

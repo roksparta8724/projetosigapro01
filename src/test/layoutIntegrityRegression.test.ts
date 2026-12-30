@@ -93,11 +93,13 @@ describe("layout integrity regression", () => {
     expect(css).toContain("color: #f8fafc !important");
   });
 
-  it("keeps Master header and footer logos interactive like the profile image editor", () => {
+  it("keeps the Master header official and fixed, with the footer editor still interactive", () => {
     const settings = read("src/pages/saas/ConfiguracoesPage.tsx");
-    expect(settings).toContain('label="Enquadramento do cabeçalho"');
+    expect(settings).toContain("<MasterPortalBrandMark />");
+    expect(settings).toContain("Marca oficial do cabeçalho");
+    expect(settings).not.toContain('label="Enquadramento do cabeçalho"');
     expect(settings).toContain('label="Enquadramento do rodapé"');
-    expect(settings).toContain('onChange={updateMasterLogoFrame("header")}');
+    expect(settings).not.toContain('onChange={updateMasterLogoFrame("header")}');
     expect(settings).toContain('onChange={updateMasterLogoFrame("footer")}');
     expect(settings).toContain("Clique e arraste o logo para posicionar");
     expect(settings).toContain("Resetar posição");
