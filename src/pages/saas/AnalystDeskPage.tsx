@@ -60,11 +60,13 @@ import { paginateRegistry } from "@/lib/analysisRegistryPagination";
 import {
   buildAnalysisQueueExportRows,
   createAnalysisQueuePdf,
-  downloadAnalysisQueueCsv,
+  downloadAnalysisQueueWorkbook,
   downloadAnalysisQueuePdf,
 } from "@/lib/analysisQueueReport";
 import { resolveProcessDispatchAuthor } from "@/lib/dispatchActorIdentity";
 import { useMunicipality } from "@/hooks/useMunicipality";
+import { prepareMunicipalWorkbookLogo, readWorkbookInstitution } from "@/lib/municipalWorkbookBranding";
+import { getMunicipalityLogoOpenUrl } from "@/integrations/r2/client";
 import { usePlatformSession } from "@/hooks/usePlatformSession";
 import { backendClient } from "@/integrations/backend/databaseClient";
 import "@/styles/analysis-workspace.css";
@@ -105,7 +107,7 @@ function isoDateAfterDays(days: number) {
 export function AnalystDeskPage() {
   const navigate = useNavigate();
   const { session } = usePlatformSession();
-  const { municipality, scopeId } = useMunicipality();
+  const { municipality, scopeId, branding, name: municipalName } = useMunicipality();
   const {
     processes: allProcesses,
     sessionUsers,
@@ -144,7 +146,8 @@ export function AnalystDeskPage() {
   };
   const [actionBusy, setActionBusy] = useState("");
   const [actionStatus, setActionStatus] = useState("");
-  const [exportBusy, setExportBusy] = useState(false);
+  const [exportBusy, setExportBusy] = useState<"pdf" | "xlsx" | null>(null);
+  const [exportNotice, setExportNotice] = useState<{ text: string; warning?: boolean } | null>(null);
   const [exportError, setExportError] = useState("");
   const [assignmentTargets, setAssignmentTargets] = useState<Record<string, string>>({});
   const [dispatchFor, setDispatchFor] = useState<string | null>(null);
@@ -1186,7 +1189,8 @@ export function AnalystDeskPage() {
 
   const handleExportPdf = async () => {
     if (!remoteSyncedForCurrentUser || exportBusy) return;
-    setExportBusy(true);
+    setExportBusy("pdf");
+    setExportNotice(null);
     setExportError("");
     try {
       const issuedAt = new Date();
@@ -1203,20 +1207,41 @@ export function AnalystDeskPage() {
         ].join(" · "),
       });
       downloadAnalysisQueuePdf(report, issuedAt);
+      setExportNotice({ text: "Relatório PDF gerado com " + exportRows.length + " processo(s)." });
     } catch {
       setExportError("Não foi possível gerar o PDF. Confira os registros oficiais e tente novamente.");
     } finally {
-      setExportBusy(false);
+      setExportBusy(null);
     }
   };
 
-  const handleExportCsv = () => {
-    if (!remoteSyncedForCurrentUser) return;
+  const handleExportWorkbook = async () => {
+    if (!remoteSyncedForCurrentUser || exportBusy) return;
+    setExportBusy("xlsx");
     setExportError("");
+    setExportNotice(null);
     try {
-      downloadAnalysisQueueCsv(buildAnalysisQueueExportRows(processRegistry, resolveAssignedAnalystName));
+      const issuedAt = new Date();
+      const exportRows = buildAnalysisQueueExportRows(processRegistry, resolveAssignedAnalystName);
+      const scopeBrand = branding?.municipalityId === effectiveScopeId ? branding : null;
+      const scopeSettings = tenantSettings?.tenantId === effectiveScopeId ? tenantSettings : null;
+      const objectKey = scopeBrand?.headerLogoObjectKey || scopeBrand?.logoObjectKey || scopeSettings?.headerLogoObjectKey || scopeSettings?.logoObjectKey;
+      const logo = await prepareMunicipalWorkbookLogo(effectiveScopeId,
+        getMunicipalityLogoOpenUrl(objectKey),
+        scopeBrand?.headerLogoUrl, scopeSettings?.headerLogoUrl, scopeBrand?.logoUrl, scopeSettings?.logoUrl);
+      downloadAnalysisQueueWorkbook(exportRows, {
+        municipality: municipality?.name || readWorkbookInstitution(effectiveScopeId)?.municipality || municipalName || "Prefeitura não identificada",
+        department: currentUnit,
+        generatedBy: session.name || "Usuário autenticado",
+        generatedAt: issuedAt,
+        filterDescription: [showArchived ? "Arquivados do meu perfil" : "Registro oficial da análise", search.trim() ? "Pesquisa: " + search.trim() : "Sem pesquisa"].join(" · "),
+        logo, logoUnavailable: !logo,
+      });
+      setExportNotice({ text: "Planilha Excel gerada com " + exportRows.length + " processo(s)." + (!logo ? " Não foi possível incorporar o brasão oficial; confira o cadastro da identidade visual." : ""), warning: !logo });
     } catch {
-      setExportError("Não foi possível gerar a planilha CSV. Tente novamente.");
+      setExportError("Não foi possível gerar a planilha Excel. Tente novamente.");
+    } finally {
+      setExportBusy(null);
     }
   };
 
@@ -1272,22 +1297,23 @@ export function AnalystDeskPage() {
             </span>
             <Button type="button" variant="outline"
               className="sig-premium-light-control h-10 w-full rounded-xl border-slate-300 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-100 sm:w-auto"
-              disabled={!remoteSyncedForCurrentUser}
-              onClick={handleExportCsv}
-              title="Exportar registros do filtro atual para planilha UTF-8">
+              disabled={!remoteSyncedForCurrentUser || !!exportBusy}
+              onClick={() => void handleExportWorkbook()}
+              title="Exportar registros do filtro atual para Excel institucional (.xlsx)">
               <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Planilha CSV
+              {exportBusy === "xlsx" ? "Gerando Excel…" : "Exportar Excel"}
             </Button>
             <Button type="button"
               className="h-10 w-full rounded-xl bg-[#0c5275] px-5 text-xs font-extrabold !text-white shadow-[0_5px_14px_rgba(12,82,117,0.16)] hover:bg-[#063b58] sm:w-auto"
-              disabled={!remoteSyncedForCurrentUser || exportBusy}
+              disabled={!remoteSyncedForCurrentUser || !!exportBusy}
               onClick={() => void handleExportPdf()}
               title="Relatório institucional paginado em PDF, com todos os registros do filtro atual">
               <Download className="mr-1.5 h-4 w-4 !text-white" aria-hidden="true" />
-              {exportBusy ? "Gerando PDF…" : "Exportar fila em PDF"}
+              {exportBusy === "pdf" ? "Gerando PDF…" : "Exportar fila em PDF"}
             </Button>
           </div>
         </section>
+        {exportNotice ? <p role="status" className={`rounded-xl border px-4 py-3 text-xs font-bold ${exportNotice.warning ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" : "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100"}`}>{exportNotice.text}</p> : null}
         {exportError ? <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-800">{exportError}</p> : null}
 
         {!remoteSyncedForCurrentUser ? (

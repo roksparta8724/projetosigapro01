@@ -1,3 +1,4 @@
+import { buildInstitutionalWorkbook, downloadInstitutionalWorkbook, type MunicipalWorkbookContext, type WorkbookCell } from "@/lib/institutionalWorkbook";
 import {
   formatOfficialProcessNumber,
   formatOfficialProcessTitle,
@@ -48,7 +49,7 @@ export function buildAnalysisQueueExportRows(
     return {
       protocol: normalizeText(formatOfficialProcessNumber(process.protocol)),
       project: normalizeText(formatOfficialProcessTitle({ title: process.title, type: process.type })),
-      status: normalizeText(statusLabel(process.status)),
+      status: normalizeText(statusLabel(process.status)).replace(/^\p{L}/u, char => char.toLocaleUpperCase("pt-BR")),
       stage: normalizeText(process.sla?.currentStage),
       sla: breached ? "Vencido" : Number.isFinite(remaining) ? Math.max(0, remaining).toFixed(0) + " h" : "—",
       breached,
@@ -60,37 +61,6 @@ export function buildAnalysisQueueExportRows(
   });
 }
 
-function csvField(value: string | number): string {
-  const literal = stripUnsafeControls(String(value)).trim();
-  // Neutralize formula execution in Excel/LibreOffice from untrusted fields.
-  const safe = /^[=+\-@]/.test(literal) ? "'" + literal : literal;
-  return '"' + safe.replace(/"/g, '""') + '"';
-}
-
-export function buildAnalysisQueueCsv(rows: readonly AnalysisQueueExportRow[]): string {
-  const all = [
-    ["Protocolo", "Projeto", "Situação", "Etapa atual", "Prazo / SLA", "Exigências abertas", "Responsável"],
-    ...rows.map((row) => [
-      row.protocol, row.project, row.status, row.stage, row.sla,
-      String(row.requirements), row.responsible,
-    ]),
-  ];
-  return "\uFEFF" + all.map((line) => line.map(csvField).join(";")).join("\r\n") + "\r\n";
-}
-
-export function downloadAnalysisQueueCsv(rows: readonly AnalysisQueueExportRow[], date = new Date()) {
-  const csv = buildAnalysisQueueCsv(rows);
-  const file = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const url = window.URL.createObjectURL(file);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "sigapro-fila-analise-" + date.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }) + ".csv";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => window.URL.revokeObjectURL(url), 1200);
-}
-
 export function analysisQueueReportMetrics(rows: readonly AnalysisQueueExportRow[]) {
   return {
     total: rows.length,
@@ -98,6 +68,42 @@ export function analysisQueueReportMetrics(rows: readonly AnalysisQueueExportRow
     requirements: rows.reduce((sum, row) => sum + row.requirements, 0),
     unassigned: rows.filter((row) => ["Não atribuído", "Sem responsável"].includes(row.responsible)).length,
   };
+}
+
+export function buildAnalysisQueueWorkbook(rows: readonly AnalysisQueueExportRow[], context: MunicipalWorkbookContext): Uint8Array {
+  const metrics=analysisQueueReportMetrics(rows);
+  return buildInstitutionalWorkbook({
+    sheetName: "Fila de Análise",
+    title: "Fila de processos da análise",
+    context,
+    columns: [
+      {header:"PROTOCOLO",width:21},
+      {header:"PROJETO / OBJETO",width:39},
+      {header:"SITUAÇÃO",width:24},
+      {header:"ETAPA ATUAL",width:26},
+      {header:"PRAZO / SLA",width:18},
+      {header:"EXIGÊNCIAS ABERTAS",width:18},
+      {header:"RESPONSÁVEL",width:31},
+    ],
+    metrics:[
+      {label:"PROCESSOS",value:metrics.total},
+      {label:"SLA CRÍTICO",value:metrics.critical},
+      {label:"EXIGÊNCIAS",value:metrics.requirements},
+      {label:"SEM ANALISTA",value:metrics.unassigned},
+    ],
+    rows:rows.map(row=>{
+      const hours=/^(\d+(?:\.\d+)?) h$/.exec(row.sla);
+      const sla:WorkbookCell=row.breached ? {value:"Vencido",kind:"critical"} :
+        hours ? {value:Number(hours[1]),kind:Number(hours[1])===0?"criticalHours":"hours"} : {value:row.sla};
+      return [
+        {value:row.protocol,kind:"protocol"},{value:row.project},{value:row.status},{value:row.stage},
+        sla,{value:row.requirements,kind:"count"},{value:row.responsible},
+      ];
+    }),
+  });
+}
+export function downloadAnalysisQueueWorkbook(rows: readonly AnalysisQueueExportRow[], context: MunicipalWorkbookContext) {
+  downloadInstitutionalWorkbook(buildAnalysisQueueWorkbook(rows,context),"sigapro-fila-analise",context.generatedAt);
 }
 
 export async function createAnalysisQueuePdf(
