@@ -1,5 +1,5 @@
 import {beginActionFeedback} from "@/lib/actionFeedback";
-﻿import { Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   Building2,
