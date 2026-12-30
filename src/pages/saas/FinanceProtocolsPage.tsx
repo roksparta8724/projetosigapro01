@@ -60,6 +60,7 @@ import { useInstitutionBranding } from "@/hooks/useInstitutionBranding";
 import { getMunicipalityLogoOpenUrl } from "@/integrations/r2/client";
 import { usePlatformData } from "@/hooks/usePlatformData";
 import { usePlatformSession } from "@/hooks/usePlatformSession";
+import {useMunicipalFinancialDisclosure} from "@/hooks/useMunicipalFinancialDisclosure";
 
 type FinanceView = "abertos" | "todos";
 
@@ -112,6 +113,8 @@ import {UnifiedProtocolFinance} from "./UnifiedProtocolFinance";
 export function FinanceProtocolsPage(){const [params]=useSearchParams();return params.get("secao")==="taxa-protocolo"?<UnifiedProtocolFinance/>:params.get("secao")==="servicos"?<MunicipalPredialFinance/>:<ProjectFinanceProtocols/>;}
 function ProjectFinanceProtocols() {
   const { session } = usePlatformSession();
+  const financialDisclosure=useMunicipalFinancialDisclosure(session);
+  const institutionalAmount=(value:number)=>financialDisclosure.allowed?formatCurrency(value):"Restrito";
   const [searchParams] = useSearchParams();
   const {
     municipality,
@@ -461,7 +464,7 @@ function ProjectFinanceProtocols() {
           />
           <StatCard
             label="Total lançado"
-            value={formatCurrency(totalIssued)}
+            value={institutionalAmount(totalIssued)}
             description="Soma das guias emitidas em todos os processos"
             icon={ReceiptText}
             tone="default"
@@ -469,7 +472,7 @@ function ProjectFinanceProtocols() {
           />
           <StatCard
             label="Em aberto"
-            value={formatCurrency(totalPending)}
+            value={institutionalAmount(totalPending)}
             description="Saldo aguardando compensação"
             icon={WalletCards}
             tone="amber"
@@ -477,7 +480,7 @@ function ProjectFinanceProtocols() {
           />
           <StatCard
             label="Liquidado pelo banco"
-            value={formatCurrency(totalBankVerified)}
+            value={institutionalAmount(totalBankVerified)}
             description="Apenas baixas com evidência bancária verificável"
             icon={Landmark}
             tone="emerald"
@@ -486,7 +489,7 @@ function ProjectFinanceProtocols() {
         </PageStatsRow>
         {totalPaid>totalBankVerified?(
           <p data-finance-protocol-unverified="true" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100">
-            {formatCurrency(totalPaid-totalBankVerified)} constam como compensados no cadastro,
+            {institutionalAmount(totalPaid-totalBankVerified)} constam como compensados no cadastro,
             mas sem comprovante de liquidação bancária. O total arrecadado verificado não inclui esses registros.
           </p>
         ):null}
@@ -706,7 +709,7 @@ function ProjectFinanceProtocols() {
                                 Total lançado
                               </p>
                               <p className="mt-2 text-xl font-black text-slate-950 dark:text-white">
-                                {formatCurrency(ledger.totalIssued)}
+                                {(ledger.guides.some(guide=>guide.amountRestricted) ? "Valor restrito" : formatCurrency(ledger.totalIssued))}
                               </p>
                             </div>
                             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-500/30 dark:bg-emerald-950/20">
@@ -714,10 +717,10 @@ function ProjectFinanceProtocols() {
                                 Compensado no cadastro
                               </p>
                               <p className="mt-2 text-xl font-black text-emerald-800 dark:text-emerald-100">
-                                {formatCurrency(ledger.totalPaid)}
+                                {(ledger.guides.some(guide=>guide.amountRestricted) ? "Valor restrito" : formatCurrency(ledger.totalPaid))}
                               </p>
                               <p className="mt-1 text-[11px] text-emerald-800 dark:text-emerald-200">
-                                Banco verificado: {formatCurrency(ledger.totalBankVerified)}
+                                Banco verificado: {(ledger.guides.some(guide=>guide.amountRestricted) ? "Valor restrito" : formatCurrency(ledger.totalBankVerified))}
                               </p>
                             </div>
                             <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-500/30 dark:bg-amber-950/20">
@@ -725,7 +728,7 @@ function ProjectFinanceProtocols() {
                                 Em aberto
                               </p>
                               <p className="mt-2 text-xl font-black text-amber-800 dark:text-amber-100">
-                                {formatCurrency(ledger.totalPending)}
+                                {(ledger.guides.some(guide=>guide.amountRestricted) ? "Valor restrito" : formatCurrency(ledger.totalPending))}
                               </p>
                             </div>
                             <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 dark:border-sky-500/30 dark:bg-sky-950/20">
@@ -751,12 +754,14 @@ function ProjectFinanceProtocols() {
                                   Lançamentos vinculados ao protocolo
                                 </p>
                               </div>
-                              {ledger.totalPending > 0 ? (
+                              {ledger.guides.some(guide=>guide.amountRestricted) ? (
+                                <Badge variant="outline">Valores de acesso restrito</Badge>
+                              ) : ledger.totalPending > 0 ? (
                                 <Badge
                                   variant="outline"
                                   className="rounded-full border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-950/20 dark:text-amber-300"
                                 >
-                                  Saldo {formatCurrency(ledger.totalPending)}
+                                  Saldo {(ledger.guides.some(guide=>guide.amountRestricted) ? "Valor restrito" : formatCurrency(ledger.totalPending))}
                                 </Badge>
                               ) : guides.length > 0 ? (
                                 <Badge
@@ -857,7 +862,7 @@ function ProjectFinanceProtocols() {
                                             Valor
                                           </p>
                                           <p className="mt-1 text-lg font-black text-slate-950 dark:text-white">
-                                            {formatCurrency(guide.amount)}
+                                            {(guide.amountRestricted ? "Valor restrito" : formatCurrency(guide.amount))}
                                           </p>
                                         </div>
 
