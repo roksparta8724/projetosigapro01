@@ -1,3 +1,4 @@
+import {beginActionFeedback} from "@/lib/actionFeedback";
 import {InstitutionalSignatureFields} from "@/components/platform/InstitutionalSignatureFields";
 import {SignatureReceipt} from "./SignatureReceipt";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -25,23 +26,23 @@ export function PredialCertificate({m,id,protocol,disabled}:{m:string;id:string;
  useEffect(()=>{let active=true;void refresh().then(value=>{if(active)setData(value);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[refresh]);
  const confirmIntake=async()=>{
   if(!db||disabled||busy||lock.current||!checked||!data?.intakeReview)return;
-  lock.current=true;setBusy(true);setError("");
+  lock.current=true;setBusy(true);setError("");const feedback=beginActionFeedback("Registrando conferência…");
   try{
    const answer=await db.rpc("municipal_predial_certificate_v184",{m,a:"confirm_intake",payload:{id,confirmed:true,fingerprint:data.intakeReview}});
    if(answer.error||answer.data?.confirmed!==true)throw Error(answer.error?.message||"Conferência não confirmada.");
-   setConfirmed(true);setData(null);setData(await refresh());
+   setConfirmed(true);setData(null);setData(await refresh());feedback.success("Conferência do balcão registrada");
   }catch(e){
-   setError(e instanceof Error?e.message:"Consulte novamente antes de confirmar.");
+   feedback.error("Conferência não confirmada");setError(e instanceof Error?e.message:"Consulte novamente antes de confirmar.");
    setData(null);
-  }finally{setChecked(false);setBusy(false);lock.current=false;}
+  }finally{feedback.dismiss();setChecked(false);setBusy(false);lock.current=false;}
  };
- const run=async(operation:"issue"|"download")=>{if(lock.current||disabled)return;if(operation==="issue"&&(!data?.canIssue||!password||!consent))return;lock.current=true;setBusy(true);setError("");try{
+ const run=async(operation:"issue"|"download")=>{if(lock.current||disabled)return;if(operation==="issue"&&(!data?.canIssue||!password||!consent))return;lock.current=true;setBusy(true);setError("");const feedback=beginActionFeedback(operation==="issue"?"Confirmando assinatura e emissão da certidão…":"Obtendo PDF oficial…");try{
  const session=(await db?.auth?.getSession?.())?.data?.session,token=session?.access_token||session?.accessToken||session?.token;if(!token)throw Error("Sessão expirada.");
  const response=await fetch("/api/e-sign-artifact?action=municipal-predial-certificate",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},cache:"no-store",body:JSON.stringify({municipalityId:m,documentId:id,operation,...(operation==="issue"?{password,consent:true}:{})})});
- if(operation==="download"&&response.ok&&response.headers.get("content-type")?.includes("application/pdf")){const url=URL.createObjectURL(await response.blob());const link=document.createElement("a");link.href=url;link.download="certidao-"+protocol+".pdf";link.click();window.setTimeout(()=>URL.revokeObjectURL(url),60000);return;}
+ if(operation==="download"&&response.ok&&response.headers.get("content-type")?.includes("application/pdf")){const url=URL.createObjectURL(await response.blob());const link=document.createElement("a");link.href=url;link.download="certidao-"+protocol+".pdf";link.click();window.setTimeout(()=>URL.revokeObjectURL(url),60000);feedback.complete("Download iniciado");return;}
  const result=await response.json().catch(()=>null);if(!response.ok||result?.ok!==true)throw Error(result?.error||"Operação não confirmada. Consulte novamente.");
- setConsent(false);setData(await refresh());
- }catch(e){setError(e instanceof Error?e.message:"Operação indisponível.");try{setData(await refresh());}catch{/* never assume issuance */}}finally{setPassword("");setBusy(false);lock.current=false;}};
+ setConsent(false);const confirmed=await refresh();setData(confirmed);if(operation==="issue"){if(!confirmed.certificate)throw Error("Emissão ainda não confirmada. Consulte o registro antes de repetir.");feedback.success("Certidão assinada e emitida");}
+ }catch(e){feedback.error(operation==="issue"?"Emissão não confirmada":"Download não confirmado");setError(e instanceof Error?e.message:"Operação indisponível.");try{setData(await refresh());}catch{/* never assume issuance */}}finally{feedback.dismiss();setPassword("");setBusy(false);lock.current=false;}};
  return <section className="ms-card" aria-label="Certidão de Numeração Predial"><h3 className="flex items-center gap-2"><FileCheck2 size={18}/> Certidão de Numeração Predial</h3>
  {error&&<p role="alert" className="text-sm text-destructive break-words">{error}</p>}
  {confirmed&&<p role="status">Conferência do balcão registrada. A assinatura continua reservada a Urbanismo.</p>}

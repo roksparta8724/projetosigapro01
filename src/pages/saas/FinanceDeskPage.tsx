@@ -1,3 +1,4 @@
+import {beginActionFeedback} from "@/lib/actionFeedback";
 import {processReferenceSearchValues} from "@/lib/platform";
 import {CaixaPixStatementPanel} from "@/components/platform/CaixaPixStatementPanel";
 import {formatPreProtocolReference} from "@/lib/paymentReferenceDisplay";
@@ -232,18 +233,22 @@ export function FinanceDeskPage() {
     setManualPaymentBusyKey(busyKey);
     setManualPaymentStatus("");
 
+    const feedback=beginActionFeedback("Confirmando pagamento…");
     try {
       await markGuideAsPaid(processId, session.name, guideKind);
+      feedback.success("Confirmação financeira registrada");
       setManualPaymentStatus(
         "Pagamento confirmado manualmente pelo Financeiro. A guia foi marcada como compensada.",
       );
     } catch (error) {
+      feedback.error();
       setManualPaymentStatus(
         error instanceof Error
           ? "Não foi possível confirmar o pagamento: " + error.message
           : "Não foi possível confirmar o pagamento.",
       );
     } finally {
+      feedback.dismiss();
       setManualPaymentBusyKey("");
     }
   };
@@ -267,19 +272,22 @@ export function FinanceDeskPage() {
     }
 
     setWorkflowStatus("");
+    const feedback=beginActionFeedback("Salvando configuração financeira…");
     try {
       await saveInstitutionSettings({
         ...tenantSettings,
         [key]: enabled,
       });
+      feedback.success("Workflow financeiro salvo no banco oficial");
       setWorkflowStatus("Workflow financeiro salvo no banco oficial.");
     } catch (error) {
+      feedback.error();
       setWorkflowStatus(
         error instanceof Error
           ? `Não foi possível salvar o workflow financeiro: ${error.message}`
           : "Não foi possível salvar o workflow financeiro no banco oficial.",
       );
-    }
+    }finally{feedback.dismiss();}
   };
 
   const handleConstructionGuideIssuerMode = async (
@@ -295,19 +303,22 @@ export function FinanceDeskPage() {
     }
 
     setWorkflowStatus("");
+    const feedback=beginActionFeedback("Salvando responsabilidade de emissão…");
     try {
       await saveInstitutionSettings({
         ...tenantSettings,
         constructionGuideIssuerMode: mode,
       });
+      feedback.success("Responsabilidade de emissão salva");
       setWorkflowStatus("Workflow financeiro salvo no banco oficial.");
     } catch (error) {
+      feedback.error();
       setWorkflowStatus(
         error instanceof Error
           ? `Não foi possível salvar a responsabilidade de emissão: ${error.message}`
           : "Não foi possível salvar a responsabilidade de emissão no banco oficial.",
       );
-    }
+    }finally{feedback.dismiss();}
   };
 
   const handleIssueConstructionGuide = async (processId: string) => {
@@ -318,16 +329,20 @@ export function FinanceDeskPage() {
 
     setConstructionGuideBusyId(processId);
     setConstructionGuideStatus("");
+    const feedback=beginActionFeedback("Emitindo guia de ISSQN / Projeto…");
     try {
       await issuePaymentGuide(processId, session.name, "iss_obra");
+      feedback.success("Guia emitida e vinculada ao processo");
       setConstructionGuideStatus("Guia de ISSQN / Projeto emitida pelo Financeiro e vinculada ao processo.");
     } catch (error) {
+      feedback.error();
       setConstructionGuideStatus(
         error instanceof Error
           ? `Não foi possível emitir a guia: ${error.message}`
           : "Não foi possível emitir a guia no banco oficial.",
       );
     } finally {
+      feedback.dismiss();
       setConstructionGuideBusyId("");
     }
   };

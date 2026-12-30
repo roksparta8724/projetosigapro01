@@ -1,3 +1,4 @@
+import {beginActionFeedback} from "@/lib/actionFeedback";
 import {useState} from "react";
 import {InstitutionalSignatureFields} from "./InstitutionalSignatureFields";
 import {databaseClient as db} from "@/integrations/backend/databaseClient";
@@ -16,6 +17,9 @@ export function CrfSignature({m,id,files,note,ready,disabled,download,run,refres
   function reset(){setConsent(false);setPassword("");}
   async function sign(){
     if(!ready||!file||disabled||!consent||!password)return;
+    const feedback=beginActionFeedback(external?"Publicando CRF assinada…":"Confirmando assinatura e emissão da CRF…");
+    let registered=false;
+    try{
     reset();
     const session=(await db?.auth?.getSession?.())?.data?.session;
     const token=session?.access_token||session?.accessToken||session?.token;
@@ -30,7 +34,10 @@ export function CrfSignature({m,id,files,note,ready,disabled,download,run,refres
       if(!response||response.status>=500||response.status===409||!result)await refresh();
       throw Error(result?.error||"Confira o histórico antes de repetir a operação.");
     }
+    registered=true;
     await refresh();
+    feedback.success(external?"Publicação da CRF confirmada":"Assinatura e emissão da CRF confirmadas");
+    }catch(e){if(registered)feedback.warning("Registro confirmado","Atualize o expediente antes de repetir a operação.");else feedback.error("CRF não confirmada");throw e;}finally{feedback.dismiss();}
   }
   return <fieldset disabled={disabled} className="grid min-w-0 w-full gap-3 rounded-lg border border-border p-4 text-sm">
     <legend className="px-1 font-semibold">Assinatura da CRF</legend>

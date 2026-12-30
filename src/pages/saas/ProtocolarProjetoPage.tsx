@@ -1,3 +1,4 @@
+import {beginActionFeedback,validationFeedback} from "@/lib/actionFeedback";
 import {readViabilityProtocolHandoff} from "@/lib/urbanViability";
 import {formatPreProtocolReference} from "@/lib/paymentReferenceDisplay";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -1077,6 +1078,7 @@ export function ProtocolarProjetoPage({
       return;
     }
 
+    const feedback=beginActionFeedback(selected.length?"Preparando documento…":"Removendo documento…");
     uploadBusyRef.current = true;
     setUploadingLabels((current) => ({ ...current, [label]: true }));
     const newlyUploadedPaths: string[] = [];
@@ -1173,17 +1175,20 @@ export function ProtocolarProjetoPage({
       }
 
       if (remotePreProtocolNumber) {
+        feedback.complete("Alteração preparada","Salve as alterações para confirmar no pré-protocolo.");
         setStatus(
           persistedSelected.length > 0
             ? `Documento "${persistedSelected[0].fileName}" preparado. Clique em "Salvar alterações do rascunho" para atualizar o pré-protocolo.`
             : `Documento removido da edição. Clique em "Salvar alterações do rascunho" para confirmar.`,
         );
       } else if (persistedSelected.length > 0) {
+        feedback.success("Rascunho atualizado neste navegador","Arquivo preservado no armazenamento.");
         setStatus(
           `${persistedSelected.length} arquivo(s) nesta categoria. Rascunho atualizado com sucesso.`,
         );
       } else {
         setStatus("Documento excluído do rascunho com sucesso.");
+        feedback.success("Documento removido do rascunho");
       }
     } catch (error) {
       // Rollback visual em uma única troca estável. O arquivo anterior não é
@@ -1204,7 +1209,9 @@ export function ProtocolarProjetoPage({
       const message =
         error instanceof Error ? error.message : "Não foi possível atualizar o documento.";
       setStatus(`Não foi possível substituir/excluir o documento: ${message}. O arquivo anterior foi mantido.`);
+      feedback.error("Alteração do documento não confirmada","O arquivo anterior foi mantido.");
     } finally {
+      feedback.dismiss();
       uploadBusyRef.current = false;
       setUploadingLabels((current) => {
         const next = { ...current };
@@ -1221,6 +1228,7 @@ export function ProtocolarProjetoPage({
       return;
     }
 
+    const feedback=beginActionFeedback("Salvando rascunho e documentos…");
     setSavingDraft(true);
     setStatus("Salvando rascunho e preservando os documentos...");
     try {
@@ -1235,6 +1243,7 @@ export function ProtocolarProjetoPage({
           ? `Rascunho salvo com sucesso. ${persistedCount} documento(s) ficaram preservados.`
           : "Rascunho salvo com sucesso.",
       );
+      feedback.success("Rascunho salvo neste navegador",persistedCount>0?persistedCount+" documento(s) preservado(s).":"Você pode continuar o preenchimento.");
       // Mantém exatamente a mesma tela, posição de rolagem e campos após
       // salvar. Apenas registra o identificador do rascunho na URL sem disparar
       // uma navegação/remontagem da página.
@@ -1254,7 +1263,9 @@ export function ProtocolarProjetoPage({
         updatedAt: new Date().toISOString(),
       });
       setStatus(`O rascunho dos dados foi mantido, mas os documentos ainda não ficaram preservados: ${message}`);
+      feedback.warning("Salvamento incompleto","Os dados do rascunho foram mantidos. Confira os documentos pendentes.");
     } finally {
+      feedback.dismiss();
       setSavingDraft(false);
     }
   };
@@ -1313,6 +1324,7 @@ export function ProtocolarProjetoPage({
     // guide or send an incomplete intake to the backend.
     if (!remotePreProtocolNumber && fieldIssues.length > 0) {
       setValidationAttempted(true);
+      validationFeedback("Confira os campos obrigatórios indicados.");
       focusIssue(protocolFieldId(fieldIssues[0].field));
       return;
     }
@@ -1322,6 +1334,7 @@ export function ProtocolarProjetoPage({
     }
     if ((!remotePreProtocolNumber || remoteDraftAction === "payment") && missingRequired.length > 0) {
       setValidationAttempted(true);
+      validationFeedback("Confira os documentos obrigatórios que ainda faltam.");
       focusIssue(protocolDocumentId(missingRequired[0].label));
       return;
     }
@@ -1360,6 +1373,7 @@ export function ProtocolarProjetoPage({
       })),
     );
 
+    const feedback=beginActionFeedback(remoteDraftAction==="save"?"Salvando alterações do pré-protocolo…":"Validando pré-protocolo e documentos…");
     submissionInFlight.current = true;
     setDuplicateReference(null);
     setSubmitting(true);
@@ -1383,6 +1397,7 @@ export function ProtocolarProjetoPage({
             ? accessError.message
             : "Não foi possível validar o vínculo profissional com a Prefeitura.";
         setStatus(`Não foi possível validar seu acesso para protocolar: ${message}`);
+        feedback.error("Acesso ao protocolo não confirmado");
         submissionInFlight.current = false;
       setSubmitting(false);
         return;
@@ -1540,6 +1555,7 @@ export function ProtocolarProjetoPage({
           saveProtocolDraft(session.id, effectiveScopeId, {draftNumber, entryMode: draftEntryMode, linkedPreProtocol: remoteProcess.is_official ? undefined : reference, form, files: toStoredUploadedFiles(filesRef.current), updatedAt: new Date().toISOString()});
           setLocalDraftSaved(true);
           setDuplicateReference({reference, official: Boolean(remoteProcess.is_official)});
+          feedback.warning("Já existe um processo em andamento","Nenhuma segunda guia foi criada. Confira a referência na tela.");
           setStatus("");
           submissionInFlight.current = false;
           setSubmitting(false);
@@ -1571,6 +1587,7 @@ export function ProtocolarProjetoPage({
           remoteError instanceof Error
             ? remoteError.message
             : "Não foi possível gravar o pré-protocolo no banco oficial.";
+        feedback.error("Pré-protocolo não confirmado","Seu rascunho foi preservado; confira o motivo antes de repetir.");
         console.error("[ProtocolarProjeto] Falha na persistência remota", remoteError);
 
         if (uploadedObjectKeys.length > 0) {
@@ -1590,6 +1607,7 @@ export function ProtocolarProjetoPage({
       }
     } else {
       setStatus("O banco oficial está indisponível. O pré-protocolo não foi criado para evitar divergência de dados.");
+      feedback.error("Banco institucional indisponível");
       submissionInFlight.current = false;
       setSubmitting(false);
       return;
@@ -1597,11 +1615,13 @@ export function ProtocolarProjetoPage({
 
     if (!remoteSeed) {
       setStatus("O pré-protocolo não recebeu confirmação do banco oficial. Nenhuma guia foi emitida.");
+      feedback.error("Pré-protocolo não confirmado");
       submissionInFlight.current = false;
       setSubmitting(false);
       return;
     }
 
+    feedback.success(remoteDraftAction==="save"?"Alterações do pré-protocolo salvas":"Pré-protocolo e guia inicial registrados","O pagamento deve seguir a situação exibida em Pagamentos.");
     if (resumeDraftNumber || localDraftSaved) {
       clearProtocolDraft(session.id, effectiveScopeId, session.tenantId, draftNumber);
     }

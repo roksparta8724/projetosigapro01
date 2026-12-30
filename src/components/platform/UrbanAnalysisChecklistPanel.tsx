@@ -1,3 +1,4 @@
+import {beginActionFeedback} from "@/lib/actionFeedback";
 import { useEffect, useMemo, useState } from "react";
 import { jsPDF } from "jspdf";
 import { usePlatformData } from "@/hooks/usePlatformData";
@@ -865,6 +866,7 @@ export function UrbanAnalysisChecklistPanel({
       return;
     }
     const next = { ...state, savedAt: new Date().toISOString() };
+    const feedback=beginActionFeedback("Salvando análise técnica…");
     setDraftSaveBusy(true);
     try {
       if (officialRevision === null) {
@@ -878,7 +880,9 @@ export function UrbanAnalysisChecklistPanel({
       setOfficialRevision(newRevision);
       persistState(next);
       setNotice("Rascunho confirmado no banco institucional. Revisão oficial nº " + newRevision + ".");
+      feedback.success("Análise salva no banco institucional","Revisão oficial nº "+newRevision+".");
     } catch (error) {
+      feedback.warning("Rascunho preservado apenas neste navegador","A gravação no banco institucional não foi confirmada.");
       // O erro nunca vira uma confirmação de salvamento oficial.
       persistState(next);
       setNotice(
@@ -887,6 +891,7 @@ export function UrbanAnalysisChecklistPanel({
         " Não assuma que outras contas conseguem visualizar esta versão.",
       );
     } finally {
+      feedback.dismiss();
       setDraftSaveBusy(false);
     }
   };
@@ -954,6 +959,9 @@ export function UrbanAnalysisChecklistPanel({
       kind === "technical" ? "analise_tecnica" : "diretoria";
     const payload = buildChecklistSignaturePayload(state, process, municipalityId);
 
+    if(signatureBusy)return;
+    const feedback=beginActionFeedback("Conferindo revisão e assinando análise…");
+    let signatureVerified=false;
     setSignatureBusy(true);
     setSignatureStage("signing");
     setSignatureError(null);
@@ -1023,6 +1031,7 @@ export function UrbanAnalysisChecklistPanel({
         );
       }
 
+      signatureVerified=true;
       const signedAt =
         verifiedSigner.signed_at ||
         snapshot.block.completed_at ||
@@ -1082,12 +1091,15 @@ export function UrbanAnalysisChecklistPanel({
         setDirectorRequest(requestSnapshot);
       }
 
+      feedback.success(kind==="technical"?"Análise técnica assinada":"Assinatura da Diretoria confirmada","Registro verificado no banco oficial.");
       setNotice(
         kind === "technical"
           ? `Análise técnica assinada e confirmada no banco oficial. Código: ${verificationCode}.`
           : `Assinatura da Diretoria concluída e confirmada no banco oficial. Código: ${verificationCode}.`,
       );
     } catch (error) {
+      if(signatureVerified)feedback.warning("Assinatura registrada","A atualização do expediente precisa ser conferida. Não repita a assinatura.");
+      else feedback.error("Assinatura não confirmada","Confira o motivo e a situação oficial antes de repetir.");
       setSignaturePassword("");
       setSignatureStage("idle");
       if (error instanceof ArtifactSignatureError) {
@@ -1107,6 +1119,7 @@ export function UrbanAnalysisChecklistPanel({
         });
       }
     } finally {
+      feedback.dismiss();
       setSignatureBusy(false);
     }
   };
@@ -1117,6 +1130,7 @@ export function UrbanAnalysisChecklistPanel({
       return;
     }
 
+    const feedback=beginActionFeedback("Solicitando assinatura à Diretoria…");
     setDirectorRequestBusy(true);
     try {
       const snapshot = await requestProcessArtifactSignature({
@@ -1126,18 +1140,22 @@ export function UrbanAnalysisChecklistPanel({
         signerSlot: "diretoria",
       });
       setDirectorRequest(snapshot);
+      if(snapshot.candidate_count>0)feedback.success("Solicitação de assinatura registrada");
+      else feedback.warning("Solicitação registrada","Ainda não existe diretor ativo identificado neste município.");
       setNotice(
         snapshot.candidate_count > 0
           ? "Solicitação de assinatura enviada à Diretoria. O diretor receberá a pendência e poderá assinar com a própria senha."
           : "Solicitação registrada. Ainda não existe um perfil ativo identificado como Diretor(a) neste município; assim que o cargo for atribuído, a pendência ficará disponível.",
       );
     } catch (error) {
+      feedback.error("Solicitação não confirmada");
       setNotice(
         error instanceof Error
           ? error.message
           : "Não foi possível solicitar a assinatura da Diretoria.",
       );
     } finally {
+      feedback.dismiss();
       setDirectorRequestBusy(false);
     }
   };

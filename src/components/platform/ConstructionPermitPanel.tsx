@@ -1,3 +1,4 @@
+import {beginActionFeedback} from "@/lib/actionFeedback";
 import { ExternalCertificateSigningOptions } from "@/components/platform/ExternalCertificateSigningOptions";
 import { useEffect, useMemo, useState } from "react";
 import {useMunicipalAuthorityCapabilities} from "@/hooks/useMunicipalAuthority";
@@ -532,6 +533,7 @@ export function ConstructionPermitPanel({
     const localDraft = buildDraftFromForm();
     if (!localDraft) return null;
 
+    const feedback=manageBusy?beginActionFeedback("Salvando alvará de obra…"):null;
     if (manageBusy) setWorkflowBusy("save");
     try {
       const official = await saveOfficialConstructionPermitDraft({
@@ -556,8 +558,10 @@ export function ConstructionPermitPanel({
       setStatus(
         "Alvará salvo no banco oficial. Escolha assinatura eletrônica da Diretoria ou PDF para assinatura manual.",
       );
+      feedback?.success("Alvará salvo no banco oficial");
       return next;
     } catch (error) {
+      feedback?.error("Alvará não confirmado");
       setStatus(
         error instanceof Error
           ? error.message
@@ -565,6 +569,7 @@ export function ConstructionPermitPanel({
       );
       return null;
     } finally {
+      feedback?.dismiss();
       if (manageBusy) setWorkflowBusy(null);
     }
   };
@@ -577,10 +582,11 @@ export function ConstructionPermitPanel({
       return;
     }
 
+    const feedback=beginActionFeedback("Encaminhando alvará para assinatura…");
     setWorkflowBusy("request");
     try {
       const saved = await savePermitForm(false, false);
-      if (!saved) return;
+      if (!saved) {feedback.error("Não foi possível preparar o alvará para assinatura");return;}
 
       const requestResult =
         await requestOfficialPermitDirectorSignature(process.id);
@@ -596,18 +602,21 @@ export function ConstructionPermitPanel({
       writeLocalConstructionPermit(next);
       setPermit(next);
       setFillOpen(false);
+      feedback.success("Assinatura solicitada à Diretoria");
       setStatus(
         requestResult.directorName
           ? `Solicitação enviada com sucesso para ${requestResult.directorName}. O Alvará entrou na fila da Diretoria para assinatura eletrônica com a própria senha.`
           : "Solicitação enviada com sucesso. O Alvará entrou na fila da Diretoria para assinatura eletrônica. O Diretor deve confirmar a assinatura com a própria senha.",
       );
     } catch (error) {
+      feedback.error("Encaminhamento não confirmado");
       setStatus(
         error instanceof Error
           ? error.message
           : "Não foi possível encaminhar o Alvará para a Diretoria.",
       );
     } finally {
+      feedback.dismiss();
       setWorkflowBusy(null);
     }
   };
@@ -716,6 +725,8 @@ export function ConstructionPermitPanel({
     const slot: "diretoria" | "secretaria" =
       signatureDialog === "director" ? "diretoria" : "secretaria";
 
+    if(signatureBusy)return;
+    const feedback=beginActionFeedback("Validando identidade e assinando alvará…");
     setSignatureBusy(true);
     setSignatureError("");
 
@@ -766,6 +777,7 @@ export function ConstructionPermitPanel({
         signature,
       );
       setPermit(next);
+      feedback.success("Assinatura eletrônica confirmada", "A assinatura foi conferida no banco oficial.");
       setSignatureDialog(null);
       setSignaturePassword("");
       setStatus(
@@ -774,6 +786,7 @@ export function ConstructionPermitPanel({
           : "Assinatura eletrônica da Secretaria registrada. Ela passará a aparecer automaticamente no Alvará.",
       );
     } catch (error) {
+      feedback.error("Assinatura não confirmada", "Confira os detalhes e o registro oficial antes de repetir.");
       setSignaturePassword("");
       setSignatureError(
         error instanceof Error
@@ -781,6 +794,7 @@ export function ConstructionPermitPanel({
           : "Não foi possível concluir a assinatura eletrônica.",
       );
     } finally {
+      feedback.dismiss();
       setSignatureBusy(false);
     }
   };

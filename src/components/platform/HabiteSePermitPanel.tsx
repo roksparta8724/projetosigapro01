@@ -1,3 +1,4 @@
+import {beginActionFeedback} from "@/lib/actionFeedback";
 import { ExternalCertificateSigningOptions } from "@/components/platform/ExternalCertificateSigningOptions";
 import { useEffect, useMemo, useState } from "react";
 import {useMunicipalAuthorityCapabilities} from "@/hooks/useMunicipalAuthority";
@@ -547,6 +548,7 @@ export function HabiteSePermitPanel({
       setNotice("O pagamento da Guia de Habite-se precisa estar confirmado antes da elaboração do Alvará.");
       return null;
     }
+    const feedback=beginActionFeedback("Salvando alvará de Habite-se…");
     setBusy("save");
     setNotice("");
     try {
@@ -558,12 +560,15 @@ export function HabiteSePermitPanel({
       setPermit(saved);
       setForm(saved.formData);
       await onProcessRefresh?.();
-      setNotice("");
+      setNotice("Alvará de Habite-se salvo no banco oficial.");
+      feedback.success("Alvará de Habite-se salvo");
       return saved;
     } catch (error) {
+      feedback.error("Salvamento não confirmado");
       setNotice(error instanceof Error ? error.message : "Não foi possível salvar o Alvará.");
       return null;
     } finally {
+      feedback.dismiss();
       setBusy("");
     }
   };
@@ -578,6 +583,7 @@ export function HabiteSePermitPanel({
       return;
     }
 
+    const feedback=beginActionFeedback("Encaminhando Habite-se para assinatura…");
     setBusy("request-director");
     setNotice("");
     try {
@@ -594,9 +600,13 @@ export function HabiteSePermitPanel({
       setNotice("");
       await onProcessRefresh?.();
       await refresh();
+      setNotice("Alvará encaminhado à Diretoria para assinatura.");
+      feedback.success("Assinatura solicitada à Diretoria");
     } catch (error) {
+      feedback.error("Encaminhamento não confirmado");
       setNotice(error instanceof Error ? error.message : "Não foi possível encaminhar o Alvará à Diretoria.");
     } finally {
+      feedback.dismiss();
       setBusy("");
     }
   };
@@ -611,6 +621,7 @@ export function HabiteSePermitPanel({
       return;
     }
 
+    const feedback=beginActionFeedback("Solicitando assinatura complementar…");
     setBusy("request-secretary");
     setNotice("");
     try {
@@ -622,13 +633,17 @@ export function HabiteSePermitPanel({
       setSecretaryRequestPending(true);
       await onProcessRefresh?.();
       await refresh();
+      setNotice("Assinatura complementar solicitada à Secretaria.");
+      feedback.success("Assinatura complementar solicitada");
     } catch (error) {
+      feedback.error("Solicitação não confirmada");
       setNotice(
         error instanceof Error
           ? error.message
           : "Não foi possível solicitar a assinatura complementar da Secretaria.",
       );
     } finally {
+      feedback.dismiss();
       setBusy("");
     }
   };
@@ -659,6 +674,7 @@ export function HabiteSePermitPanel({
 
   const retryIssuance = async () => {
     if (!issuancePending || !isDirector || isReadOnlyMunicipalAdmin || externalView || !paymentConfirmed) return;
+    const feedback=beginActionFeedback("Confirmando emissão oficial…");
     setBusy("finalize-issuance");
     setNotice("");
     try {
@@ -667,9 +683,14 @@ export function HabiteSePermitPanel({
       setDirectorRequestPending(false);
       await onProcessRefresh?.();
       await refresh();
+      if(result.permit.status!=="emitido")throw Error("Emissão ainda não confirmada.");
+      setNotice("Emissão do Habite-se confirmada.");
+      feedback.success("Habite-se emitido");
     } catch (error) {
+      feedback.error("Emissão não confirmada");
       setNotice(error instanceof Error ? error.message : "Não foi possível confirmar a emissão no banco oficial.");
     } finally {
+      feedback.dismiss();
       setBusy("");
     }
   };
@@ -688,6 +709,9 @@ export function HabiteSePermitPanel({
       return;
     }
 
+    if(busy)return;
+    const feedback=beginActionFeedback("Validando identidade e assinatura…");
+    let signatureVerified=false;
     setBusy(signingSecretary ? "sign-secretary" : "sign-director");
     setNotice("");
     try {
@@ -709,6 +733,7 @@ export function HabiteSePermitPanel({
         throw new Error("A assinatura foi enviada, mas ainda não pôde ser confirmada no banco oficial.");
       }
 
+      signatureVerified=true;
       setSignatureState(signatures);
       setPasswordDialog(null);
       setPassword("");
@@ -716,6 +741,7 @@ export function HabiteSePermitPanel({
         setSecretaryRequestPending(false);
       } else {
         const finalized = await finalizeHabiteSePermit(process.id);
+        if(finalized.permit.status!=="emitido")throw Error("Assinatura registrada; emissão ainda não confirmada.");
         setPermit(finalized.permit);
         setDirectorRequestPending(false);
       }
@@ -724,10 +750,15 @@ export function HabiteSePermitPanel({
       setNotice("");
       await onProcessRefresh?.();
       await refresh();
+      setNotice(signingSecretary?"Assinatura complementar confirmada.":"Assinatura confirmada e Habite-se emitido.");
+      feedback.success(signingSecretary?"Assinatura complementar confirmada":"Assinatura confirmada e Habite-se emitido");
     } catch (error) {
+      if(signatureVerified)feedback.warning("Assinatura registrada", "A emissão ou atualização ainda precisa ser conferida. Não repita a assinatura.");
+      else feedback.error("Assinatura não confirmada", "Consulte o resultado oficial antes de repetir.");
       setPassword("");
       setNotice(error instanceof Error ? error.message : "Não foi possível concluir a assinatura eletrônica.");
     } finally {
+      feedback.dismiss();
       setBusy("");
     }
   };
@@ -742,6 +773,7 @@ export function HabiteSePermitPanel({
       return;
     }
 
+    const feedback=beginActionFeedback("Concluindo processo…");
     setBusy("complete-process");
     setNotice("");
     try {
@@ -749,14 +781,17 @@ export function HabiteSePermitPanel({
       setLifecycleStatus("arquivado");
       window.dispatchEvent(new Event("sigapro:data-changed"));
       await onProcessRefresh?.();
+      feedback.success("Processo concluído");
       setNotice("");
     } catch (error) {
+      feedback.error("Movimentação não confirmada");
       setNotice(
         error instanceof Error
           ? error.message
           : "Não foi possível concluir administrativamente o processo.",
       );
     } finally {
+      feedback.dismiss();
       setBusy("");
     }
   };
@@ -772,6 +807,7 @@ export function HabiteSePermitPanel({
       return;
     }
 
+    const feedback=beginActionFeedback("Reabrindo processo…");
     setBusy("reopen-process");
     setNotice("");
     try {
@@ -781,13 +817,16 @@ export function HabiteSePermitPanel({
       setReopenReason("");
       window.dispatchEvent(new Event("sigapro:data-changed"));
       await onProcessRefresh?.();
+      feedback.success("Processo reaberto");
     } catch (error) {
+      feedback.error("Movimentação não confirmada");
       setNotice(
         error instanceof Error
           ? error.message
           : "Não foi possível reabrir administrativamente o processo.",
       );
     } finally {
+      feedback.dismiss();
       setBusy("");
     }
   };

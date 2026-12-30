@@ -1,3 +1,4 @@
+import {beginActionFeedback} from "@/lib/actionFeedback";
 import {
   callMunicipalRpc,
   municipalAccessError,
@@ -146,6 +147,7 @@ function Editor({ m }: { m: string }) {
     const fields = new FormData(form);
     const read = (name: string, max?: number) =>
       parseMunicipalAmount(String(fields.get(name) ?? ""), max);
+    const feedback=beginActionFeedback("Salvando tabela de taxas…");
     try {
       const issRateProfiles = iss.map((p, i) => ({
         ...p,
@@ -172,16 +174,19 @@ function Editor({ m }: { m: string }) {
       lock.current = true;
       setBusy(true);
       const updated = await fees(m, { expected: snapshot, values });
+      feedback.success("Tabela de taxas salva no banco oficial");
       if (!active.current) return;
       setSnapshot(updated);
       setSaved(true);
       void refreshRemoteStore().catch(() => undefined);
     } catch (e) {
+      feedback.error("Tabela de taxas não confirmada");
       if (active.current)
         setMessage(
           e instanceof Error ? e.message : "Não foi possível salvar a tabela.",
         );
     } finally {
+      feedback.dismiss();
       lock.current = false;
       if (active.current) setBusy(false);
     }

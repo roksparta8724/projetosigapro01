@@ -1,3 +1,4 @@
+import {beginActionFeedback} from "@/lib/actionFeedback";
 import {useEffect,useState,useRef} from "react";
 import {Link} from "react-router-dom";
 import {PortalFrame} from "@/components/platform/PortalFrame";
@@ -14,7 +15,7 @@ function Workspace({m}:{m:string}){
  const [rows,setRows]=useState<ProtocolFeeRecord[]>([]),[mode,setMode]=useState(""),[query,setQuery]=useState(""),[offset,setOffset]=useState(0),[attempt,setAttempt]=useState(0),[confirmed,setConfirmed]=useState(false),[error,setError]=useState(""),[busy,setBusy]=useState(false),[chosen,setChosen]=useState<ProtocolFeeRecord|null>(null),[docs,setDocs]=useState<StoredPdf[]>([]),[detailConfirmed,setDetailConfirmed]=useState(false),[notice,setNotice]=useState("");
  const [reference,setReference]=useState(""),[dueDate,setDue]=useState(""),[method,setMethod]=useState("pix"),[attachmentId,setAttachment]=useState(""),[proofId,setProof]=useState(""),[paid,setPaid]=useState(""),[receipt,setReceipt]=useState(""),[note,setNote]=useState(""),[review,setReview]=useState("documented_payment");const lock=useRef(false);
  useEffect(()=>{let live=true;setConfirmed(false);setRows([]);setError("");const timer=setTimeout(()=>{void municipalService<{rows:ProtocolFeeRecord[];mode:string}>(m,"protocol_fee_list",{search:query,offset}).then(x=>{if(live){setRows(x.rows);setMode(x.mode);setConfirmed(true);}}).catch(e=>{if(live)setError(e.message);});},query?200:0);return()=>{live=false;clearTimeout(timer);};},[m,query,offset,attempt]);
- async function run(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError("");setNotice("");try{await fn();}catch(e){const message=e instanceof Error?e.message:"Operação não confirmada.";setError(message.includes("municipal_protocol_fee_proof_once_v149")?"Este comprovante já foi utilizado para quitar outra taxa neste município. Confira a referência e o documento original.":message);}finally{lock.current=false;setBusy(false);}}
+ async function run(fn:()=>Promise<void>,success?:string){if(lock.current)return;lock.current=true;setBusy(true);setError("");setNotice("");const feedback=beginActionFeedback();try{await fn();if(success)feedback.success(success);else feedback.complete();}catch(e){feedback.error();const message=e instanceof Error?e.message:"Operação não confirmada.";setError(message.includes("municipal_protocol_fee_proof_once_v149")?"Este comprovante já foi utilizado para quitar outra taxa neste município. Confira a referência e o documento original.":message);}finally{feedback.dismiss();lock.current=false;setBusy(false);}}
  async function open(row:ProtocolFeeRecord,preserveFields=false){
   setDetailConfirmed(false);
   const fn=row.module==="servicos"?municipalService:municipalLicense;
@@ -28,21 +29,21 @@ function Workspace({m}:{m:string}){
  }
  const f=chosen;const canAct=mode==="finance"&&f&&!f.official_protocol&&["awaiting_guide","awaiting_payment"].includes(f.status);
  const save=(action:string,payload:Record<string,unknown>)=>void run(async()=>{
-  if(!f||!detailConfirmed||!canAct)return;
+  if(!f||!detailConfirmed||!canAct)throw Error("Consulte novamente a situação da taxa.");
   setDetailConfirmed(false);
   const response=await municipalService<unknown>(m,"protocol_fee_"+action,{...payload,module:f.module,id:f.request_id});
   const record=confirmedFeeMutation(response,f.module,f.request_id);
   setChosen(record);
   await open(record);
   setNotice("Operação financeira registrada e conferida.");
- });
+ },"Operação financeira registrada e conferida");
  const upload=(kind:string,file:File)=>void run(async()=>{
-  if(!f||!detailConfirmed||!canAct)return;
+  if(!f||!detailConfirmed||!canAct)throw Error("Consulte novamente a situação da taxa.");
   setDetailConfirmed(false);
   await transferMunicipalServicePdf(m,f.request_id,"upload",file,kind,f.module);
   await open(f,true);
   setNotice("Documento atualizado. Os campos preenchidos foram preservados.");
- });
+ },"Documento financeiro atualizado");
  return <PortalFrame title="Taxas iniciais de protocolo" eyebrow="Financeiro municipal" hideSectionHeader><PageShell><SectionPanel title="Taxas iniciais de protocolo" description="Controle de guias e conferência documental de Numeração Predial e Alvarás. Projetos mantêm a integração financeira existente." actions={<Button asChild variant="outline"><Link to="/prefeitura/financeiro/protocolos">Voltar ao controle financeiro</Link></Button>}>
  {error&&<p role="alert" className="text-destructive text-sm">{error}</p>}{notice&&<p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{notice}</p>}
  {!f?<><Input aria-label="Buscar taxas de protocolo" value={query} onChange={e=>{setQuery(e.target.value);setOffset(0);}} placeholder="Buscar requerente, guia ou protocolo"/><div className="grid gap-2 mt-3" aria-busy={!confirmed}>{!confirmed?<p>{error?"Consulta não confirmada.":"Consultando registros autorizados…"}</p>:rows.length?rows.map(x=><button key={x.module+":"+x.request_id} disabled={busy} className="rounded-xl border p-3 text-left hover:bg-muted" onClick={()=>void run(()=>open(x))}><strong>{x.applicant}</strong><p className="text-sm">{x.official_protocol??"Pré-protocolo"} · {x.module==="servicos"?"Numeração Predial":x.kind.replace("licenca:","").replace(/_/g," ")} · {feeCurrency(x.amount_cents)}</p><p className="text-sm text-muted-foreground">{feeStatus(x.status)}</p></button>):<p>Nenhuma taxa registrada.</p>}</div><div className="mt-3 flex flex-wrap gap-2"><Button variant="outline" disabled={offset===0||busy} onClick={()=>setOffset(x=>Math.max(0,x-30))}>Anterior</Button><Button variant="outline" disabled={!confirmed||rows.length<30||busy} onClick={()=>setOffset(x=>x+30)}>Próxima</Button><Button variant="outline" disabled={busy} onClick={()=>setAttempt(x=>x+1)}>Atualizar</Button></div></>:<div className="grid gap-4 text-sm"><Button variant="outline" disabled={busy} onClick={()=>{setChosen(null);setAttempt(x=>x+1);}}>Voltar à fila</Button><div><strong>{f.applicant} · {feeCurrency(f.amount_cents)}</strong><p>{feeStatus(f.status)}</p><p>{f.source}</p></div>{!detailConfirmed&&<div role="status" className="rounded-lg border p-3"><p>Confirme a situação atual antes de realizar outra operação.</p><Button type="button" variant="outline" disabled={busy} onClick={()=>void run(()=>open(f,true))}>Consultar novamente</Button></div>}
