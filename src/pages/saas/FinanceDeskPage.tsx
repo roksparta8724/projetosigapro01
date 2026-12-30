@@ -80,6 +80,7 @@ import { useMunicipality } from "@/hooks/useMunicipality";
 import { usePlatformData } from "@/hooks/usePlatformData";
 import { useLivePlatformRefresh } from "@/hooks/useLivePlatformRefresh";
 import { usePlatformSession } from "@/hooks/usePlatformSession";
+import {useMunicipalFinancialDisclosure} from "@/hooks/useMunicipalFinancialDisclosure";
 import { groupFinancialGuidesByProcess, findOfficialProcessSequenceConflicts } from "@/lib/financeOfficialProcessLedger";
 import "@/styles/sigapro-finance-premium.css";
 
@@ -94,6 +95,8 @@ type FinanceSection =
 
 export function FinanceDeskPage() {
   const { session } = usePlatformSession();
+  const financialDisclosure=useMunicipalFinancialDisclosure(session);
+  const institutionalAmount=(value:number)=>financialDisclosure.allowed?formatCurrency(value):"Restrito";
   const navigate = useNavigate();
   const { municipality, scopeId, institutionSettingsCompat, municipalityId } = useMunicipality();
   const {
@@ -716,7 +719,7 @@ export function FinanceDeskPage() {
               />
               <StatCard
                 label="Total lançado"
-                value={formatCurrency(controlIssuedValue)}
+                value={institutionalAmount(controlIssuedValue)}
                 description="Taxa de protocolo, ISSQN, aprovação/Alvará e Habite-se"
                 icon={ReceiptText}
                 tone="default"
@@ -724,7 +727,7 @@ export function FinanceDeskPage() {
               />
               <StatCard
                 label="Em aberto"
-                value={formatCurrency(controlPendingValue)}
+                value={institutionalAmount(controlPendingValue)}
                 description="Valores aguardando compensação"
                 icon={FileSpreadsheet}
                 tone="amber"
@@ -732,7 +735,7 @@ export function FinanceDeskPage() {
               />
               <StatCard
                 label="Liquidado pelo banco"
-                value={formatCurrency(controlFinancialSummary.bankVerifiedAmount)}
+                value={institutionalAmount(controlFinancialSummary.bankVerifiedAmount)}
                 description="Baixas com evidência externa; simulações e lançamentos manuais excluídos"
                 icon={Landmark}
                 tone="emerald"
@@ -742,7 +745,7 @@ export function FinanceDeskPage() {
             {controlFinancialSummary.unverifiedCompensatedCount>0?(
               <p data-finance-unverified-settlement="true"
                 className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100">
-                {controlFinancialSummary.unverifiedCompensatedCount} guia(s), no total de {formatCurrency(controlSettledValue-controlFinancialSummary.bankVerifiedAmount)},
+                {controlFinancialSummary.unverifiedCompensatedCount} guia(s), no total de {institutionalAmount(controlSettledValue-controlFinancialSummary.bankVerifiedAmount)},
                 estão compensadas no cadastro, mas sem comprovação de baixa bancária.
                 Esses valores não integram a arrecadação verificada.
               </p>
@@ -783,7 +786,7 @@ export function FinanceDeskPage() {
                               </Badge>
                             </div>
                             <p className="mt-1 text-sm text-slate-600">
-                              {getPaymentGuideDisplayReference(process,guide)} • {guide.label} • {formatCurrency(guide.amount)}
+                              {getPaymentGuideDisplayReference(process,guide)} • {guide.label} • {(guide.amountRestricted ? "Valor restrito" : formatCurrency(guide.amount))}
                             </p>
                           </div>
                           <Button asChild variant="outline" className="shrink-0 rounded-full">
@@ -1199,7 +1202,7 @@ export function FinanceDeskPage() {
                               </span>
                             </div>
                             <div role="cell" className="sig-finance-ledger__amount-column">
-                              <strong className="sig-finance-ledger__value">{formatCurrency(guide.amount)}</strong>
+                              <strong className="sig-finance-ledger__value">{(guide.amountRestricted ? "Valor restrito" : formatCurrency(guide.amount))}</strong>
                             </div>
                             <div role="cell" className="sig-finance-ledger__open-column">
                               <Link to={guideLink} className="sig-finance-ledger__open"
@@ -1306,7 +1309,7 @@ export function FinanceDeskPage() {
                           </div>
                           <div className="w-full 2xl:w-auto 2xl:min-w-[620px]">
                             <div className="grid gap-2 text-sm text-slate-600 sm:grid-cols-2 2xl:grid-cols-4">
-                              <div className="sig-dark-panel rounded-xl bg-slate-50 px-3 py-2">Valor: {formatCurrency(guide.amount)}</div>
+                              <div className="sig-dark-panel rounded-xl bg-slate-50 px-3 py-2">Valor: {(guide.amountRestricted ? "Valor restrito" : formatCurrency(guide.amount))}</div>
                               <div className="sig-dark-panel rounded-xl bg-slate-50 px-3 py-2">Vencimento: {guide.dueDate}</div>
                               <div className="sig-dark-panel rounded-xl bg-slate-50 px-3 py-2">Status: Pendente</div>
                               <div className="sig-dark-panel rounded-xl bg-slate-50 px-3 py-2">
@@ -1379,12 +1382,12 @@ export function FinanceDeskPage() {
                   />
                   <AlertCard
                     title="Liquidação bancária comprovada"
-                    description={formatCurrency(controlFinancialSummary.bankVerifiedAmount)}
+                    description={institutionalAmount(controlFinancialSummary.bankVerifiedAmount)}
                     tone={controlFinancialSummary.bankVerifiedCount>0?"success":"default"}
                   />
                   <AlertCard
                     title="Compensação sem comprovante bancário"
-                    description={formatCurrency(settledValue-settledBankVerifiedValue)}
+                    description={institutionalAmount(settledValue-settledBankVerifiedValue)}
                     tone={settledGuides.length>controlFinancialSummary.bankVerifiedCount?"warning":"default"}
                   />
                 </div>
@@ -1434,7 +1437,7 @@ export function FinanceDeskPage() {
                             <p className="mt-1 sig-fit-copy text-sm text-slate-500" title={guide.code}>{getPaymentGuideDisplayReference(process,guide)}</p>
                           </div>
                           <div className="grid gap-2 text-sm text-slate-600 md:grid-cols-3">
-                            <div className="sig-dark-panel rounded-xl bg-slate-50 px-3 py-2">Valor: {formatCurrency(guide.amount)}</div>
+                            <div className="sig-dark-panel rounded-xl bg-slate-50 px-3 py-2">Valor: {(guide.amountRestricted ? "Valor restrito" : formatCurrency(guide.amount))}</div>
                             <div className="sig-dark-panel rounded-xl bg-slate-50 px-3 py-2">Vencimento: {guide.dueDate}</div>
                             <div className="sig-dark-panel rounded-xl bg-slate-50 px-3 py-2">Situação: Pendente</div>
                           </div>

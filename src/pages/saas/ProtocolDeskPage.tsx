@@ -1113,7 +1113,7 @@ export function ProtocolDeskPage() {
                   <p className="mt-2 sig-fit-copy text-sm text-slate-700" title={guide.code}>
                     {guide.code}
                   </p>
-                  <p className="mt-1 text-sm font-medium text-slate-950">{formatCurrency(guide.amount)}</p>
+                  <p className="mt-1 text-sm font-medium text-slate-950">{(guide.amountRestricted ? "Valor restrito" : formatCurrency(guide.amount))}</p>
                   <p className="mt-1 text-xs text-slate-500">Vencimento {guide.dueDate}</p>
                   <p
                     className={`mt-2 text-[11px] font-semibold uppercase tracking-[0.14em] ${
@@ -1756,7 +1756,7 @@ export function ProtocolDeskPage() {
                             <span>
                               Valor:{" "}
                               <strong className="text-slate-900 dark:text-white">
-                                {formatCurrency(item.amount)}
+                                {item.amountRestricted ? "Valor restrito" : formatCurrency(item.amount)}
                               </strong>
                             </span>
                             <span>

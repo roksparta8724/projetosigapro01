@@ -668,6 +668,8 @@ export type InstitutionScopedSettings = InstitutionSettings & { institutionId?: 
 export type PaymentGuideKind = "protocolo" | "iss_obra" | "aprovacao_final" | "habite_se";
 
 export interface PaymentGuideEntry {
+  /** An operational status-only row never represents a zero-value charge. */
+  amountRestricted?: boolean;
   kind: PaymentGuideKind;
   label: string;
   code: string;

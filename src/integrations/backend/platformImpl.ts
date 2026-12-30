@@ -573,7 +573,7 @@ export async function loadRemotePlatformStore(focusProcessRouteKey?: string | nu
     Promise.resolve({ data: [], error: null }),
     readSwitchRows("properties",()=>loadCompleteScopedRows(() => db.from("properties").select("*"))),
     isNeonBackend
-      ? readSwitchRows("payment_guides",()=>loadCompleteScopedRows(() => db.from("payment_guides").select("*").not("process_id", "is", null).order("created_at", { ascending: false })))
+      ? loadCompleteScopedRows(() => db.from("payment_guides_operational_v279").select("*").not("process_id", "is", null).order("created_at", { ascending: false }))
       : loadCompleteScopedRows(() => db.from("payment_guides").select("*").order("created_at", { ascending: false })),
     readSwitchRows("process_parties",()=>loadCompleteScopedRows(() => db.from("process_parties").select("*"))),
     isNeonBackend
@@ -649,7 +649,7 @@ export async function loadRemotePlatformStore(focusProcessRouteKey?: string | nu
   let guidesResult = initialGuidesResult;
   if (isNeonBackend && guidesResult.error && processRows.length > 0) {
     const retryGuides = await loadCompleteScopedRows(() => db
-      .from("payment_guides")
+      .from("payment_guides_operational_v279")
       .select("*")
       .not("process_id", "is", null)
       .order("created_at", { ascending: false }));
@@ -1913,6 +1913,7 @@ export async function loadRemotePlatformStore(focusProcessRouteKey?: string | nu
             officialProcessReference: guide.official_process_reference
               ? String(guide.official_process_reference)
               : undefined,
+            amountRestricted: guide.amount_restricted === true,
             amount: Number(guide.amount ?? 0),
             status:
               guide.superseded_at ? "vencida" : guide.status === "compensada" ||
@@ -2422,6 +2423,7 @@ export async function createRemoteOwnerMessage(input: {
 
 
 export interface PendingPreprotocolPayment {
+  amountRestricted?: boolean;
   processId: string;
   preProtocolNumber: string;
   title: string;
@@ -2455,6 +2457,7 @@ export async function listRemotePendingPreprotocolPayments(): Promise<
     createdAt: String(row.created_at ?? ""),
     guideId: String(row.guide_id ?? ""),
     guideNumber: String(row.guide_number ?? ""),
+    amountRestricted: row.amount == null,
     amount: Number(row.amount ?? 0),
     dueDate: row.due_date ? String(row.due_date) : "",
     guideStatus: String(row.guide_status ?? "pendente"),

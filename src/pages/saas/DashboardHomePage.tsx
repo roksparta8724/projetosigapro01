@@ -39,6 +39,7 @@ import { usePlanCapacityLive } from "@/hooks/usePlanCapacityLive";
 import { useMunicipality } from "@/hooks/useMunicipality";
 import { usePlatformData } from "@/hooks/usePlatformData";
 import { usePlatformSession } from "@/hooks/usePlatformSession";
+import {useMunicipalFinancialDisclosure} from "@/hooks/useMunicipalFinancialDisclosure";
 import { formatOfficialProcessNumber, formatOfficialProcessTitle, getProcessPaymentGuides, getVisibleProcessesByScope, isExternalProfessionalRole, matchesOperationalScope, normalizeOwnerDocument, type ProcessRecord, type ProcessStatus, type SessionUser } from "@/lib/platform";
 
 const statusLabels: Record<ProcessStatus, string> = {
@@ -450,7 +451,9 @@ export function DashboardHomePage() {
   const isExternalProfessional = isExternalProfessionalRole(session.role);
   const isOwner = session.role === "proprietario_consulta" || session.role === "property_owner";
   const isExternal = isExternalProfessional || isOwner;
-  const isFinance = session.role === "financeiro";
+  const financialDisclosure = useMunicipalFinancialDisclosure(session);
+  const canViewFinance = isExternal || financialDisclosure.allowed;
+  const isFinance = session.role === "financeiro" && financialDisclosure.allowed;
   const isAnalyst = session.role === "analista" || session.role === "setor_intersetorial";
 
   // A prefeitura autorizada pela sessão prevalece sobre a seleção visual/cache.
@@ -537,12 +540,12 @@ export function DashboardHomePage() {
   const openRequirements = displayProcesses.filter((process) => getOpenRequirements(process) > 0).length;
   const totalMessages = displayProcesses.reduce((sum, process) => sum + process.messages.length, 0);
   const totalDispatches = displayProcesses.reduce((sum, process) => sum + process.dispatches.length, 0);
-  const allDisplayGuides = processGuideRows.flatMap(({guides})=>guides);
+  const allDisplayGuides = canViewFinance ? processGuideRows.flatMap(({guides})=>guides).filter(guide=>!guide.amountRestricted) : [];
   const financialOverview = summarizeFinancialGuideEvidence(allDisplayGuides);
   const simulatedGuideCount = financialOverview.synthetic.length;
   const displayGuides = financialOverview.actual;
   const tenantGuides = summarizeFinancialGuideEvidence(
-    tenantProcesses.flatMap((process) => processGuides(process)),
+    canViewFinance && !isExternal ? tenantProcesses.flatMap((process) => processGuides(process)).filter(guide=>!guide.amountRestricted) : [],
   ).actual;
   const paymentVolume = financialOverview.issuedAmount;
   const totalGuides = financialOverview.issuedCount;
@@ -617,9 +620,10 @@ export function DashboardHomePage() {
 
   const chartConfig = { total: { label: "Volume", color: "#60a5fa" } };
 
+  const financeRequested = location.pathname.startsWith("/dashboard/financeiro");
   const section = location.pathname.startsWith("/dashboard/processos")
     ? "processos"
-    : location.pathname.startsWith("/dashboard/financeiro")
+    : financeRequested && canViewFinance
       ? "financeiro"
       : location.pathname.startsWith("/dashboard/usuarios")
         ? "usuarios"
@@ -638,7 +642,7 @@ export function DashboardHomePage() {
     : [
         { value: "/dashboard", label: "Visão geral", helper: "Resumo executivo" },
         { value: "/dashboard/processos", label: "Processos", helper: "Fluxo e distribuição" },
-        { value: "/dashboard/financeiro", label: "Financeiro", helper: "Guias e compensações" },
+        ...(canViewFinance ? [{ value: "/dashboard/financeiro", label: "Financeiro", helper: "Guias e compensações" }] : []),
         ...(!isExternal ? [{ value: "/dashboard/operacional", label: "Operacional", helper: "SLA e prioridades" }] : []),
         ...((isMaster || (!isExternal && !isFinance)) ? [{ value: "/dashboard/usuarios", label: "Usuários", helper: "Governança e acessos" }] : []),
       ];
@@ -1186,7 +1190,7 @@ export function DashboardHomePage() {
 
   const renderCurrentSection = () => {
     if (section === "processos") return renderProcesses();
-    if (section === "financeiro") return renderFinance();
+    if (section === "financeiro" && canViewFinance) return renderFinance();
     if (section === "usuarios") return renderUsers();
     if (section === "operacional") return renderOperational();
     return renderOverview();
@@ -1248,7 +1252,11 @@ export function DashboardHomePage() {
 
         {/* Keep the page shell, tabs and plan card mounted while switching modules.
             The corresponding module gate continues to enforce the contract. */}
-        {section === "processos" || section === "operacional" ? (
+        {financeRequested && !canViewFinance ? (
+          <SectionCard title="Acesso financeiro restrito" description={financialDisclosure.loading ? "Confirmando autorização da unidade ativa…" : "Os indicadores institucionais são exclusivos das autoridades designadas e unidades financeiras autorizadas."} icon={ShieldCheck}>
+            <Button type="button" variant="outline" onClick={()=>navigate("/dashboard",{replace:true})}>Voltar à visão geral</Button>
+          </SectionCard>
+        ) : section === "processos" || section === "operacional" ? (
           <PlanModuleRoute module="Protocolo digital">{renderCurrentSection()}</PlanModuleRoute>
         ) : section === "financeiro" ? (
           <PlanModuleRoute module="Financeiro">{renderCurrentSection()}</PlanModuleRoute>
