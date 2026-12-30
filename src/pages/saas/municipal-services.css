@@ -70,3 +70,10 @@
 .fisc-classification-original{overflow-wrap:anywhere}
 @media(max-width:850px){.fisc-queue-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.fisc-queue-filters .ms-search{grid-column:1/-1}}
 @media(max-width:530px){.fisc-classification-grid,.fisc-queue-filters{grid-template-columns:1fr}.fisc-queue-filters .ms-search{grid-column:auto}}
+
+/* V278 — static, consistent geometry for the two fiscal queues.
+   Keep the actual table, tabs and filters mounted from the first paint. */
+.fiscal-stable-workspace{overflow-anchor:none;min-block-size:calc(100dvh - 220px)}
+.fiscal-stable-workspace :is(.ms-card,.ms-tabs,.fisc-metrics,.sig-registry-archive-tabs,.fisc-queue-filters,.sig-municipal-registry,.sig-municipal-table-scroll,.sig-municipal-queue-state){animation:none!important;transition:none!important;overflow-anchor:none;min-inline-size:0}
+.fiscal-stable-workspace :is(.fisc-list-body,.municipal-queue-card>.sig-municipal-registry){min-block-size:200px;align-content:start}
+.fiscal-stable-workspace .fisc-metrics strong{font-variant-numeric:tabular-nums;min-block-size:1.45em}

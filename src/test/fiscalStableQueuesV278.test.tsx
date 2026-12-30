@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+import {act,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
+import {MemoryRouter} from "react-router-dom";
+import {beforeEach,describe,expect,it,vi} from "vitest";
+import type {ReactNode} from "react";
+const mocks=vi.hoisted(()=>({rpc:vi.fn(),services:vi.fn()}));
+vi.mock("@/integrations/backend/databaseClient",()=>({backendClient:{rpc:mocks.rpc}}));
+vi.mock("@/integrations/backend/platform",()=>({municipalService:mocks.services,transferMunicipalServicePdf:vi.fn()}));
+vi.mock("@/hooks/usePlatformSession",()=>({usePlatformSession:()=>({session:{id:"fiscal-qa",name:"Fiscal QA",municipalityId:"municipio-qa",role:"fiscal",department:"Fiscalização"}})}));
+vi.mock("@/hooks/usePlanEntitlements",()=>({usePlanEntitlements:()=>({canUseModule:()=>true,isResolving:false,isDenialConfirmed:true})}));
+vi.mock("@/components/platform/PortalFrame",()=>({PortalFrame:({children}:{children:ReactNode})=><main>{children}</main>}));
+vi.mock("@/components/platform/PageShell",()=>({PageShell:({children}:{children:ReactNode})=><>{children}</>}));
+vi.mock("@/components/platform/InternalTabs",()=>({InternalTabs:()=>null}));
+vi.mock("@/hooks/useRecordActivity",()=>({useRecordActivity:()=>({isUnread:()=>false}),markRecordActivity:vi.fn()}));
+import {CitizenFiscalChannelPage} from "@/pages/saas/CitizenFiscalChannelPage";
+import {MunicipalServicesPage} from "@/pages/saas/MunicipalServicesPage";
+function deferred<T>(){let resolve!:(v:T)=>void;const promise=new Promise<T>(r=>{resolve=r;});return{promise,resolve};}
+const ok=(data:unknown)=>({data,error:null});
+const ctx={mode:"fiscal",ready:true};
+const timestamp="2026-12-29T11:00:00Z";
+const row={id:"case",number:1,subject:"Ocorrência QA",address:"Rua fictícia",status:"recebida",created_at:timestamp,updated_at:timestamp};
+const counts={total:1,recebida:1,em_analise:0,respondida:0,concluida:0};
+const service={id:"service",kind:"vistoria",number:2,year:2026,applicant:"Pedido QA",address:"Rua fictícia",status:"fiscalizacao",updated_at:timestamp};
+beforeEach(()=>{mocks.rpc.mockReset();mocks.services.mockReset();});
+describe("V278 — continuidade visual das filas de Fiscalização",()=>{
+ it("mantém cabeçalho, marcadores, filtros e arquivo na mesma estrutura até a autorização e os dados",async()=>{
+  const auth=deferred<unknown>(),list=deferred<unknown>();
+  mocks.rpc.mockImplementation((_fn,{a})=>a==="context"?auth.promise:a==="list"?list.promise:Promise.resolve(ok(counts)));
+  render(<MemoryRouter initialEntries={["/prefeitura/fiscalizacao/atendimentos"]}><CitizenFiscalChannelPage/></MemoryRouter>);
+  const table=screen.getByRole("table",{name:"Atendimentos encontrados"}),archive=screen.getByRole("group",{name:"Arquivo de atendimentos"});
+  const filter=screen.getByLabelText("Filtrar assunto da fiscalização");
+  expect(within(table).getByText("Marcadores")).toBeVisible();
+  expect(filter).toBeDisabled();
+  expect(screen.queryByText(row.subject)).not.toBeInTheDocument();
+  await act(async()=>{list.resolve(ok({rows:[row]}));});
+  expect(screen.queryByText(row.subject)).not.toBeInTheDocument();
+  await act(async()=>{auth.resolve(ok(ctx));});
+  expect(await screen.findByText(row.subject)).toBeVisible();
+  expect(screen.getByRole("table",{name:"Atendimentos encontrados"})).toBe(table);
+  expect(screen.getByRole("group",{name:"Arquivo de atendimentos"})).toBe(archive);
+  expect(screen.getByLabelText("Filtrar assunto da fiscalização")).toBe(filter);
+ });
+ it("atualiza a lista de manifestações sem apagar a última leitura e bloqueia ações até a confirmação",async()=>{
+  mocks.rpc.mockImplementation(async(_fn,{a})=>ok(a==="context"?ctx:a==="list"?{rows:[row]}:counts));
+  render(<MemoryRouter initialEntries={["/prefeitura/fiscalizacao/atendimentos"]}><CitizenFiscalChannelPage/></MemoryRouter>);
+  expect(await screen.findByText(row.subject)).toBeVisible();
+  const table=screen.getByRole("table",{name:"Atendimentos encontrados"});
+  const auth=deferred<unknown>(),list=deferred<unknown>();
+  mocks.rpc.mockImplementation((_fn,{a})=>a==="context"?auth.promise:a==="list"?list.promise:Promise.resolve(ok(counts)));
+  fireEvent.click(screen.getByRole("button",{name:"Atualizar"}));
+  expect(within(table).getByText(row.subject)).toBeVisible();
+  expect(within(table).getByRole("button",{name:"Abrir"})).toBeDisabled();
+  await act(async()=>{list.resolve(ok({rows:[{...row,subject:"Ocorrência atualizada"}]}));});
+  expect(within(table).getByText(row.subject)).toBeVisible();
+  expect(within(table).getByRole("button",{name:"Abrir"})).toBeDisabled();
+  await act(async()=>{auth.resolve(ok(ctx));});
+  expect(within(table).getByText("Ocorrência atualizada")).toBeVisible();
+  expect(within(table).getByRole("button",{name:"Abrir"})).toBeEnabled();
+  expect(screen.getByRole("table",{name:"Atendimentos encontrados"})).toBe(table);
+ });
+ it("vistorias mostram desde o início a tabela definitiva sem substituir cards após o contexto",async()=>{
+  const auth=deferred<unknown>(),list=deferred<unknown>();
+  mocks.services.mockImplementation((_m,a)=>a==="context"?auth.promise:list.promise);
+  render(<MemoryRouter initialEntries={["/prefeitura/fiscalizacao"]}><MunicipalServicesPage/></MemoryRouter>);
+  const table=screen.getByRole("table",{name:"Solicitações fiscais"}),header=screen.getByRole("heading",{name:"Fila de atendimento"}),tab=screen.getByRole("button",{name:"Minha fila"});
+  expect(within(table).getByText("Marcadores")).toBeVisible();
+  expect(within(table).getByText("Consultando solicitações…")).toBeVisible();
+  expect(tab).toBeDisabled();
+  expect(screen.queryByText(service.applicant)).not.toBeInTheDocument();
+  await act(async()=>{auth.resolve(ctx);});
+  await waitFor(()=>expect(mocks.services.mock.calls.some(([,a])=>a==="list")).toBe(true));
+  expect(screen.getByRole("table",{name:"Solicitações fiscais"})).toBe(table);
+  await act(async()=>{list.resolve({rows:[service]});});
+  expect(await screen.findByText(service.applicant)).toBeVisible();
+  expect(screen.getByRole("table",{name:"Solicitações fiscais"})).toBe(table);
+  expect(screen.getByRole("heading",{name:"Fila de atendimento"})).toBe(header);
+  expect(screen.getByRole("button",{name:"Minha fila"})).toBe(tab);
+ });
+ it("não apresenta dados após negativa da consulta de contexto",async()=>{
+  const auth=deferred<unknown>();
+  mocks.rpc.mockImplementation((_fn,{a})=>a==="context"?auth.promise:Promise.resolve(ok(a==="list"?{rows:[row]}:counts)));
+  render(<MemoryRouter initialEntries={["/prefeitura/fiscalizacao/atendimentos"]}><CitizenFiscalChannelPage/></MemoryRouter>);
+  await act(async()=>{auth.resolve({data:null,error:{code:"42501",message:"permission denied"}});});
+  expect(await screen.findByRole("alert")).toHaveTextContent("Acesso não confirmado");
+  expect(screen.queryByText(row.subject)).not.toBeInTheDocument();
+ });
+});
