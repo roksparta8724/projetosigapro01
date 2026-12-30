@@ -1,3 +1,5 @@
+import "@/styles/action-feedback.css";
+import {FormValidationFeedback} from "@/components/platform/FormValidationFeedback";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { lazy, Suspense, useEffect, useLayoutEffect } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -238,6 +240,7 @@ const App = () => {
                 <TooltipProvider>
                   <Toaster />
                   <Sonner />
+                  <FormValidationFeedback />
                   <BrowserRouter>
                     <AppErrorBoundary>
                       <SeamlessRefreshGate />

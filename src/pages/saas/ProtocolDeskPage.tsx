@@ -1,3 +1,4 @@
+import {beginActionFeedback} from "@/lib/actionFeedback";
 ﻿import { Link } from "react-router-dom";
 import {
   AlertTriangle,
@@ -818,6 +819,7 @@ export function ProtocolDeskPage() {
     setProtocolActionBusy(busyKey);
     setProtocolActionStatus("");
 
+    const feedback=beginActionFeedback("Registrando triagem…");
     try {
       await updateProcessTriage({
         processId: process.id,
@@ -828,6 +830,7 @@ export function ProtocolDeskPage() {
             ? "Conferência documental iniciada pelo atendimento administrativo."
             : "Documentação obrigatória conferida e triagem concluída.",
       });
+      feedback.success("Triagem atualizada");
       setProtocolActionStatus(
         status === "em_triagem"
           ? `Triagem iniciada para ${formatOfficialProcessNumber(process.protocol)}.`
@@ -842,12 +845,14 @@ export function ProtocolDeskPage() {
             : "Triagem concluída. Aguarde a confirmação da guia antes do despacho formal.",
       );
     } catch (error) {
+      feedback.error();
       setProtocolActionStatus(
         error instanceof Error
           ? `Não foi possível atualizar a triagem: ${error.message}`
           : "Não foi possível atualizar a triagem no banco oficial.",
       );
     } finally {
+      feedback.dismiss();
       setProtocolActionBusy("");
     }
   };
@@ -859,6 +864,7 @@ export function ProtocolDeskPage() {
     setProtocolActionBusy(busyKey);
     setProtocolActionStatus("");
 
+    const feedback=beginActionFeedback("Confirmando pagamento do pré-protocolo…");
     try {
       const result = await confirmRemotePreprotocolPayment(item.processId);
       await Promise.allSettled([
@@ -866,18 +872,21 @@ export function ProtocolDeskPage() {
         refreshPreprotocolPayments(),
       ]);
 
+      feedback.success("Pagamento confirmado; processo registrado");
       setProtocolActionStatus(
         `Pagamento confirmado. O pré-protocolo ${item.preProtocolNumber} virou o processo ${formatOfficialProcessNumber(
           result.protocol_number,
         )} e entrou na Triagem de Protocolo.`,
       );
     } catch (error) {
+      feedback.error();
       setProtocolActionStatus(
         error instanceof Error
           ? `Não foi possível confirmar o pagamento do pré-protocolo: ${error.message}`
           : "Não foi possível confirmar o pagamento do pré-protocolo.",
       );
     } finally {
+      feedback.dismiss();
       setProtocolActionBusy("");
     }
   };
@@ -897,20 +906,24 @@ export function ProtocolDeskPage() {
     setProtocolActionBusy(`payment-${process.id}`);
     setProtocolActionStatus("");
 
+    const feedback=beginActionFeedback("Confirmando pagamento da guia…");
     try {
       await markGuideAsPaid(process.id, session.name, "protocolo");
+      feedback.success("Pagamento de protocolo confirmado");
       setProtocolActionStatus(
         process.triage.status === "concluido" && getPendingTriageDocuments(process) === 0
           ? "Guia confirmada. Confira a atualização e faça o despacho formal ao Urbanismo."
           : "Guia confirmada. O processo permanece no Protocolo até a conferência e conclusão da triagem.",
       );
     } catch (error) {
+      feedback.error();
       setProtocolActionStatus(
         error instanceof Error
           ? `Não foi possível confirmar o pagamento: ${error.message}`
           : "Não foi possível confirmar o pagamento no banco oficial.",
       );
     } finally {
+      feedback.dismiss();
       setProtocolActionBusy("");
     }
   };
@@ -928,14 +941,18 @@ export function ProtocolDeskPage() {
     const key = `reconcile-${process.id}`;
     setProtocolActionBusy(key);
     setProtocolActionStatus("");
+    const feedback=beginActionFeedback("Reconciliando triagem…");
     try {
       await reconcileRemoteProcessTriage(process.id, reason);
       await refreshRemoteStore();
       setTriageRecoveryReason("");
+      feedback.success("Retorno à triagem confirmado");
       setProtocolActionStatus(`${formatOfficialProcessNumber(process.protocol)} retornou à Triagem com histórico preservado. Confira os anexos e conclua a triagem normalmente.`);
     } catch (error) {
+      feedback.error();
       setProtocolActionStatus(error instanceof Error ? `Não foi possível reconciliar a etapa: ${error.message}` : "Não foi possível corrigir a etapa no SIGAPRO.");
     } finally {
+      feedback.dismiss();
       setProtocolActionBusy("");
     }
   };
@@ -957,6 +974,7 @@ export function ProtocolDeskPage() {
     setProtocolActionBusy(busyKey);
     setProtocolActionStatus("");
 
+    const feedback=beginActionFeedback("Encaminhando processo…");
     try {
       await dispatchProcess({
         processId: process.id,
@@ -968,16 +986,19 @@ export function ProtocolDeskPage() {
         visibility: "misto",
         priority: "media",
       });
+      feedback.success("Encaminhamento registrado");
       setProtocolActionStatus(
         `${formatOfficialProcessNumber(process.protocol)} despachado para ${URBAN_ANALYSIS_DEPARTMENT}.`,
       );
     } catch (error) {
+      feedback.error();
       setProtocolActionStatus(
         error instanceof Error
           ? `Não foi possível despachar o processo: ${error.message}`
           : "Não foi possível despachar o processo para o Urbanismo.",
       );
     } finally {
+      feedback.dismiss();
       setProtocolActionBusy("");
     }
   };

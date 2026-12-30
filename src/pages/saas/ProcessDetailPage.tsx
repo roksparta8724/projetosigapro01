@@ -1,3 +1,4 @@
+import {beginActionFeedback} from "@/lib/actionFeedback";
 import { isValidPixPayload } from "@/lib/pix";
 import { renderGuideOriginalPdf } from "@/lib/guidePdf";
 import { activityScope, processActivityRevision } from "@/lib/recordActivity";
@@ -2320,18 +2321,22 @@ export function ProcessDetailPage() {
       );
       return false;
     }
+    const feedback=beginActionFeedback("Registrando operação no processo…");
     setProcessActionBusy(key);
     setProcessActionStatus("");
     try {
       await action();
       setProcessActionStatus(successMessage);
+      feedback.success("Operação registrada",successMessage);
       return true;
     } catch (error) {
+      feedback.error();
       setProcessActionStatus(
         error instanceof Error ? error.message : "Não foi possível concluir a operação no banco oficial.",
       );
       return false;
     } finally {
+      feedback.dismiss();
       setProcessActionBusy("");
     }
   };

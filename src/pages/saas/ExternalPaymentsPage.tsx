@@ -1,3 +1,4 @@
+import {beginActionFeedback} from "@/lib/actionFeedback";
 import {formatPreProtocolReference,isGuideOverdue} from "@/lib/paymentReferenceDisplay";
 import {refreshAfterBankConfirmation} from "@/lib/guideRefresh";
 import { useEffect, useMemo, useState } from "react";
@@ -169,16 +170,20 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
     if(method==="pix" && collectionConfig.pix_provider==="caixa_pix_chave"){
       const key=guideKey(process,guide);
       setBusyGuideAction({key,action:"pix"});setStatusGuideKey(key);setGuideActionStatus("");
+      const feedback=beginActionFeedback("Gerando Pix da Caixa…");
+      let registered=false;
       try{
         if(!backendClient)throw Error("Banco de dados oficial indisponível.");
         const {data,error}=await backendClient.rpc("issue_caixa_pix_by_key_v260",{_municipality_id:effectiveScopeId,_guide_code:guide.code});
         if(error||!data||data.payment_provider!=="caixa_pix_chave"||data.guide_number!==guide.code||pixPayloadAmountCents(data.pix_code)!==Math.round(guide.amount*100))throw Error(error?.message||"O Pix da Caixa não foi confirmado no cadastro municipal.");
+        registered=true;
         await refreshRemoteStore().catch(()=>undefined);
         const archived=await openExternalGuide(process,guide,null,true);
+        if(archived)feedback.success("Pix da Caixa gerado","A compensação depende da confirmação do recebimento.");else feedback.warning("Pix gerado","Recupere o PDF em Visualizar guia; não gere novamente.");
         setGuideActionStatus(archived?"Pix da Caixa disponível. Confira o beneficiário e pague uma única vez. A baixa depende da conferência do extrato pelo Financeiro.":"Pix gerado. Use Visualizar guia para recuperar o PDF original, sem gerar outro Pix.");
         await refreshRemoteStore().catch(()=>undefined);
-      }catch(error){setGuideActionStatus(error instanceof Error?error.message:"Não foi possível gerar o Pix da Caixa.");}
-      finally{setBusyGuideAction(null);}
+      }catch(error){if(registered)feedback.warning("Pix registrado","Consulte a guia antes de repetir.");else feedback.error("Pix não confirmado");setGuideActionStatus(error instanceof Error?error.message:"Não foi possível gerar o Pix da Caixa.");}
+      finally{feedback.dismiss();setBusyGuideAction(null);}
       return;
     }
     setRealBoletoError("");setPayerContext(null);setPayerLoadError("");setPayerLoading(true);setRealBoletoTarget({process,guide:selected,method});
@@ -295,6 +300,7 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
     setRealBoletoError("");
     setGuideActionStatus("");
     // Stay on the payment screen; archive the original without a blank tab.
+    const feedback=beginActionFeedback(selected.method==="pix"?"Solicitando Pix oficial ao banco…":"Solicitando boleto oficial ao banco…");
     let issued=false;
     try {
       const stored=await readGuideOriginal(effectiveScopeId,guide.code);
@@ -321,13 +327,14 @@ function PaymentWorkspace({session,institution}:{session:ReturnType<typeof usePl
       await refreshRemoteStore().catch(()=>undefined);
       const archived=await openExternalGuide(process,guide,null,true);
       if(!archived)throw Error("Cobrança registrada, mas o PDF original ainda não está disponível. Use Visualizar guia para recuperar a DAM sem emitir outro boleto ou Pix.");
+      feedback.success("Cobrança oficial registrada","DAM original arquivada. Confira a situação do pagamento; não emita outra cobrança.");
       await reconcileArchivedProductionGuide(guide.code);
       await refreshRemoteStore().catch(()=>undefined);
     } catch(error) {
       const message=error instanceof Error?error.message:"Falha na emissão bancária.";
-      if(issued)setGuideActionStatus("Cobrança já registrada. "+message);
-      else {setRealBoletoError(message);await refreshRemoteStore().catch(()=>undefined);}
-    } finally {setBusyGuideAction(null);}
+      if(issued){feedback.warning("Cobrança registrada","Consulte a guia antes de emitir novamente.");setGuideActionStatus("Cobrança já registrada. "+message);}
+      else {feedback.error("Cobrança não confirmada");setRealBoletoError(message);await refreshRemoteStore().catch(()=>undefined);}
+    } finally {feedback.dismiss();setBusyGuideAction(null);}
   };
 
   const reconcileArchivedProductionGuide = async (guideCode:string) => {
