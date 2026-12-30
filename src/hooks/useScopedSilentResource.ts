@@ -9,6 +9,36 @@ type ConfirmedCache = { data: unknown; expiresAt: number };
 
 const confirmedCache = municipalSessionMap<ConfirmedCache>();
 const MAX_CONFIRMED_CACHE_ENTRIES = 32;
+const prefetchFlights = municipalSessionMap<Promise<unknown>>();
+/** Only the exact authenticated scope may reuse a confirmed read. */
+export function readPrefetchedMunicipalResource<T>(key: string, cacheMs = 30000) {
+  return cachedValue<T>(key, cacheMs);
+}
+export function invalidatePrefetchedMunicipalResource(key: string) {
+  confirmedCache.delete(key);
+  prefetchFlights.delete(key);
+}
+/** Warm authorized, read-only data in memory. Navigation can join the same
+ * request; neither a new account nor a new lotação can use its result. */
+export function preloadScopedMunicipalResource<T>(key: string, load: () => Promise<T>, cacheMs = 30000): Promise<T> {
+  const cached = cachedValue<T>(key, cacheMs);
+  if (cached !== undefined) return Promise.resolve(cached);
+  const existing = prefetchFlights.get(key);
+  if (existing) return existing as Promise<T>;
+  const generation = municipalSessionGeneration();
+  const flight = Promise.resolve().then(() => {
+    if (generation !== municipalSessionGeneration()) throw Error("Sessão alterada. Consulte novamente.");
+    return load();
+  }).then(data => {
+    if (generation !== municipalSessionGeneration()) throw Error("Sessão alterada. Consulte novamente.");
+    if (prefetchFlights.get(key) === flight) cacheConfirmed(key, data, cacheMs);
+    return data;
+  }).finally(() => {
+    if (prefetchFlights.get(key) === flight) prefetchFlights.delete(key);
+  });
+  prefetchFlights.set(key, flight);
+  return flight;
+}
 
 function cachedValue<T>(key: string, cacheMs: number): T | undefined {
   if (cacheMs <= 0) return undefined;
@@ -56,6 +86,7 @@ export function useScopedSilentResource<T>(
     let pending = false;
     let flight: Promise<void> | null = null;
     let lastCompleted = 0;
+    let firstRead = true;
     const cached = cachedValue<T>(key, cacheMs);
     setSnapshot({ generation, key, data: cached, error: "" });
     const run = (urgent = false): Promise<void> => {
@@ -66,7 +97,9 @@ export function useScopedSilentResource<T>(
         do {
           pending = false;
           try {
-            const data = await loadRef.current();
+            const prefetched = firstRead ? prefetchFlights.get(key) as Promise<T> | undefined : undefined;
+            firstRead = false;
+            const data = await (prefetched ?? loadRef.current());
             if (disposed || generation !== municipalSessionGeneration()) return;
             cacheConfirmed(key, data, cacheMs);
             setSnapshot({ generation, key, data, error: "" });

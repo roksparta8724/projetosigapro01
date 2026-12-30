@@ -1,3 +1,4 @@
+import {clearMunicipalSessionCaches} from "@/lib/municipalSessionCache";
 import {render,screen,within,fireEvent,waitFor} from "@testing-library/react";
 import {MemoryRouter} from "react-router-dom";
 import {vi,describe,it,expect,beforeEach} from "vitest";
@@ -16,7 +17,7 @@ const id="11111111-1111-4111-8111-111111111111";
 const ts="2026-12-29T11:00:00Z";
 let mode="external",row:Record<string,unknown>|null=null,history:Record<string,unknown>[]=[];
 const base={id,number:1,subject:"Ruído recorrente",address:"Rua fictícia",body:"Descrição original da ocorrência",author_name:"Pessoa fictícia",unit:"Fiscalização",created_at:ts,updated_at:ts,status:"recebida",workspace:{canManage:true,canStop:false,unitArchived:false,markers:[]},fiscal_markers:[]};
-beforeEach(()=>{mode="external";row=null;history=[];rpc.mockReset();rpc.mockImplementation(async (_name:string,{a,payload}:{a:string;payload:Record<string,unknown>})=>{
+beforeEach(()=>{clearMunicipalSessionCaches();mode="external";row=null;history=[];rpc.mockReset();rpc.mockImplementation(async (_name:string,{a,payload}:{a:string;payload:Record<string,unknown>})=>{
  if(a==="context")return{data:{mode,ready:true}};
  if(a==="list")return{data:{rows:row?[row]:[]}};
  if(a==="summary")return{data:{total:row?1:0,recebida:row?1:0,em_analise:0,respondida:0,concluida:0}};

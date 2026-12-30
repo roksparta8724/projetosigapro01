@@ -18,7 +18,9 @@ import {MunicipalRecordRegistry,RegistryOpenButton,RegistryStatus} from "@/compo
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {usePlatformSession} from "@/hooks/usePlatformSession";
-import {useScopedSilentResource} from "@/hooks/useScopedSilentResource";
+import {useMunicipalSessionGeneration} from "@/lib/municipalSessionCache";
+import {useScopedSilentResource,preloadScopedMunicipalResource} from "@/hooks/useScopedSilentResource";
+import {MunicipalWorkspaceOpening,useMunicipalWorkspaceOpening} from "@/components/platform/MunicipalWorkspaceOpening";
 import {municipalReurb,transferMunicipalServicePdf} from "@/integrations/backend/platform";
 import {canRetainMunicipalQueue} from "@/lib/municipalRpcRecovery";
 import {validateMunicipalPdfBatch,validateMunicipalPdfContents} from "@/lib/municipalServiceQueue";
@@ -38,9 +40,25 @@ const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const displayDate=(value:string)=>{const d=new Date(value);return Number.isFinite(d.getTime())?d.toLocaleString("pt-BR"):"—";};
 function safeSnapshot<T>(r:{data?:T;error:string}){return !r.error||canRetainMunicipalQueue(Error(r.error))?r.data:undefined;}
 
+async function readReurbContext(m:string) {
+ const r=await municipalReurb<Context>(m,"context");
+ if(!["admin","externo","habitacao","protocolo","financeiro"].includes(r.mode)||typeof r.configured!=="boolean"||typeof r.unitRegistered!=="boolean"||!Array.isArray(r.parents)||!Array.isArray(r.authorities))throw Error("Acesso à Habitação não confirmado.");
+ return r;
+}
+async function readReurbQueue(m:string,search="",offset=0,unitArchive=false) {
+ const r=await municipalReurb<{rows:CaseRow[]}>(m,"list",{search,offset,unitArchived:unitArchive});
+ if(!Array.isArray(r.rows))throw Error("Consulta não confirmada.");
+ return r;
+}
+export function preloadMunicipalReurbWorkspace(m:string,scope:string) {
+ return Promise.all([
+  preloadScopedMunicipalResource(scope+":reurb:context",()=>readReurbContext(m)),
+  preloadScopedMunicipalResource(scope+":reurb:list:"+JSON.stringify(["",0,false]),()=>readReurbQueue(m)),
+ ]);
+}
 export function MunicipalReurbPage(){
- const {session}=usePlatformSession();const {pathname}=useLocation();const m=session.municipalityId||session.tenantId||"";
- return <ReurbWorkspace key={[m,session.id,session.role,session.department,pathname].join(":")} m={m} scope={[m,session.id,session.role,session.department].join(":")}/>;
+ const {session}=usePlatformSession();const {pathname}=useLocation();const m=session.municipalityId||session.tenantId||"",generation=useMunicipalSessionGeneration();
+ return <ReurbWorkspace key={[m,session.id,session.role,session.department,pathname,generation].join(":")} m={m} scope={[m,session.id,session.role,session.department].join(":")}/>;
 }
 function ReurbWorkspace({m,scope}:{m:string;scope:string}){
  const [params,setParams]=useSearchParams();const {pathname}=useLocation();const external=pathname.startsWith("/externo/");
@@ -49,10 +67,12 @@ function ReurbWorkspace({m,scope}:{m:string;scope:string}){
  const [error,setError]=useState(""),[success,setSuccess]=useState(""),[busy,setBusy]=useState(false),[progress,setProgress]=useState("");
  const lock=useRef(false),clientKey=useRef("");
  const rpc=useCallback(<T,>(a:string,payload:Record<string,unknown>={})=>municipalReurb<T>(m,a,payload),[m]);
- const context=useScopedSilentResource(m?scope+":context":null,async()=>{const r=await rpc<Context>("context");if(!["admin","externo","habitacao","protocolo","financeiro"].includes(r.mode)||typeof r.configured!=="boolean"||typeof r.unitRegistered!=="boolean"||!Array.isArray(r.parents)||!Array.isArray(r.authorities))throw Error("Acesso à Habitação não confirmado.");return r;},30000,30000);
+ const context=useScopedSilentResource(m?scope+":reurb:context":null,()=>readReurbContext(m),30000,30000);
  const ctx=safeSnapshot(context);
- const list=useScopedSilentResource(ctx?scope+":list:"+JSON.stringify([search,offset,unitArchive]):null,async()=>{const r=await rpc<{rows:CaseRow[]}>("list",{search,offset,unitArchived:unitArchive});if(!Array.isArray(r.rows))throw Error("Consulta não confirmada.");return r;},30000,30000);
- const detailResource=useScopedSilentResource(ctx&&id?scope+":detail:"+id:null,async()=>{const r=await rpc<Detail>("detail",{id});if(r.request?.id!==id||!Array.isArray(r.attachments)||!Array.isArray(r.events)||!Array.isArray(r.allowedUploadKinds))throw Error("Expediente não confirmado.");return r;},30000,30000);
+ // The server validates the list independently; context and default queue
+ // are read concurrently, but no row or command is shown without context.
+ const list=useScopedSilentResource(m?scope+":reurb:list:"+JSON.stringify([search,offset,unitArchive]):null,()=>readReurbQueue(m,search,offset,unitArchive),30000,30000);
+ const detailResource=useScopedSilentResource(m&&id?scope+":reurb:detail:"+id:null,async()=>{const r=await rpc<Detail>("detail",{id});if(r.request?.id!==id||!Array.isArray(r.attachments)||!Array.isArray(r.events)||!Array.isArray(r.allowedUploadKinds))throw Error("Expediente não confirmado.");return r;},30000,30000);
  const visible=safeSnapshot(list)?.rows??[];const detail=safeSnapshot(detailResource);
  const blocked=busy||!!context.error||!ctx;const detailBlocked=blocked||!!detailResource.error||!detail;
  const plan=usePlanEntitlements();
@@ -64,6 +84,8 @@ function ReurbWorkspace({m,scope}:{m:string;scope:string}){
  const action=async(a:string,payload:Record<string,unknown>={})=>{const r=await rpc<Mutation>(a,{id,...payload});if(r.ok!==true)throw Error("Gravação não confirmada.");await refresh();setSuccess("Operação registrada no expediente.");};
  const upload=(kind:string,files:File[])=>{if(detailBlocked||!detail||!files.length)return;void run(async()=>{const issue=validateMunicipalPdfBatch(files,detail.attachments.length,60);if(issue)throw Error(issue);await validateMunicipalPdfContents(files);let n=0;try{for(const file of files){setProgress("Enviando "+(n+1)+"/"+files.length+"…");await transferMunicipalServicePdf(m,id,"upload",file,kind,"reurb");n++;}}finally{await detailResource.refresh();}setSuccess(n+" documento(s) armazenado(s).");});};
  const download=(doc:Attachment,save=false)=>{if(detailBlocked)return;const tab=save?null:window.open("","_blank");if(tab)tab.opener=null;void run(async()=>{try{const result=await transferMunicipalServicePdf(m,id,"read",doc.id,"complementar","reurb");if(!(result instanceof Blob))throw Error("PDF não confirmado.");const url=URL.createObjectURL(result);if(tab)tab.location.href=url;else{const a=document.createElement("a");a.href=url;a.download=doc.filename;a.click();}window.setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(e){tab?.close();throw e;}});};
+ const opening=useMunicipalWorkspaceOpening(!!context.error||!!ctx&&(creating||(!id&&(list.confirmed||!!list.error))||!!id&&(detailResource.confirmed||!!detailResource.error)));
+ if(opening)return <PortalFrame eyebrow="Gestão territorial" title="Habitação e Regularização Fundiária" hideSectionHeader><PageShell><MunicipalWorkspaceOpening/></PageShell></PortalFrame>;
  return <PortalFrame eyebrow="Gestão territorial" title="Habitação e Regularização Fundiária" hideSectionHeader><PageShell><main className="reurb-workspace" data-content-flow="page">
  <header className="reurb-header"><div className="reurb-heading"><span className="reurb-icon"><Building2 size={24}/></span><div><p className="reurb-kicker">Gestão municipal de Habitação</p><h1>Regularização fundiária</h1><p>REURB-S e REURB-E · Do requerimento ao registro imobiliário.</p></div></div><div className="reurb-actions"><Button variant="outline" size="sm" disabled={busy} onClick={()=>void refresh()}><RefreshCw size={16}/> Atualizar consulta</Button>{!external&&<Button asChild variant="outline" size="sm"><Link to="/prefeitura/comunicacoes">Comunicações oficiais</Link></Button>}</div></header>
  {context.error&&<p className="reurb-alert" role="alert">{context.error}</p>}
