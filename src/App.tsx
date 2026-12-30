@@ -5,7 +5,8 @@ import { lazy, Suspense, useEffect, useLayoutEffect } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
-import { AuthGatewayProvider } from "@/hooks/useAuthGateway";
+import { AuthGatewayProvider, useAuthGateway } from "@/hooks/useAuthGateway";
+import {municipalSessionGeneration} from "@/lib/municipalSessionCache";
 import { AppBootstrapProvider, useAppBootstrap } from "@/hooks/useAppBootstrap";
 import { PlatformSessionProvider, usePlatformSession } from "@/hooks/usePlatformSession";
 import { PlatformDataProvider } from "@/hooks/usePlatformData";
@@ -263,6 +264,7 @@ export default App;
 const AppRoutes = () => {
   const bootstrap = useAppBootstrap();
   const { session } = usePlatformSession();
+  const auth = useAuthGateway();
   const location = useLocation();
   const canShowPublicLanding = shouldShowPublicLanding(bootstrap.resolution);
   const pathname = location.pathname;
@@ -315,15 +317,46 @@ const AppRoutes = () => {
 
   useEffect(() => {
     const municipalityId = session.municipalityId || session.tenantId || "";
-    if (!municipalityId || session.id === "unknown" || pathname === "/prefeitura/alvaras" || !/^\/(dashboard|prefeitura)(?:\/|$)/.test(pathname)) return;
+    const identityConfirmed = auth.authResolved && auth.isAuthenticated &&
+      session.id === (auth.authenticatedProfileId || auth.authenticatedUserId);
+    if (!municipalityId || session.id === "unknown" || !identityConfirmed ||
+        session.accountStatus !== "active" || !/^\/(dashboard|prefeitura|externo)(?:\/|$)/.test(pathname)) return;
     const scope = [municipalityId, session.id, session.role, session.department].join(":");
+    const generation = municipalSessionGeneration();
+    let disposed = false;
+    const active = () => !disposed && generation === municipalSessionGeneration();
+    const warm = (anchor: HTMLAnchorElement) => {
+      if(!active() || anchor.origin !== window.location.origin || anchor.pathname === pathname) return;
+      const path = anchor.pathname;
+      const query = anchor.search;
+      if (["/prefeitura/servicos","/prefeitura/fiscalizacao","/prefeitura/cadastro-imobiliario","/externo/servicos"].includes(path)) {
+        void import("@/pages/saas/MunicipalServicesPage").then(module => active() && module.preloadMunicipalServiceWorkspace(municipalityId, scope, path, query)).catch(() => undefined);
+      } else if (["/prefeitura/habitacao","/externo/habitacao"].includes(path)) {
+        void import("@/pages/saas/MunicipalReurbPage").then(module => active() && module.preloadMunicipalReurbWorkspace(municipalityId, scope)).catch(() => undefined);
+      } else if (["/prefeitura/fiscalizacao/atendimentos","/externo/fiscalizacao"].includes(path)) {
+        void import("@/pages/saas/CitizenFiscalChannelPage").then(module => active() && module.preloadCitizenFiscalWorkspace(municipalityId, scope)).catch(() => undefined);
+      } else if (["/prefeitura/alvaras","/externo/alvaras"].includes(path)) {
+        void import("@/pages/saas/MunicipalLicensesPage").then(module => active() && module.preloadMunicipalLicenseWorkspace(municipalityId, scope)).catch(() => undefined);
+      }
+    };
+    // Warm only actual, visible navigation links for the confirmed identity.
+    // No speculative query for another municipality, department or role.
+    const onIntent=(event:Event)=>{
+      if(!(event.target instanceof Element))return;
+      const anchor=event.target.closest(".sig-sidebar-nav a[href], .sig-service-navigation a[href]");
+      if(anchor instanceof HTMLAnchorElement)warm(anchor);
+    };
+    document.addEventListener("pointerover",onIntent,{passive:true});
+    document.addEventListener("pointerdown",onIntent,{passive:true});
+    document.addEventListener("focusin",onIntent);
     const timer = window.setTimeout(() => {
-      void import("@/pages/saas/MunicipalLicensesPage")
-        .then(module => module.preloadMunicipalLicenseWorkspace(municipalityId, scope))
-        .catch(() => undefined);
+      const warmed=new Set<string>();
+      document.querySelectorAll<HTMLAnchorElement>(".sig-sidebar-nav a[href]").forEach(anchor=>{
+        if(anchor.getClientRects().length&&!warmed.has(anchor.pathname)){warmed.add(anchor.pathname);warm(anchor);}
+      });
     }, 400);
-    return () => window.clearTimeout(timer);
-  }, [pathname, session.department, session.id, session.municipalityId, session.role, session.tenantId]);
+    return () => {disposed=true;window.clearTimeout(timer);document.removeEventListener("pointerover",onIntent);document.removeEventListener("pointerdown",onIntent);document.removeEventListener("focusin",onIntent);};
+  }, [pathname, session.department, session.id, session.municipalityId, session.role, session.tenantId, session.accountStatus, auth.authResolved, auth.isAuthenticated, auth.authenticatedProfileId, auth.authenticatedUserId]);
   const isPublicEntryPath =
     pathname === "/" ||
     pathname === "/inicio" ||

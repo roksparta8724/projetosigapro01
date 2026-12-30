@@ -1,3 +1,4 @@
+import {clearMunicipalSessionCaches} from "@/lib/municipalSessionCache";
 import {render,screen,within,fireEvent,waitFor} from "@testing-library/react";
 import {MemoryRouter} from "react-router-dom";
 import {vi,describe,it,expect,beforeEach} from "vitest";
@@ -16,7 +17,7 @@ const base={id,number:1,subject:"Ocorrência de teste",address:"Rua fictícia",b
 const file={id:"doc",filename:"Foto original.webp",content_type:"image/webp",size_bytes:50000,sha256:"a".repeat(64),actor:"Solicitante",created_at:base.created_at};
 const workspace=(canStop:boolean,unitArchived=false)=>({canManage:true,canStop,unitArchived,markers:[]});
 let archived=false,completed=false;
-beforeEach(()=>{archived=false;completed=false;rpc.mockReset();rpc.mockImplementation(async (_name:string,{a,payload}:{a:string;payload:Record<string,unknown>})=>{
+beforeEach(()=>{clearMunicipalSessionCaches();archived=false;completed=false;rpc.mockReset();rpc.mockImplementation(async (_name:string,{a,payload}:{a:string;payload:Record<string,unknown>})=>{
  const row={...base,status:completed?"concluida":"recebida",workspace:workspace(completed,archived)};
  if(a==="context")return{data:{mode:"fiscal",ready:true}};
  if(a==="list")return{data:{rows:Boolean(payload.unitArchived)===archived?[row]:[]}};

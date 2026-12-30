@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import {clearMunicipalSessionCaches} from "@/lib/municipalSessionCache";
 import {act,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
 import {MemoryRouter} from "react-router-dom";
 import {beforeEach,describe,expect,it,vi} from "vitest";
@@ -21,7 +22,7 @@ const timestamp="2026-12-29T11:00:00Z";
 const row={id:"case",number:1,subject:"Ocorrência QA",address:"Rua fictícia",status:"recebida",created_at:timestamp,updated_at:timestamp};
 const counts={total:1,recebida:1,em_analise:0,respondida:0,concluida:0};
 const service={id:"service",kind:"vistoria",number:2,year:2026,applicant:"Pedido QA",address:"Rua fictícia",status:"fiscalizacao",updated_at:timestamp};
-beforeEach(()=>{mocks.rpc.mockReset();mocks.services.mockReset();});
+beforeEach(()=>{clearMunicipalSessionCaches();mocks.rpc.mockReset();mocks.services.mockReset();});
 describe("V278 — continuidade visual das filas de Fiscalização",()=>{
  it("mantém cabeçalho, marcadores, filtros e arquivo na mesma estrutura até a autorização e os dados",async()=>{
   const auth=deferred<unknown>(),list=deferred<unknown>();

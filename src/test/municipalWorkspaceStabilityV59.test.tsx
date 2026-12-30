@@ -34,7 +34,8 @@ describe("Estabilidade das novas páginas municipais V59",()=>{
  it("não substitui o cadastro IPTU por uma fila provisória",()=>{
   const page=readFileSync("src/pages/saas/MunicipalServicesPage.tsx","utf8");
   expect(page).toContain('const showRegistry=registryRoute&&(tab==="registro"||tab==="novo-imovel")');
-  expect(page).toContain('!showRegistry&&!ctx&&!error');
+  expect(page).toContain('const opening=useMunicipalWorkspaceOpening');
+  expect(page).toContain('&&(tab==="registro"||tab==="novo-imovel")&&registryAuthorized');
   expect(page).toContain('enabled={registryAuthorized}');
   expect(page).toContain('ctx&&!showRegistry');
  });
