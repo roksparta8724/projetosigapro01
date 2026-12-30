@@ -8,7 +8,7 @@ describe("SIGAPRO account-menu INP regression", () => {
     const portal = read("src/components/platform/PortalFrame.tsx");
     const start = portal.indexOf('"sig-topbar-profile-cluster flex h-[');
     expect(start).toBeGreaterThan(0);
-    expect(portal.slice(start - 500, start)).toContain("<DropdownMenu modal={false}>");
+    expect(portal.slice(start - 500, start)).toContain("<DropdownMenu modal={false} open={accountMenu.open(\"desktop\")}");
     expect(portal.slice(start, start + 1300)).toContain('aria-label="Abrir conta do usuário"');
     expect(portal).toContain("sig-topbar-account-dropdown");
     expect(portal).not.toContain("sig-topbar-account-dropdown w-[min(92vw,400px)] overflow-y-auto border p-3 shadow-[-18px_0_48px_rgba(15,23,42,0.20)] backdrop-blur-xl");
