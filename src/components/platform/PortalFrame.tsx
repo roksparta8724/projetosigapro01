@@ -1529,6 +1529,11 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
       data-communication-reading={communicationReading ? "true" : "false"}
       data-layout-mode={inverseMainTheme ? "inverse-main" : "default"}
       data-premium-design="institutional-v3"
+      data-report-municipality={!isMasterUser ? institutionDisplayName : undefined}
+      data-report-scope={!isMasterUser ? brandingTenantId ?? undefined : undefined}
+      data-report-department={!isMasterUser ? session.department : undefined}
+      data-report-logo-primary={!isMasterUser && stableHeaderBranding.tenantId === brandingTenantId ? stableHeaderBranding.logoUrl : undefined}
+      data-report-logo-fallback={!isMasterUser && stableHeaderBranding.tenantId === brandingTenantId ? stableHeaderBranding.fallbackLogoUrl : undefined}
       data-theme-family={inverseMainTheme ? "dark" : "light"}
       data-viewport={isMobileViewport ? "mobile" : "desktop"}
       style={

@@ -55,18 +55,18 @@ describe("SIGAPRO V230 — Controle de Processos Excel", () => {
     const sheet = entry(data, "xl/worksheets/sheet1.xml");
     const serial = Date.UTC(2026, 11, 16) / 86_400_000 + 25569;
 
-    expect(cell(sheet, "A7")).toContain('t="inlineStr"');
-    expect(cell(sheet, "A7")).toContain("000006/2026");
-    expect(cell(sheet, "G7")).toContain('s="8" t="n"');
-    expect(cell(sheet, "G7")).toContain("<v>" + serial + "</v>");
-    expect(cell(sheet, "G8")).toContain('t="inlineStr"');
-    expect(cell(sheet, "G8")).toContain("31/02/2026");
-    expect(cell(sheet, "I7")).toContain('t="n"><v>2</v>');
-    expect(cell(sheet, "I8")).toContain('t="n"><v>0</v>');
-    expect(cell(sheet, "C4")).toContain('t="n"><v>2</v>');
-    expect(cell(sheet, "G4")).toContain('t="n"><v>2</v>');
-    expect(cell(sheet, "K4")).toContain('t="n"><v>1</v>');
-    expect(cell(sheet, "B8")).toContain('t="inlineStr"');
+    expect(cell(sheet, "A10")).toContain('t="inlineStr"');
+    expect(cell(sheet, "A10")).toContain("000006/2026");
+    expect(cell(sheet, "G10")).toContain('s="15" t="n"');
+    expect(cell(sheet, "G10")).toContain("<v>" + serial + "</v>");
+    expect(cell(sheet, "G11")).toContain('t="inlineStr"');
+    expect(cell(sheet, "G11")).toContain("31/02/2026");
+    expect(cell(sheet, "I10")).toContain('t="n"><v>2</v>');
+    expect(cell(sheet, "I11")).toContain('t="n"><v>0</v>');
+    expect(cell(sheet, "A7")).toContain('t="n"><v>2</v>');
+    expect(cell(sheet, "D7")).toContain('t="n"><v>2</v>');
+    expect(cell(sheet, "H7")).toContain('t="n"><v>1</v>');
+    expect(cell(sheet, "B11")).toContain('t="inlineStr"');
     expect(sheet).not.toContain("<f>");
   });
 
@@ -76,8 +76,8 @@ describe("SIGAPRO V230 — Controle de Processos Excel", () => {
       record({ sla: { dueDate: "", breached: false } }),
     ], "QA");
     const sheet = entry(bytes, "xl/worksheets/sheet1.xml");
-    expect(cell(sheet, "G7")).toContain("<v>" + (Date.UTC(2026, 11, 17) / 86_400_000 + 25569) + "</v>");
-    expect(cell(sheet, "G8")).toContain("Sem prazo");
+    expect(cell(sheet, "G10")).toContain("<v>" + (Date.UTC(2026, 11, 17) / 86_400_000 + 25569) + "</v>");
+    expect(cell(sheet, "G11")).toContain("Sem prazo");
   });
 
   it("sets repeatable print titles and fits multiple A4 landscape pages to one page width", () => {
@@ -87,14 +87,14 @@ describe("SIGAPRO V230 — Controle de Processos Excel", () => {
     const workbook = entry(bytes, "xl/workbook.xml");
     const styles = entry(bytes, "xl/styles.xml");
 
-    expect(sheet).toContain('dimension ref="A1:K156"');
-    expect(sheet).toContain('autoFilter ref="A6:K156"');
+    expect(sheet).toContain('dimension ref="A1:K159"');
+    expect(sheet).toContain('autoFilter ref="A9:K159"');
     expect(sheet).toContain('<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>');
     expect(sheet).toContain('paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"');
     expect(sheet).toContain('oddFooter');
-    expect(workbook).toContain("'Controle de Processos'!$1:$6");
+    expect(workbook).toContain("'Controle de Processos'!$1:$9");
     expect(styles).toContain('numFmtId="164" formatCode="dd/mm/yyyy"');
-    expect(styles).toContain('<cellXfs count="10">');
-    expect(cell(sheet, "G156")).toContain('t="n"');
+    expect(styles).toContain('<cellXfs count="23">');
+    expect(cell(sheet, "G159")).toContain('t="n"');
   });
 });

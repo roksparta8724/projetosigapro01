@@ -7,6 +7,7 @@ import {
 } from "@/components/platform/ProcessWorkspaceHeader";
 import { statusLabel, processReferenceSearchValues, formatOfficialProcessNumber, formatOfficialProcessTitle, type ProcessRecord, type SessionUser } from "@/lib/platform";
 import { hasOperationalUnit, isProcessInMyUnit, isProcessPersonallyLinked } from "@/lib/processPersonalScope";
+import { prepareMunicipalWorkbookLogo, readWorkbookInstitution } from "@/lib/municipalWorkbookBranding";
 import "@/styles/sigapro-process-workspace.css";
 import "@/styles/sigapro-reference-layout.css";
 import "@/styles/sigapro-unified-process-workspace.css";
@@ -121,8 +122,17 @@ export function PremiumProcessRegistry({
     try {
       // Actual XLSX: fixed columns, fonts, safe text, wrapped cells and filters.
       const { downloadPremiumProcessWorkbook } = await import("@/lib/processPremiumExcelExport");
-      downloadPremiumProcessWorkbook(records, exportScopeLabel);
-      setFeedback(`Planilha Excel premium gerada: ${records.length} processo(s) — ${scope === "selected" ? "selecionados" : "filtro atual"}.`);
+      const scopeId=operator?.municipalityId ?? operator?.tenantId ?? records[0]?.municipalityId ?? records[0]?.tenantId;
+      const institution=readWorkbookInstitution(scopeId);
+      const logo=await prepareMunicipalWorkbookLogo(scopeId);
+      const filterDescription=[exportScopeLabel,scope === "selected" ? "Selecionados" : "Filtro atual",search.trim() ? "Pesquisa: "+search.trim() : "",quickFilter!=="todos" ? "Filtro: "+quickFilter : ""].filter(Boolean).join(" · ");
+      downloadPremiumProcessWorkbook(records, filterDescription, {
+        municipality:institution?.municipality || "Prefeitura não identificada",
+        department:operator?.department || institution?.department || "Controle de processos",
+        generatedBy:operator?.name || operatorName || "Usuário autenticado",
+        logo,logoUnavailable:!logo,
+      });
+      setFeedback(`Planilha Excel premium gerada: ${records.length} processo(s) — ${scope === "selected" ? "selecionados" : "filtro atual"}.`+(!logo?" Brasão indisponível nesta emissão.":""));
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "Falha ao gerar o Excel.");
     } finally {

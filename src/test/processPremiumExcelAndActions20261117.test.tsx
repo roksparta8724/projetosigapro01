@@ -56,18 +56,18 @@ describe("SIGAPRO — planilha Excel premium sem dados quebrados", () => {
     expect(sheet).toContain("A&amp;B &lt;C&gt; &apos;D&apos; ô");
     expect(sheet).toContain("=SUM(1+1)");
     expect(sheet).not.toContain("<f>");
-    expect(sheet).toContain('autoFilter ref="A6:K8"');
+    expect(sheet).toContain('autoFilter ref="A9:K11"');
     // Older Excel rejects out-of-order worksheet elements and silently
     // discards data during repair, despite a valid ZIP container.
     expect(sheet.indexOf("<autoFilter ")).toBeLessThan(sheet.indexOf("<mergeCells "));
     const parsed = new DOMParser().parseFromString(sheet, "application/xml");
     expect(parsed.getElementsByTagName("parsererror")).toHaveLength(0);
-    expect(parsed.getElementsByTagName("row")).toHaveLength(6);
-    expect(sheet).toContain('dimension ref="A1:K8"');
-    expect(sheet).toContain('ySplit="6"');
+    expect(parsed.getElementsByTagName("row")).toHaveLength(11);
+    expect(sheet).toContain('dimension ref="A1:K11"');
+    expect(sheet).toContain('ySplit="9"');
     expect(sheet).toContain('col min="2" max="2" width="43"');
-    expect(sheet).toContain('r="A7" s="4"');
-    expect(sheet).toContain('r="A8" s="5"');
+    expect(sheet).toContain('r="A10" s="11"');
+    expect(sheet).toContain('r="A11" s="12"');
     // Every OOXML part must parse, not only the worksheet ZIP magic bytes.
     const contents = zipEntries(bytes).contents;
     for (const [name, contentsXml] of Object.entries(contents)) {

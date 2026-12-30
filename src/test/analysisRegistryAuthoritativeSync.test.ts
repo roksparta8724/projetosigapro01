@@ -100,6 +100,6 @@ describe("SIGAPRO: authoritative process sync and per-municipality analysis hist
     expect(page).toContain("remoteSyncedForCurrentUser");
     expect(page).toContain("Sincronização oficial não confirmada");
     expect(page).toContain("Atualizar do banco");
-    expect(page).toContain("disabled={!remoteSyncedForCurrentUser}");
+    expect(page).toContain("disabled={!remoteSyncedForCurrentUser || !!exportBusy}");
   });
 });
