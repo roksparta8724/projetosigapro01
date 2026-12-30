@@ -91,6 +91,7 @@ import { AppSidebar, type AppSidebarItem } from "@/components/platform/AppSideba
 import { isCommunicationReadingRoute, communicationSidebarExpanded } from "@/lib/communicationRouteContinuity";
 import {sidebarBelongsTo,sidebarBasePath, MUNICIPAL_ADMIN_SECTIONS } from "@/lib/municipalAdminNavigation";
 import { InstitutionalLogo } from "@/components/platform/InstitutionalLogo";
+import { MasterPortalBrandMark } from "@/components/platform/MasterPortalBrandMark";
 import { UserAvatar } from "@/components/platform/UserAvatar";
 import { TopbarBrandMark } from "@/components/platform/TopbarBrandMark";
 import { MunicipalDepartmentSwitcher } from "@/components/platform/MunicipalDepartmentSwitcher";
@@ -2721,20 +2722,20 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
                 <div className={cn("px-5 pb-6 pt-5 md:px-7 lg:px-8", compactHeader && "px-4 pb-3 pt-3 md:px-5 lg:px-6")}>
                   <div className={cn("flex flex-col gap-5 md:flex-row md:items-center md:gap-6 lg:gap-7", compactHeader && "flex-row items-center gap-3 md:gap-4")}>
                     <div className="shrink-0">
-                      <InstitutionalLogo
-                        branding={stableHeaderBranding}
-                        fallbackLabel={institutionDisplayName}
-                        // Master has a compact square logo: do not stretch a small
-                        // brand bitmap into the municipal rectangular crop frame.
-                        variant={isMasterUser ? "compact" : "header"}
-                        contextScope={isMasterUser ? "master" : "municipality"}
-                        className={cn(
-                          "mx-auto md:mx-0",
-                          isMasterUser
-                            ? "!h-[56px] !w-[56px] !min-h-[56px] !min-w-[56px] !max-h-[56px] !max-w-[56px]"
-                            : compactHeader && "!h-[66px] !w-[110px] lg:!h-[66px] lg:!w-[110px]",
-                        )}
-                      />
+                      {isMasterUser ? (
+                        <MasterPortalBrandMark />
+                      ) : (
+                        <InstitutionalLogo
+                          branding={stableHeaderBranding}
+                          fallbackLabel={institutionDisplayName}
+                          variant="header"
+                          contextScope="municipality"
+                          className={cn(
+                            "mx-auto md:mx-0",
+                            compactHeader && "!h-[66px] !w-[110px] lg:!h-[66px] lg:!w-[110px]",
+                          )}
+                        />
+                      )}
                     </div>
 
                     <div className="min-w-0 flex-1">
