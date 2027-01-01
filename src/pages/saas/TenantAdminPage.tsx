@@ -1,3 +1,4 @@
+import { municipalPositionTitles, isConfirmedMunicipalPosition } from "@/lib/municipalPositionTitles";
 import {municipalUnitTemplatesV105} from "@/lib/municipalUnitTemplatesV105";
 import {applyMunicipalUnitTemplates} from "@/integrations/backend/platform";
 import {MunicipalExitPanel} from "@/components/platform/MunicipalExitPanel";
@@ -27,7 +28,7 @@ import { UserAvatar } from "@/components/platform/UserAvatar";
 import { DEFAULT_AVATAR_EDITOR_DIAMETER } from "@/lib/avatarCropGeometry";
 import { resolveProfileAvatarDisplayUrl } from "@/lib/profileAvatarDisplay";
 import {
-  buildProcessPath, accessLevelLabels, getProcessPaymentGuides, matchesOperationalScope, roleLabels, roleSuggestedTitles, statusLabel, statusTone, type AccountStatus, type ProcessRecord, type SessionUser, type UserRole } from "@/lib/platform";
+  buildProcessPath, accessLevelLabels, getProcessPaymentGuides, matchesOperationalScope, roleLabels, statusLabel, statusTone, type AccountStatus, type ProcessRecord, type SessionUser, type UserRole } from "@/lib/platform";
 import { usePlatformData } from "@/hooks/usePlatformData";
 import { useMunicipality } from "@/hooks/useMunicipality";
 import { usePlatformSession } from "@/hooks/usePlatformSession";
@@ -114,22 +115,15 @@ function applyMunicipalProfileSelection<
       ...current,
       role: preset.role,
       profileLabel: preset.label,
-      title: preset.label,
+      title: current.title?.trim() || preset.label,
       accessLevel: preset.accessLevel,
     };
   }
   const role = value as UserRole;
-  const suggestedTitle = roleSuggestedTitles[role] || "";
   return {
     ...current,
     role,
     profileLabel: "",
-    title:
-      "title" in current &&
-      (!current.title?.trim() ||
-        Object.values(roleSuggestedTitles).includes(current.title as string))
-        ? suggestedTitle
-        : current.title,
   };
 }
 
@@ -447,16 +441,15 @@ export function TenantAdminPage() {
       Array.from(
         new Set(
           [
-            currentUnit,
             "Secretário",
             "Diretor",
             "Chefe de Divisão",
             "Assistente Administrativo",
             "Auxiliar Administrativo",
             ...urbanismPositionOptions,
-            ...tenantUsers.flatMap((user) => [user.title, user.department]),
-            ...tenantRoles.map((role) => roleSuggestedTitles[role]),
-          ].filter((value): value is string => Boolean(value?.trim())),
+            ...tenantUsers.map((user) => user.title),
+            ...municipalPositionTitles,
+          ].filter((value): value is string => isConfirmedMunicipalPosition(value)),
         ),
       ).sort((left, right) => left.localeCompare(right, "pt-BR")),
     [currentUnit, tenantUsers],
@@ -694,7 +687,7 @@ export function TenantAdminPage() {
       setEditStatusMessage("Informe o nome do funcionário antes de salvar.");
       return;
     }
-    if (!normalizedTitle) {
+    if (!isConfirmedMunicipalPosition(normalizedTitle)) {
       setEditStatusMessage("Informe o cargo, função ou profissão do funcionário.");
       return;
     }
@@ -1072,7 +1065,7 @@ export function TenantAdminPage() {
                 <Input value={editForm.email} readOnly className="bg-white" />
               </div>
               <div className="space-y-2">
-                <Label>Cargo / função / profissão</Label>
+                <Label>Cargo / função oficial</Label>
                 <Input
                   list="tenant-position-options"
                   value={editForm.title}
@@ -1083,7 +1076,7 @@ export function TenantAdminPage() {
                   {availablePositionOptions.map((option) => <option key={option} value={option} />)}
                 </datalist>
                 <p className="text-xs leading-5 text-slate-500">
-                  Campo livre: pode digitar qualquer cargo existente na Prefeitura ou escolher uma sugestão.
+                  Informe a nomenclatura oficial do cargo efetivo, comissionado ou da função designada. O perfil de acesso e a lotação não substituem o cargo nos documentos.
                 </p>
               </div>
               <div className="space-y-2">

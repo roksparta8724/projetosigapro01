@@ -1,3 +1,4 @@
+import { isConfirmedMunicipalPosition } from "@/lib/municipalPositionTitles";
 import {isOwnProcessMarker,type ProcessMarkerIdentity} from "@/lib/processMarkerLimits";
 import {callMunicipalRpc,municipalRpcMessage,readLicenseWorkspace} from "@/lib/municipalRpcRecovery";
 import {transferMunicipalPdfWithToken} from "@/lib/municipalPdfTransfer";
@@ -1419,12 +1420,13 @@ export async function loadRemotePlatformStore(focusProcessRouteKey?: string | nu
       tenantId: membership.tenant_id,
       municipalityId: profile?.municipality_id ?? membership.tenant_id,
       title:
-        membership.position_title ||
-        (
-          ["profissional_externo", "property_owner", "proprietario_consulta"].includes(roleCode)
-            ? profile?.professional_type || role?.label || ""
-            : role?.label || membership.queue_name || ""
-        ),
+        ["prefeitura_admin", "prefeitura_supervisor", "analista", "financeiro", "fiscal", "setor_intersetorial"].includes(roleCode)
+          ? (isConfirmedMunicipalPosition(membership.position_title) ? (membership.position_title || "").trim() : "")
+          : membership.position_title || (
+              ["profissional_externo", "property_owner", "proprietario_consulta"].includes(roleCode)
+                ? profile?.professional_type || role?.label || ""
+                : role?.label || membership.queue_name || ""
+            ),
       profileLabel:
         membership.profile_label ||
         (

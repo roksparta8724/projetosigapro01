@@ -53,7 +53,8 @@ describe("municipal staff account and avatar recovery regressions", () => {
 
   it("does not duplicate Director between profile and cargo labels", () => {
     expect(admin).toContain("sameMunicipalLabel");
-    expect(admin).toContain("roleSuggestedTitles[role]");
+    expect(admin).toContain("municipalPositionTitles");
+    expect(admin).not.toContain("roleSuggestedTitles[role]");
     const permit = read("src/lib/constructionPermit.ts");
     expect(permit).toContain("resolveAuthorityRoleLabel");
     expect(permit).toContain('resolveAuthorityRoleLabel(user, "Diretor")');
