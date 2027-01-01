@@ -13,6 +13,7 @@ import {
   PageStatsRow,
 } from "@/components/platform/PageShell";
 import { PortalFrame } from "@/components/platform/PortalFrame";
+import { MunicipalLegalCatalogPanel } from "@/components/platform/MunicipalLegalCatalogPanel";
 import { UrbanOfficialLegalSourcesPanel } from "@/components/platform/UrbanOfficialLegalSourcesPanel";
 import { QuickActionsCard } from "@/components/platform/QuickActionsCard";
 import { SectionCard } from "@/components/platform/SectionCard";
@@ -23,7 +24,7 @@ import { usePlatformData } from "@/hooks/usePlatformData";
 import { usePlatformSession } from "@/hooks/usePlatformSession";
 import { getLegislationOpenUrl, getStableMunicipalLegislationReference } from "@/integrations/r2/client";
 
-type LegislationView = "visao-geral" | "plano-diretor" | "uso-solo" | "leis-complementares" | "referencias";
+type LegislationView = "biblioteca" | "visao-geral" | "plano-diretor" | "uso-solo" | "leis-complementares" | "mapa-oficial" | "referencias";
 
 type LawItem = {
   title: string;
@@ -36,7 +37,7 @@ export function LegislationPage() {
   const { session } = usePlatformSession();
   const { municipality, scopeId, institutionSettingsCompat } = useMunicipality();
   const { getInstitutionSettings } = usePlatformData();
-  const [view, setView] = useState<LegislationView>("plano-diretor");
+  const [view, setView] = useState<LegislationView>("biblioteca");
   const effectiveScopeId = municipality?.id ?? scopeId ?? session.tenantId ?? null;
 
   const liveSettings = getInstitutionSettings(
@@ -94,6 +95,12 @@ export function LegislationPage() {
         fileName: settings?.leisArquivoNome,
         fileUrl: settings?.leisArquivoUrl,
       },
+      {
+        title: "Mapa de zoneamento",
+        detail: "Mapa cadastrado pela Prefeitura para consulta documental. A identificação automática da zona exige geometria oficial validada.",
+        fileName: settings?.zoneamentoArquivoNome,
+        fileUrl: settings?.zoneamentoArquivoUrl,
+      },
     ],
     [settings],
   );
@@ -103,11 +110,13 @@ export function LegislationPage() {
   const officialReference = settings?.secretariaResponsavel || "Secretaria responsável não informada";
 
   const tabs = [
+    { value: "biblioteca", label: "Biblioteca legal", helper: "Pesquisar normas e fontes" },
     { value: "visao-geral", label: "Visão geral", helper: "Base institucional" },
     { value: "plano-diretor", label: "Plano Diretor", helper: "Diretrizes centrais" },
     { value: "uso-solo", label: "Uso do solo", helper: "Parâmetros urbanísticos" },
     { value: "leis-complementares", label: "Leis complementares", helper: "Normas auxiliares" },
-    { value: "referencias", label: "Referências", helper: "Consulta interna" },
+    { value: "mapa-oficial", label: "Mapa oficial", helper: "Zoneamento cadastrado" },
+    { value: "referencias", label: "Referências urbanísticas", helper: "Alterações e quadros" },
   ] as const;
 
   const selectedItem =
@@ -117,7 +126,7 @@ export function LegislationPage() {
         ? items[1]
         : view === "leis-complementares"
           ? items[2]
-          : null;
+          : view === "mapa-oficial" ? items[3] : null;
 
   const openOfficialDocument = (item: LawItem) => {
     if (!item.fileUrl) return;
@@ -208,20 +217,20 @@ export function LegislationPage() {
   );
 
   return (
-    <PortalFrame eyebrow="Legislação urbanística" title="Base legal municipal">
+    <PortalFrame eyebrow="Legislação" title="Central de legislação municipal">
       <PageShell>
         <PageHeader
           eyebrow="Consulta institucional"
-          title="Plano Diretor, uso do solo e referências legais"
-          description="Estruture a legislação em áreas claras de consulta para protocolo, análise e coordenação institucional."
+          title="Biblioteca legislativa e parâmetros urbanísticos"
+          description="Consulte normas, documentos municipais e referências oficiais por esfera e assunto."
           icon={Landmark}
         />
 
         <PageStatsRow>
           <SummaryCard
-            title="Documentos ativos"
+            title="Arquivos vinculados"
             value={String(availableCount)}
-            helper="Arquivos oficiais disponíveis"
+            helper="Referências de PDF nos cadastros institucionais"
             icon={BookOpenText}
             tone="blue"
           />
@@ -234,13 +243,13 @@ export function LegislationPage() {
           />
           <SummaryCard
             title="Referência oficial"
-            value={officialReference ? "1" : "0"}
+            value={settings?.secretariaResponsavel?.trim() ? "1" : "0"}
             helper="Secretaria responsável identificada"
             icon={Landmark}
             tone="emerald"
           />
           <SummaryCard
-            title="Áreas legais"
+            title="Tipos de documento"
             value={String(items.length)}
             helper="Blocos de consulta organizados"
             icon={BookOpenText}
@@ -253,6 +262,10 @@ export function LegislationPage() {
           value={view}
           onChange={(value) => setView(value as LegislationView)}
         />
+
+        {view === "biblioteca" ? (
+          <MunicipalLegalCatalogPanel key={effectiveScopeId ?? "platform"} municipalityId={effectiveScopeId} state={municipality?.state} role={session.role} />
+        ) : null}
 
         {view === "referencias" ? (
           <UrbanOfficialLegalSourcesPanel municipalityId={effectiveScopeId} />
