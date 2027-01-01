@@ -14,7 +14,8 @@ import { useMunicipality } from "@/hooks/useMunicipality";
 import { usePlanEntitlements } from "@/hooks/usePlanEntitlements";
 import { fetchPlanCapacityDashboard } from "@/hooks/usePlanCapacityLive";
 import { roleLabels, type UserRole } from "@/lib/platform";
-import { municipalPositionTitles, isConfirmedMunicipalPosition } from "@/lib/municipalPositionTitles";
+import { MunicipalPositionInput } from "@/components/platform/MunicipalPositionInput";
+import { isConfirmedMunicipalPosition } from "@/lib/municipalPositionTitles";
 import { assignRemoteProfileDepartment, listRemoteMunicipalDepartments, type MunicipalDepartmentRecord } from "@/integrations/backend/platform";
 
 const internalRoles: UserRole[] = [
@@ -316,13 +317,8 @@ export function MunicipalStaffCreationPage() {
                 </div>
                 <div className="min-w-0 space-y-2">
                   <Label htmlFor="municipal-staff-title">Cargo / função</Label>
-                  <Input id="municipal-staff-title" required maxLength={120} list="municipal-staff-title-options"
-                    placeholder="Ex.: Assessor de Gabinete, Fiscal de Obras" value={form.title}
-                    onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
-                    className={control} />
-                  <datalist id="municipal-staff-title-options">
-                    {municipalPositionTitles.map((title) => <option key={title} value={title} />)}
-                  </datalist>
+                  <MunicipalPositionInput id="municipal-staff-title" value={form.title}
+                    onChange={(title) => setForm((current) => ({ ...current, title }))} className={control} disabled={saving} />
                   <p className="text-xs leading-5 text-slate-600 dark:text-slate-300">Informe o cargo ou função oficial, efetivo, comissionado ou designado. Esta identificação aparece nos documentos e é independente das permissões.</p>
                 </div>
                 <div className="min-w-0 space-y-2">

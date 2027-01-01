@@ -1,4 +1,5 @@
 import { MunicipalPositionReview } from "@/components/platform/MunicipalSelfPosition";
+import { MunicipalPositionInput } from "@/components/platform/MunicipalPositionInput";
 import { municipalPositionTitles, isConfirmedMunicipalPosition } from "@/lib/municipalPositionTitles";
 import {municipalUnitTemplatesV105} from "@/lib/municipalUnitTemplatesV105";
 import {applyMunicipalUnitTemplates} from "@/integrations/backend/platform";
@@ -1066,16 +1067,9 @@ export function TenantAdminPage() {
                 <Input value={editForm.email} readOnly className="bg-white" />
               </div>
               <div className="space-y-2">
-                <Label>Cargo / função oficial</Label>
-                <Input
-                  list="tenant-position-options"
-                  value={editForm.title}
-                  onChange={(event) => setEditForm((current) => ({ ...current, title: event.target.value }))}
-                  placeholder="Ex.: Chefe de Divisão de Urbanismo"
-                />
-                <datalist id="tenant-position-options">
-                  {availablePositionOptions.map((option) => <option key={option} value={option} />)}
-                </datalist>
+                <Label htmlFor="tenant-official-position">Cargo / função oficial</Label>
+                <MunicipalPositionInput id="tenant-official-position" value={editForm.title} options={availablePositionOptions}
+                  onChange={(title) => setEditForm((current) => ({ ...current, title }))} disabled={Boolean(savingUserId)} />
                 <p className="text-xs leading-5 text-slate-500">
                   Informe a nomenclatura oficial do cargo efetivo, comissionado ou da função designada. O perfil de acesso e a lotação não substituem o cargo nos documentos.
                 </p>
