@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Archive, BookOpenCheck, ExternalLink, FilePlus2, Loader2, RotateCcw, ShieldAlert } from "lucide-react";
+import { OfficialLegalImportPanel } from "./OfficialLegalImportPanel";
 import { usePlatformSession } from "@/hooks/usePlatformSession";
 import { uploadFileToStorage } from "@/integrations/r2/storage";
 import { notifyUrbanLegalAuditInvalidation } from "@/lib/urbanLegalAuditEvents";
@@ -279,6 +280,8 @@ export function UrbanLegislationRegistryPanel({
           </span>
         )}
       </div>
+
+      {canWrite && municipalityId && <OfficialLegalImportPanel key={municipalityId} municipalityId={municipalityId} records={records} onRefresh={refresh} disabled={saving||loading}/>}
 
       {canWrite && !loading && total === 0 && officialSources.some((source) => source.id === "lc-379-2009") ? (
         <div data-urban-first-law-guidance="true"

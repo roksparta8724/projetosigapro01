@@ -83,9 +83,11 @@
     }
   ],
   "crons": [
-    { "path": "/api/commercial-email-retry", "schedule": "0 12 * * *" }
+    { "path": "/api/commercial-email-retry", "schedule": "0 12 * * *" },
+    { "path": "/api/legal-gazette-check", "schedule": "0 13 * * *" }
   ],
   "rewrites": [
+    { "source": "/api/legal-gazette-check", "destination": "/api/r2?action=legal-gazette-cron" },
     { "source": "/api/commercial-email-retry", "destination": "/api/storage-connection?action=commercial-email-drain" },
     {
       "source": "/api/health",
