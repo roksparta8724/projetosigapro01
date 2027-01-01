@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { municipalPositionCommand as command } from "@/integrations/backend/municipalPositionClient";
-import { isConfirmedMunicipalPosition, municipalPositionTitles } from "@/lib/municipalPositionTitles";
+import { MunicipalPositionInput } from "@/components/platform/MunicipalPositionInput";
+import { isConfirmedMunicipalPosition } from "@/lib/municipalPositionTitles";
 
 export const municipalPositionRoles = ["prefeitura_admin", "prefeitura_supervisor", "analista", "financeiro", "fiscal", "setor_intersetorial"];
 type RequestStatus = "pending" | "approved" | "returned";
@@ -79,8 +80,7 @@ export function MunicipalSelfPosition({ municipalityId, profileId }: { municipal
       {state?.request?.status === "approved" && state.officialTitle === state.request.requestedTitle && <div role="status" className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4" />Cargo confirmado pela administração.</div>}
       <form onSubmit={save} className="space-y-3">
         <Label htmlFor="self-municipal-position">Cargo / função informado</Label>
-        <Input id="self-municipal-position" list="self-municipal-position-options" value={title} onChange={e => setTitle(e.target.value)} maxLength={120} minLength={2} required disabled={!state || loading || busy} placeholder="Ex.: Assessor de Gabinete, Fiscal de Obras" />
-        <datalist id="self-municipal-position-options">{municipalPositionTitles.map(option => <option key={option} value={option} />)}</datalist>
+        <MunicipalPositionInput id="self-municipal-position" value={title} onChange={setTitle} disabled={!state || loading || busy} />
         <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">Use o nome oficial do seu cargo. A alteração será utilizada em novas assinaturas após a conferência administrativa; não muda seu perfil de acesso, lotação ou documentos já assinados.</p>
         <FeedbackMessage feedback={feedback} />
         <Button type="submit" disabled={!state || loading || busy || !title.trim() || (state.request?.status === "pending" && title.trim() === state.request.requestedTitle) || (!state.request || state.request.status !== "pending") && title.trim() === (state.officialTitle || "")}>{busy ? "Salvando…" : "Salvar cargo / função"}</Button>
