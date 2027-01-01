@@ -4,8 +4,7 @@ import { SectionCard } from "@/components/platform/SectionCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { backendClient as db } from "@/integrations/backend/databaseClient";
-import { isNeonBackend } from "@/integrations/backend/config";
+import { municipalPositionCommand as command } from "@/integrations/backend/municipalPositionClient";
 import { isConfirmedMunicipalPosition, municipalPositionTitles } from "@/lib/municipalPositionTitles";
 
 export const municipalPositionRoles = ["prefeitura_admin", "prefeitura_supervisor", "analista", "financeiro", "fiscal", "setor_intersetorial"];
@@ -16,13 +15,6 @@ type PendingRow = { id: string; profileId: string; name: string; previousTitle: 
 type Queue = { municipalityId: string; total: number; rows: PendingRow[] };
 type Feedback = { tone: "error" | "success"; text: string };
 const message = (e: unknown) => e instanceof Error ? e.message : "Não foi possível confirmar a operação. Tente novamente.";
-async function command<T>(action: string, municipality: string, args: Record<string, unknown> = {}): Promise<T> {
-  if (!db || !isNeonBackend) throw new Error("Cadastro institucional indisponível.");
-  const { data, error } = await db.rpc("municipal_self_position_v286", { action, municipality, ...args });
-  if (error) throw new Error(error.message || "Operação não confirmada pelo banco.");
-  if (!data || typeof data !== "object") throw new Error("Resposta institucional inválida.");
-  return data as T;
-}
 function confirmedState(data: PositionState, municipalityId: string, profileId: string) {
   if (data.municipalityId !== municipalityId || data.profileId !== profileId ||
       (data.officialTitle !== null && typeof data.officialTitle !== "string") ||
