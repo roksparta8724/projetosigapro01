@@ -35,6 +35,9 @@ interface ImageFrameEditorProps {
   containBaseRatio?: number;
   /** Enforce full-image visibility even while the user repositions it. */
   keepWholeImageVisible?: boolean;
+  /** Sizing alone should not mark an existing profile photo as edited. */
+  notifyOnAutoClamp?: boolean;
+  onImageReadinessChange?: (ready: boolean) => void;
 }
 
 const DEFAULT_MIN_SCALE = 0.35;
@@ -148,11 +151,14 @@ export function ImageFrameEditor({
   darkLogoPreview = false,
   containBaseRatio = 1,
   keepWholeImageVisible = false,
+  notifyOnAutoClamp = true,
+  onImageReadinessChange,
 }: ImageFrameEditorProps) {
   const frameRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef<{ startX: number; startY: number; offsetX: number; offsetY: number; pointerId?: number } | null>(null);
   const [frameSize, setFrameSize] = useState({ width: 0, height: 0 });
   const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 });
+  const [failedSource, setFailedSource] = useState("");
   const [stableImageUrl, setStableImageUrl] = useState<string>(() => isRenderableUrl(imageUrl) ? imageUrl : "");
 
   const effectiveMinScale = fitMode === "cover" ? Math.max(minScale ?? 1, 1) : minScale ?? DEFAULT_MIN_SCALE;
@@ -180,11 +186,13 @@ export function ImageFrameEditor({
         height: nextImage.naturalHeight || 1,
       });
       setStableImageUrl(imageUrl);
+      setFailedSource("");
     };
 
     nextImage.onload = () => {
       void promote();
     };
+    nextImage.onerror = () => { if (!cancelled) setFailedSource(imageUrl); };
     nextImage.src = imageUrl;
 
     return () => {
@@ -205,6 +213,7 @@ export function ImageFrameEditor({
         height: image.naturalHeight || 1,
       });
     };
+    image.onerror = () => { if (!cancelled) setFailedSource(stableImageUrl); };
     image.src = stableImageUrl;
 
     return () => {
@@ -282,8 +291,10 @@ export function ImageFrameEditor({
     shape,
   ]);
 
+  const bitmapReady = Boolean(stableImageUrl && stableImageUrl === imageUrl && naturalSize.width > 0 && naturalSize.height > 0 && failedSource !== imageUrl);
+  useEffect(() => { onImageReadinessChange?.(bitmapReady); }, [bitmapReady, onImageReadinessChange]);
   useEffect(() => {
-    if (!cropFrameSize.width || !cropFrameSize.height) return;
+    if (!notifyOnAutoClamp || !bitmapReady || !cropFrameSize.width || !cropFrameSize.height) return;
     const nextOffsetX = clamp(offsetX, -metrics.maxOffsetX, metrics.maxOffsetX);
     const nextOffsetY = clamp(offsetY, -metrics.maxOffsetY, metrics.maxOffsetY);
     const nextScale = clamp(scale, effectiveMinScale, effectiveMaxScale);
@@ -296,6 +307,7 @@ export function ImageFrameEditor({
       });
     }
   }, [
+    notifyOnAutoClamp, bitmapReady,
     effectiveMaxScale,
     effectiveMinScale,
     cropFrameSize.height,
@@ -331,7 +343,7 @@ export function ImageFrameEditor({
   ]);
 
   const updateScale = (nextScale: number, focalPoint?: { x: number; y: number }) => {
-    if (!cropFrameSize.width || !cropFrameSize.height) return;
+    if (!bitmapReady || !cropFrameSize.width || !cropFrameSize.height) return;
 
     if (!focalPoint) {
       onChange(
@@ -381,6 +393,7 @@ export function ImageFrameEditor({
   };
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!bitmapReady) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     dragStateRef.current = {
@@ -394,7 +407,7 @@ export function ImageFrameEditor({
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const current = dragStateRef.current;
-    if (!current || current.pointerId !== event.pointerId) return;
+    if (!bitmapReady || !current || current.pointerId !== event.pointerId) return;
 
     const deltaX = event.clientX - current.startX;
     const deltaY = event.clientY - current.startY;
@@ -437,6 +450,7 @@ export function ImageFrameEditor({
             variant="outline"
             size="icon"
             className="h-9 w-9 rounded-full dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-900/70"
+            aria-label="Reduzir zoom" disabled={!bitmapReady}
             onClick={() => updateScale(scale - zoomStep)}
           >
             <ZoomOut className="h-4 w-4" />
@@ -446,6 +460,7 @@ export function ImageFrameEditor({
             variant="outline"
             size="icon"
             className="h-9 w-9 rounded-full dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-900/70"
+            aria-label="Aumentar zoom" disabled={!bitmapReady}
             onClick={() => updateScale(scale + zoomStep)}
           >
             <ZoomIn className="h-4 w-4" />
@@ -455,6 +470,7 @@ export function ImageFrameEditor({
             variant="outline"
             size="icon"
             className="h-9 w-9 rounded-full dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-900/70"
+            aria-label="Restaurar enquadramento" disabled={!bitmapReady}
             onClick={() =>
               onChange({
                 scale: clamp(DEFAULT_SCALE, effectiveMinScale, effectiveMaxScale),
@@ -544,7 +560,7 @@ export function ImageFrameEditor({
                 <div
                   className="pointer-events-none absolute left-1/2 top-1/2 z-[2]"
                 style={{
-                  transform: `translate(-50%, -50%) translate(${offsetX}px, ${offsetY}px)`,
+                  transform: `translate(-50%, -50%) translate(${clamp(offsetX, -metrics.maxOffsetX, metrics.maxOffsetX)}px, ${clamp(offsetY, -metrics.maxOffsetY, metrics.maxOffsetY)}px)`,
                   transformOrigin: "center",
                 }}
               >
@@ -565,7 +581,7 @@ export function ImageFrameEditor({
             ) : (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-400">
                 <ImageIcon className="h-6 w-6 text-slate-400/80" />
-                <span className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">Preview</span>
+                <span role="status" className="max-w-[85%] text-center text-xs font-medium text-slate-300">{failedSource === imageUrl ? "Não foi possível abrir a imagem. Selecione outra ou tente novamente." : "Carregando imagem…"}</span>
               </div>
             )}
 
@@ -595,7 +611,7 @@ export function ImageFrameEditor({
           ) : null}
         </div>
         <p className="text-xs font-medium uppercase tracking-[0.12em] text-slate-500">
-          {wheelZoomRequiresModifier ? "Arraste + Ctrl Scroll" : "Arraste + Scroll"}
+          {wheelZoomRequiresModifier ? "Arraste + Ctrl e rolagem" : "Arraste e role"}
         </p>
       </div>
 
@@ -606,7 +622,7 @@ export function ImageFrameEditor({
           max={effectiveMaxScale}
           step={0.01}
           value={clamp(scale, effectiveMinScale, effectiveMaxScale)}
-          aria-label="Controle de zoom"
+          aria-label="Controle de zoom" disabled={!bitmapReady}
           className="h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-slate-950 dark:bg-slate-800 dark:accent-slate-100"
           onChange={(event) => updateScale(Number(event.target.value))}
         />

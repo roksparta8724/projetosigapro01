@@ -31,7 +31,7 @@ import { formatCep, lookupCepAddress } from "@/lib/cep";
 import { humanizeRoleLabel } from "@/lib/displayText";
 import { cn } from "@/lib/utils";
 import { DEFAULT_AVATAR_EDITOR_DIAMETER } from "@/lib/avatarCropGeometry";
-import { resolveProfileAvatarDisplayUrl } from "@/lib/profileAvatarDisplay";
+import { resolveProfileAvatarDisplayUrl, resolveProfileAvatarEditorUrl } from "@/lib/profileAvatarDisplay";
 import { useAuthorizedAvatarUrl } from "@/hooks/useAuthorizedAvatarUrl";
 import { resolveAuthorizedAvatarUrl } from "@/lib/privateAvatarRead";
 import { calculateMasterLogoCrop, findOpaqueWhiteFooterHeight } from "@/lib/masterLogoCrop";
@@ -247,6 +247,7 @@ export function PerfilPage() {
   const editedFieldsRef = useRef(new Set<string>());
   const [avatarFiles, setAvatarFiles] = useState<UploadedFileItem[]>([]);
   const [avatarDraftDirty, setAvatarDraftDirty] = useState(false);
+  const [avatarEditorReady, setAvatarEditorReady] = useState(false);
   const [avatarMaskDiameter, setAvatarMaskDiameter] = useState(DEFAULT_AVATAR_EDITOR_DIAMETER);
   const [section, setSection] = useState<ProfileSection>("dados-pessoais");
   const avatarObjectUrlRef = useRef<string | null>(null);
@@ -461,6 +462,7 @@ export function PerfilPage() {
 
   useEffect(() => {
     if (!profile) return;
+    if (!editedFieldsRef.current.has("zipCode")) lastCepLookupRef.current = (profile.zipCode || "").replace(/\D/g, "");
 
     setForm((current) => {
       const next = {
@@ -556,6 +558,7 @@ export function PerfilPage() {
   };
 
   const handleAvatarFilesSelected = (files: UploadedFileItem[]) => {
+    setAvatarEditorReady(false);
     const nextFile = files[0];
     if (!nextFile) {
       setAvatarFiles([]);
@@ -1142,7 +1145,8 @@ export function PerfilPage() {
           avatarUrl: form.avatarUrl,
           avatarStorageRef: profile?.avatarStorageRef,
         }));
-  const avatarPreviewUrl = useAuthorizedAvatarUrl(avatarPreviewSourceUrl, authenticatedUserId || authenticatedProfileId);
+  const avatarAuthorizedUrl = useAuthorizedAvatarUrl(avatarPreviewSourceUrl, authenticatedUserId || authenticatedProfileId);
+  const avatarPreviewUrl = resolveProfileAvatarEditorUrl(avatarAuthorizedUrl);
   const avatarPreviewCrop = useMemo(
     () => ({
       scale: form.avatarScale,
@@ -1338,7 +1342,7 @@ export function PerfilPage() {
                   <ImageFrameEditor imageUrl={avatarPreviewUrl} scale={form.avatarScale}
                     offsetX={form.avatarOffsetX * avatarMaskDiameter / DEFAULT_AVATAR_EDITOR_DIAMETER}
                     offsetY={form.avatarOffsetY * avatarMaskDiameter / DEFAULT_AVATAR_EDITOR_DIAMETER}
-                    onChange={updateAvatarFrame}
+                    onChange={updateAvatarFrame} notifyOnAutoClamp={false} onImageReadinessChange={setAvatarEditorReady}
                     onMetricsChange={({ frameWidth }) => {
                       if (frameWidth > 0) setAvatarMaskDiameter(current => Math.abs(current - frameWidth) > 0.1 ? frameWidth : current);
                     }}
@@ -1353,7 +1357,7 @@ export function PerfilPage() {
                 </div>
               ) : avatarPreviewSourceUrl ? <p role="status" className="rounded-xl border p-4 text-sm text-muted-foreground">Aguardando a leitura segura da foto. Se não aparecer, escolha uma nova imagem.</p> : <p className="text-sm text-muted-foreground">Sem foto: as iniciais do nome serão exibidas.</p>}
               {statusMessage}
-              <Button type="button" onClick={event => void handleSubmit(event as unknown as FormEvent)} disabled={saving || !profile || !avatarDraftDirty}>{saving ? "Salvando..." : "Salvar ajustes da foto"}</Button>
+              <Button type="button" onClick={event => void handleSubmit(event as unknown as FormEvent)} disabled={saving || !profile || !avatarDraftDirty || (Boolean(avatarPreviewSourceUrl) && !avatarEditorReady)}>{saving ? "Salvando..." : "Salvar ajustes da foto"}</Button>
             </div>
           </SectionCard>
         ) : null}
