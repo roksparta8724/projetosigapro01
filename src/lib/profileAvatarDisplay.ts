@@ -44,3 +44,18 @@ export function resolveProfileAvatarDisplayUrl(profile: AvatarRecord | null | un
   if (savedUrl.startsWith("r2:")) return "";
   return /^(?:https?:\/\/|\/|blob:|data:image\/)/i.test(savedUrl) ? savedUrl : "";
 }
+
+/** Legacy public avatar storage can reject direct image loads; use the same
+ * tightly allowlisted SIGAPRO proxy that the avatar display already supports.
+ * Protected R2 references are still resolved through the authenticated hook. */
+export function resolveProfileAvatarEditorUrl(source: string): string {
+  if (!/^https:\/\//i.test(source)) return source;
+  try {
+    const url = new URL(source);
+    if (url.protocol === "https:" && /(^|\.)supabase\.co$/i.test(url.hostname) &&
+        url.pathname.startsWith("/storage/v1/object/public/avatars/")) {
+      return "/api/profile-avatar-open?source=" + encodeURIComponent(url.toString());
+    }
+  } catch { /* Return the existing source. */ }
+  return source;
+}

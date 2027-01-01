@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { readFileSync } from "node:fs";
 import { municipalPositionCommand } from "@/integrations/backend/municipalPositionClient";
+import { resolveProfileAvatarEditorUrl } from "@/lib/profileAvatarDisplay";
 import { InternalTabs } from "@/components/platform/InternalTabs";
 const { getSession } = vi.hoisted(() => ({ getSession: vi.fn() }));
 vi.mock("@/integrations/backend/databaseClient", () => ({
@@ -39,6 +40,16 @@ describe("V287 — perfil institucional compacto", () => {
     getSession.mockResolvedValue({ data: { session: { access_token: "qa-token" } } });
     fetchMock.mockResolvedValueOnce({ ok: false, status: 403, json: async () => ({ code: "other", message: "technical raw error" }) });
     await expect(municipalPositionCommand("get", "qa-m")).rejects.toThrow("Não foi possível confirmar");
+  });
+  it("abre a foto legada pela mesma rota segura, sem interpretar o tamanho inicial como edição", () => {
+    const legacy = "https://project.supabase.co/storage/v1/object/public/avatars/photo.png";
+    expect(resolveProfileAvatarEditorUrl(legacy)).toBe("/api/profile-avatar-open?source=" + encodeURIComponent(legacy));
+    expect(resolveProfileAvatarEditorUrl("blob:some-image")).toBe("blob:some-image");
+    expect(resolveProfileAvatarEditorUrl("https://supabase.co.evil.invalid/storage/v1/object/public/avatars/photo.png")).toBe("https://supabase.co.evil.invalid/storage/v1/object/public/avatars/photo.png");
+    expect(profilePage).toContain("notifyOnAutoClamp={false}");
+    const editor = readFileSync("src/components/platform/ImageFrameEditor.tsx", "utf8");
+    expect(editor).toContain("!notifyOnAutoClamp || !bitmapReady");
+    expect(editor).toContain('aria-label="Aumentar zoom" disabled={!bitmapReady}');
   });
   it("seleciona as seções compactas sem rolagem horizontal ou links fictícios", () => {
     const onChange = vi.fn();
