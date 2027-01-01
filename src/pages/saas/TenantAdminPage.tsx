@@ -1,3 +1,4 @@
+import { MunicipalPositionReview } from "@/components/platform/MunicipalSelfPosition";
 import { municipalPositionTitles, isConfirmedMunicipalPosition } from "@/lib/municipalPositionTitles";
 import {municipalUnitTemplatesV105} from "@/lib/municipalUnitTemplatesV105";
 import {applyMunicipalUnitTemplates} from "@/integrations/backend/platform";
@@ -1662,6 +1663,7 @@ export function TenantAdminPage() {
 
         {workspaceView === "usuarios" ? (
           <PageMainContent className="min-w-0 w-full max-w-full gap-3">
+            {session.role === "prefeitura_admin" && effectiveScopeId && <MunicipalPositionReview key={effectiveScopeId + ":" + session.id} municipalityId={effectiveScopeId} onApproved={async () => { setMunicipalRegistryRefresh(x => x + 1); await refreshRemoteStore(); }} />}
             <section data-municipal-users-pane="premium-v7"
               className="min-w-0 w-full max-w-full !h-auto !min-h-0 !self-start overflow-hidden rounded-[20px] border border-slate-200 bg-white shadow-[0_12px_30px_rgba(12,41,65,0.10)] dark:border-slate-700 dark:bg-slate-900">
               <header data-municipal-users-toolbar="compact-v7"
