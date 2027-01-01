@@ -4,6 +4,7 @@ import { usePlatformSession } from "@/hooks/usePlatformSession";
 import { uploadFileToStorage } from "@/integrations/r2/storage";
 import { notifyUrbanLegalAuditInvalidation } from "@/lib/urbanLegalAuditEvents";
 import { getLegislationOpenUrl } from "@/integrations/r2/client";
+import { getAdditionalMunicipalImportReferences, legalSearchTokens } from "@/lib/municipalLegalCatalog";
 import { getMunicipalOfficialUrbanSources } from "@/lib/urbanOfficialLegalSources";
 import { canEditUrbanLegislationManagement, canViewUrbanLegislationManagement } from "@/lib/urbanLegislationAccess";
 import {
@@ -81,6 +82,8 @@ export function UrbanLegislationRegistryPanel({
   const officialSources = useMemo(() =>
     getMunicipalOfficialUrbanSources(municipalityId), [municipalityId]);
 
+  const additionalSources = useMemo(() => getAdditionalMunicipalImportReferences(municipalityId), [municipalityId]);
+
   useEffect(() => {
     const request = ++generation.current;
     setRecords([]); setTotal(0); setNextOffset(null);
@@ -132,6 +135,14 @@ export function UrbanLegislationRegistryPanel({
 
   function prefillFromOfficialSource(id: string) {
     setReferenceChoice(id);
+    const additional = additionalSources.find((entry) => entry.id === id);
+    if (additional?.importMetadata) {
+      const meta = additional.importMetadata;
+      setDraft({ ...newLaw(), kind: meta.kind, number: meta.number, year: String(meta.year), title: additional.title, scope: meta.scope, sourceUrl: additional.url });
+      setFormOpen(true); setError("");
+      setNotice("Metadados sugeridos. Abra a fonte oficial, selecione o PDF original e confira a vigência antes de registrar.");
+      return;
+    }
     const source = officialSources.find((entry) => entry.id === id);
     if (!source || source.kind === "proposta_sem_vigencia" || source.kind === "historica_revogada") return;
     const tokens = /^(lc|decreto|plc)-([0-9]+)-([0-9]{4})$/.exec(source.id);
@@ -235,9 +246,9 @@ export function UrbanLegislationRegistryPanel({
   }
 
   const shown = records.filter((entry) => {
-    const term = search.trim().toLocaleLowerCase("pt-BR");
-    return !term || [entry.title, entry.document_number, entry.document_year,
-      entry.document_kind].join(" ").toLocaleLowerCase("pt-BR").includes(term);
+    const terms = legalSearchTokens(search);
+    const words = legalSearchTokens([entry.title, entry.document_number, entry.document_year, entry.document_kind, entry.legal_scope, entry.file_name].join(" "));
+    return terms.every(term => words.some(word => word.includes(term)));
   });
   if (!municipalityId || !keyValid(municipalityId) || !canViewUrbanLegislationManagement(session.role)) return null;
 
@@ -304,7 +315,7 @@ export function UrbanLegislationRegistryPanel({
             o sistema criará a próxima revisão sem apagar a anterior.
           </p>
 
-          {officialSources.length ? (
+          {officialSources.length || additionalSources.length ? (
             <label className={labelStyle + " mt-3"}>
               Pré-preencher com fonte pública de Campo Limpo Paulista (opcional)
               <select className={fieldStyle} value={referenceChoice}
@@ -314,7 +325,9 @@ export function UrbanLegislationRegistryPanel({
                   source.kind !== "proposta_sem_vigencia" && source.kind !== "historica_revogada").map((source) => (
                   <option key={source.id} value={source.id}>{source.title}</option>
                 ))}
+                {additionalSources.map(source => <option key={source.id} value={source.id}>{source.title}</option>)}
               </select>
+              {additionalSources.find(source => source.id === referenceChoice) ? <a href={additionalSources.find(source => source.id === referenceChoice)?.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-9 items-center gap-2 rounded-lg border border-sky-200 bg-white px-3 py-2 text-xs font-bold text-sky-900 dark:border-sky-800 dark:bg-slate-950 dark:text-sky-100"><ExternalLink className="h-4 w-4"/> Consultar fonte oficial e baixar PDF</a> : null}
               <span className={explainStyle}>
                 O preenchimento não importa nem confere o arquivo: selecione também o PDF oficial.
               </span>

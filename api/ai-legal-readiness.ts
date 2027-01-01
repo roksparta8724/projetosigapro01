@@ -42,6 +42,10 @@ export default async function handler(req: Req, res: Res) {
     return json(res, 403, { error: "Somente usuários internos de uma prefeitura podem consultar a base legal." });
   }
   const municipalityId = identity.municipality_id;
+  const query = new URL(req.url || "/api/ai-legal-readiness", "https://sigapro.local").searchParams.get("q");
+  if (query !== null && (query.trim().length < 2 || query.length > 160)) {
+    return json(res, 400, { error: "Pesquise por um termo jurídico de 2 a 160 caracteres, sem dados pessoais." });
+  }
   const [rules, evidence] = await Promise.all([
     callDataApiRpc<unknown>(req, "list_urban_regulation_versions_v1", { _municipality_id: municipalityId }),
     callDataApiRpc<unknown>(req, "list_urban_legal_evidence_v2", { _municipality_id: municipalityId }),
@@ -53,7 +57,7 @@ export default async function handler(req: Req, res: Res) {
     { error: "Acervo legal indisponível ou sem autorização para este perfil." });
   try {
     const readiness = summarizeUrbanLegalReadiness(
-      rules.payload, evidence.payload, municipalityId, municipalCivilDate(),
+      rules.payload, evidence.payload, municipalityId, municipalCivilDate(), query ?? undefined,
     );
     return json(res, 200, {
       ...readiness,

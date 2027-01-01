@@ -15,9 +15,10 @@ type LegalReadiness = {
   activeRegulations: number;
   scopedVerifiedEvidence: number;
   resultLimits: { regulations: number; evidence: number; potentiallyTruncated: boolean };
+  search?: { matchedEvidence: number; activeScopeMatches: number; returned: number };
   citedEvidence: Array<{
     title: string; page: number; metric: string; excerpt: string;
-    zone: string; usage: string; from: string; until: string | null; verification: string;
+    zone: string; usage: string; from: string; until: string | null; verification: string; activeScope?: boolean; documentSha256?: string;
   }>;
   source: string;
   automatedCompliance: false;
@@ -26,9 +27,12 @@ type LegalReadiness = {
 
 export function AiAssistantPage() {
   const [draft, setDraft] = useState("");
+  const [mode,setMode] = useState<"operational"|"legal">("operational");
+  const [legalMessages,setLegalMessages] = useState<ChatMessage[]>([{role:"assistant",content:"Consulta legislativa: informe o número da lei, parâmetro, zona ou uso. A resposta utiliza somente evidências verificadas da sua Prefeitura; quando não houver base documental, informaremos a limitação."}]);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState("");
   const [legalLoading, setLegalLoading] = useState(false);
+  const [legalQuery, setLegalQuery] = useState("");
   const [legalError, setLegalError] = useState("");
   const [legalReadiness, setLegalReadiness] = useState<LegalReadiness | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -39,7 +43,7 @@ export function AiAssistantPage() {
     },
   ]);
 
-  const canSend = useMemo(() => draft.trim().length > 0 && !isSending, [draft, isSending]);
+  const canSend = useMemo(() => draft.trim().length >= (mode==="legal"?2:1) && !isSending, [draft, isSending,mode]);
 
   const refreshLegalReadiness = async () => {
     if (legalLoading) return;
@@ -59,12 +63,14 @@ export function AiAssistantPage() {
           refreshed?.data?.session?.accessToken || refreshed?.data?.session?.token || "");
       }
       if (!bearer) throw new Error("Sessão expirada. Entre novamente.");
-      const response = await fetch("/api/ai-legal-readiness", {
+      const options: RequestInit = {
         method: "GET",
         credentials: "same-origin",
         cache: "no-store",
         headers: { Authorization: `Bearer ${bearer}` },
-      });
+      };
+      const term=legalQuery.trim();
+      const response = term ? await fetch("/api/ai-legal-readiness?q="+encodeURIComponent(term), options) : await fetch("/api/ai-legal-readiness", options);
       const payload = await response.json() as LegalReadiness & { error?: string };
       if (!response.ok || !payload.readiness) throw new Error(payload.error || "Base legal indisponível.");
       setLegalReadiness(payload);
@@ -83,7 +89,8 @@ export function AiAssistantPage() {
     setDraft("");
     setError("");
     setIsSending(true);
-    setMessages((current) => [...current, { role: "user", content: userMessage }]);
+    const updateChat = mode==="legal"?setLegalMessages:setMessages;
+    updateChat((current) => [...current, { role: "user", content: userMessage }]);
 
     try {
       // Session JWT must be validated by the server. Never rely on a visual profile.
@@ -105,7 +112,8 @@ export function AiAssistantPage() {
         cache:"no-store",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${bearer}` },
         body: JSON.stringify({
-          messages: [...messages, { role: "user", content: userMessage }].slice(-8),
+          mode,
+          ...(mode==="legal"?{messages:[{role:"user",content:userMessage}]}:{messages: [...messages, { role: "user", content: userMessage }].slice(-8)}),
         }),
       });
 
@@ -114,7 +122,7 @@ export function AiAssistantPage() {
         throw new Error(payload.error || "Nao foi possivel obter resposta agora.");
       }
 
-      setMessages((current) => [...current, { role: "assistant", content: payload.message as string }]);
+      updateChat((current) => [...current, { role: "assistant", content: payload.message as string }]);
     } catch (submissionError) {
       setError(submissionError instanceof Error ? submissionError.message : "Falha ao consultar assistente.");
     } finally {
@@ -154,12 +162,19 @@ export function AiAssistantPage() {
               </div>
             </div>
             <Button type="button" variant="outline" className="rounded-xl border-slate-300 text-slate-900"
-              disabled={legalLoading} onClick={() => void refreshLegalReadiness()}>
+              disabled={legalLoading || (legalQuery.trim().length===1)} onClick={() => void refreshLegalReadiness()}>
               {legalLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> :
                 <ShieldCheck className="mr-2 h-4 w-4" />}
               Consultar acervo
             </Button>
           </div>
+          <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={event=>{event.preventDefault();if(legalQuery.trim().length!==1)void refreshLegalReadiness();}}>
+            <label className="min-w-0 flex-1 text-xs font-semibold text-slate-700">Pesquisar evidências verificadas
+              <Input className="mt-1" value={legalQuery} disabled={legalLoading} maxLength={160} onChange={e=>{setLegalQuery(e.target.value);setLegalReadiness(null);setLegalError("");}} placeholder="Ex.: recuo frontal AIU 2, permeabilidade"/>
+            </label>
+            <Button type="submit" disabled={legalLoading||legalQuery.trim().length<2}>Pesquisar</Button>
+          </form>
+          <p className="mt-1 text-xs text-slate-500">Use somente termos jurídicos, sem dados pessoais. A pesquisa não gera consumo de IA externa.</p>
           {legalError ? (
             <p role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
               {legalError}
@@ -180,6 +195,9 @@ export function AiAssistantPage() {
                 {" "}Data de referência: <strong>{legalReadiness.referenceDate}</strong>
                 {legalReadiness.resultLimits.potentiallyTruncated ? " · Listagem possivelmente parcial" : ""}
               </p>
+              {legalReadiness.search ? <p role="status" className="text-sm text-slate-700">
+                {legalReadiness.search.matchedEvidence===0?"Nenhuma evidência verificada corresponde à pesquisa. Não há fundamento suficiente para responder com segurança.":`${legalReadiness.search.matchedEvidence} evidência(s) localizada(s), ${legalReadiness.search.activeScopeMatches} com regra ativa correspondente. Exibindo ${legalReadiness.search.returned}.`}
+              </p> : null}
               {legalReadiness.citedEvidence.length > 0 ? (
                 <div className="space-y-2">
                   {legalReadiness.citedEvidence.map((item, index) => (
@@ -193,6 +211,8 @@ export function AiAssistantPage() {
                         Parâmetro: {item.metric} · Vigência desde {item.from}
                         {item.until ? " até " + item.until : ""}
                       </p>
+                      {item.activeScope!==undefined && <p className="mt-1 text-xs font-semibold text-slate-700">{item.activeScope?"Regra ativa no mesmo escopo — conferência necessária":"Sem regra ativa correspondente — somente leitura"}</p>}
+                      {item.documentSha256&&<p className="mt-1 break-all text-xs text-slate-500" title={item.documentSha256}>Original SHA-256: {item.documentSha256.slice(0,16)}…</p>}
                     </article>
                   ))}
                 </div>
@@ -206,8 +226,11 @@ export function AiAssistantPage() {
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="mb-4 flex flex-wrap gap-2" aria-label="Modo do assistente">
+            {(["operational","legal"] as const).map(item=><Button key={item} type="button" variant={mode===item?"default":"outline"} aria-pressed={mode===item} disabled={isSending} onClick={()=>{setMode(item);setDraft("");setError("");}}>{item==="operational"?"Assistente operacional":"Consulta legislativa"}</Button>)}
+          </div>
           <div className="max-h-[52vh] space-y-3 overflow-y-auto pr-1">
-            {messages.map((message, index) => (
+            {(mode==="legal"?legalMessages:messages).map((message, index) => (
               <article
                 key={`${message.role}-${index}`}
                 className={`rounded-2xl border px-4 py-3 ${
@@ -239,7 +262,8 @@ export function AiAssistantPage() {
             <Input
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
-              placeholder="Ex.: Gere um resumo do processo SIG-2026-0148 para retorno ao requerente."
+              maxLength={mode==="legal"?160:1600}
+              placeholder={mode==="legal"?"Ex.: recuo frontal, LC 379/2009":"Ex.: redigir uma minuta de comunicação interna"}
               className="h-11"
             />
             <Button type="submit" disabled={!canSend} className="h-11 rounded-xl px-4">
