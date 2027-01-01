@@ -1,0 +1,6 @@
+# V290.1 — Correção de inicialização em produção
+- Na V290, o runtime nativo Node ESM da Vercel retornou HTTP 500 no agregador R2: módulos compartilhados de legislação continham imports relativos sem extensão, aceitos pelo Vite, mas não pelo carregador ESM de produção. Isso também interrompia rotas de arquivos e logos.
+- Extensões explícitas .js nos módulos compartilhados. As novas rotas legislativas são carregadas sob demanda, de modo que uma falha exclusiva de um handler novo não derrube o restante do agregador. Também foram corrigidas duas dependências compartilhadas transitivas dos renderizadores de alvará e Habite-se.
+- Teste de regressão agora percorre todo o grafo transitivo de imports relativos emitidos, inclusive módulos de src/lib. Smoke test importa o JavaScript emitido em Node nativo (sem resolver via Vite), inclusive R2, handlers legais e assinatura.
+- Nenhuma alteração de dados, estrutura de banco, perfis, permissões, cobranças ou vigência legal.
+- Verificação no site oficial deve confirmar execução real de consulta ao Diário Oficial e restauração das rotas de armazenamento. A importação de PDF continua sujeita a disponibilidade das fontes, permissão municipal e conferência humana. Mapas PDF não são zoneamento vetorial.

@@ -1,6 +1,6 @@
 import { jsPDF } from "jspdf";
-import { applyPermitRenderMetadata, markUnsignedCertificateDraft, type CertifiedDraftRenderOptions } from "./certifiedPermitRenderOptions";
-import { appendPermitContinuations, permitSummaryLines, type PermitContinuation } from "./permitPdfContinuation";
+import { applyPermitRenderMetadata, markUnsignedCertificateDraft, type CertifiedDraftRenderOptions } from "./certifiedPermitRenderOptions.js";
+import { appendPermitContinuations, permitSummaryLines, type PermitContinuation } from "./permitPdfContinuation.js";
 import { createQrCodeDataUrl } from "@/lib/qrCode";
 import { buildPublicSignatureVerificationUrl } from "@/lib/signatureVerification";
 import type { ProcessRecord } from "@/lib/platform";

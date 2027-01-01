@@ -1,4 +1,4 @@
-import { CAMPO_LIMPO_PAULISTA_MUNICIPALITY_ID, getMunicipalOfficialUrbanSources } from "./urbanOfficialLegalSources";
+import { CAMPO_LIMPO_PAULISTA_MUNICIPALITY_ID, getMunicipalOfficialUrbanSources } from "./urbanOfficialLegalSources.js";
 import type { LawKind, LawScope } from "../integrations/backend/urbanLegislationRegistryClient";
 
 export const LEGAL_TOPICS = [

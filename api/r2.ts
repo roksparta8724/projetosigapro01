@@ -8,8 +8,6 @@ import handleUpload from "../server/api/r2-upload.js";
 import handleCommunicationPdf from "../server/api/r2-communication-pdf.js";
 import handleCitizenFiscal from "../server/api/r2-citizen-fiscal.js";
 import handleServicePdf from "../server/api/r2-service-pdf.js";
-import handleOfficialLawImport from "../server/api/r2-official-law-import.js";
-import handleLegalGazette from "../server/api/r2-legal-gazette.js";
 import handleLegalSignPut from "../server/api/r2-legal-sign-put.js";
 import handleLegalProxyUpload from "../server/api/r2-legal-proxy-upload.js";
 import handleProcessProxyUpload from "../server/api/r2-process-proxy-upload.js";
@@ -33,8 +31,14 @@ export default async function handler(req: Req, res: Res) {
   if (action === "service-pdf") return handleServicePdf(req as never,res);
   if (action === "communication-pdf") return handleCommunicationPdf(req as never,res);
   if (action === "upload") return handleUpload(req as never, res);
-  if (action === "official-law-import") return handleOfficialLawImport(req as never,res);
-  if (action === "legal-gazette" || action === "legal-gazette-cron") return handleLegalGazette(req as never,res,action==="legal-gazette-cron");
+  if (action === "official-law-import") {
+    const {default:handleOfficialLawImport}=await import("../server/api/r2-official-law-import.js");
+    return handleOfficialLawImport(req as never,res);
+  }
+  if (action === "legal-gazette" || action === "legal-gazette-cron") {
+    const {default:handleLegalGazette}=await import("../server/api/r2-legal-gazette.js");
+    return handleLegalGazette(req as never,res,action==="legal-gazette-cron");
+  }
   if (action === "legal-sign-put") return handleLegalSignPut(req as never, res);
   if (action === "legal-proxy-upload") return handleLegalProxyUpload(req as never, res);
   if (action === "process-proxy-upload") return handleProcessProxyUpload(req as never, res);
