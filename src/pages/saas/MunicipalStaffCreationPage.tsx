@@ -13,7 +13,8 @@ import { usePlatformSession } from "@/hooks/usePlatformSession";
 import { useMunicipality } from "@/hooks/useMunicipality";
 import { usePlanEntitlements } from "@/hooks/usePlanEntitlements";
 import { fetchPlanCapacityDashboard } from "@/hooks/usePlanCapacityLive";
-import { roleLabels, roleSuggestedTitles, type UserRole } from "@/lib/platform";
+import { roleLabels, type UserRole } from "@/lib/platform";
+import { municipalPositionTitles, isConfirmedMunicipalPosition } from "@/lib/municipalPositionTitles";
 import { assignRemoteProfileDepartment, listRemoteMunicipalDepartments, type MunicipalDepartmentRecord } from "@/integrations/backend/platform";
 
 const internalRoles: UserRole[] = [
@@ -41,7 +42,7 @@ type NewStaffForm = {
 };
 
 const emptyForm = (): NewStaffForm => ({
-  fullName: "", email: "", role: "analista", title: roleSuggestedTitles.analista,
+  fullName: "", email: "", role: "analista", title: "",
   department: "", accessLevel: "1", temporaryPassword: "", confirmPassword: "",
 });
 
@@ -110,15 +111,13 @@ export function MunicipalStaffCreationPage() {
   const handleRoleChange = (value: string) => {
     const preset = rolePresets.find((item) => item.key === value);
     if (preset) {
-      setForm((current) => ({ ...current, role: preset.role, title: preset.label, accessLevel: preset.accessLevel }));
+      setForm((current) => ({ ...current, role: preset.role, title: current.title.trim() || preset.label, accessLevel: preset.accessLevel }));
       return;
     }
     const role = value as UserRole;
     setForm((current) => ({
       ...current,
       role,
-      title: !current.title.trim() || Object.values(roleSuggestedTitles).includes(current.title)
-        ? roleSuggestedTitles[role] || "" : current.title,
     }));
   };
 
@@ -138,7 +137,7 @@ export function MunicipalStaffCreationPage() {
     const normalizedDepartment = form.department.trim();
     const temporaryPassword = form.temporaryPassword.trim();
 
-    if (!normalizedName || !normalizedEmail || !normalizedTitle) {
+    if (!normalizedName || !normalizedEmail || !isConfirmedMunicipalPosition(normalizedTitle)) {
       fail("Preencha nome, e-mail e cargo/função para criar a conta.");
       return;
     }
@@ -292,7 +291,7 @@ export function MunicipalStaffCreationPage() {
               ) : null}
               <div className="grid min-w-0 gap-4 lg:grid-cols-2">
                 <div className="min-w-0 space-y-2">
-                  <Label htmlFor="municipal-staff-role">Perfil interno</Label>
+                  <Label htmlFor="municipal-staff-role">Perfil de acesso</Label>
                   <Select value={resolvePreset(form.role, form.title)} onValueChange={handleRoleChange}>
                     <SelectTrigger id="municipal-staff-role" className={control}><SelectValue placeholder="Selecione o perfil" /></SelectTrigger>
                     <SelectContent>
@@ -318,14 +317,13 @@ export function MunicipalStaffCreationPage() {
                 <div className="min-w-0 space-y-2">
                   <Label htmlFor="municipal-staff-title">Cargo / função</Label>
                   <Input id="municipal-staff-title" required maxLength={120} list="municipal-staff-title-options"
-                    placeholder="Ex.: Diretor, Fiscal de Obras" value={form.title}
+                    placeholder="Ex.: Assessor de Gabinete, Fiscal de Obras" value={form.title}
                     onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
                     className={control} />
                   <datalist id="municipal-staff-title-options">
-                    {["Secretário Municipal", "Diretor Municipal", "Chefe de Divisão", "Analista Técnico",
-                      "Fiscal de Obras", "Assistente Administrativo", "Engenheiro Civil", "Arquiteto",
-                      "Topógrafo", "Técnico em Edificações"].map((title) => <option key={title} value={title} />)}
+                    {municipalPositionTitles.map((title) => <option key={title} value={title} />)}
                   </datalist>
+                  <p className="text-xs leading-5 text-slate-600 dark:text-slate-300">Informe o cargo ou função oficial, efetivo, comissionado ou designado. Esta identificação aparece nos documentos e é independente das permissões.</p>
                 </div>
                 <div className="min-w-0 space-y-2">
                   <Label htmlFor="municipal-staff-access">Nível de acesso</Label>

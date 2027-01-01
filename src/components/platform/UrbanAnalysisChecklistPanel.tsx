@@ -2446,7 +2446,7 @@ export function UrbanAnalysisChecklistPanel({
           <div data-analysis-mini-card="true" data-analysis-crisp-card="true" data-force-card-contrast="adaptive" className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
             <p className="sig-analysis-crisp-label text-[11px] font-extrabold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-300">Usuário em conferência</p>
             <p className="sig-analysis-crisp-value mt-2 text-[15px] font-extrabold text-slate-950 dark:text-white">{session.name}</p>
-            <p className="sig-analysis-crisp-help mt-1 text-[13px] font-medium text-slate-600 dark:text-slate-300">{session.title || "Servidor municipal"}</p>
+            <p className="sig-analysis-crisp-help mt-1 text-[13px] font-medium text-slate-600 dark:text-slate-300">{session.title || "Cargo / função não cadastrado"}</p>
           </div>
           <div data-analysis-mini-card="true" data-analysis-crisp-card="true" data-force-card-contrast="adaptive" className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
             <p className="sig-analysis-crisp-label text-[11px] font-extrabold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-300">Data da análise</p>

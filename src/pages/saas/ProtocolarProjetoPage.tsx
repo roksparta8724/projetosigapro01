@@ -1870,7 +1870,7 @@ export function ProtocolarProjetoPage({
               className="flex flex-col gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4 shadow-sm dark:border-sky-400/25 dark:bg-sky-400/10 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 space-y-1">
                 <p className="text-xs font-bold uppercase tracking-[0.12em] text-sky-800 dark:text-sky-200">Servidor que realiza o atendimento em balcão</p>
-                <p className="font-semibold text-slate-950 dark:text-white">{profileFullName || session.name} · {session.title || "Servidor municipal"}</p>
+                <p className="font-semibold text-slate-950 dark:text-white">{profileFullName || session.name} · {session.title || "Cargo / função não cadastrado"}</p>
                 <p className="text-xs text-slate-700 dark:text-slate-200">{session.department || "Protocolo"} · Conta institucional autenticada</p>
                 <p className="text-xs text-slate-600 dark:text-slate-300">Os dados do servidor ficam no perfil funcional e não são copiados para o cadastro do responsável técnico.</p>
               </div>
