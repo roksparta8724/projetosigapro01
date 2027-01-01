@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, readFileSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { dirname, join, relative, resolve } from "node:path";
 import * as ts from "typescript";
 import { describe, expect, it } from "vitest";
 
@@ -52,16 +53,53 @@ describe("Vercel Node ESM import graph — every API and server module", () => {
     expect(files).toContain(join("api", "storage-connection.ts"));
 
     let totalRuntimeImports = 0;
-    for (const file of files) {
+    const visited = new Set<string>();
+    const queue = [...files];
+    while (queue.length) {
+      const file = queue.shift()!;
+      if (visited.has(file)) continue;
+      visited.add(file);
       for (const specifier of emittedRelativeImports(file)) {
         expect(specifier.endsWith(".js"), `ERR_MODULE_NOT_FOUND in ${file}: ${specifier}`).toBe(true);
         const sourceTarget = resolve(process.cwd(), dirname(file), specifier.slice(0, -3) + ".ts");
         expect(existsSync(sourceTarget), `Missing local module for ${file}: ${specifier}`).toBe(true);
+        queue.push(relative(process.cwd(), sourceTarget));
         totalRuntimeImports += 1;
       }
     }
+    expect(visited.has(join("src", "lib", "officialLegalImport.ts"))).toBe(true);
+    expect(visited.has(join("src", "lib", "urbanOfficialLegalSources.ts"))).toBe(true);
+    expect(visited.has(join("src", "lib", "municipalLegalCatalog.ts"))).toBe(true);
+    expect(visited.has(join("src", "lib", "urbanTerritorialSources.ts"))).toBe(true);
     expect(totalRuntimeImports).toBeGreaterThanOrEqual(13);
   });
+
+  it("loads the emitted R2 entrypoint and both legal handlers in native Node without Vite resolution", () => {
+    const temp = mkdtempSync(join(process.cwd(), ".esm-smoke-"));
+    const visited = new Set<string>();
+    const entries = ["api/r2.ts", "server/api/r2-legal-gazette.ts", "server/api/r2-official-law-import.ts", "api/e-sign-artifact.ts"];
+    try {
+      const emit = (file: string) => {
+        if (visited.has(file)) return;
+        visited.add(file);
+        const target = join(temp, file.replace(/\.ts$/, ".js"));
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, ts.transpileModule(readFileSync(file,"utf8"), {
+          fileName: file,
+          compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+        }).outputText);
+        for (const specifier of emittedRelativeImports(file)) {
+          if (!specifier.endsWith(".js")) throw new Error(file + ": " + specifier);
+          emit(relative(process.cwd(), resolve(dirname(file), specifier.slice(0,-3)+".ts")));
+        }
+      };
+      entries.forEach(emit);
+      // Import only; no external network or credentials, no production mutation.
+      execFileSync(process.execPath, ["--input-type=module", "-e",
+        'for (const file of process.argv.slice(1)) {const m=await import(file); if(typeof m.default!=="function") throw new Error(file);}',
+        ...entries.map(file=>"file://"+join(temp,file.replace(/\.ts$/, ".js")))], { timeout: 15000, stdio: "pipe" });
+    } finally { rmSync(temp,{recursive:true,force:true}); }
+  }, 25000);
 
   it("covers all three storage and payment regressions that broke production", () => {
     expect(emittedRelativeImports(join("server", "api", "r2-list-user-files.ts"))).toContain("../municipal-storage.js");

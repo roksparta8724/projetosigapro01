@@ -1,6 +1,6 @@
-import { CAMPO_LIMPO_PAULISTA_MUNICIPALITY_ID, getMunicipalOfficialUrbanSources } from "./urbanOfficialLegalSources";
-import { getAdditionalMunicipalImportReferences } from "./municipalLegalCatalog";
-import {getTerritorialSources} from "./urbanTerritorialSources";
+import { CAMPO_LIMPO_PAULISTA_MUNICIPALITY_ID, getMunicipalOfficialUrbanSources } from "./urbanOfficialLegalSources.js";
+import { getAdditionalMunicipalImportReferences } from "./municipalLegalCatalog.js";
+import {getTerritorialSources} from "./urbanTerritorialSources.js";
 import type { LawKind, LawScope } from "../integrations/backend/urbanLegislationRegistryClient";
 export const MUNICIPAL_GAZETTE_URL="https://www.imprensaoficialmunicipal.com.br/campo_limpo_paulista";
 export type OfficialImportSource={id:string;title:string;pdfUrl:string;officialPageUrl:string;kind:LawKind;number:string;year:number;scope:LawScope;expectedSha256?:string};
