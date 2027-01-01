@@ -1,3 +1,4 @@
+import { MunicipalPositionReview } from "@/components/platform/MunicipalSelfPosition";
 import {MunicipalExitPanel} from "@/components/platform/MunicipalExitPanel";
 import { FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Building2, Copy, CreditCard, Landmark, Network, PencilLine, Plus, Settings2, ShieldAlert, ShieldPlus, Trash2, Undo2, UserX, Users2, Workflow, Zap } from "lucide-react";
@@ -29,6 +30,7 @@ import { PlanCapacityCard } from "@/components/platform/PlanCapacityCard";
 import { usePlanCapacityLive } from "@/hooks/usePlanCapacityLive";
 import { usePlatformData } from "@/hooks/usePlatformData";
 import { useAuthGateway } from "@/hooks/useAuthGateway";
+import { usePlatformSession } from "@/hooks/usePlatformSession";
 import { backendClient, hasBackendEnv } from "@/integrations/backend/databaseClient";
 import { loadMunicipalityCatalog } from "@/integrations/backend/municipality";
 import {
@@ -135,6 +137,7 @@ const ensureBackendAvailable = async () => {
 };
 
 export function MasterAdminPage() {
+  const { session } = usePlatformSession();
   const navigate = useNavigate();
   const location = useLocation();
   const { isAuthenticated, authResolved, authenticatedUserId, authenticatedProfileId } = useAuthGateway();
@@ -238,6 +241,8 @@ export function MasterAdminPage() {
   const capacityFilteredRows=visibleCapacityRows.filter(row=>{const tenant=institutionCatalog.find(item=>item.id===row.municipalityId);return [tenant?.name,tenant?.city,tenant?.state,tenant?.plan].filter(Boolean).join(" ").toLocaleLowerCase("pt-BR").includes(capacitySearch.trim().toLocaleLowerCase("pt-BR"));});
   const capacityPageData = paginateMunicipalItems(capacityFilteredRows, contractCapacityPage, 6);
   const selectedTenantId = resolveMasterWorkspaceScope(explicitTenantId, institutionCatalog);
+  const [positionReviewTenant, setPositionReviewTenant] = useState("");
+  const reviewMunicipalityId = institutionCatalog.some(item => item.id === positionReviewTenant) ? positionReviewTenant : selectedTenantId;
   const activeTenant = institutionCatalog.find((item) => item.id === selectedTenantId) ?? null;
   useEffect(() => {
     let active = true;
@@ -1530,6 +1535,7 @@ export function MasterAdminPage() {
         {workspaceView === "usuarios" || visitedRegistries.usuarios ? (
           <div data-master-preserved-panel="usuarios" hidden={workspaceView !== "usuarios"} style={workspaceView !== "usuarios" ? { display: "none" } : undefined}>
           <PageMainContent className="gap-6">
+            {workspaceView === "usuarios" && session.role === "master_admin" && <div className="space-y-3"><div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"><label htmlFor="master-position-review-municipality" className="mb-2 block text-sm font-medium">Prefeitura para conferência de cargos</label><select id="master-position-review-municipality" className="w-full rounded-lg border border-slate-300 bg-transparent p-2 text-sm dark:border-slate-600" value={reviewMunicipalityId || ""} onChange={e => setPositionReviewTenant(e.target.value)}><option value="">Selecione a Prefeitura</option>{institutionCatalog.map(i => <option key={i.id} value={i.id}>{i.name}</option>)}</select></div>{reviewMunicipalityId && <MunicipalPositionReview key={reviewMunicipalityId + ":" + session.id} municipalityId={reviewMunicipalityId} onApproved={refreshRemoteStore} />}</div>}
             <MasterUserGovernance
               institutions={institutionCatalog}
               users={sessionUsers}

@@ -17,6 +17,7 @@ import { PageHero } from "@/components/platform/PageHero";
 import { PortalFrame } from "@/components/platform/PortalFrame";
 import { InternalTabs } from "@/components/platform/InternalTabs";
 import { SectionCard } from "@/components/platform/SectionCard";
+import { MunicipalSelfPosition, municipalPositionRoles } from "@/components/platform/MunicipalSelfPosition";
 import { StatCard } from "@/components/platform/StatCard";
 import { PageMainContent, PageMainGrid, PageShell, PageSideContent, PageStatsRow } from "@/components/platform/PageShell";
 import { UserAvatar } from "@/components/platform/UserAvatar";
@@ -170,6 +171,7 @@ type ProfileSection =
   | "foto-identidade"
   | "dados-profissionais"
   | "conta-seguranca"
+  | "cargo-funcao"
   | "vinculos"
   | "historico";
 
@@ -226,6 +228,8 @@ export function PerfilPage() {
   const { authenticatedEmail, authenticatedUserId, authenticatedProfileId, updateEmail, updatePassword } = useAuthGateway();
   const { getUserProfile, saveUserProfile, institutions, getInstitutionSettings } = usePlatformData();
   const { hiddenItems, loading: menuPrefsLoading, setItemHidden } = useUserMenuPreferences();
+  const staffMunicipalityId = session.municipalityId || session.tenantId;
+  const canInformMunicipalPosition = municipalPositionRoles.includes(session.role) && Boolean(staffMunicipalityId) && session.id !== "unknown" && (authenticatedProfileId === session.id || (!authenticatedProfileId && authenticatedUserId === session.id));
   const isMasterRole = session.role === "master_admin" || session.role === "master_ops";
   const brandingUpdatedBy = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(session.id)
     ? session.id
@@ -1159,6 +1163,7 @@ export function PerfilPage() {
     { value: "foto-identidade", label: "Foto e identidade", helper: "Imagem, corte e exibição" },
     { value: "dados-profissionais", label: "Dados profissionais", helper: "Registro e atuação" },
     { value: "conta-seguranca", label: "Conta e segurança", helper: "Acesso e proteção" },
+    ...(canInformMunicipalPosition ? [{ value: "cargo-funcao", label: "Cargo / função", helper: "Identificação institucional" }] : []),
     { value: "vinculos", label: "Vínculos institucionais", helper: "Prefeitura, cargo e papel" },
     { value: "historico", label: "Histórico", helper: "Ações recentes da conta" },
   ] as const;
@@ -1348,6 +1353,7 @@ export function PerfilPage() {
 
         {section === "visao-geral" ? (
           <>
+            {canInformMunicipalPosition && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900"><div className="min-w-0"><p className="text-xs text-slate-500 dark:text-slate-300">Cargo / função</p><p className="break-words font-semibold">{session.title || "Cargo ainda não cadastrado"}</p></div><Button type="button" variant="outline" onClick={() => setSection("cargo-funcao")}>Informar ou atualizar cargo</Button></div>}
             <PageStatsRow className="xl:grid-cols-4">
               <StatCard
                 label="Perfil"
@@ -1980,6 +1986,8 @@ export function PerfilPage() {
             </SectionCard>
           </div>
         ) : null}
+
+        {section === "cargo-funcao" && canInformMunicipalPosition && staffMunicipalityId ? <MunicipalSelfPosition key={staffMunicipalityId + ":" + session.id} municipalityId={staffMunicipalityId} profileId={session.id} /> : null}
 
         {section === "vinculos" ? (
           <SectionCard title="Vínculos institucionais" description="Prefeitura vinculada, secretaria, perfil e relacionamento institucional." icon={Building2}>

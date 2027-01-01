@@ -196,6 +196,7 @@ const navItems = [
       { to: "/prefeitura/financeiro/iptu", label: "IPTU e ISSQN", icon: Layers, permission: "manage_fiscal_financial" as Permission },
     ],
   },
+  { key: "profile", to: "/perfil", label: "Meu perfil", icon: UserRound, permission: "manage_own_profile" as Permission, essential: true, internalOnly: true, module: undefined as PlanModuleName | undefined },
   { key: "notifications", to: "/notificacoes", label: "Notificações", icon: Bell, permission: "manage_own_profile" as Permission, module: undefined as PlanModuleName | undefined },
   { key: "history", to: "/historico", label: "Histórico", icon: History, permission: "manage_own_profile" as Permission, module: undefined as PlanModuleName | undefined },
   {
@@ -265,13 +266,14 @@ const operationalNavItems = [
   "/prefeitura/protocolos",
   "/prefeitura/analise",
   "/prefeitura/financeiro",
+  "/perfil",
   "/notificacoes",
   "/historico",
   "/legislacao",
   "/externo",
 ];
 const financeNavItems = ["/prefeitura/financeiro"];
-const supportNavItems = ["/notificacoes", "/historico", "/legislacao"];
+const supportNavItems = ["/perfil", "/notificacoes", "/historico", "/legislacao"];
 
 function markerIconSurface(color: string) {
   return {
@@ -743,7 +745,7 @@ function PortalFrameSurface({ title, eyebrow, children, focusMode = false, compa
       if(item.to==="/prefeitura/servicos"&&session.role!=="prefeitura_admin"&&canAccessMunicipalArea(session,"protocolos")&&can(session,"manage_protocols")&&!(planEntitlements.isDenialConfirmed&&!planEntitlements.canUseModule("Protocolo digital")))return null;
       if(item.to==="/prefeitura/comunicacoes"&&(!itScope||!["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"].includes(session.role)||activeTiDepartment&&!itPermission.communicationsRead))return null;
       // Keep municipal administration accessible alongside TI.
-      if(activeTiDepartment&&item.to!=="/prefeitura/ti"&&item.to!=="/notificacoes"&&item.to!=="/dashboard"&&!(tiSharedAdmin&&["/prefeitura","/prefeitura/comunicacoes"].includes(item.to))&&!(item.to==="/configuracoes"&&tiSettings.length))return null;
+      if(activeTiDepartment&&item.to!=="/prefeitura/ti"&&item.to!=="/perfil"&&item.to!=="/notificacoes"&&item.to!=="/dashboard"&&!(tiSharedAdmin&&["/prefeitura","/prefeitura/comunicacoes"].includes(item.to))&&!(item.to==="/configuracoes"&&tiSettings.length))return null;
       if(item.to==="/prefeitura/ti"&&!activeTiDepartment&&!(itScope&&session.role==="prefeitura_admin")&&!(itPermission.key===itIdentity&&itPermission.allowed))return null;
 
       if(item.to==="/prefeitura/habitacao"&&!(session.role==="prefeitura_admin"||isInternalRole(session.role)&&(isMunicipalHousingDepartment(session.department)||canAccessMunicipalArea(session,"financeiro")||canAccessMunicipalArea(session,"protocolos")&&/protocolo|^prot$/i.test(session.department||""))))return null;
