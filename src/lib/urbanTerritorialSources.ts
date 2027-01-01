@@ -1,4 +1,4 @@
-import {CAMPO_LIMPO_PAULISTA_MUNICIPALITY_ID} from "@/lib/urbanOfficialLegalSources";
+import {CAMPO_LIMPO_PAULISTA_MUNICIPALITY_ID} from "./urbanOfficialLegalSources";
 
 export type TerritorialDocument={id:string;title:string;url:string;description:string;sha256?:string;pages?:number};
 const officialPage="https://www.campolimpopaulista.sp.gov.br/leis-urbanisticas";

@@ -1,3 +1,4 @@
+import { MunicipalGazettePanel } from "./OfficialLegalImportPanel";
 import { useMemo, useState } from "react";
 import { BookOpenText, ExternalLink, FileText, Search, ShieldCheck, X } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -28,6 +29,7 @@ export function MunicipalLegalCatalogPanel({municipalityId,state,role}:{municipa
       </div>
     </header>
     <div className="space-y-4 p-4 sm:p-6">
+      <MunicipalGazettePanel municipalityId={municipalityId}/>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         {counts.map(({name,count})=><button key={name} type="button" aria-pressed={jurisdiction===name} onClick={()=>{setJurisdiction(jurisdiction===name?"Todos":name);setPage(1);}} className={`min-w-0 rounded-xl border px-3 py-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600 ${jurisdiction===name?"border-sky-600 bg-sky-50 dark:bg-sky-950":"border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900"}`}>
           <span className="block text-xs font-semibold text-slate-600 dark:text-slate-300">{name}</span>
