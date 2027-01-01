@@ -3,8 +3,13 @@ import { render, fireEvent, screen, waitFor } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { MunicipalSelfPosition, MunicipalPositionReview } from "@/components/platform/MunicipalSelfPosition";
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
-vi.mock("@/integrations/backend/databaseClient", () => ({ backendClient: { rpc } }));
-vi.mock("@/integrations/backend/config", () => ({ isNeonBackend: true }));
+vi.mock("@/integrations/backend/municipalPositionClient", () => ({
+  municipalPositionCommand: async (action: string, municipality: string, args: Record<string, unknown> = {}) => {
+    const { data, error } = await rpc("municipal_self_position_v286", { action, municipality, ...args });
+    if (error) throw error;
+    return data;
+  },
+}));
 const m = "municipality-test", p = "profile-test";
 const empty = { municipalityId: m, profileId: p, officialTitle: null, request: null };
 const pending = { ...empty, request: { id: "request-1", requestedTitle: "Assessor Técnico", status: "pending", requestedAt: "2027-01-01" } };

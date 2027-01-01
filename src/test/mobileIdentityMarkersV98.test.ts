@@ -30,7 +30,8 @@ describe("V98 identidade e marcadores mobile",()=>{
   expect(top).toContain('data-personal-name="true"');
   expect(profile).toContain('className="sig-personal-profile-v98"');
   expect(profile).toContain('className="sig-personal-form-v98"');
-  expect(profile).toContain("form.fullName.trim() || session.name || displayFullName");
+  expect(profile).toContain('profile?.fullName || session.name || "Meu perfil"');
+  expect(profile).toContain("sig-fit-title break-words");
   expect(profile).toContain('htmlFor="profile-full-name"');
   expect(css).toContain("-webkit-text-fill-color:var(--identity-v98-ink)");
   expect(css).toContain('data-layout-mode="inverse-main"');
