@@ -2,7 +2,7 @@ import {describe,it,expect,vi,beforeEach} from "vitest";
 import {render,screen,fireEvent,within} from "@testing-library/react";
 import {MemoryRouter} from "react-router-dom";
 import {fetchCamaraLawPage,parseCamaraLawPage,camaraLawImportSource} from "../../server/camara-legal-discovery";
-import {camaraDataUrl,parseCamaraSourceId,searchCamaraLaws} from "@/lib/camaraLegalDiscovery";
+import {camaraDataUrl,parseCamaraSourceId,readCamaraLocalIndex,searchCamaraLaws} from "@/lib/camaraLegalDiscovery";
 import {CAMPO_LIMPO_PAULISTA_MUNICIPALITY_ID as CLP} from "@/lib/urbanOfficialLegalSources";
 const publicLaw={id:6282,categoria:"Leis Municipais",situacao:"Ativa (Não consta revogação expressa)",numero:2673,ano:2026,descricao:"Ementa de exemplo para teste de zoneamento&nbsp;.",data:"2026-01-27T00:00:00",private_field:"do not expose"};
 const personnel={...publicLaw,id:6227,categoria:"Portarias",descricao:"Não incluir o ato de pessoal"};
@@ -77,12 +77,21 @@ describe("V291 - consulta de dados abertos",()=>{
   v.rerender(<MemoryRouter><CamaraLegalDiscoveryPanel municipalityId="other" role="prefeitura_admin"/></MemoryRouter>);
   expect(screen.queryByRole("heading",{name:"Acervo da Câmara Municipal"})).not.toBeInTheDocument();
  });
- it("shows a helpful failure without presenting fabricated results",async()=>{
+ it("reads a local JSON without transmitting, rejects wrong year and preserves source separation",async()=>{
+  const file={size:100,text:async()=>JSON.stringify(envelope)};
+  expect((await readCamaraLocalIndex(file,2026)).laws).toHaveLength(1);
+  await expect(readCamaraLocalIndex(file,2025)).rejects.toThrow();
+  await expect(readCamaraLocalIndex({size:9*1024*1024,text:vi.fn()},2026)).rejects.toThrow();
+ });
+ it("shows a helpful failure and dated verified references without claiming live results",async()=>{
   stub.consult.mockRejectedValue(Error("API indisponível"));
   render(<MemoryRouter><CamaraLegalDiscoveryPanel municipalityId={CLP} role="analista"/></MemoryRouter>);
   fireEvent.click(screen.getByRole("button",{name:"Pesquisar acervo"}));
+  fireEvent.change(screen.getByLabelText("Ano da norma"),{target:{value:"2026"}});
   fireEvent.click(screen.getByRole("button",{name:"Consultar Câmara"}));
   expect(await screen.findByRole("alert")).toHaveTextContent("API indisponível");
-  expect(screen.queryByText(/normas localizadas/)).not.toBeInTheDocument();
+  await screen.findByText(/Referências da Câmara verificadas em 02\/01\/2027/);
+  expect(screen.getByRole("heading",{name:"Leis Municipais · 2673/2026"})).toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"Importar para conferência"})).not.toBeInTheDocument();
  });
 });
