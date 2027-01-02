@@ -60,22 +60,62 @@ export async function downloadOfficialPdf(sourceUrl:string,fetcher:typeof fetch=
  throw Error("A fonte oficial excedeu o limite de redirecionamentos.");
 }
 const MONTHS=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const namedEntities:Record<string,string>={nbsp:" ",ordm:"º",deg:"°",atilde:"ã",ccedil:"ç",ocirc:"ô",iacute:"í",eacute:"é",aacute:"á",otilde:"õ",uacute:"ú"};
+function decodeGazetteText(html:string){
+ return html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi," ").replace(/<[^>]*>/g," ")
+ .replace(/&#(x[0-9a-f]+|[0-9]+);/gi,(_m,value:string)=>{
+  const n=value.toLowerCase().startsWith("x")?parseInt(value.slice(1),16):Number(value);
+  return Number.isInteger(n)&&n>0&&n<=0x10ffff?String.fromCodePoint(n):" ";
+ }).replace(/&([a-z]+);/gi,(m,key:string)=>{
+  const decoded=namedEntities[key.toLowerCase()];return decoded===undefined?m:key[0]===key[0].toUpperCase()?decoded.toUpperCase():decoded;
+ }).normalize("NFC").replace(/\s+/g," ");
+}
 export function parseGazetteEdition(html:string,checkedAt:string,previous?:GazetteObservation|null):GazetteObservation{
- const clean=html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi," ").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&ordm;|&#186;/gi,"º").replace(/&atilde;/gi,"ã").replace(/&ccedil;/gi,"ç").replace(/&ocirc;/gi,"ô").replace(/&iacute;/gi,"í").replace(/&eacute;/gi,"é").replace(/&aacute;/gi,"á").replace(/&otilde;/gi,"õ").replace(/\s+/g," ");
- const latest=/Edição mais recente/i.exec(clean);if(!latest)throw Error("A edição mais recente não pôde ser identificada.");
+ const clean=decodeGazetteText(html);
+ const latest=/Edição mais recente/i.exec(clean);if(!latest)throw Error("LATEST_SECTION_MISSING");
  const section=clean.slice(latest.index,latest.index+900);
- const edition=/Diário Eletrônico\s*n[º°o.]?\s*(\d{1,8})/i.exec(section);
+ const edition=/Diário Eletrônico\s*n[º°o.]?\s*(\d{1,8})([A-Z]{0,3})(?![0-9A-Z])/i.exec(section);
  const date=/\b(\d{1,2}) de ([a-zç]+) de (\d{4})\b/i.exec(section);
- if(!edition||!date)throw Error("Número e data da edição não confirmados.");
+ if(!edition||!date)throw Error("EDITION_OR_DATE_MISSING");
  const month=MONTHS.indexOf(date[2].toLowerCase())+1;
  const publishedOn=date[3]+"-"+String(month).padStart(2,"0")+"-"+date[1].padStart(2,"0");
- if(!month||!Number.isFinite(Date.parse(publishedOn))||new Date(publishedOn).toISOString().slice(0,10)!==publishedOn||publishedOn>checkedAt.slice(0,10))throw Error("Data da edição inválida.");
- const number=Number(edition[1]);if(number<1||previous&&number<previous.edition)throw Error("A fonte retornou uma edição anterior; a última consulta foi preservada.");
- const changed=previous?.edition!==number;
- return {edition:number,publishedOn,checkedAt,sourceUrl:MUNICIPAL_GAZETTE_URL,previousEdition:changed?previous?.edition??null:previous?.previousEdition??null,detectedAt:changed?checkedAt:previous!.detectedAt};
+ if(!month||!Number.isFinite(Date.parse(publishedOn))||new Date(publishedOn).toISOString().slice(0,10)!==publishedOn||publishedOn>checkedAt.slice(0,10))throw Error("INVALID_EDITION_DATE");
+ const number=Number(edition[1]),suffix=edition[2].toUpperCase(),prevSuffix=previous?.editionSuffix||"";
+ if(number<1||previous&&(number<previous.edition||number===previous.edition&&suffix<prevSuffix||publishedOn<previous.publishedOn))throw Error("OLDER_EDITION");
+ if(previous?.edition===number&&suffix===prevSuffix&&publishedOn!==previous.publishedOn)throw Error("CHANGED_EDITION_DATE");
+ const changed=previous?.edition!==number||suffix!==prevSuffix;
+ return {edition:number,...(suffix?{editionSuffix:suffix}:{}),publishedOn,checkedAt,sourceUrl:MUNICIPAL_GAZETTE_URL,
+ previousEdition:changed?previous?.edition??null:previous?.previousEdition??null,
+ ...(changed?prevSuffix?{previousEditionSuffix:prevSuffix}:{}:previous?.previousEditionSuffix?{previousEditionSuffix:previous.previousEditionSuffix}:{}),
+ detectedAt:changed?checkedAt:previous!.detectedAt};
+}
+/** Both hostnames are confirmed public URLs for the same publisher and exact municipality.
+ * No redirection to another path, municipality, host or scheme; no retries on access denial. */
+export function isGazetteUrl(url:URL){
+ return url.protocol==="https:"&&!url.username&&!url.password&&!url.port&&!url.search&&!url.hash&&
+  /^(?:www\.)?imprensaoficialmunicipal\.com\.br$/.test(url.hostname)&&/^\/campo_limpo_paulista\/?$/.test(url.pathname);
 }
 export async function fetchGazetteEdition(previous?:GazetteObservation|null,fetcher:typeof fetch=fetch){
- const res=await fetcher(MUNICIPAL_GAZETTE_URL,{redirect:"error",signal:AbortSignal.timeout(12000),cache:"no-store",headers:{Accept:"text/html"}});
- if(!res.ok||!/^text\/html/i.test(res.headers.get("content-type")||"")){await res.body?.cancel().catch(()=>undefined);throw Error("Diário Oficial temporariamente indisponível.");}
- return parseGazetteEdition((await readLimitedBody(res,2*1024*1024)).toString("utf8"),new Date().toISOString(),previous);
+ let url=new URL("https://imprensaoficialmunicipal.com.br/campo_limpo_paulista");
+ const seen=new Set<string>(),signal=AbortSignal.timeout(12000);
+ for(let attempt=0;attempt<3;attempt++){
+  if(!isGazetteUrl(url)||seen.has(url.href))throw Error("SOURCE_REDIRECT_INVALID");
+  seen.add(url.href);
+  let res:Response;
+  try{res=await fetcher(url.href,{redirect:"manual",signal,cache:"no-store",headers:{Accept:"text/html,application/xhtml+xml","User-Agent":"SIGAPRO/1.0 (monitor institucional de publicações)"}});}
+  catch(e){throw Error(signal.aborted?"SOURCE_TIMEOUT":"SOURCE_NETWORK_FAILURE");}
+  if([301,302,303,307,308].includes(res.status)){
+   const location=res.headers.get("location");await res.body?.cancel().catch(()=>undefined);
+   if(!location)throw Error("SOURCE_REDIRECT_INVALID");
+   try{url=new URL(location,url);}catch{throw Error("SOURCE_REDIRECT_INVALID");}
+   continue;
+  }
+  if(!res.ok){await res.body?.cancel().catch(()=>undefined);throw Error("SOURCE_HTTP_"+res.status);}
+  if(!/^(?:text\/html|application\/xhtml\+xml)/i.test(res.headers.get("content-type")||"")){await res.body?.cancel().catch(()=>undefined);throw Error("SOURCE_CONTENT_TYPE");}
+  let html:string;
+  try{html=(await readLimitedBody(res,2*1024*1024)).toString("utf8");}
+  catch{throw Error("SOURCE_BODY_FAILURE");}
+  return parseGazetteEdition(html,new Date().toISOString(),previous);
+ }
+ throw Error("SOURCE_REDIRECT_INVALID");
 }
