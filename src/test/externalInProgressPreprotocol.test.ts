@@ -15,15 +15,15 @@ describe("external in-progress preprotocols", () => {
   it("shows submitted unpaid preprotocols together with local drafts", () => {
     expect(draftsPage).toContain("usePlatformData");
     expect(draftsPage).toContain("provisionalProcesses");
-    expect(draftsPage).toContain('process.isOfficial === false');
-    expect(draftsPage).toContain('data-external-in-progress-preprotocol="true"');
+    expect(draftsPage).toContain("buildExternalPreprotocolRegistry");
+    expect(draftsPage).toContain('data-external-in-progress-preprotocol={row.kind==="pending"?"true":undefined}');
     expect(draftsPage).toContain("Aguardando pagamento");
     expect(draftsPage).toContain("Ver guia e pagar");
     expect(draftsPage).toContain("/externo/pagamentos?preprotocolo=");
   });
 
   it("shows only a provisional reference before payment and never reserves the municipal PM sequence", () => {
-    expect(draftsPage).toContain("Referência temporária:");
+    expect(draftsPage).toContain("Referência temporária");
     expect(draftsPage).toContain("Ainda não existe número de processo municipal");
     expect(draftsPage).toContain("a numeração oficial será gerada automaticamente somente após a compensação");
     expect(finalSequenceMigration).toContain("O pré-protocolo NÃO toca no contador oficial PM");

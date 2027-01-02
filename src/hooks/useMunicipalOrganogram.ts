@@ -272,9 +272,10 @@ export function useMunicipalOrganogram(
     const handleCustom = (event: Event) => {
       const detail = (event as CustomEvent<{ municipalityId?: string }>).detail;
       if (detail?.municipalityId !== municipalityId) return;
-      sync();
+      setReloadNonce(current=>current+1);
     };
     const handleStorage = (event: StorageEvent) => {
+      if(event.key==="sigapro:municipal-organogram:revision:"+municipalityId){setReloadNonce(current=>current+1);return;}
       if (
         event.key !== overrideKey(municipalityId) &&
         event.key !== cacheKey(municipalityId, includeInactive)
@@ -284,9 +285,12 @@ export function useMunicipalOrganogram(
       sync();
     };
 
+    const refreshOnFocus=()=>setReloadNonce(current=>current+1);
+    window.addEventListener("focus",refreshOnFocus);
     window.addEventListener(EVENT_NAME, handleCustom as EventListener);
     window.addEventListener("storage", handleStorage);
     return () => {
+      window.removeEventListener("focus",refreshOnFocus);
       window.removeEventListener(EVENT_NAME, handleCustom as EventListener);
       window.removeEventListener("storage", handleStorage);
     };

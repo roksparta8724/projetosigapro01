@@ -1,0 +1,14 @@
+import {describe,it,expect,vi,beforeEach,afterEach} from "vitest";
+import {render,screen,waitFor,cleanup} from "@testing-library/react";
+import {useState} from "react";
+import {readFileSync} from "node:fs";
+import {MunicipalCommunicationAttachments} from "@/pages/saas/MunicipalCommunicationAttachments";
+const {list}=vi.hoisted(()=>({list:vi.fn()}));
+vi.mock("@/integrations/backend/platform",()=>({municipalCommunicationAttachments:list,transferMunicipalCommunicationPdf:vi.fn()}));
+const source=readFileSync("src/pages/saas/MunicipalTiAdministration.tsx","utf8");
+const detail=source.slice(source.indexOf('{doc&&access&&(!creating||inlineCreating)&&'),source.indexOf('{displayId&&!doc&&'));
+const keyFor=(component:string)=>{const marker='<'+component+' key={"';const start=detail.indexOf(marker);if(start<0)throw Error("Missing distinct key for "+component);const value=detail.slice(start+marker.length).split('"')[0];return value;};
+const paperKey=keyFor("MunicipalCommunicationPaper"),attachmentsKey=keyFor("MunicipalCommunicationAttachments"),threadKey=keyFor("MunicipalCommunicationThread");
+function Fixture({id,draft}:{id:string;draft:boolean}){const [ready,setReady]=useState(false);return <div key={"expediente:m:"+id}><div key={paperKey+id}>Folha oficial</div>{draft&&<div key={"signature:"+id}>Assinar</div>}<MunicipalCommunicationAttachments key={attachmentsKey+id} municipalityId="m" documentId={id} onReady={setReady}/><div key={threadKey+id}>Conversa</div><span>{ready?"Anexos conferidos":"Aguardando anexos"}</span></div>;}
+beforeEach(()=>{list.mockReset();list.mockResolvedValue({rows:[],canEdit:false});});afterEach(cleanup);
+describe("V28 reconciliação de anexos",()=>{it("não reutiliza a mesma chave para folha, anexos ou conversa",()=>{expect(new Set([paperKey,attachmentsKey,threadKey]).size).toBe(3);expect(detail).toContain('key={"expediente:"+m+":"+doc.id}');expect(detail.match(/<MunicipalCommunicationAttachments\b/g)).toHaveLength(1);});it("mantém um único painel ao alternar assinatura, atualizar e abrir outro documento",async()=>{const {rerender,container}=render(<Fixture id="a" draft={true}/>);await screen.findByText("Nenhum documento complementar anexado.");for(let i=0;i<16;i++){rerender(<Fixture id="a" draft={i%2===0}/>);expect(screen.getAllByRole("region",{name:"Documentos complementares"})).toHaveLength(1);}expect(list).toHaveBeenCalledTimes(1);rerender(<Fixture id="b" draft={false}/>);await waitFor(()=>expect(container.querySelector('[data-communication-attachments="b"]')).toBeTruthy());await screen.findByText("Nenhum documento complementar anexado.");expect(container.querySelector('[data-communication-attachments="a"]')).toBeNull();expect(screen.getAllByRole("region",{name:"Documentos complementares"})).toHaveLength(1);expect(list).toHaveBeenCalledTimes(2);});});

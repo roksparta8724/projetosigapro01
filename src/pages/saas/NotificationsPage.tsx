@@ -1,3 +1,5 @@
+import {paginateHistoryRows} from "@/lib/historyQueuePagination";
+import {MunicipalSignatureInbox} from "./MunicipalSignatureInbox";
 import { AlertCircle, BellRing, CheckCheck, MessageSquareMore, Send, Signature, Trash2, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -28,7 +30,12 @@ import { usePlatformSession } from "@/hooks/usePlatformSession";
 import { useNotifications } from "@/hooks/useNotifications";
 import { sendMasterSupportNotification } from "@/integrations/notifications/notificationClient";
 
-type NotificationView = "visao-geral" | "notificacoes" | "mensagens" | "tramites" | "pendencias";
+function formatNotificationDate(value: string) {
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date.toLocaleString("pt-BR") : "Data não informada";
+}
+
+type NotificationView = "visao-geral" | "notificacoes" | "mensagens" | "tramites" | "pendencias" | "assinaturas";
 
 export function NotificationsPage() {
   const { session } = usePlatformSession();
@@ -43,7 +50,8 @@ export function NotificationsPage() {
     markAllRead,
     deleteNotifications,
   } = useNotifications({ includeItems: true, limit: 150, pollMs: 10000 });
-  const [view, setView] = useState<NotificationView>("visao-geral");
+  const [view, setView] = useState<NotificationView>("notificacoes");
+  const [feedPage,setFeedPage]=useState(0);
   const [selectedNotificationIds, setSelectedNotificationIds] = useState<string[]>([]);
   const [notificationBulkBusy, setNotificationBulkBusy] = useState<"" | "read" | "delete">("");
   const [notificationBulkError, setNotificationBulkError] = useState("");
@@ -52,6 +60,7 @@ export function NotificationsPage() {
   const [masterSupportBusy, setMasterSupportBusy] = useState(false);
   const [masterSupportStatus, setMasterSupportStatus] = useState("");
   const effectiveScopeId = municipality?.id ?? scopeId ?? session.tenantId ?? null;
+  const signatureInboxAllowed=Boolean(effectiveScopeId)&&["prefeitura_admin","prefeitura_supervisor","analista","financeiro","fiscal","setor_intersetorial"].includes(session.role);
 
   const handleMasterSupport = async () => {
     const title = masterSupportTitle.trim();
@@ -184,10 +193,9 @@ export function NotificationsPage() {
     [processes],
   );
 
-  const selectableNotificationIds = useMemo(
-    () => officialNotifications.map((item) => item.id),
-    [officialNotifications],
-  );
+  const officialPage=paginateHistoryRows(officialNotifications,feedPage);
+  const selectableNotificationIds=officialPage.rows.map(item=>item.id);
+  const selectedVisibleIds=selectedNotificationIds.filter(id=>selectableNotificationIds.includes(id));
   const allNotificationsSelected =
     selectableNotificationIds.length > 0 &&
     selectableNotificationIds.every((id) => selectedNotificationIds.includes(id));
@@ -207,11 +215,11 @@ export function NotificationsPage() {
   };
 
   const markSelectedNotificationsRead = async () => {
-    if (selectedNotificationIds.length === 0 || notificationBulkBusy) return;
+    if (selectedVisibleIds.length === 0 || notificationBulkBusy || view!=="notificacoes") return;
     setNotificationBulkBusy("read");
     try {
       await Promise.all(
-        selectedNotificationIds.map((id) => markRead(id, true)),
+        selectedVisibleIds.map((id) => markRead(id, true)),
       );
       setSelectedNotificationIds([]);
     } finally {
@@ -220,11 +228,12 @@ export function NotificationsPage() {
   };
 
   const deleteSelectedNotifications = async () => {
-    if (selectedNotificationIds.length === 0 || notificationBulkBusy) return;
+    if (selectedVisibleIds.length === 0 || notificationBulkBusy || view!=="notificacoes") return;
+    if(!window.confirm(`Apagar ${selectedVisibleIds.length} notificações selecionadas?`))return;
     setNotificationBulkBusy("delete");
     setNotificationBulkError("");
     try {
-      await deleteNotifications(selectedNotificationIds);
+      await deleteNotifications(selectedVisibleIds);
       setSelectedNotificationIds([]);
     } catch (error) {
       setNotificationBulkError(
@@ -239,6 +248,7 @@ export function NotificationsPage() {
 
   const deleteAllNotifications = async () => {
     if (officialNotifications.length === 0 || notificationBulkBusy) return;
+    if(!window.confirm("Apagar todas as notificações, inclusive as de outras páginas?"))return;
     setNotificationBulkBusy("delete");
     setNotificationBulkError("");
     try {
@@ -256,8 +266,9 @@ export function NotificationsPage() {
   };
 
   const officialNotificationItems = useMemo<ActivityItem[]>(
-    () =>
-      officialNotifications.map((notification) => {
+    () => {
+      const visibleActions=new Set((view==="notificacoes"?paginateHistoryRows(officialNotifications,feedPage).rows:view==="visao-geral"?officialNotifications.slice(0,10):[]).map(n=>n.id));
+      return officialNotifications.map((notification) => {
         const linkedProcess = notification.processId
           ? processById.get(notification.processId)
           : undefined;
@@ -282,27 +293,25 @@ export function NotificationsPage() {
           id: `official-${notification.id}`,
           title: notification.title,
           description: notification.message,
-          meta: `${notification.isRead ? "Lida" : "Nova"} · ${new Date(
-            notification.createdAt,
-          ).toLocaleString("pt-BR")}`,
+          meta: `${notification.isRead ? "Lida" : "Nova"} · ${formatNotificationDate(notification.createdAt)}`,
           badge: notification.isRead ? notification.category : "Nova",
           icon,
-          action: (
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+          action: visibleActions.has(notification.id)?(
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              {view==="notificacoes"&&<label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted">
                 <input
                   type="checkbox"
                   checked={selectedNotificationIds.includes(notification.id)}
                   onChange={() => toggleNotificationSelection(notification.id)}
-                  className="h-4 w-4 rounded border-slate-300"
+                  className="h-4 w-4 rounded border-border"
                   aria-label={`Selecionar notificação ${notification.title}`}
                 />
                 Selecionar
-              </label>
+              </label>}
               {!notification.isRead ? (
                 <button
                   type="button"
-                  className="inline-flex h-9 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted"
                   onClick={() => void markRead(notification.id)}
                 >
                   Marcar lida
@@ -320,10 +329,10 @@ export function NotificationsPage() {
                 </Link>
               ) : null}
             </div>
-          ),
+          ):undefined,
         };
-      }),
-    [markRead, officialNotifications, processById, selectedNotificationIds],
+      });},
+    [markRead, officialNotifications, processById, selectedNotificationIds,view,feedPage],
   );
 
   const operationalItems = useMemo(
@@ -342,6 +351,7 @@ export function NotificationsPage() {
     { value: "mensagens", label: "Mensagens", helper: "Comunicação ativa" },
     { value: "tramites", label: "Trâmites", helper: "Despachos e circulação" },
     { value: "pendencias", label: "Pendências", helper: "Exigências e atenção" },
+    ...(signatureInboxAllowed?[{value:"assinaturas",label:"Assinaturas",helper:"Minha fila e solicitações"}]:[]),
   ] as const;
 
   const mainFeed = notificationItems.slice(0, 10);
@@ -354,7 +364,7 @@ export function NotificationsPage() {
         title={emptyTitle}
         description={emptyDescription}
         icon={BellRing}
-        className="sig-dark-panel border-slate-200 bg-transparent"
+        className="sig-dark-panel border-border bg-transparent"
         action={
           <EmptyStateAction asChild className="sig-dark-action-btn text-slate-50">
             <Link to="/prefeitura/protocolos">Abrir protocolos</Link>
@@ -362,20 +372,20 @@ export function NotificationsPage() {
         }
       />
     ) : (
-      <ActivityList items={items} />
+      <><ActivityList className="sig-notifications-feed" items={paginateHistoryRows(items,view==="visao-geral"?0:feedPage).rows}/>{view!=="visao-geral"&&items.length>20&&(()=>{const page=paginateHistoryRows(items,feedPage);return <nav className="sig-notification-pagination" aria-label="Paginação das notificações"><span>{page.start+1}–{page.end} de {page.total.toLocaleString("pt-BR")}</span><Button type="button" size="sm" variant="outline" disabled={!!notificationBulkBusy||page.page===0} onClick={()=>{setSelectedNotificationIds([]);setFeedPage(page.page-1);}}>Anterior</Button><Button type="button" size="sm" variant="outline" disabled={!!notificationBulkBusy||page.page+1>=page.pageCount} onClick={()=>{setSelectedNotificationIds([]);setFeedPage(page.page+1);}}>Próxima</Button></nav>;})()}</>
     );
 
   return (
     <PortalFrame eyebrow="Notificações" title="Central de notificações">
-      <PageShell>
+      <PageShell className="sig-notifications-compact">
         <PageHeader
           eyebrow="Monitoramento institucional"
-          title="Mensagens, trâmites e pendências do ambiente"
-          description="Acompanhe o que mudou no escopo atual sem misturar histórico, operação e apoio em uma única coluna."
+          title="Central de notificações"
+          description="Acompanhe avisos, mensagens, trâmites e pendências."
           icon={BellRing}
         />
 
-        <PageStatsRow>
+        {view === "visao-geral" && <PageStatsRow>
           <SummaryCard
             title="Total monitorado"
             value={String(notificationItems.length)}
@@ -404,20 +414,21 @@ export function NotificationsPage() {
             icon={AlertCircle}
             tone="rose"
           />
-        </PageStatsRow>
+        </PageStatsRow>}
 
         <InternalTabs
           items={tabs as unknown as Array<{ value: string; label: string; helper?: string }>}
           value={view}
-          onChange={(value) => setView(value as NotificationView)}
+          onChange={(value) => {setFeedPage(0);setSelectedNotificationIds([]);setView(value as NotificationView);}}
         />
 
+        {view==="assinaturas"&&signatureInboxAllowed&&effectiveScopeId&&<MunicipalSignatureInbox key={session.id+":"+effectiveScopeId+":"+session.role+":"+session.department} municipalityId={effectiveScopeId}/>}
         {view === "visao-geral" ? (
           <PageMainGrid>
             <PageMainContent>
               <TableContainer
                 title="Fluxo principal"
-                description="Eventos recentes com prioridade de leitura institucional."
+                description="Eventos recentes do ambiente."
                 icon={BellRing}
               >
                 {renderFeed(
@@ -442,7 +453,7 @@ export function NotificationsPage() {
 
                 <SectionCard
                   title="Itens que exigem atenção"
-                  description="Pendências formais que influenciam o fluxo operacional."
+                  description="Exigências e retornos pendentes."
                   icon={AlertCircle}
                 >
                   {renderFeed(
@@ -457,7 +468,7 @@ export function NotificationsPage() {
             <PageSideContent>
               <QuickActionsCard
                 title="Ações rápidas"
-                description="Atalhos úteis sem competir com a leitura principal."
+                description="Acesse os módulos relacionados."
                 actions={[
                   { id: "protocolos", label: "Abrir protocolos", icon: BellRing, href: "/prefeitura/protocolos" },
                   { id: "financeiro", label: "Ir para financeiro", icon: Wallet, href: "/prefeitura/financeiro" },
@@ -497,7 +508,7 @@ export function NotificationsPage() {
                       {masterSupportBusy ? "Enviando..." : "Enviar aviso ao Master"}
                     </Button>
                     {masterSupportStatus ? (
-                      <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+                      <p className="rounded-lg border border-border bg-muted px-3 py-2 text-xs font-semibold text-foreground" role="status">
                         {masterSupportStatus}
                       </p>
                     ) : null}
@@ -505,34 +516,6 @@ export function NotificationsPage() {
                 </SectionCard>
               ) : null}
 
-              <SectionCard
-                title="Resumo operacional"
-                description="Leitura curta para saber onde agir primeiro."
-                icon={Send}
-              >
-                <div className="space-y-3">
-                  <div className="sig-dark-panel rounded-[18px] border border-slate-200 p-4">
-                    <p className="sig-label">Maior volume</p>
-                    <p className="mt-2 text-sm font-semibold text-slate-950">
-                      {messageItems.length >= dispatchItems.length ? "Mensagens" : "Trâmites"}
-                    </p>
-                    <p className="mt-1 text-sm text-slate-500">
-                      {messageItems.length >= dispatchItems.length
-                        ? `${messageItems.length} comunicação(ões) registradas`
-                        : `${dispatchItems.length} movimentação(ões) registradas`}
-                    </p>
-                  </div>
-                  <div className="sig-dark-panel rounded-[18px] border border-slate-200 p-4">
-                    <p className="sig-label">Atenção imediata</p>
-                    <p className="mt-2 text-sm font-semibold text-slate-950">
-                      {requirementItems.length > 0 ? `${requirementItems.length} item(ns)` : "Nenhum item crítico"}
-                    </p>
-                    <p className="mt-1 text-sm text-slate-500">
-                      Use a aba de pendências para tratar exigências e retornos formais.
-                    </p>
-                  </div>
-                </div>
-              </SectionCard>
             </PageSideContent>
           </PageMainGrid>
         ) : null}
@@ -540,30 +523,26 @@ export function NotificationsPage() {
         {view === "notificacoes" ? (
           <TableContainer
             title="Notificações direcionadas"
-            description="Avisos oficiais destinados ao seu perfil, com leitura individual e atualização automática."
+            description="Avisos destinados ao seu perfil."
             icon={BellRing}
             actions={
               officialNotifications.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    className="inline-flex h-9 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted"
                     onClick={toggleAllNotifications}
+                    aria-pressed={allNotificationsSelected}
+                    disabled={Boolean(notificationBulkBusy)}
                   >
-                    <input
-                      type="checkbox"
-                      checked={allNotificationsSelected}
-                      readOnly
-                      className="mr-2 h-4 w-4 rounded border-slate-300"
-                      aria-hidden="true"
-                    />
-                    {allNotificationsSelected ? "Desmarcar todas" : "Selecionar todas"}
+                    <span aria-hidden="true" className="mr-2 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border border-border">{allNotificationsSelected ? <CheckCheck className="h-3 w-3" /> : null}</span>
+                    {allNotificationsSelected ? "Desmarcar página" : "Selecionar página"}
                   </button>
 
                   {unreadCount > 0 ? (
                     <button
                       type="button"
-                      className="inline-flex h-9 items-center justify-center rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted"
                       disabled={Boolean(notificationBulkBusy)}
                       onClick={() => void markAllRead()}
                     >
@@ -572,7 +551,7 @@ export function NotificationsPage() {
                     </button>
                   ) : null}
 
-                  {selectedNotificationIds.length > 0 ? (
+                  {selectedVisibleIds.length > 0 ? (
                     <>
                       <button
                         type="button"
@@ -592,7 +571,7 @@ export function NotificationsPage() {
                         <Trash2 className="mr-2 h-4 w-4" />
                         {allNotificationsSelected
                           ? "Apagar todas selecionadas"
-                          : `Apagar selecionadas (${selectedNotificationIds.length})`}
+                          : `Apagar selecionadas (${selectedVisibleIds.length})`}
                       </button>
                     </>
                   ) : (
@@ -621,7 +600,7 @@ export function NotificationsPage() {
               </div>
             ) : null}
             {notificationsLoading && officialNotificationItems.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 text-sm text-slate-600">
+              <div className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground" role="status">
                 Atualizando notificações...
               </div>
             ) : (
@@ -637,7 +616,7 @@ export function NotificationsPage() {
         {view === "mensagens" ? (
           <TableContainer
             title="Mensagens do ambiente"
-            description="Comunicações internas e externas sem ruído adicional."
+            description="Comunicações internas e externas."
             icon={MessageSquareMore}
           >
             {renderFeed(
@@ -665,7 +644,7 @@ export function NotificationsPage() {
         {view === "pendencias" ? (
           <TableContainer
             title="Pendências formais"
-            description="Exigências, retornos e atenção operacional em uma fila limpa."
+            description="Exigências e retornos que precisam de acompanhamento."
             icon={AlertCircle}
           >
             {renderFeed(

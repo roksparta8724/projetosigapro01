@@ -64,13 +64,13 @@ describe("municipal collection configuration", () => {
   });
   it("rejects cross-municipality municipal-guide uploads on the server", () => {
     expect(api).toContain('action === "attach"');
-    expect(api).toContain("append_municipal_collection_guide_document_v1");
+    expect(api).toContain("append_municipal_collection_guide_document_v254");
     expect(secureImportMigration).toContain("coalesce(_process.municipality_id,_process.tenant_id)<>_municipality_id");
     expect(secureImportMigration).toContain("_mode.mode <> 'municipal_system'");
     expect(secureImportMigration).toContain("_mode.integration_type <> 'controlled_import'");
     expect(secureImportMigration).toContain("Guia ja importada neste processo");
     expect(secureImportMigration).not.toContain("update public.payment_guides");
-    expect(bridge).toContain("onAppend(document, normalizedReference, guideKind)");
+    expect(bridge).toContain("onAppend(document, normalizedReference, guideKind, existingSameKind.code)");
   });
   it("maintains real municipal banking data on the SIGAPRO PDF without manufacturing barcodes", () => {
     expect(processDetail).toContain("bankMunicipalName: tenantSettings?.bankName");
@@ -144,7 +144,12 @@ describe("municipal collection configuration", () => {
   it("keeps failed provider-test diagnostics visible instead of clearing them", () => {
     const provider = read("src/components/platform/MunicipalPaymentSettings.tsx");
     const testBlock = provider.slice(provider.indexOf("const test = async"), provider.indexOf("const activate = async"));
-    expect(testBlock).toContain("setMessage(municipalCollectionError(error))");
+    expect(testBlock).toContain("const diagnostic = municipalCollectionError(error)");
+    expect(testBlock).toContain("setMessage(diagnostic)");
+    expect(testBlock).toContain('last_test_status: current.last_test_status === "ok" ? null : current.last_test_status');
+    expect(testBlock.indexOf("setMessage(diagnostic)")).toBeLessThan(testBlock.indexOf('paymentRequest(municipalityId, "get")'));
+    expect(testBlock).toContain("setLoadFailed(true)");
+    expect(testBlock).toContain("setProductionRuntimeReady(false)");
     expect(testBlock).not.toContain("void load()");
   });
 

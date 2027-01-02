@@ -1,0 +1,10 @@
+/* Native form errors are shown after interaction or submission, not on first opening. */
+@supports selector(input:user-invalid) {
+  input:user-invalid:not([type="checkbox"]):not([type="radio"]),
+  textarea:user-invalid,
+  select:user-invalid {
+    border-color: hsl(var(--destructive));
+    outline: 2px solid hsl(var(--destructive) / 0.22);
+    outline-offset: 1px;
+  }
+}

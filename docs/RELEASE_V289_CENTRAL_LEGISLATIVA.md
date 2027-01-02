@@ -1,0 +1,15 @@
+# V289 — Central de legislação municipal (01/01/2027)
+
+## Entrega
+- Biblioteca de referências legais pesquisável por número, assunto e esfera, com paginação, indicação de histórico/minuta e links oficiais. Fontes municipais de Campo Limpo Paulista são vinculadas exclusivamente ao seu UUID. As normas paulistas são exibidas somente para SP; referências federais e técnicas são comuns. As 13 referências urbanísticas anteriores foram preservadas, com novas referências municipais, estaduais e federais.
+- Campos de pré-preenchimento no cadastro administrativo para Código de Posturas, Código Tributário, REURB, ruídos e terraplenagem. Metadados sugeridos não são prova de vigência. A importação continua exigindo o PDF original, autorização da Prefeitura e conferência.
+- Contagem institucional de quatro tipos de documento, incluindo o mapa PDF. Não confundir arquivo vinculado com norma validada.
+- Pesquisa de evidências no assistente por palavra, número e parâmetro, sobre toda a janela consultada (até 250 evidências), com título, página, zona, uso, datas, hash e situação de regra ativa. Sem resultados ou dados inconsistentes: informar limitação.
+- Modo de consulta legislativa na conversa, independente do chat operacional. Por padrão, recuperação determinística de evidências com fontes, sem chamada ao provedor de IA. Não envia histórico de consultas legislativas ao chat operacional.
+- Preparação para RAG exclusivamente no gateway privado: exige `SIGAPRO_AI_PROVIDER=private`, a configuração existente do gateway e `SIGAPRO_AI_LEGAL_RAG_ENABLED=true` após validação institucional de dados, vigência, autorização, segurança e homologação. Nunca há fallback de conteúdo legislativo para provedor público. Sem evidência aplicável, lista truncada, escopo sem regra ativa, falha do modelo ou citações inexistentes, utilizar recuperação determinística. O resultado não constitui parecer, aprovação ou ato administrativo.
+- Nenhuma alteração nas tabelas, dados, permissões, parâmetros oficiais, guias, documentos passados ou homologação. Não foi ativada a integração generativa.
+
+## Inventário e limites
+Auditoria de produção anterior à V289: três referências de arquivos vinculadas (Plano Diretor, uso do solo e mapa); nenhum registro em acervo versionado, regra urbanística ativa, evidência validada ou geometria de zoneamento/parcela. O catálogo de referências não carrega PDFs para R2, não comprova seus bytes e não cria regras. Não presume que uma norma foi consolidada nem que uma minuta é vigente. A Prefeitura deve conferir a íntegra das fontes oficiais, alterar/registrar seus documentos no acervo, validar cada índice e mapa, e somente então homologar a consulta generativa. Os números de parâmetros e taxas continuam sendo definidos pela autoridade competente.
+
+Consulta a normas técnicas: referências bibliográficas e acesso licenciado, sem reproduzir conteúdo protegido. Monitoramento automático do Diário Oficial e captura de versões integrais dependem de fonte, autorização e estratégia de ingestão; não foram ativados nesta entrega.

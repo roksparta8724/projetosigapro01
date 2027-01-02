@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { databaseClient as db, hasBackendEnv } from "@/integrations/backend/databaseClient";
+import { isNeonBackend } from "@/integrations/backend/config";
 import { useAuthGateway } from "@/hooks/useAuthGateway";
 
 export type MenuPreferenceKey =
@@ -16,6 +17,7 @@ interface MenuPreferencesState {
   loading: boolean;
   error: string | null;
   setItemHidden: (key: MenuPreferenceKey, hidden: boolean) => Promise<void>;
+  restoreDefaults: () => Promise<void>;
   isItemVisible: (key: MenuPreferenceKey) => boolean;
 }
 
@@ -89,6 +91,24 @@ export function useUserMenuPreferences(): MenuPreferencesState {
     [authenticatedProfileId, hiddenItems],
   );
 
+  useEffect(() => {
+    const sync = (event: Event) => {
+      if ((event as CustomEvent).detail?.profileId === authenticatedProfileId) void loadPreferences();
+    };
+    window.addEventListener("sigapro-menu-preferences-updated", sync);
+    return () => window.removeEventListener("sigapro-menu-preferences-updated", sync);
+  }, [authenticatedProfileId, loadPreferences]);
+
+  const restoreDefaults = useCallback(async () => {
+    if (!authenticatedProfileId || !db || !hasBackendEnv) throw new Error("Cadastro de preferências indisponível.");
+    const { data, error } = isNeonBackend
+      ? await db.rpc("restore_user_menu_preferences_v287", {})
+      : await db.rpc("save_user_menu_preferences", { _hidden_items: [] });
+    if (error || (isNeonBackend && data?.restored !== true)) throw error || new Error("Restauração não confirmada.");
+    setHiddenItems([]);
+    window.dispatchEvent(new CustomEvent("sigapro-menu-preferences-updated", { detail: { profileId: authenticatedProfileId } }));
+  }, [authenticatedProfileId]);
+
   const isItemVisible = useCallback(
     (key: MenuPreferenceKey) => !hiddenItems.includes(key),
     [hiddenItems],
@@ -100,8 +120,9 @@ export function useUserMenuPreferences(): MenuPreferencesState {
       loading,
       error,
       setItemHidden,
+      restoreDefaults,
       isItemVisible,
     }),
-    [hiddenItems, loading, error, setItemHidden, isItemVisible],
+    [hiddenItems, loading, error, setItemHidden, restoreDefaults, isItemVisible],
   );
 }

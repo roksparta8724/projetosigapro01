@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import dns from "node:dns";
+import { gzipSync } from "node:zlib";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
@@ -11,7 +12,8 @@ import { handleQaDocumentRequest } from "./server/qa-document-store";
 import { qaMercadoPagoPix } from "./server/qa-mercadopago-pix";
 import { callDataApiRpc } from "./server/municipal-storage";
 import handleProfileAvatarOpen from "./server/api/profile-avatar-open";
-import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadBucketCommand } from "@aws-sdk/client-s3";
+import handleLegislationOpen from "./api/legislation-open";
+import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, type GetObjectCommandOutput } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 dns.setDefaultResultOrder("verbatim");
@@ -89,7 +91,7 @@ function isR2CredentialError(error: unknown) {
     /signature.*does not match|invalid access key|access denied/i.test(message);
 }
 
-async function sendR2WithFallback<T>(command: any): Promise<T> {
+async function sendR2WithFallback<T = unknown>(command: PutObjectCommand | DeleteObjectCommand | GetObjectCommand | HeadBucketCommand): Promise<T> {
   const endpoints = getR2EndpointCandidates();
   if (endpoints.length === 0) {
     throw new Error("Endpoint R2 não configurado.");
@@ -284,60 +286,9 @@ function createR2DevApiPlugin(): Plugin {
         }
 
         if (req.url.startsWith("/api/legislation-open") && req.method === "GET") {
-          try {
-            assertEnv();
-            const requestUrl = new URL(req.url, "http://localhost:8080");
-            const objectKey = String(requestUrl.searchParams.get("objectKey") || "")
-              .trim()
-              .replace(/^\/+/, "");
-
-            const isMunicipalLegislationObject =
-              /^municipalities\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/legislation(?:[-/]|$)/i.test(
-                objectKey,
-              );
-
-            if (!objectKey || !isMunicipalLegislationObject) {
-              res.statusCode = 400;
-              res.setHeader("Content-Type", "text/plain; charset=utf-8");
-              res.setHeader("Cache-Control", "no-store");
-              res.end("Documento de legislação inválido.");
-              return;
-            }
-
-            const signClient = new S3Client({
-              region: "auto",
-              endpoint: resolveR2Endpoint(),
-              credentials: {
-                accessKeyId: readEnvValue("R2_ACCESS_KEY_ID"),
-                secretAccessKey: readEnvValue("R2_SECRET_ACCESS_KEY"),
-              },
-            });
-
-            const signedUrl = await getSignedUrl(
-              signClient,
-              new GetObjectCommand({
-                Bucket: readEnvValue("R2_BUCKET_DOCUMENTOS"),
-                Key: objectKey,
-                ResponseContentDisposition: "inline",
-                ResponseContentType: "application/pdf",
-              }),
-              { expiresIn: 900 },
-            );
-
-            res.statusCode = 302;
-            res.setHeader("Location", signedUrl);
-            res.setHeader("Cache-Control", "no-store, max-age=0");
-            res.end();
-          } catch (error) {
-            res.statusCode = 500;
-            res.setHeader("Content-Type", "text/plain; charset=utf-8");
-            res.setHeader("Cache-Control", "no-store");
-            res.end(
-              error instanceof Error
-                ? `Não foi possível abrir o documento: ${error.message}`
-                : "Não foi possível abrir o documento.",
-            );
-          }
+          // No local-only copy of the signer: dev/QA and Vercel must enforce
+          // identical municipal keys, R2 failover, object existence and errors.
+          await handleLegislationOpen(req, res);
           return;
         }
 
@@ -705,7 +656,7 @@ function createR2DevApiPlugin(): Plugin {
               res.end("Logo inválido.");
               return;
             }
-            const object = await sendR2WithFallback<any>(new GetObjectCommand({
+            const object = await sendR2WithFallback<GetObjectCommandOutput>(new GetObjectCommand({
               Bucket: readEnvValue("R2_BUCKET_LOGOS"),
               Key: objectKey,
             }));
@@ -752,6 +703,22 @@ function createR2DevApiPlugin(): Plugin {
   };
 }
 
+// Measure the actual static entry closure, not just the name of the main chunk.
+ // This diagnostic never changes the chunk graph or exposes environment values.
+ function entryFootprint(): Plugin {
+   return {name:"sigapro-entry-footprint",apply:"build",generateBundle(_options,bundle){
+     for(const item of Object.values(bundle)){
+       if(item.type!=="chunk"||!item.isEntry)continue;
+       const seen=new Set<string>();const totals=new Map<string,number>();let bytes=0,gzip=0;
+       const visit=(name:string)=>{if(seen.has(name))return;const chunk=bundle[name];if(!chunk||chunk.type!=="chunk")return;seen.add(name);bytes+=Buffer.byteLength(chunk.code);gzip+=gzipSync(chunk.code).byteLength;
+         for(const [id,module] of Object.entries(chunk.modules)){const normalized=id.replace(/\\/g,"/");const pkg=normalized.match(/\/node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1]??"application";totals.set(pkg,(totals.get(pkg)??0)+module.renderedLength);}
+         chunk.imports.forEach(visit);
+       };visit(item.fileName);
+       console.log("SIGAPRO_ENTRY_FOOTPRINT "+JSON.stringify({entry:item.name,chunks:seen.size,bytes,gzipBytes:gzip,largestSources:[...totals].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([name,renderedBytes])=>({name,renderedBytes}))}));
+     }
+   }};
+ }
+ 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   // Keep the explicit, public QA Auth/Data pairing supplied by npm run dev:qa,
@@ -782,6 +749,37 @@ export default defineConfig(({ mode }) => {
     }
   }
 
+  // Never publish the fixed homologation URL with an empty/stale Auth pair.
+  // A broken preview used to complete as READY but present a nonfunctional
+  // login. The source of truth is the Neon isolated QA branch, never prod.
+  const isFixedSigaproQaBuild =
+    process.env.VERCEL_ENV === "preview" &&
+    process.env.VERCEL_GIT_COMMIT_REF === "fix/homologacao-geral-sei-dashboard-bank-20261113";
+  if (isFixedSigaproQaBuild) {
+    const authUrl = readEnvValue("VITE_NEON_AUTH_URL");
+    const dataUrl = readEnvValue("VITE_NEON_DATA_API_URL");
+    const endpointIdentity = (value: string, kind: "neonauth" | "apirest") => {
+      try {
+        const hostname = new URL(value).hostname.toLowerCase();
+        return hostname.match(new RegExp("^(ep-[^.]+)\\." + kind + "\\."))?.[1] || "";
+      } catch { return ""; }
+    };
+    const authEndpoint = endpointIdentity(authUrl, "neonauth");
+    const dataEndpoint = endpointIdentity(dataUrl, "apirest");
+    if (
+      readEnvValue("VITE_SIGAPRO_NEON_ISOLATED") !== "true" ||
+      authEndpoint !== "ep-misty-breeze-b4ri8ig0" ||
+      dataEndpoint !== authEndpoint ||
+      !authUrl.endsWith("/sigapro_migration_stage_20260923/auth") ||
+      !dataUrl.endsWith("/sigapro_migration_stage_20260923/rest/v1")
+    ) {
+      throw new Error(
+        "SIGAPRO_QA_AUTH_CONFIG_INVALID: a homologação não recebeu o par Neon Auth/Data API " +
+        "da branch isolada. Corrija as variáveis VITE_* da Preview antes de publicar.",
+      );
+    }
+  }
+
   return {
   server: {
     host: "localhost",
@@ -807,7 +805,7 @@ export default defineConfig(({ mode }) => {
       overlay: false,
     },
   },
-  plugins: [react(), mode === "development" && componentTagger(), createR2DevApiPlugin()].filter(
+  plugins: [react(), mode === "development" && componentTagger(), createR2DevApiPlugin(), entryFootprint()].filter(
     Boolean,
   ),
   resolve: {

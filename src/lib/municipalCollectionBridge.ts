@@ -5,6 +5,7 @@ import type { PaymentGuideKind, ProcessDocument } from "@/lib/platform";
 export async function attachMunicipalCollectionGuide(input: {
   municipalityId: string;
   processId: string;
+  guideCode: string;
   reference: string;
   guideKind: PaymentGuideKind;
   document: ProcessDocument;
@@ -19,6 +20,7 @@ export async function attachMunicipalCollectionGuide(input: {
       action: "attach",
       municipalityId: input.municipalityId,
       processId: input.processId,
+      guideCode: input.guideCode,
       reference: input.reference,
       guideKind: input.guideKind,
       document: input.document,

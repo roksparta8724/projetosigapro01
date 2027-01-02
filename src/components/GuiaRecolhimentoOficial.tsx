@@ -45,6 +45,10 @@ type TaxaItem = {
 
 type GuiaData = {
   numeroGuia: string;
+  /** Public display only; original bank key remains numeroGuia. */
+  displayNumber?: string;
+  processReference?: string;
+  preProtocolReference?: boolean;
   exercicio?: string | number;
   dataDocumento: string;
   vencimento?: string;
@@ -74,12 +78,12 @@ type GuiaData = {
   bankReference?: string;
   bankPaymentId?: string;
   bankEnvironment?: "test" | "production";
-  /** Explicit read-only QA document. Not an issued ticket or a payable demand. */
+  /** Explicit read-only administrative document. Not an issued ticket or a payable demand. */
   nonPayablePreview?: boolean;
   bankStatus?: string;
   bankStatusDetail?: string;
   bankAuthenticatedAt?: string;
-  paymentProvider?: "mercado_pago" | "bank_direct" | "manual";
+  paymentProvider?: "mercado_pago" | "bank_direct" | "manual" | "caixa_pix_chave";
   valorDocumento?: number;
   descontos?: number;
   outrosAcrescimos?: number;
@@ -254,7 +258,7 @@ function bankAuthenticationLabel(guia: GuiaData) {
     return {
       tone: "test",
       title: "NÃO EMITIDA",
-      lines: ["Prévia administrativa de homologação.", "Nenhuma cobrança foi registrada no banco."],
+      lines: [guia.bankEnvironment === "test" ? "Prévia administrativa de homologação." : "Prévia administrativa da guia de recolhimento.", "Nenhuma cobrança foi registrada no banco."],
     };
   }
   const status = String(guia.bankStatus || "").toLowerCase();
@@ -869,14 +873,102 @@ function getStyles() {
       border-top: 1px dashed #91a4b7;
     }
 
+    /* Shared row grid prevents independent left/right borders from drifting.
+       Header and receipt use the exact same right-side label track (26mm).
+       A long name/guide reference expands the ENTIRE paired row in print. */
+    .dam-receipt-body {
+      display: block;
+      flex: 0 0 auto;
+      min-width: 0;
+      background: #ffffff;
+    }
+
+    .dam-receipt-body-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 58mm;
+      min-height: 7.6mm;
+      border-bottom: 1px solid #000000;
+      break-inside: avoid;
+      page-break-inside: avoid;
+      box-sizing: border-box;
+    }
+
+    .dam-receipt-body-left,
+    .dam-receipt-body-right {
+      display: grid;
+      align-items: stretch;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+
+    .dam-receipt-body-left {
+      grid-template-columns: 28mm minmax(0, 1fr);
+      border-right: 1px solid #000000;
+    }
+
+    .dam-receipt-body-right {
+      grid-template-columns: 26mm minmax(0, 1fr);
+    }
+
+    .dam-receipt-body-row .dam-receipt-row-label,
+    .dam-receipt-body-row .dam-receipt-row-value {
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      min-height: 7.6mm;
+      padding: 1.1mm 1.3mm;
+    }
+
+    .dam-receipt-body-row .dam-receipt-row-label {
+      border-right: 1px solid #000000;
+      font-size: 6.4px;
+      font-weight: 700;
+      line-height: 1.12;
+      overflow-wrap: break-word;
+      white-space: normal;
+    }
+
+    .dam-receipt-body-row .dam-receipt-row-value {
+      font-size: 7.2px;
+      line-height: 1.16;
+      overflow-wrap: anywhere;
+      word-break: normal;
+    }
+
+    .dam-receipt-body-right .dam-receipt-row-value {
+      font-weight: 700;
+      white-space: normal;
+    }
+
+    .dam-receipt-note-full { width: 100%; min-width: 0; background: #fbfcfe; }
+    .dam-receipt-note-full .dam-note { padding: 2mm 2.5mm; font-size: 6.7px; line-height: 1.2; overflow-wrap: anywhere; }
+    .dam-receipt-extras {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 58mm;
+      min-width: 0;
+    }
+
+    .dam-receipt-extras-left {
+      border-right: 1px solid #000000;
+      min-width: 0;
+    }
+
+    .dam-receipt-extras-right {
+      min-width: 0;
+    }
+
+    .dam-receipt-extras-left .dam-note,
+    .dam-receipt-extras-left .dam-auth {
+      overflow-wrap: anywhere;
+    }
+
     .dam-receipt-header {
       display: grid;
       /* Retoma a altura COMPACTA de 19mm. Somente o brasão cresce dentro do
          card; as 3 colunas mantêm alinhamento com o corpo do DAM A4. */
       grid-template-columns: 28mm minmax(0, 1fr) 58mm;
-      height: 19mm;
       min-height: 19mm;
-      max-height: 19mm;
       border-bottom: 1px solid #000000;
       align-items: stretch;
       background: #f8fbfd;
@@ -905,6 +997,9 @@ function getStyles() {
     }
 
     .dam-receipt-center {
+      /* Same border owner as the left body track: no pixel is consumed
+         by the right-hand grid, including when rendered to PDF. */
+      border-right: 1px solid #000000;
       text-align: left;
       padding: 1mm 2.5mm;
       box-sizing: border-box;
@@ -937,15 +1032,14 @@ function getStyles() {
     }
 
     .dam-receipt-right {
-      border-left: 1px solid #000000;
+      display: grid;
+      grid-template-rows: repeat(2, minmax(9.5mm, 1fr));
       min-width: 0;
-      overflow: hidden;
       background: #ffffff;
     }
 
     .dam-receipt-right .dam-receipt-row {
-      grid-template-columns: 22mm minmax(0, 1fr);
-      height: 9.5mm;
+      grid-template-columns: 26mm minmax(0, 1fr);
       min-height: 9.5mm;
       box-sizing: border-box;
     }
@@ -964,13 +1058,11 @@ function getStyles() {
     .dam-receipt-right .dam-receipt-row-value {
       padding: 1.7mm 1.6mm;
       font-size: 6.5px;
-      line-height: 1;
+      line-height: 1.2;
       font-weight: 800;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
       word-break: normal;
-      overflow-wrap: normal;
+      overflow-wrap: anywhere;
       display: flex;
       align-items: center;
       justify-content: flex-start;
@@ -978,18 +1070,14 @@ function getStyles() {
       color: #111827;
     }
 
-    .dam-receipt-body {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 58mm;
-      flex: 0 0 auto;
-      min-height: 42mm;
-      background: #ffffff;
+    .dam-receipt-right .dam-receipt-value-text {
+      display: block;
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      font-variant-numeric: tabular-nums;
     }
 
-    .dam-receipt-left {
-      border-right: 1px solid #000000;
-      min-width: 0;
-    }
 
     .dam-receipt-row {
       display: grid;
@@ -1236,7 +1324,7 @@ function getStyles() {
 
     .dam-footer-area {
       display: grid;
-      grid-template-columns: 1fr 54mm;
+      grid-template-columns: minmax(0, 1fr) 58mm;
       border-top: 1px solid #b7c5d2;
       min-height: 14mm;
       background: #fbfcfe;
@@ -1316,7 +1404,7 @@ function getStyles() {
 
     .dam-final-area {
       display: grid;
-      grid-template-columns: 1fr 54mm;
+      grid-template-columns: minmax(0, 1fr) 58mm;
       border-top: 1px solid #b7c5d2;
       flex: 0 0 auto;
       min-height: 19mm;
@@ -1417,7 +1505,6 @@ function getStyles() {
         -webkit-print-color-adjust: exact !important;
       }
 
-      .dam-receipt-right,
       .dam-summary-row,
       .dam-header-right {
         overflow: hidden !important;
@@ -1453,7 +1540,7 @@ function ReceiptRow({
   return (
     <div className="dam-receipt-row">
       <div className="dam-receipt-row-label">{label}</div>
-      <div className="dam-receipt-row-value">{value || <span>&nbsp;</span>}</div>
+      <div className="dam-receipt-row-value"><span className="dam-receipt-value-text">{value || "Não informado"}</span></div>
     </div>
   );
 }
@@ -1603,7 +1690,7 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
                 <div className="dam-header-right-grid">
                   <div className="dam-mini-cell">
                     <div className="dam-mini-label">Nº Guia</div>
-                    <div className="dam-mini-value">{guia.numeroGuia}</div>
+                    <div className="dam-mini-value">{guia.displayNumber||guia.numeroGuia}</div>
                   </div>
                   <div className="dam-mini-cell">
                     <div className="dam-mini-label">Exercicio</div>
@@ -1617,11 +1704,11 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
 
             <div className="dam-title">{nonPayable ? "Prévia de guia — não pagável" : guideMeta.title}</div>
 
-            {guia.bankEnvironment === "test" ? (
+            {nonPayable || guia.bankEnvironment === "test" ? (
               <div className="dam-homologation-band">
                 <span className="dam-homologation-dot" />
                 {nonPayable
-                  ? "PRÉVIA ADMINISTRATIVA DE HOMOLOGAÇÃO — NÃO PAGÁVEL — SEM COBRANÇA BANCÁRIA"
+                  ? (guia.bankEnvironment === "test" ? "PRÉVIA ADMINISTRATIVA DE HOMOLOGAÇÃO — NÃO PAGÁVEL — SEM COBRANÇA BANCÁRIA" : "PRÉVIA ADMINISTRATIVA — NÃO PAGÁVEL — SEM COBRANÇA BANCÁRIA")
                   : "Homologação Mercado Pago — documento de teste — não efetuar pagamento"}
               </div>
             ) : null}
@@ -1784,7 +1871,7 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
             </div>
 
             <div className="dam-total-row">
-              <div className="dam-total-label">{nonPayable ? "VALOR REFERENCIAL — NÃO PAGAR" : guia.bankEnvironment === "test" ? "VALOR DO BOLETO DE TESTE — NÃO PAGAR" : "VALOR TOTAL A PAGAR"}</div>
+              <div className="dam-total-label">{nonPayable ? "VALOR REFERENCIAL — NÃO PAGAR" : guia.bankEnvironment === "test" ? (sandboxPixPayload ? "VALOR DO PIX DE TESTE — NÃO PAGAR" : "VALOR DO BOLETO DE TESTE — NÃO PAGAR") : "VALOR TOTAL A PAGAR"}</div>
               <div className="dam-total-value">{formatCurrency(totalDocumento)}</div>
             </div>
 
@@ -1799,9 +1886,9 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
 
             <div className="dam-warning-row">
               {nonPayable
-                ? "** SOMENTE PRÉVIA DE TESTE — SEM BOLETO REGISTRADO — NÃO PAGAR **"
+                ? (guia.bankEnvironment === "test" ? "** SOMENTE PRÉVIA DE TESTE — SEM BOLETO REGISTRADO — NÃO PAGAR **" : "** PRÉVIA ADMINISTRATIVA — SEM BOLETO REGISTRADO — NÃO PAGAR **")
                 : guia.bankEnvironment === "test"
-                  ? "** BOLETO EMITIDO NO AMBIENTE DE TESTES — NÃO PAGAR — SEM VALIDADE DE ARRECADAÇÃO OFICIAL **"
+                  ? (sandboxPixPayload ? "** PIX EMITIDO NO AMBIENTE DE TESTES — NÃO PAGAR — SEM VALIDADE DE ARRECADAÇÃO OFICIAL **" : "** BOLETO EMITIDO NO AMBIENTE DE TESTES — NÃO PAGAR — SEM VALIDADE DE ARRECADAÇÃO OFICIAL **")
                 : guia.paymentProvider === "mercado_pago"
                   ? "** VALIDAÇÃO ELETRÔNICA PELO PROVEDOR DE PAGAMENTO ** ** NÃO RECEBER APÓS O VENCIMENTO **"
                   : "** VÁLIDO SOMENTE COM AUTENTICAÇÃO / BAIXA OFICIAL ** ** NÃO RECEBER APÓS O VENCIMENTO **"}
@@ -1816,7 +1903,7 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
 
             <div className="dam-summary-row">
               {[
-                ["No Guia", guia.numeroGuia],
+                ["No Guia", guia.displayNumber||guia.numeroGuia],
                 ["Vencimento", formatDateBR(guia.vencimento)],
                 ["(+) Outras Acresc.", formatCurrency(outrosAcrescimos)],
                 ["Valor Documento", formatCurrency(totalDocumento)],
@@ -1866,24 +1953,31 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
                   label="Vencimento"
                   value={formatDateBR(guia.vencimento)}
                 />
-                <ReceiptRow label="Nº Guia" value={guia.numeroGuia} />
+                <ReceiptRow label="Nº Guia" value={guia.displayNumber||guia.numeroGuia} />
               </div>
             </div>
 
-            <div className="dam-receipt-body">
-              <div className="dam-receipt-left">
-                <ReceiptRow
-                  label="Nº do Cadastro"
-                  value={contribuinte.numeroCadastro}
-                />
-                <ReceiptRow label="CNPJ/CPF" value={contribuinte.cpfCnpj} />
-                <ReceiptRow
-                  label="Data Emissão"
-                  value={formatDateBR(guia.dataDocumento)}
-                />
-                <ReceiptRow label="Pagador" value={contribuinte.nome} />
-                <ReceiptRow label="Endereço" value={contribuinte.endereco} />
-
+            <div className="dam-receipt-body" data-dam-receipt-aligned-grid="true">
+              {([
+                ["Nº do Cadastro", contribuinte.numeroCadastro, "Valor Doc.", formatCurrency(totalDocumento)],
+                ["CNPJ/CPF", contribuinte.cpfCnpj, "(-) Descontos", formatCurrency(descontos)],
+                ["Data Emissão", formatDateBR(guia.dataDocumento), "(+) Acresc.", formatCurrency(outrosAcrescimos)],
+                ["Pagador", contribuinte.nome, "(+) Juros", formatCurrency(totalJuros)],
+                ["Endereço", contribuinte.endereco, "(+) Multa", formatCurrency(totalMulta)],
+                ["Natureza", guideMeta.shortLabel, "(=) Valor", formatCurrency(valorCobrado)],
+              ] as [string, string | undefined, string, string][]).map(([leftLabel,leftValue,rightLabel,rightValue]) => (
+                <div key={leftLabel} className="dam-receipt-body-row">
+                  <div className="dam-receipt-body-left">
+                    <div className="dam-receipt-row-label">{leftLabel}</div>
+                    <div className="dam-receipt-row-value">{leftValue || <span>Não informado</span>}</div>
+                  </div>
+                  <div className="dam-receipt-body-right">
+                    <div className="dam-receipt-row-label">{rightLabel}</div>
+                    <div className="dam-receipt-row-value">{rightValue}</div>
+                  </div>
+                </div>
+              ))}
+              <div className="dam-receipt-note-full">
                 <div className="dam-note">
                   {guia.bankAgency || guia.bankAccount || guia.bankBeneficiary ? (
                     <div data-dam-municipal-bank="true" style={{ marginBottom: 3, fontSize: "6px", lineHeight: 1.35, overflowWrap: "anywhere" }}>
@@ -1898,7 +1992,7 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
                   ) : null}
                   <div>
                     {nonPayable
-                      ? `Provedor selecionado para homologação: ${guia.bankName || "não informado"}. Nenhuma cobrança bancária emitida; não efetuar pagamento.`
+                      ? "PRÉVIA ADMINISTRATIVA SEM COBRANÇA. Nenhuma integração bancária foi acionada; não efetuar pagamento."
                       : guia.bankName
                         ? `Provedor de cobrança: ${guia.bankName}${guia.bankAgreement ? ` • Convênio ${guia.bankAgreement}` : ""}. Não receber após o vencimento.`
                         : "Pagamento pelos canais oficiais indicados pela Prefeitura. Não receber após o vencimento."}
@@ -1911,13 +2005,15 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
                     </div>
                   ) : null}
                 </div>
-
+              </div>
+              <div className="dam-receipt-extras">
+                <div className="dam-receipt-extras-left">
                 <div className="dam-auth">
                   <div className="dam-auth-label">
                     {nonPayable ? "Emissão bancária" : guia.paymentProvider === "mercado_pago" ? "Validação eletrônica" : "Autenticação / baixa"}
                   </div>
                   <div className="dam-auth-value">
-                    {guia.paymentProvider === "mercado_pago" ? (
+                    {nonPayable ? bankAuth.title : guia.paymentProvider === "mercado_pago" ? (
                       <>
                         {bankAuth.title}
                         {guia.bankPaymentId ? <> • Payment {guia.bankPaymentId}</> : null}
@@ -1927,34 +2023,8 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
                     )}
                   </div>
                 </div>
-              </div>
-
-              <div>
-                <ReceiptRow
-                  label="Valor Doc."
-                  value={formatCurrency(totalDocumento)}
-                />
-                <ReceiptRow
-                  label="(-) Descontos"
-                  value={formatCurrency(descontos)}
-                />
-                <ReceiptRow
-                  label="(+) Acresc."
-                  value={formatCurrency(outrosAcrescimos)}
-                />
-                <ReceiptRow
-                  label="(+) Juros"
-                  value={formatCurrency(totalJuros)}
-                />
-                <ReceiptRow
-                  label="(+) Multa"
-                  value={formatCurrency(totalMulta)}
-                />
-                <ReceiptRow
-                  label="(=) Valor"
-                  value={formatCurrency(valorCobrado)}
-                />
-
+                </div>
+                <div className="dam-receipt-extras-right">
                 {sandboxPixPayload ? (
                   <div className="dam-qr-wrap dam-qr-sandbox" data-dam-pix="sandbox">
                     <div className="dam-qrcode-label">PIX — MERCADO PAGO (TESTE)</div>
@@ -1999,13 +2069,14 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
                       : " Utilize a linha digitável ou o código de barras acima."}
                   </div>
                 ) : null}
+                </div>
               </div>
             </div>
 
             <div className="dam-bottom-section">
               <div className="dam-bottom-label">Linha Digitável</div>
               <div className="dam-digitable-value">
-                {nonPayable ? "NÃO EMITIDA — PRÉVIA DE HOMOLOGAÇÃO" : formatDigitableLine(guia.linhaDigitavel)}
+                {nonPayable ? (guia.bankEnvironment === "test" ? "NÃO EMITIDA — PRÉVIA DE HOMOLOGAÇÃO" : "NÃO EMITIDA — AGUARDA REGISTRO BANCÁRIO") : formatDigitableLine(guia.linhaDigitavel)}
               </div>
             </div>
 
@@ -2023,7 +2094,7 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
                 <div className="dam-bottom-label">Instruções de pagamento</div>
                 <div className="dam-footer-note">
                   {nonPayable
-                    ? "SOMENTE HOMOLOGAÇÃO — prévia administrativa, sem pagamento, PIX, código de barras ou confirmação bancária."
+                    ? (guia.bankEnvironment === "test" ? "SOMENTE HOMOLOGAÇÃO — prévia administrativa, sem pagamento, PIX, código de barras ou confirmação bancária." : "Prévia para conferência. Emita o boleto oficial no SIGAPRO para obter os dados bancários válidos.")
                     : guia.bankInstructions ||
                     (guia.linhaDigitavel || guia.pixPayload || guia.qrCodePixUrl
                       ? "Efetue o pagamento pelo canal oficial indicado pela Prefeitura. Após a compensação, o recolhimento poderá ser conferido na tramitação administrativa."
@@ -2046,11 +2117,11 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
                 <div className="dam-bottom-label">Controle e conciliação da arrecadação</div>
                 <div className="dam-final-text">
                   {nonPayable
-                    ? "Prévia para testar o fluxo administrativo. Não comprova emissão, autenticação ou compensação bancária."
+                    ? (guia.bankEnvironment === "test" ? "Prévia para testar o fluxo administrativo. Não comprova emissão, autenticação ou compensação bancária." : "Prévia do documento municipal. Não comprova emissão, autenticação ou compensação bancária.")
                     : "Guia vinculada ao processo administrativo e ao provedor oficial de cobrança."}
                 </div>
                 <div className="dam-final-box">
-                  <div><strong>Provedor:</strong> {guia.bankName || "Arrecadação municipal"}</div>
+                  <div><strong>Emissão:</strong> {nonPayable ? (guia.bankEnvironment === "test" ? "Simulação documental, sem integração bancária" : "Prévia documental, sem integração bancária") : guia.bankName || "Arrecadação municipal"}</div>
                   <div><strong>Situação:</strong> {bankAuth.title}</div>
                   {guia.bankReference ? <div><strong>Order:</strong> {guia.bankReference}</div> : null}
                   {guia.bankPaymentId ? <div><strong>Payment:</strong> {guia.bankPaymentId}</div> : null}
@@ -2063,7 +2134,7 @@ export const GuiaRecolhimentoOficial = React.forwardRef<
                 <div className="dam-bottom-label">Tesouraria / baixa manual</div>
                 <div className="dam-final-right-box">
                   {nonPayable
-                    ? "Não realizada. Prévia de homologação sem pagamento."
+                    ? (guia.bankEnvironment === "test" ? "Não realizada. Prévia de homologação sem pagamento." : "Não realizada. Prévia sem pagamento.")
                     : guia.autenticacaoMecanica ||
                       (guia.paymentProvider === "mercado_pago"
                         ? "Dispensada após confirmação eletrônica do provedor."
@@ -2115,6 +2186,10 @@ export function buildGuiaRecolhimentoOficialHtml(
         isValidPixPayload(props.guia.qaSandboxPixPayload)
           ? props.guia.qaSandboxPixPayload
           : "",
+      bankMunicipalName: props.guia.nonPayablePreview ? undefined : props.guia.bankMunicipalName,
+      bankAgency: props.guia.nonPayablePreview ? undefined : props.guia.bankAgency,
+      bankAccount: props.guia.nonPayablePreview ? undefined : props.guia.bankAccount,
+      bankBeneficiary: props.guia.nonPayablePreview ? undefined : props.guia.bankBeneficiary,
       bankReference: props.guia.nonPayablePreview ? undefined : props.guia.bankReference,
       bankPaymentId: props.guia.nonPayablePreview ? undefined : props.guia.bankPaymentId,
       bankAuthenticatedAt: props.guia.nonPayablePreview ? undefined : props.guia.bankAuthenticatedAt,

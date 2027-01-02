@@ -1,3 +1,5 @@
+import {readBankJson} from "./bank-json-response.js";
+import {parseMercadoPagoMethods} from "./bank-provider-contract.js";
 import {
   createCipheriv,
   createDecipheriv,
@@ -189,7 +191,7 @@ export async function resolveMercadoPagoMunicipalAccessToken(
   // Propagate authorization, unavailable schema and network errors.
   // Fallback to a global Mercado Pago account would route tax money incorrectly.
   const config = await resolveMunicipalPaymentSecret(req, id);
-  if (config.municipality_id && config.municipality_id !== id) {
+  if (config.municipality_id && config.municipality_id !== id.toLowerCase()) {
     throw new Error("A conexão bancária não pertence à Prefeitura solicitada.");
   }
   if (
@@ -202,6 +204,7 @@ export async function resolveMercadoPagoMunicipalAccessToken(
       "Mercado Pago não está ativo e homologado para esta Prefeitura. Cadastre e teste a credencial municipal em Guias e Arrecadação.",
     );
   }
+  if(config.municipality_id!==id.toLowerCase())throw Error("A conexão bancária não pertence à Prefeitura solicitada.");
   return {
     token: decryptPaymentAccessToken(config.credentials_ciphertext),
     environment: config.environment,
@@ -216,12 +219,15 @@ export async function testMercadoPagoToken(accessToken: string) {
 
   const response = await fetch("https://api.mercadopago.com/v1/payment_methods", {
     method: "GET",
+    redirect:"error",
+    cache:"no-store",
+    signal: AbortSignal.timeout(10000),
     headers: {
       Accept: "application/json",
       Authorization: `Bearer ${token}`,
     },
   });
-  const payload = await response.json().catch(() => null);
+  const payload = await readBankJson(response).catch(() => null);
 
   if (!response.ok) {
     const source =
@@ -233,34 +239,7 @@ export async function testMercadoPagoToken(accessToken: string) {
     );
   }
 
-  const rows = Array.isArray(payload) ? payload : [];
-  const methods = rows
-    .map((row) => {
-      const source =
-        row && typeof row === "object"
-          ? (row as Record<string, unknown>)
-          : {};
-      return {
-        id: String(source.id || ""),
-        name: String(source.name || source.id || ""),
-        type: String(source.payment_type_id || ""),
-      };
-    })
-    .filter((row) => row.id);
-
-  return {
-    ok: true,
-    boletoAvailable: methods.some(
-      (method) =>
-        method.id.toLowerCase() === "boleto" ||
-        (method.type.toLowerCase() === "ticket" &&
-          /boleto/i.test(`${method.id} ${method.name}`)),
-    ),
-    pixAvailable: methods.some(
-      (method) =>
-        method.id.toLowerCase() === "pix" ||
-        /pix/i.test(`${method.id} ${method.name}`),
-    ),
-    methods,
-  };
+  const {methods,boletoAvailable,pixAvailable}=parseMercadoPagoMethods(payload);
+  if (!boletoAvailable && !pixAvailable) throw new Error("Nenhum meio de arrecadação suportado foi confirmado pelo provedor.");
+  return { ok:true,boletoAvailable,pixAvailable,methods };
 }

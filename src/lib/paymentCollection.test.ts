@@ -7,6 +7,7 @@ import {
   normalizeDigitableLine,
   validateMunicipalPixKey,
 } from "@/lib/paymentCollection";
+import { buildPixPayload } from "@/lib/pix";
 import type { PaymentGuideEntry, TenantSettings } from "@/lib/platform";
 
 const settings = {
@@ -42,23 +43,14 @@ describe("municipal payment collection", () => {
     })).toBe("");
   });
 
-  it("preserves a valid original PIX including lowercase email when settings change", () => {
-    const pixPayload = buildGuidePixPayload({ settings, guide });
-    const reopened = buildGuidePixPayload({ settings: { ...settings, chavePix: "changed@example.test" }, guide: { ...guide, pixPayload } });
-    expect(reopened).toBe(pixPayload);
-    expect(reopened).toContain("financeiro@prefeitura.gov.br");
+  it("preserves the original bank-registered Pix when municipal settings change", () => {
+    const pixPayload=buildPixPayload({key:"synthetic@example.invalid",merchantName:"TESTE",merchantCity:"TESTE",amount:guide.amount,txid:"SYNTHETIC"})!;
+    const registered={...guide,paymentProvider:"mercado_pago" as const,providerEnvironment:"production" as const,bankReference:"ORD_SYNTHETIC",bankPaymentId:"PAY_SYNTHETIC",pixPayload};
+    expect(buildGuidePixPayload({settings,guide:registered})).toBe(pixPayload);
+    expect(buildGuidePixPayload({settings:{...settings,chavePix:"changed@example.test"},guide:registered})).toBe(pixPayload);
   });
-  it("generates a valid EMV PIX payload from the municipal settings", () => {
-    const payload = buildGuidePixPayload({
-      settings,
-      guide,
-      municipalityName: "Prefeitura Municipal",
-      municipalityCity: "Campo Limpo Paulista",
-    });
-
-    expect(payload).toMatch(/^000201/);
-    expect(payload).toContain("BR.GOV.BCB.PIX");
-    expect(payload).toMatch(/6304[0-9A-F]{4}$/);
+  it("never turns a saved municipal PIX key into a payable guide", () => {
+    expect(buildGuidePixPayload({settings,guide})).toBe("");
   });
 
   it("validates the PIX key according to the type selected by the administrator", () => {
@@ -74,7 +66,7 @@ describe("municipal payment collection", () => {
     expect(validateMunicipalPixKey("chave-invalida", "random").valid).toBe(false);
   });
 
-  it("ignores an invalid legacy pix_code and regenerates a valid BR Code", () => {
+  it("refuses invalid legacy pix_code rather than constructing a second instrument", () => {
     const payload = buildGuidePixPayload({
       settings,
       guide: { ...guide, pixPayload: "PIX|LEGADO|INVALIDO" },
@@ -82,9 +74,7 @@ describe("municipal payment collection", () => {
       municipalityCity: "Campo Limpo Paulista",
     });
 
-    expect(payload).not.toContain("PIX|LEGADO");
-    expect(payload).toMatch(/^000201/);
-    expect(payload).toMatch(/6304[0-9A-F]{4}$/);
+    expect(payload).toBe("");
   });
 
   it("never accepts an invented or malformed bank barcode", () => {

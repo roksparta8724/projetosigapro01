@@ -1,0 +1,7 @@
+import {describe,it,expect} from "vitest";import {readFileSync} from "node:fs";
+const sql=readFileSync("neon/migrations/20261214_zzzzzzzzzzzzzzz_license_unit_confirmation_v213.sql","utf8");const ui=readFileSync("src/pages/saas/MunicipalLicensesPage.tsx","utf8");
+describe("V213 — conferência pela unidade responsável",()=>{
+ it("não exige administração e preserva segregação, lotação e associação ativa",()=>{expect(sql).toContain("p.department_id=r.review_department_id");expect(sql).toContain("tm.is_active AND tm.deleted_at IS NULL");expect(sql).toContain("p.id IS DISTINCT FROM r.author_id AND p.id IS DISTINCT FROM r.reviewer_id");expect(sql).toContain("NOT public.municipal_ti_support_v1");expect(sql).toContain("NOT private.license_technical_participant_v212(m,r.id,p.id)");expect(sql).toContain("'canConfirmAdministrativeOrigin',private.license_unit_confirmation_allowed_v213(m,d.id,p.id)");});
+ it("retoma somente o expediente conferido sem poderes administrativos",()=>{expect(sql).toContain("RETURN private.resume_confirmed_license_case_v213(m,rid,p.id)");expect(sql).toContain("WHERE id=rid AND municipality_id=m");expect(sql).toContain("private.license_retired_authority_v209");expect(sql).not.toContain("RETURN private.reconcile_license_succession_v210(m,p.id)");expect(sql).not.toContain("SET author_id=");});
+ it("expõe abertura da fila apenas para o escopo permitido",()=>{expect(sql).toContain('AS "canOpen"');expect(ui).toContain('ctx.mode==="admin"||row.canOpen===true');});
+});
