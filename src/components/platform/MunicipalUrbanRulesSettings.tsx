@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { activateUrbanRegulation, listUrbanRegulations, saveUrbanRegulationDraft } from "@/integrations/backend/urbanPrecheckClient";
 import { UrbanLegalMatrixReviewPanel } from "@/components/platform/UrbanLegalMatrixReviewPanel";
 import { UrbanQuadroIIWorkspacePanel } from "@/components/platform/UrbanQuadroIIWorkspacePanel";
+import { ClpDocumentaryReviewPanel } from "@/components/platform/ClpDocumentaryReviewPanel";
 import { UrbanOfficialLegalSourcesPanel } from "@/components/platform/UrbanOfficialLegalSourcesPanel";
 import { UrbanAiReadinessPanel } from "@/components/platform/UrbanAiReadinessPanel";
 import { UrbanZoningMapManagerPanel } from "@/components/platform/UrbanZoningMapManagerPanel";
@@ -209,6 +210,7 @@ export function MunicipalUrbanRulesSettings({
       <UrbanAiReadinessPanel municipalityId={municipalityId}
         documents={documentFiles ?? { usoSolo: "", zoneamento: "", planoDiretor: "", leisComplementares: "" }}
         onOpenQuadro={openReviewQuadro} revision={auditRevision} />
+      <ClpDocumentaryReviewPanel municipalityId={municipalityId} />
       <UrbanOfficialLegalSourcesPanel municipalityId={municipalityId} />
 
       <div className="mt-5 min-w-0 scroll-mt-24" data-urban-quadros-workspace="true">

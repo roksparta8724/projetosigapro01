@@ -13,6 +13,8 @@ import { getAiu2ProvisionalCriterion } from "@/lib/urbanAiu2Provisional";
 import { Aiu2ProvisionalComparison } from "@/components/platform/Aiu2ProvisionalComparison";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { stageClpOriginalQuadroI } from "@/integrations/backend/clpMatrixStagingClient";
+import { CAMPO_LIMPO_PAULISTA_MUNICIPALITY_ID } from "@/lib/urbanOfficialLegalSources";
 
 const EMPTY_AUDIT: UrbanMatrixReadingAudit = { row_reviews: [], batch_events: [] };
 type ReviewDecision = "reading_verified" | "needs_correction";
@@ -263,6 +265,21 @@ export function UrbanLegalMatrixReviewPanel({
     finally { setSaving(false); }
   };
 
+  const prepareOriginal = async () => {
+    if (!canEdit || saving || loading || batches.length || municipalityId !== CAMPO_LIMPO_PAULISTA_MUNICIPALITY_ID) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const id = await stageClpOriginalQuadroI(municipalityId);
+      const [items, detail, nextAudit] = await Promise.all([
+        listUrbanMatrixBatches(municipalityId), readUrbanMatrixBatch(municipalityId,id), listUrbanMatrixReadingAudit(municipalityId),
+      ]);
+      setBatches(items); setSelected(detail); setAudit(nextAudit); setAuditAvailable(true);
+      onDataChanged?.();
+      setNotice("23 linhas originais preparadas para conferência. Nenhuma linha foi atestada, nenhuma vigência ou norma ativada.");
+    } catch (err) { setError(String((err as Error)?.message || err)); }
+    finally { setSaving(false); }
+  };
+
   if (!canView) return null;
   return (
     <section data-urban-matrix-review="true" className="min-w-0 rounded-2xl border border-sky-200 bg-sky-50/50 p-4 dark:border-sky-700 dark:bg-slate-900 md:p-5">
@@ -291,8 +308,16 @@ export function UrbanLegalMatrixReviewPanel({
       {loading ? <p role="status" className="mt-3 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300"><Loader2 className="h-4 w-4 animate-spin" /> Consultando lotes importados...</p> : null}
       {error ? <p role="alert" className="mt-3 break-words rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{error}</p> : null}
       {notice ? <p role="status" className="mt-3 break-words rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">{notice}</p> : null}
-      {!loading && !error && batches.length === 0 ? (
-        <p className="mt-3 rounded-xl border border-dashed border-slate-300 bg-white p-3 text-xs text-slate-600 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-200">Nenhum lote de parâmetros legais ainda foi salvo nesta Prefeitura.</p>
+      {!loading && batches.length === 0 ? (
+        <div className="mt-3 rounded-xl border border-dashed border-slate-300 bg-white p-3 text-xs text-slate-600 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-200">
+          <p>Nenhum lote de parâmetros legais ainda foi salvo nesta Prefeitura.</p>
+          {canEdit && municipalityId === CAMPO_LIMPO_PAULISTA_MUNICIPALITY_ID ? <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="max-w-xl leading-5">Preparar as 23 linhas originais da LC 379/2009, págs. 36–37, apenas quando o PDF oficial com SHA-256 correspondente estiver no acervo. Sem atestar leitura ou vigência.</p>
+            <Button type="button" onClick={prepareOriginal} disabled={saving} className="min-h-10">
+              {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/>Preparando...</> : "Preparar 23 linhas para conferência"}
+            </Button>
+          </div> : null}
+        </div>
       ) : null}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
