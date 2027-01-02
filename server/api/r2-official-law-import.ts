@@ -4,8 +4,11 @@ import {S3Client,PutObjectCommand,HeadObjectCommand} from "@aws-sdk/client-s3";
 import {callDataApiRpc,readBearer,readEnv,resolveMunicipalDocumentTarget} from "../municipal-storage.js";
 import {resolveR2Endpoint} from "../r2-runtime.js";
 import {assertStoredDocumentBytes} from "../document-storage-integrity.js";
-import {getOfficialImportSources} from "../../src/lib/officialLegalImport.js";
+import {getOfficialImportSources, type OfficialImportSource} from "../../src/lib/officialLegalImport.js";
 import {downloadOfficialPdf,LEGAL_SOURCE_MAX_BYTES} from "../official-legal-sources.js";
+import {parseCamaraSourceId} from "../../src/lib/camaraLegalDiscovery.js";
+import {CAMPO_LIMPO_PAULISTA_MUNICIPALITY_ID as CLP} from "../../src/lib/urbanOfficialLegalSources.js";
+import {getCamaraLawPage,camaraLawImportSource} from "../camara-legal-discovery.js";
 type Req=IncomingMessage&{body?:unknown};
 function json(res:ServerResponse,status:number,value:unknown){res.statusCode=status;res.setHeader("Content-Type","application/json; charset=utf-8");res.setHeader("Cache-Control","private, no-store");res.end(JSON.stringify(value));}
 export function stableImportId(municipalityId:string,sourceId:string,hash:string){
@@ -22,10 +25,21 @@ export default async function handler(req:Req,res:ServerResponse){
  const identity=await callDataApiRpc<Record<string,unknown>>(req,"get_current_profile_context",{});
  const user=identity.payload; const municipalityId=String(user?.municipality_id||"");
  if(!identity.ok||!user||user.account_status!=="active"||user.deleted_at||user.is_master===true||(user.tenant_id!=null&&user.tenant_id!==municipalityId))return json(res,403,{error:"Conta municipal não autorizada."});
- const source=getOfficialImportSources(municipalityId).find(s=>s.id===body.sourceId);
- if(!source)return json(res,404,{error:"Fonte indisponível para esta Prefeitura."});
+ let selectedSource:OfficialImportSource|undefined=getOfficialImportSources(municipalityId).find(s=>s.id===body.sourceId);
+ const discovery=municipalityId===CLP?parseCamaraSourceId(body.sourceId):null;
+ if(!selectedSource&&!discovery)return json(res,404,{error:"Fonte indisponível para esta Prefeitura."});
  const grant=await callDataApiRpc(req,"can_manage_urban_legislation_registry_v1",{_municipality_id:municipalityId});
  if(!grant.ok||!(grant.payload===true||grant.payload==="true"))return json(res,403,{error:"Somente o administrador municipal autorizado pode importar."});
+ if(!selectedSource&&discovery){
+  try{
+   const page=await getCamaraLawPage(discovery.year,discovery.offset);
+   const law=page.laws.find(item=>item.id===discovery.id);
+   if(!law)return json(res,404,{error:"Norma não encontrada nesta página oficial. Atualize a consulta."});
+   selectedSource=camaraLawImportSource(law);
+  }catch{return json(res,503,{error:"Não foi possível confirmar a identidade da norma na API da Câmara. Nenhum PDF foi cadastrado."});}
+ }
+ if(!selectedSource)return json(res,404,{error:"Fonte indisponível para esta Prefeitura."});
+ const source=selectedSource;
  let pdf:Awaited<ReturnType<typeof downloadOfficialPdf>>;
  try{pdf=await downloadOfficialPdf(source.pdfUrl,fetch,source.expectedSha256);}catch(e){return json(res,502,{error:e instanceof Error?e.message:"Não foi possível obter o PDF original. Use o envio manual."});}
  const requestId=stableImportId(municipalityId,source.id,pdf.sha256);

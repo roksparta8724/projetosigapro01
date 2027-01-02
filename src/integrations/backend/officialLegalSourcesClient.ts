@@ -20,3 +20,10 @@ export async function getGazetteObservation(live=false):Promise<{observation:Gaz
  if(!r.ok)return {observation:x?.observation||null,error:x?.error||"Não foi possível consultar o Diário Oficial."};
  return {observation:x?.observation||null,mode:x?.mode};
 }
+
+export async function getCamaraLegalIndex(year:number,offset:number):Promise<import("@/lib/camaraLegalDiscovery").CamaraLawPage>{
+ const r=await fetch("/api/r2?action=camara-legal-index&year="+encodeURIComponent(year)+"&offset="+encodeURIComponent(offset),{method:"GET",headers:await headers(),cache:"no-store",signal:AbortSignal.timeout(18000)});
+ const x=await r.json().catch(()=>null);
+ if(!r.ok||!x||x.year!==year||x.offset!==offset||!Array.isArray(x.laws)||typeof x.fetchedAt!=="string")throw Error(x?.error||"Não foi possível consultar o acervo da Câmara.");
+ return x;
+}
