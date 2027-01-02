@@ -35,6 +35,10 @@ export default async function handler(req: Req, res: Res) {
     const {default:handleOfficialLawImport}=await import("../server/api/r2-official-law-import.js");
     return handleOfficialLawImport(req as never,res);
   }
+  if (action === "camara-legal-index") {
+    const {default:handleCamaraLegalIndex}=await import("../server/api/r2-camara-legal-index.js");
+    return handleCamaraLegalIndex(req as never,res);
+  }
   if (action === "legal-gazette" || action === "legal-gazette-cron") {
     const {default:handleLegalGazette}=await import("../server/api/r2-legal-gazette.js");
     return handleLegalGazette(req as never,res,action==="legal-gazette-cron");
