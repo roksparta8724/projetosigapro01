@@ -29,4 +29,10 @@ export function getOfficialImportSources(municipalityId:string|null|undefined):O
  })):[];
  return [...urban,...getAdditionalMunicipalImportReferences(municipalityId).flatMap(s=>s.importMetadata&&download[s.id]?[{id:s.id,title:s.title,pdfUrl:download[s.id],officialPageUrl:s.url,...s.importMetadata}]:[]),...attachments];
 }
-export type GazetteObservation={edition:number;publishedOn:string;checkedAt:string;previousEdition:number|null;detectedAt:string;sourceUrl:string};
+export type GazetteObservation={edition:number;editionSuffix?:string;publishedOn:string;checkedAt:string;previousEdition:number|null;previousEditionSuffix?:string;detectedAt:string;sourceUrl:string};
+/** Independently checked publication, never a live or scheduled observation. Keep the dated
+ * reference available if the source cannot be reached by the server. */
+export const MUNICIPAL_GAZETTE_VERIFIED_REFERENCE={
+ edition:682,publishedOn:"2026-12-30",verifiedOn:"2027-01-02",
+ pdfUrl:"https://dosp.com.br/diario/sp/campo-limpo-paulista/2026-12-30/ed-682-929000-3e19a401e88b.pdf"
+} as const;

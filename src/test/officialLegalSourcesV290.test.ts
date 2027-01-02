@@ -1,7 +1,7 @@
 import {beforeEach,describe,expect,it,vi} from "vitest";
 import {getOfficialImportSources,MUNICIPAL_GAZETTE_URL} from "@/lib/officialLegalImport";
 import {CAMPO_LIMPO_PAULISTA_MUNICIPALITY_ID as CLP} from "@/lib/urbanOfficialLegalSources";
-import {downloadOfficialPdf,isOfficialCamaraPdfUrl,parseGazetteEdition,readLimitedBody} from "../../server/official-legal-sources";
+import {downloadOfficialPdf,isOfficialCamaraPdfUrl,parseGazetteEdition,readLimitedBody,fetchGazetteEdition} from "../../server/official-legal-sources";
 import {createHash} from "node:crypto";
 const pdf=Buffer.from("%PDF-1.7\nexample bytes\n%%EOF\n");
 const source=getOfficialImportSources(CLP)[0];
@@ -49,6 +49,30 @@ describe("V290 — fontes oficiais",()=>{
   expect(()=>parseGazetteEdition(validHtml,"2027-01-03T15:00:00.000Z",next)).toThrow();
   expect(()=>parseGazetteEdition("<h2>Diário Eletrônico nº 999</h2>","2027-01-01T15:00:00.000Z")).toThrow();
  });
+ it("accepts public canonical redirects only and never silently retries 403",async()=>{
+  const ok=new Response(validHtml,{headers:{"content-type":"text/html; charset=UTF-8"}});
+  const fetcher=vi.fn().mockResolvedValueOnce(new Response(null,{status:301,headers:{location:MUNICIPAL_GAZETTE_URL}})).mockResolvedValueOnce(ok);
+  const result=await fetchGazetteEdition(null,fetcher);
+  expect(result.edition).toBe(682);
+  expect(fetcher.mock.calls[0][0]).toBe("https://imprensaoficialmunicipal.com.br/campo_limpo_paulista");
+  expect(fetcher.mock.calls[1][0]).toBe(MUNICIPAL_GAZETTE_URL);
+  const denied=vi.fn().mockResolvedValue(new Response(null,{status:403}));
+  await expect(fetchGazetteEdition(null,denied)).rejects.toThrow("SOURCE_HTTP_403");
+  expect(denied).toHaveBeenCalledTimes(1);
+  const redirect=vi.fn().mockResolvedValue(new Response(null,{status:302,headers:{location:"https://imprensaoficialmunicipal.com.br/another_municipality"}}));
+  await expect(fetchGazetteEdition(null,redirect)).rejects.toThrow("SOURCE_REDIRECT_INVALID");
+  expect(redirect).toHaveBeenCalledTimes(1);
+ });
+ it("decodes numeric entities and distinguishes extra editions without accepting regressions",()=>{
+  const first=parseGazetteEdition(validHtml.replace("Edição","Edi&#231;&#227;o").replace("Eletrônico","Eletr&#244;nico").replace("nº","n&#xBA;"),"2027-01-01T15:00:00Z");
+  const extra=parseGazetteEdition(validHtml.replace(/682/g,"682A"),"2027-01-01T16:00:00Z",first);
+  expect(extra.editionSuffix).toBe("A");
+  expect(extra.previousEdition).toBe(682);
+  expect(()=>parseGazetteEdition(validHtml,"2027-01-01T17:00:00Z",extra)).toThrow("OLDER_EDITION");
+  const next=parseGazetteEdition(validHtml.replace(/682/g,"683"),"2027-01-01T18:00:00Z",extra);
+  expect(next.previousEditionSuffix).toBe("A");
+ });
+
 });
 const mock=vi.hoisted(()=>({rpc:vi.fn(),bearer:vi.fn(),send:vi.fn(),verify:vi.fn(),download:vi.fn()}));
 vi.mock("../../server/municipal-storage.js",()=>({callDataApiRpc:mock.rpc,readBearer:mock.bearer,readEnv:()=> "fixture",resolveMunicipalDocumentTarget:async()=>null}));

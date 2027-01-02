@@ -22,7 +22,8 @@ describe("V290 — painel de importação e acompanhamento",()=>{
   stub.gazette.mockResolvedValueOnce({observation:null,mode:"scheduled"}).mockResolvedValueOnce({observation:{edition:682,publishedOn:"2026-12-30",checkedAt:"2027-01-01T10:00:00Z",previousEdition:681,detectedAt:"2027-01-01T10:00:00Z"},mode:"live"});
   render(<MunicipalGazettePanel municipalityId={CLP}/>);
   await screen.findByText(/Aguardando a primeira verificação/);
+  expect(await screen.findByText(/não é uma consulta ao vivo/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:"Consultar agora"}));
-  await screen.findByText("Nº 682");expect(screen.getByText("Publicação: 30/12/2026")).toBeInTheDocument();
+  await screen.findByText("Nº 682");expect(screen.queryByText(/não é uma consulta ao vivo/)).not.toBeInTheDocument();expect(screen.getByText("Publicação: 30/12/2026")).toBeInTheDocument();
  });
 });
