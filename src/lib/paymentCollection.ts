@@ -1,4 +1,5 @@
-import { buildPixPayload, isValidPixPayload } from "@/lib/pix";
+import { isBankPixPayloadForAmount, pixPayloadAmountCents } from "@/lib/pix";
+import { bankDigits, normalizeOfficialBanking } from "@/lib/bankCodes";
 import type { PaymentGuideEntry, TenantSettings } from "@/lib/platform";
 
 export function normalizeMunicipalPixKey(
@@ -66,10 +67,8 @@ export function validateMunicipalPixKey(
 }
 
 export function normalizeBankBarcode(value?: string | null) {
-  const digits = String(value || "").replace(/\D/g, "");
-  return digits.length >= 40 && digits.length <= 48 && digits.length % 2 === 0
-    ? digits
-    : "";
+  const digits = bankDigits(value);
+  return /^\d{44}$/.test(digits) ? digits : "";
 }
 
 export function normalizeDigitableLine(value?: string | null) {
@@ -95,59 +94,37 @@ export function isMunicipalBankIdentified(settings?: TenantSettings | null) {
   return Boolean(settings?.bankCode?.trim() && settings?.bankName?.trim());
 }
 
-export function isBankBarcodeIntegrationReady(settings?: TenantSettings | null) {
-  if (!settings) return false;
-  if (settings.bankCollectionMode === "api") {
-    return isMunicipalBankIdentified(settings);
-  }
-  if (settings.bankCollectionMode === "agreement") {
-    return Boolean(
-      isMunicipalBankIdentified(settings) &&
-        settings.bankAgreementCode?.trim(),
-    );
-  }
+/** Bank metadata is NOT proof that a registered boleto integration is usable. */
+export function isBankBarcodeIntegrationReady(_settings?: TenantSettings | null) {
+  // Readiness requires an authenticated, homologated provider response with
+  // an official barcode/line; that signal is resolved per guide, never here.
   return false;
 }
 
-function resolvePixTxid(guide: Pick<PaymentGuideEntry, "code">) {
-  const txid = String(guide.code || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z0-9]/g, "")
-    .slice(-25);
-  return txid || "***";
+/** Only a cadastral check: an agreement does not create registered charges. */
+export function hasMunicipalBankAgreementConfigured(settings?: TenantSettings | null) {
+  return Boolean(
+    settings?.bankCollectionMode === "agreement" &&
+    isMunicipalBankIdentified(settings) &&
+    settings.bankAgreementCode?.trim(),
+  );
 }
 
+/** Only the exact, already registered production QR can be exposed for payment.
+ * A municipal PIX key describes a bank account; it is not an order receipt. */
 export function buildGuidePixPayload(input: {
   settings?: TenantSettings | null;
-  guide: Pick<PaymentGuideEntry, "code" | "amount" | "pixPayload">;
+  guide: Pick<PaymentGuideEntry, "code" | "amount" | "pixPayload"> & Partial<PaymentGuideEntry>;
   municipalityName?: string | null;
   municipalityCity?: string | null;
 }) {
-  if (isValidPixPayload(input.guide.pixPayload)) {
-    return input.guide.pixPayload!.trim();
-  }
-
-  const settings = input.settings;
-  if (!isMunicipalPixReady(settings)) return "";
-
-  const pixKey = normalizeMunicipalPixKey(settings?.chavePix, settings?.pixKeyType ?? "random");
-  const validation = validateMunicipalPixKey(pixKey, settings?.pixKeyType ?? "random");
-  if (!validation.valid) return "";
-
-  return buildPixPayload({
-    key: validation.normalized,
-    merchantName:
-      settings?.beneficiarioArrecadacao ||
-      input.municipalityName ||
-      "PREFEITURA MUNICIPAL",
-    merchantCity:
-      settings?.pixMerchantCity ||
-      input.municipalityCity ||
-      "MUNICIPIO",
-    amount: Number(input.guide.amount || 0),
-    txid: resolvePixTxid(input.guide),
-  });
+  if (import.meta.env.VITE_SIGAPRO_NEON_ISOLATED === "true") return "";
+  const g=input.guide;
+  if(g.paymentProvider==="caixa_pix_chave" && g.providerEnvironment==="production" && g.providerIssueMethod==="pix" && g.status==="pendente" && g.collectionModeSnapshot!=="municipal_system" && !g.bankReference && !g.bankPaymentId && pixPayloadAmountCents(g.pixPayload)===Math.round(g.amount*100)) return g.pixPayload!.trim();
+  if(g.status==="compensada" || g.collectionModeSnapshot==="municipal_system" ||
+    g.paymentProvider!=="mercado_pago" || g.providerEnvironment!=="production" ||
+    !g.bankReference || !g.bankPaymentId || !isBankPixPayloadForAmount(g.pixPayload,Math.round(g.amount*100)))return "";
+  return g.pixPayload!.trim();
 }
 
 export function resolveGuideBankingData(input: {
@@ -156,10 +133,11 @@ export function resolveGuideBankingData(input: {
   municipalityName?: string | null;
   municipalityCity?: string | null;
 }) {
+  const official = normalizeOfficialBanking(input.guide.barcode, input.guide.digitableLine);
   return {
     pixPayload: buildGuidePixPayload(input),
-    barcode: normalizeBankBarcode(input.guide.barcode),
-    digitableLine: normalizeDigitableLine(input.guide.digitableLine),
+    barcode: official.barcode,
+    digitableLine: official.digitableLine,
     bankName: input.settings?.bankName?.trim() || "",
     bankAgreement: input.settings?.bankAgreementCode?.trim() || "",
     bankInstructions: input.settings?.bankInstructions?.trim() || "",

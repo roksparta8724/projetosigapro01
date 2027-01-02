@@ -56,6 +56,16 @@ describe("protocol draft collection", () => {
     expect(inferProtocolDraftEntryMode(habiteDraft)).toBe("habite-se");
   });
 
+  it("preserves a server-linked draft through corrections but not through a new project identity", () => {
+    const draft = {draftNumber:"PRE-QA-LINKED",linkedPreProtocol:"PRE-QA-REMOTE",form:{...defaultProtocolDraftForm,titulo:"Projeto A",endereco:"Rua A"},files:{},updatedAt:new Date().toISOString()};
+    expect(saveProtocolDraft(sessionId,scopeId,draft)).toBe(true);
+    const {linkedPreProtocol,...local}=draft;
+    expect(saveProtocolDraft(sessionId,scopeId,{...local,form:{...local.form,observacoes:"Atualização"}})).toBe(true);
+    expect(readProtocolDraft(sessionId,scopeId,null,draft.draftNumber)?.linkedPreProtocol).toBe("PRE-QA-REMOTE");
+    expect(saveProtocolDraft(sessionId,scopeId,{...local,form:{...local.form,endereco:"Rua B"}})).toBe(true);
+    expect(readProtocolDraft(sessionId,scopeId,null,draft.draftNumber)?.linkedPreProtocol).toBeUndefined();
+  });
+
   it("keeps independent drafts and resolves one by its draft number", () => {
     const first = {
       draftNumber: "PRE-20261012-170001",

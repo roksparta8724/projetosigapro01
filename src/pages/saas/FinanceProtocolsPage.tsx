@@ -1,3 +1,5 @@
+import {processReferenceSearchValues} from "@/lib/platform";
+import { archiveAndOpenGuide, openMunicipalCollectionGuideOriginal, openStoredGuide, readGuideOriginal, isGuideSettled } from "@/lib/guideOriginal";
 import {
   Building2,
   CalendarClock,
@@ -8,7 +10,6 @@ import {
   FileText,
   FolderOpen,
   Landmark,
-  Printer,
   Receipt,
   ReceiptText,
   Search,
@@ -20,7 +21,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { openGuiaRecolhimentoOficialWindow } from "@/components/GuiaRecolhimentoOficial";
+import { reserveGuiaRecolhimentoOficialWindow } from "@/components/GuiaRecolhimentoOficial";
 import { PageHero } from "@/components/platform/PageHero";
 import { MarkerSelector } from "@/components/platform/MarkerSelector";
 import {
@@ -30,6 +31,7 @@ import {
   PageStatsRow,
 } from "@/components/platform/PageShell";
 import { PortalFrame } from "@/components/platform/PortalFrame";
+import { PremiumProcessRegistry as CompactProcessRegistry } from "@/components/platform/PremiumProcessRegistry";
 import { SectionCard } from "@/components/platform/SectionCard";
 import { StatCard } from "@/components/platform/StatCard";
 import {
@@ -49,13 +51,16 @@ import {
   type ProcessRecord,
 } from "@/lib/platform";
 import { prepareGuideInstitutionalLogo } from "@/lib/guideAssets";
-import { ensureMercadoPagoGuideCharge } from "@/lib/mercadoPagoGuide";
+import { isBankPixPayloadForAmount, pixPayloadAmountCents } from "@/lib/pix";
+import { useEffectiveCollectionMode } from "@/hooks/useEffectiveCollectionMode";
 import { resolveGuideBankingData } from "@/lib/paymentCollection";
+import { summarizeFinancialGuideEvidence,isFinancialTestGuide,guideFinancialEvidenceLabel } from "@/lib/qaPaymentEvidence";
 import { useMunicipality } from "@/hooks/useMunicipality";
 import { useInstitutionBranding } from "@/hooks/useInstitutionBranding";
 import { getMunicipalityLogoOpenUrl } from "@/integrations/r2/client";
 import { usePlatformData } from "@/hooks/usePlatformData";
 import { usePlatformSession } from "@/hooks/usePlatformSession";
+import {useMunicipalFinancialDisclosure} from "@/hooks/useMunicipalFinancialDisclosure";
 
 type FinanceView = "abertos" | "todos";
 
@@ -64,6 +69,8 @@ type ProcessLedger = {
   guides: PaymentGuideEntry[];
   totalIssued: number;
   totalPaid: number;
+  totalBankVerified: number;
+  bankVerifiedCount: number;
   totalPending: number;
   paidCount: number;
   pendingCount: number;
@@ -101,8 +108,13 @@ function guideKindLabel(kind: PaymentGuideKind) {
   return "Aprovação / Alvará";
 }
 
-export function FinanceProtocolsPage() {
+import {MunicipalPredialFinance} from "./MunicipalPredialFinance";
+import {UnifiedProtocolFinance} from "./UnifiedProtocolFinance";
+export function FinanceProtocolsPage(){const [params]=useSearchParams();return params.get("secao")==="taxa-protocolo"?<UnifiedProtocolFinance/>:params.get("secao")==="servicos"?<MunicipalPredialFinance/>:<ProjectFinanceProtocols/>;}
+function ProjectFinanceProtocols() {
   const { session } = usePlatformSession();
+  const financialDisclosure=useMunicipalFinancialDisclosure(session);
+  const institutionalAmount=(value:number)=>financialDisclosure.allowed?formatCurrency(value):"Restrito";
   const [searchParams] = useSearchParams();
   const {
     municipality,
@@ -115,6 +127,7 @@ export function FinanceProtocolsPage() {
     usePlatformData();
 
   const effectiveScopeId = municipality?.id ?? scopeId ?? session.tenantId ?? null;
+  const {configuration:collectionConfig}=useEffectiveCollectionMode(effectiveScopeId);
   const tenantSettings =
     institutionSettingsCompat ?? getInstitutionSettings(effectiveScopeId);
   const { headerBranding: guideHeaderBranding } = useInstitutionBranding(effectiveScopeId);
@@ -147,15 +160,18 @@ export function FinanceProtocolsPage() {
       scopedProcesses
         .map((process) => {
           const guides = getProcessPaymentGuides(process, tenantSettings);
-          const totalIssued = guides.reduce((sum, guide) => sum + guide.amount, 0);
-          const paidGuides = guides.filter((guide) => guide.status === "compensada");
-          const pendingGuides = guides.filter((guide) => guide.status === "pendente");
+          const financial = summarizeFinancialGuideEvidence(guides);
+          const totalIssued = financial.issuedAmount;
+          const paidGuides = financial.compensated;
+          const pendingGuides = financial.pending;
 
           return {
             process,
             guides,
             totalIssued,
             totalPaid: paidGuides.reduce((sum, guide) => sum + guide.amount, 0),
+            totalBankVerified: financial.bankVerifiedAmount,
+            bankVerifiedCount: financial.bankVerifiedCount,
             totalPending: pendingGuides.reduce((sum, guide) => sum + guide.amount, 0),
             paidCount: paidGuides.length,
             pendingCount: pendingGuides.length,
@@ -194,11 +210,13 @@ export function FinanceProtocolsPage() {
   const [view, setView] = useState<FinanceView>("abertos");
   const [search, setSearch] = useState("");
   const [expandedProcessId, setExpandedProcessId] = useState<string | null>(null);
+  const [processListView, setProcessListView] = useState<"tabela" | "detalhes">("tabela");
 
   const openLedgers = ledgers.filter((ledger) => ledger.isOpen);
   const totalIssued = ledgers.reduce((sum, ledger) => sum + ledger.totalIssued, 0);
   const totalPending = ledgers.reduce((sum, ledger) => sum + ledger.totalPending, 0);
   const totalPaid = ledgers.reduce((sum, ledger) => sum + ledger.totalPaid, 0);
+  const totalBankVerified = ledgers.reduce((sum, ledger) => sum + ledger.totalBankVerified, 0);
 
   const visibleLedgers = useMemo(() => {
     const normalizedSearch = search.trim().toLocaleLowerCase("pt-BR");
@@ -209,7 +227,7 @@ export function FinanceProtocolsPage() {
 
       const process = ledger.process;
       return [
-        process.protocol,
+        ...processReferenceSearchValues(process),
         formatOfficialProcessNumber(process.protocol),
         process.title,
         process.ownerName,
@@ -268,67 +286,58 @@ export function FinanceProtocolsPage() {
 
   const openGuide = async (
     processId: string,
-    guideKind: PaymentGuideKind,
-    autoPrint = true,
+    guideCode: string,
   ) => {
     const match = allGuideEntries.find(
       ({ process, guide }) =>
-        process.id === processId && guide.kind === guideKind,
+        process.id === processId && guide.code === guideCode,
     );
     if (!match) return;
 
+    const target = reserveGuiaRecolhimentoOficialWindow("Guia " + match.guide.code);
+    if (!target) { setFinancialStatus("Permita pop-ups para abrir o PDF original."); return; }
+    const billingKey=`${processId}:${guideCode}`;
+    setGuideBillingBusyKey(billingKey);
+    try {
+    const original = await readGuideOriginal(effectiveScopeId, match.guide.code);
+    if(original.collection_mode_snapshot==="municipal_system"){
+      if(await openMunicipalCollectionGuideOriginal(original,match.process.documents,target))return;
+      throw Error("Aguarde o PDF original do sistema municipal ou consulte a guia vinculada no processo.");
+    }
+    if(!original.collection_mode_snapshot && !original.bank_reference && collectionConfig.enabled && collectionConfig.mode==="municipal_system")
+      throw Error("A Prefeitura utiliza arrecadação própria. Vincule a guia original emitida no sistema municipal.");
+    if (await openStoredGuide(original, target)) return;
+    if (isGuideSettled(original)) throw new Error("Guia compensada sem PDF original arquivado. Não será recriada.");
+    if (original.document_snapshot) {
+      await archiveAndOpenGuide(effectiveScopeId, original.document_snapshot, target);
+      return;
+    }
+    const canonicalGuide = { ...match.guide, code: original.guide_number, amount: Number(original.amount),
+      issuedAt: original.created_at, dueDate: original.due_date, barcode: original.barcode,
+      digitableLine: original.digitable_line, pixPayload: original.pix_code,
+      providerEnvironment: original.provider_environment, bankReference: original.bank_reference,
+      bankPaymentId: original.bank_payment_id, bankStatus: original.bank_status,
+      bankStatusDetail: original.bank_status_detail, bankAuthenticatedAt: original.bank_authenticated_at };
+    if (!canonicalGuide.issuedAt) throw new Error("Data original da guia ausente nos registros SIGAPRO.");
     const banking = resolveGuideBankingData({
       settings: tenantSettings,
-      guide: match.guide,
+      guide: canonicalGuide,
       municipalityName,
       municipalityCity: tenantSettings?.pixMerchantCity,
     });
 
-    const billingKey = `${processId}:${guideKind}:mercadopago`;
-    let providerCharge: Awaited<ReturnType<typeof ensureMercadoPagoGuideCharge>> | null = null;
-
-    if (!banking.barcode || !banking.digitableLine) {
-      setGuideBillingBusyKey(billingKey);
-      setFinancialStatus("Gerando cobrança Mercado Pago para esta guia...");
-      try {
-        providerCharge = await ensureMercadoPagoGuideCharge({
-          municipalityId: effectiveScopeId,
-          guideCode: match.guide.code,
-          amount: match.guide.amount,
-          dueDate: match.guide.dueDate,
-          description: `${guideKindLabel(match.guide.kind)} · ${match.process.protocol}`,
-        });
-        setFinancialStatus(
-          "Cobrança Mercado Pago vinculada à própria guia do SIGAPRO. Linha digitável e código de barras foram incorporados à DAM.",
-        );
-      } catch (error) {
-        const message =
-          error instanceof Error
-            ? `Não foi possível obter a cobrança Mercado Pago desta guia: ${error.message}`
-            : "Não foi possível obter a cobrança Mercado Pago desta guia.";
-        setFinancialStatus(message);
-        return;
-      } finally {
-        setGuideBillingBusyKey("");
-      }
+    // Viewing a DAM must never issue a charge or synthesize a QR. Only the
+    // canonical, already registered production instrument can become an original.
+    const bankBound=original.payment_provider==="mercado_pago" && original.provider_environment==="production" && Boolean(original.bank_reference);
+    const productionPixBound=bankBound && Boolean(original.bank_payment_id) &&
+      isBankPixPayloadForAmount(original.pix_code,Math.round(Number(original.amount)*100));
+    const caixaPixBound=original.payment_provider==="caixa_pix_chave" && original.provider_environment==="production" && original.provider_issue_method==="pix" && !original.bank_reference && !original.bank_payment_id && pixPayloadAmountCents(original.pix_code)===Math.round(Number(original.amount)*100);
+    const barcode=banking.barcode;
+    const digitableLine=banking.digitableLine;
+    if (!caixaPixBound && (!bankBound || (!productionPixBound && (!barcode || !digitableLine)))) {
+      throw Error("A DAM foi bloqueada para não emitir uma guia inválida. Aguarde a emissão oficial pelo interessado em Pagamentos ou abra o original do sistema municipal.");
     }
-
-    const digitableLine =
-      providerCharge?.digitableLine || banking.digitableLine;
-    const barcode =
-      providerCharge?.barcodeContent || banking.barcode;
-    if (!barcode || !digitableLine) {
-      const message =
-        "A cobrança bancária não retornou linha digitável e código de barras completos. A DAM foi bloqueada para não emitir uma guia inválida.";
-      setFinancialStatus(message);
-      return;
-    }
-
-    const providerInstitution = providerCharge?.financialInstitution?.trim() || "";
-    const providerName =
-      providerInstitution && providerInstitution.toLowerCase() !== "boleto"
-        ? providerInstitution
-        : banking.bankName || "Mercado Pago";
+    const providerName=caixaPixBound?"Caixa Econômica Federal":"Mercado Pago";
     const embeddedGuideLogoUrl = await prepareGuideInstitutionalLogo(
       stableGuideLogoUrl,
       guideLogoUrl,
@@ -336,7 +345,7 @@ export function FinanceProtocolsPage() {
       tenantSettings?.brasaoUrl,
     );
 
-    const openedGuide = openGuiaRecolhimentoOficialWindow(
+    await archiveAndOpenGuide(effectiveScopeId,
       {
         prefeitura: {
           nome:
@@ -360,70 +369,63 @@ export function FinanceProtocolsPage() {
             match.process.property.registration || match.process.protocol,
         },
         guia: {
-          numeroGuia: match.guide.code,
+          numeroGuia: canonicalGuide.code,
+          displayNumber: getPaymentGuideDisplayReference(match.process,canonicalGuide),
           exercicio: new Date(
-            match.guide.issuedAt || Date.now(),
+            canonicalGuide.issuedAt,
           )
             .getFullYear()
             .toString(),
-          dataDocumento: match.guide.issuedAt || new Date().toISOString(),
-          vencimento: match.guide.dueDate,
+          dataDocumento: canonicalGuide.issuedAt,
+          vencimento: canonicalGuide.dueDate,
           funcionarioResponsavel: session.name,
-          referencia: getGuideReference(match.guide.kind),
-          observacao: getGuideObservation(match.guide.kind),
-          valorDocumento: match.guide.amount,
+          referencia: getGuideReference(canonicalGuide.kind),
+          observacao: getGuideObservation(canonicalGuide.kind),
+          valorDocumento: canonicalGuide.amount,
           descontos: 0,
           outrosAcrescimos: 0,
-          valorCobrado: match.guide.amount,
-          linhaDigitavel: digitableLine,
-          codigoBarras: barcode,
+          valorCobrado: canonicalGuide.amount,
+          linhaDigitavel: (productionPixBound||caixaPixBound) ? original.digitable_line : digitableLine,
+          codigoBarras: (productionPixBound||caixaPixBound) ? original.barcode : barcode,
           qrCodePixUrl: "",
-          pixPayload: banking.pixPayload,
+          pixPayload: (productionPixBound||caixaPixBound) ? original.pix_code || "" : "",
           bankName: providerName,
-          bankEnvironment: providerCharge?.environment,
-          bankAgreement: banking.bankAgreement,
-          bankInstructions: banking.bankInstructions,
-          bankReference: providerCharge?.orderId || match?.guide?.bankReference,
-          bankPaymentId: providerCharge?.paymentId || match?.guide?.bankPaymentId,
-          bankStatus: providerCharge?.status || match?.guide?.bankStatus,
-          bankStatusDetail: providerCharge?.statusDetail || match?.guide?.bankStatusDetail,
-          bankAuthenticatedAt:
-            providerCharge?.authenticatedAt ||
-            match?.guide?.bankAuthenticatedAt ||
-            (match?.guide?.status === "compensada" ? match?.guide?.paidAt : undefined),
-          paymentProvider: tenantSettings?.paymentProvider || "mercado_pago",
+          bankEnvironment: original.provider_environment,
+          bankAgreement: undefined,
+          bankInstructions: caixaPixBound?"Pix por chave da Caixa. Confira o beneficiário e pague uma única vez. Baixa por conferência do extrato pelo Financeiro.":undefined,
+          bankReference: original.bank_reference,
+          bankPaymentId: original.bank_payment_id,
+          bankStatus: original.bank_status,
+          bankStatusDetail: original.bank_status_detail,
+          bankAuthenticatedAt: original.bank_authenticated_at,
+          paymentProvider: original.payment_provider || undefined,
           autenticacaoMecanica: "",
         },
         itens: [
           {
             ano: new Date(
-              match.guide.issuedAt || Date.now(),
+              canonicalGuide.issuedAt,
             )
               .getFullYear()
               .toString(),
-            divida: match.guide.label,
+            divida: canonicalGuide.label,
             tabela: tenantSettings?.guiaPrefixo || "DAM",
             sb: "",
             pc: "",
-            principal: match.guide.amount,
+            principal: canonicalGuide.amount,
             multa: 0,
             juros: 0,
             correcao: 0,
-            total: match.guide.amount,
+            total: canonicalGuide.amount,
           },
         ],
       },
-      {
-        title: `Guia ${match.guide.code}`,
-        autoPrint,
-      },
+      target,
     );
-
-    if (!openedGuide) {
-      setFinancialStatus(
-        "O navegador bloqueou a abertura da guia. Permita pop-ups para o localhost e tente novamente.",
-      );
-    }
+    } catch (error) {
+      target.close();
+      setFinancialStatus(error instanceof Error ? error.message : "Falha ao arquivar a guia original.");
+    } finally {setGuideBillingBusyKey("");}
   };
 
   return (
@@ -431,17 +433,13 @@ export function FinanceProtocolsPage() {
       eyebrow="FINANCEIRO MUNICIPAL"
       title="Controle financeiro por processo"
     >
-      <PageShell>
+      <PageShell className="sig-finance-workspace sig-finance-protocols-workspace">
         <PageHero
           eyebrow="Livro financeiro municipal"
           title="Protocolos, lançamentos e conciliação por processo"
           description="O Financeiro mantém todos os protocolos ativos no radar e acompanha a contabilidade individual de cada processo. A taxa inicial continua sob responsabilidade do Protocolo, mas permanece visível para controle financeiro."
           icon={Landmark}
-          actions={
-            <Button asChild variant="outline" className="rounded-full">
-              <Link to="/prefeitura/financeiro">Voltar ao Financeiro</Link>
-            </Button>
-          }
+          actions={<div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to="/prefeitura/financeiro/protocolos?secao=taxa-protocolo">Taxas iniciais de protocolo</Link></Button><Button asChild variant="outline"><Link to="/prefeitura/financeiro/protocolos?secao=servicos">Taxas de serviços</Link></Button><Button asChild variant="outline"><Link to="/prefeitura/alvaras?secao=solicitacoes">Taxas de alvarás</Link></Button><Button asChild variant="outline" className="rounded-full"><Link to="/prefeitura/financeiro">Voltar ao Financeiro</Link></Button></div>}
         />
 
         {financialStatus ? (
@@ -466,7 +464,7 @@ export function FinanceProtocolsPage() {
           />
           <StatCard
             label="Total lançado"
-            value={formatCurrency(totalIssued)}
+            value={institutionalAmount(totalIssued)}
             description="Soma das guias emitidas em todos os processos"
             icon={ReceiptText}
             tone="default"
@@ -474,29 +472,35 @@ export function FinanceProtocolsPage() {
           />
           <StatCard
             label="Em aberto"
-            value={formatCurrency(totalPending)}
+            value={institutionalAmount(totalPending)}
             description="Saldo aguardando compensação"
             icon={WalletCards}
             tone="amber"
             valueClassName="text-xl md:text-2xl"
           />
           <StatCard
-            label="Arrecadado"
-            value={formatCurrency(totalPaid)}
-            description="Valores já compensados"
+            label="Liquidado pelo banco"
+            value={institutionalAmount(totalBankVerified)}
+            description="Apenas baixas com evidência bancária verificável"
             icon={Landmark}
             tone="emerald"
             valueClassName="text-xl md:text-2xl"
           />
         </PageStatsRow>
+        {totalPaid>totalBankVerified?(
+          <p data-finance-protocol-unverified="true" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100">
+            {institutionalAmount(totalPaid-totalBankVerified)} constam como compensados no cadastro,
+            mas sem comprovante de liquidação bancária. O total arrecadado verificado não inclui esses registros.
+          </p>
+        ):null}
 
         <PageMainGrid className="grid-cols-1 xl:grid-cols-1">
           <PageMainContent>
             <SectionCard
               title="Controle financeiro por protocolo"
-              description="Cada processo possui sua própria conta: valores lançados, pagos, pendentes e guias vinculadas. Protocolos ativos aparecem mesmo antes de existir uma cobrança financeira."
+              description="Cada processo possui sua conta: valores emitidos, compensados no cadastro, conciliados com banco e pendentes. Protocolos ativos aparecem mesmo antes da cobrança."
             >
-              <div className="mb-5 rounded-[22px] border border-slate-200 bg-[linear-gradient(135deg,#ffffff_0%,#f8fbff_100%)] p-4 shadow-sm dark:border-slate-700 dark:bg-none dark:bg-slate-950/45">
+              <div data-finance-protocol-filter-bar="true" className="mb-5 rounded-[22px] border border-slate-200 bg-[linear-gradient(135deg,#ffffff_0%,#f8fbff_100%)] p-4 shadow-sm dark:border-slate-700 dark:bg-none dark:bg-slate-950/45">
                 <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
                   <div className="relative">
                     <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -510,6 +514,8 @@ export function FinanceProtocolsPage() {
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
+                      aria-pressed={view === "abertos"}
+                      data-finance-view-control="true"
                       variant={view === "abertos" ? "default" : "outline"}
                       className={
                         view === "abertos"
@@ -523,6 +529,8 @@ export function FinanceProtocolsPage() {
                     </Button>
                     <Button
                       type="button"
+                      aria-pressed={view === "todos"}
+                      data-finance-view-control="true"
                       variant={view === "todos" ? "default" : "outline"}
                       className={
                         view === "todos"
@@ -538,7 +546,14 @@ export function FinanceProtocolsPage() {
                 </div>
               </div>
 
-              <div className="space-y-5">
+              <div className="space-y-3">
+                <div data-finance-process-summary="premium-v4" className="sig-finance-process-summary flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900">
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-200">Processos do Financeiro · {visibleLedgers.length.toLocaleString("pt-BR")} registro(s)</p>
+                  <Button type="button" variant="outline" size="sm" className="rounded-lg border-slate-300 bg-white text-slate-900"
+                    onClick={() => setProcessListView((current) => current === "tabela" ? "detalhes" : "tabela")}>
+                    {processListView === "tabela" ? "Ver guias e ações financeiras" : "Voltar à tabela"}
+                  </Button>
+                </div>
                 {visibleLedgers.length === 0 ? (
                   <div className="rounded-[22px] border border-dashed border-slate-300 bg-slate-50 p-8 text-center dark:border-slate-700 dark:bg-slate-950/40">
                     <FolderOpen className="mx-auto h-8 w-8 text-slate-400" />
@@ -549,6 +564,10 @@ export function FinanceProtocolsPage() {
                       Ajuste a pesquisa ou altere o filtro para visualizar o histórico.
                     </p>
                   </div>
+                ) : processListView === "tabela" ? (
+                  <CompactProcessRegistry operatorName={session.name} processes={visibleLedgers.map((ledger) => ledger.process)}
+                    showArchiveAction={false} canDispatchProcess={() => false}
+                    emptyMessage="Nenhum processo financeiro encontrado." />
                 ) : (
                   visibleLedgers.map((ledger) => {
                     const { process, guides } = ledger;
@@ -690,15 +709,18 @@ export function FinanceProtocolsPage() {
                                 Total lançado
                               </p>
                               <p className="mt-2 text-xl font-black text-slate-950 dark:text-white">
-                                {formatCurrency(ledger.totalIssued)}
+                                {(ledger.guides.some(guide=>guide.amountRestricted) ? "Valor restrito" : formatCurrency(ledger.totalIssued))}
                               </p>
                             </div>
                             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-500/30 dark:bg-emerald-950/20">
                               <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-emerald-600 dark:text-emerald-300">
-                                Pago
+                                Compensado no cadastro
                               </p>
                               <p className="mt-2 text-xl font-black text-emerald-800 dark:text-emerald-100">
-                                {formatCurrency(ledger.totalPaid)}
+                                {(ledger.guides.some(guide=>guide.amountRestricted) ? "Valor restrito" : formatCurrency(ledger.totalPaid))}
+                              </p>
+                              <p className="mt-1 text-[11px] text-emerald-800 dark:text-emerald-200">
+                                Banco verificado: {(ledger.guides.some(guide=>guide.amountRestricted) ? "Valor restrito" : formatCurrency(ledger.totalBankVerified))}
                               </p>
                             </div>
                             <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-500/30 dark:bg-amber-950/20">
@@ -706,7 +728,7 @@ export function FinanceProtocolsPage() {
                                 Em aberto
                               </p>
                               <p className="mt-2 text-xl font-black text-amber-800 dark:text-amber-100">
-                                {formatCurrency(ledger.totalPending)}
+                                {(ledger.guides.some(guide=>guide.amountRestricted) ? "Valor restrito" : formatCurrency(ledger.totalPending))}
                               </p>
                             </div>
                             <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 dark:border-sky-500/30 dark:bg-sky-950/20">
@@ -717,7 +739,7 @@ export function FinanceProtocolsPage() {
                                 {guides.length}
                               </p>
                               <p className="mt-1 text-[11px] text-sky-700 dark:text-sky-300">
-                                {ledger.paidCount} paga(s) · {ledger.pendingCount} pendente(s)
+                                {ledger.paidCount} compensada(s) · {ledger.bankVerifiedCount} com baixa bancária · {ledger.pendingCount} pendente(s)
                               </p>
                             </div>
                           </div>
@@ -732,12 +754,14 @@ export function FinanceProtocolsPage() {
                                   Lançamentos vinculados ao protocolo
                                 </p>
                               </div>
-                              {ledger.totalPending > 0 ? (
+                              {ledger.guides.some(guide=>guide.amountRestricted) ? (
+                                <Badge variant="outline">Valores de acesso restrito</Badge>
+                              ) : ledger.totalPending > 0 ? (
                                 <Badge
                                   variant="outline"
                                   className="rounded-full border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-950/20 dark:text-amber-300"
                                 >
-                                  Saldo {formatCurrency(ledger.totalPending)}
+                                  Saldo {(ledger.guides.some(guide=>guide.amountRestricted) ? "Valor restrito" : formatCurrency(ledger.totalPending))}
                                 </Badge>
                               ) : guides.length > 0 ? (
                                 <Badge
@@ -791,12 +815,14 @@ export function FinanceProtocolsPage() {
                                             <Badge
                                               variant="outline"
                                               className={
-                                                guide.status === "compensada"
-                                                  ? "rounded-full border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/20 dark:text-emerald-300"
-                                                  : "rounded-full border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-950/20 dark:text-amber-300"
+                                                isFinancialTestGuide(guide)
+                                                  ? "rounded-full border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-600 dark:bg-sky-950/30 dark:text-sky-200"
+                                                  : guide.status === "compensada"
+                                                    ? "rounded-full border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/20 dark:text-emerald-300"
+                                                    : "rounded-full border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-950/20 dark:text-amber-300"
                                               }
                                             >
-                                              {guide.status === "compensada" ? "Paga" : "Pendente"}
+                                              {guideFinancialEvidenceLabel(guide)}
                                             </Badge>
                                             {isProtocolGuide ? (
                                               <Badge
@@ -813,7 +839,7 @@ export function FinanceProtocolsPage() {
                                           {guide.officialProcessReference &&
                                           guide.officialProcessReference !== guide.code ? (
                                             <p className="mt-1 text-[10px] text-slate-400 dark:text-slate-500">
-                                              Origem: {guide.code}
+                                              Vinculada ao pré-protocolo
                                             </p>
                                           ) : null}
                                           <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
@@ -836,7 +862,7 @@ export function FinanceProtocolsPage() {
                                             Valor
                                           </p>
                                           <p className="mt-1 text-lg font-black text-slate-950 dark:text-white">
-                                            {formatCurrency(guide.amount)}
+                                            {(guide.amountRestricted ? "Valor restrito" : formatCurrency(guide.amount))}
                                           </p>
                                         </div>
 
@@ -847,32 +873,19 @@ export function FinanceProtocolsPage() {
                                             size="sm"
                                             className="rounded-full"
                                             onClick={() =>
-                                              void openGuide(process.id, guide.kind, false)
+                                              void openGuide(process.id, guide.code)
                                             }
-                                            disabled={guideBillingBusyKey === busyKey + ":mercadopago"}
+                                            disabled={Boolean(guideBillingBusyKey)}
                                           >
                                             <Eye className="mr-1.5 h-3.5 w-3.5" />
-                                            {guideBillingBusyKey === busyKey + ":mercadopago" ? "Gerando..." : "Preview"}
-                                          </Button>
-                                          <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            className="rounded-full"
-                                            onClick={() =>
-                                              void openGuide(process.id, guide.kind, true)
-                                            }
-                                            disabled={guideBillingBusyKey === busyKey + ":mercadopago"}
-                                          >
-                                            <Printer className="mr-1.5 h-3.5 w-3.5" />
-                                            {guideBillingBusyKey === busyKey + ":mercadopago" ? "Gerando..." : "DAM"}
+                                            {guideBillingBusyKey === `${process.id}:${guide.code}` ? "Abrindo..." : "Abrir guia PDF"}
                                           </Button>
                                           {guide.status === "pendente" &&
                                           !isProtocolGuide ? (
                                             <Button
                                               type="button"
                                               size="sm"
-                                              className="rounded-full bg-emerald-600 font-bold text-white hover:bg-emerald-700"
+                                              data-shared-action="success" className="h-auto min-h-10 rounded-xl py-2 font-semibold whitespace-normal"
                                               disabled={financialBusyKey === busyKey}
                                               onClick={() =>
                                                 void handleConfirmPayment(
@@ -896,9 +909,9 @@ export function FinanceProtocolsPage() {
                                           </p>
                                           <p
                                             className="sig-finance-pix-code mt-1 overflow-x-auto whitespace-nowrap font-mono text-[10px] leading-5 text-slate-600 dark:text-slate-300"
-                                            title={pixPayload || "PIX não configurado"}
+                                            title={pixPayload || "Pix oficial ainda não registrado"}
                                           >
-                                            {pixPayload || "PIX não configurado para esta Prefeitura"}
+                                            {pixPayload || "Pix oficial ainda não registrado para esta guia"}
                                           </p>
                                         </div>
                                         <Button

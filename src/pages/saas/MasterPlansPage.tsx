@@ -1,4 +1,8 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { DocumentalAddonContract } from "@/components/platform/DocumentalAddonContract";
+import { DOCUMENTAL_ADDON, containsPlanModule as hasAddonOffer } from "@/lib/municipalPlanScope";
+import { MunicipalPlanComparison } from "@/components/platform/MunicipalPlanComparison";
+import { MUNICIPAL_PLAN_MODULES, MUNICIPAL_SCOPE_NOTE, MUNICIPAL_SCOPE_VERSION, containsPlanModule, toggleMunicipalModule, requiresOperationalSignature, commercialPlanChoices } from "@/lib/municipalPlanScope";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Building2,
@@ -40,7 +44,7 @@ import { usePlatformData } from "@/hooks/usePlatformData";
 import { usePlatformSession } from "@/hooks/usePlatformSession";
 import { uploadFile } from "@/integrations/r2/client";
 import { hasBackendEnv } from "@/integrations/backend/databaseClient";
-import { saveRemoteCommercialMaterial } from "@/integrations/backend/platform";
+import { saveRemoteCommercialMaterial, listRemoteCommercialMaterials } from "@/integrations/backend/platform";
 import { buildCommercialPdfBlob } from "@/lib/commercialPdf";
 import { cn } from "@/lib/utils";
 import { type ClientPlanAssignment, type PlanBillingCycle, type PlanContractStatus, type PlanItem } from "@/lib/platform";
@@ -65,6 +69,8 @@ type GeneratedMaterialRecord = {
   subtitle: string;
   shareSlug: string;
   createdAt: string;
+  remoteConfirmed?: boolean;
+  hasPdf?: boolean;
 };
 
 const commercialMaterialTypes: Array<{
@@ -285,350 +291,6 @@ const slugifyPdfName = (value: string) =>
     .replace(/^-+|-+$/g, "")
     .slice(0, 80) || "material-comercial";
 
-/*
-const buildCommercialPdfBlob = ({
-  plans,
-  materialType,
-  templateTitle,
-  title,
-  subtitle,
-  customerName,
-  customerContact,
-  responsibleName,
-  responsibleRole,
-  customMessage,
-  validityDate,
-  observations,
-  hidePrices,
-}: {
-  plans: PlanItem[];
-  materialType: CommercialMaterialType;
-  templateTitle: string;
-  title: string;
-  subtitle: string;
-  customerName: string;
-  customerContact: string;
-  responsibleName: string;
-  responsibleRole: string;
-  customMessage: string;
-  validityDate: string;
-  observations: string;
-  hidePrices: boolean;
-}) => {
-  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  const pageWidth = pdf.internal.pageSize.getWidth();
-  const pageHeight = pdf.internal.pageSize.getHeight();
-  const margin = 16;
-  let y = 18;
-
-  const ensureSpace = (height: number) => {
-    if (y + height <= pageHeight - 18) return;
-    pdf.addPage();
-    y = 18;
-  };
-
-  const writeWrapped = (text: string, x: number, maxWidth: number, lineHeight = 5.2) => {
-    const lines = pdf.splitTextToSize(text || "", maxWidth);
-    pdf.text(lines, x, y);
-    y += lines.length * lineHeight;
-  };
-
-  pdf.setFillColor(7, 17, 31);
-  pdf.roundedRect(10, 10, pageWidth - 20, 62, 8, 8, "F");
-  pdf.setFillColor(255, 255, 255);
-  pdf.roundedRect(18, 18, 16, 16, 5, 5, "F");
-  pdf.setTextColor(15, 118, 110);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(12);
-  pdf.text("S", 24, 28, { align: "center" });
-  pdf.setTextColor(226, 232, 240);
-  pdf.setFontSize(8);
-  pdf.text(`SIGAPRO • ${templateTitle.toUpperCase()} • ${materialType.toUpperCase()}`, 40, 23);
-  pdf.setTextColor(255, 255, 255);
-  pdf.setFontSize(24);
-  pdf.text(pdf.splitTextToSize(title, pageWidth - 48), 18, 45);
-  y = 76;
-
-  pdf.setTextColor(71, 85, 105);
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(10);
-  writeWrapped(subtitle, margin, pageWidth - margin * 2, 5);
-
-  y += 4;
-  const meta = [
-    ["Cliente", customerName || "Cliente institucional"],
-    ["Contato", customerContact || "A definir"],
-    ["Responsavel", responsibleName || "Equipe SIGAPRO"],
-    ["Validade", validityDate || "Sob alinhamento"],
-  ];
-  const cardWidth = (pageWidth - margin * 2 - 9) / 4;
-  meta.forEach(([label, value], index) => {
-    const x = margin + index * (cardWidth + 3);
-    pdf.setFillColor(248, 250, 252);
-    pdf.setDrawColor(226, 232, 240);
-    pdf.roundedRect(x, y, cardWidth, 22, 4, 4, "FD");
-    pdf.setTextColor(100, 116, 139);
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(6.8);
-    pdf.text(label.toUpperCase(), x + 3, y + 7);
-    pdf.setTextColor(15, 23, 42);
-    pdf.setFontSize(8);
-    pdf.text(pdf.splitTextToSize(value, cardWidth - 6).slice(0, 2), x + 3, y + 14);
-  });
-  y += 32;
-
-  pdf.setTextColor(15, 23, 42);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(14);
-  pdf.text("Leitura comercial", margin, y);
-  y += 8;
-  pdf.setTextColor(51, 65, 85);
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(10);
-  writeWrapped(
-    customMessage ||
-      "O SIGAPRO centraliza protocolo, analise, financeiro, documentos e governanca municipal em uma plataforma segura, visual e preparada para operacoes publicas de alto padrao.",
-    margin,
-    pageWidth - margin * 2,
-  );
-
-  y += 6;
-  ensureSpace(28);
-  pdf.setTextColor(15, 23, 42);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(14);
-  pdf.text("Planos selecionados", margin, y);
-  y += 8;
-
-  plans.forEach((plan) => {
-    ensureSpace(48);
-    pdf.setFillColor(255, 255, 255);
-    pdf.setDrawColor(203, 213, 225);
-    pdf.roundedRect(margin, y, pageWidth - margin * 2, 42, 5, 5, "FD");
-    pdf.setTextColor(14, 116, 144);
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(7);
-    pdf.text(plan.accountLevel.toUpperCase(), margin + 5, y + 8);
-    pdf.setTextColor(15, 23, 42);
-    pdf.setFontSize(15);
-    pdf.text(plan.name, margin + 5, y + 17);
-    pdf.setTextColor(51, 65, 85);
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(8.5);
-    pdf.text(pdf.splitTextToSize(plan.subtitle, 86), margin + 5, y + 24);
-    pdf.setTextColor(15, 23, 42);
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(17);
-    pdf.text(hidePrices ? "Sob consulta" : formatCurrency(plan.price), pageWidth - margin - 5, y + 17, { align: "right" });
-    pdf.setTextColor(100, 116, 139);
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(8);
-    pdf.text(billingLabels[plan.billingCycle], pageWidth - margin - 5, y + 24, { align: "right" });
-    const features = (plan.featuresIncluded.length ? plan.featuresIncluded : ["Beneficios configuraveis pelo ambiente master."]).slice(0, 3);
-    pdf.setTextColor(51, 65, 85);
-    pdf.setFontSize(8);
-    pdf.text(pdf.splitTextToSize(features.join(" • "), pageWidth - margin * 2 - 10).slice(0, 2), margin + 5, y + 33);
-    y += 49;
-  });
-
-  ensureSpace(38);
-  pdf.setTextColor(15, 23, 42);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(14);
-  pdf.text("Diferenciais para decisao", margin, y);
-  y += 8;
-  pdf.setFont("helvetica", "normal");
-  pdf.setTextColor(51, 65, 85);
-  pdf.setFontSize(9);
-  getPlanHighlights(plans)
-    .slice(0, 8)
-    .forEach((highlight) => {
-      ensureSpace(7);
-      pdf.setTextColor(2, 132, 199);
-      pdf.text("•", margin, y);
-      pdf.setTextColor(51, 65, 85);
-      pdf.text(pdf.splitTextToSize(highlight, pageWidth - margin * 2 - 6), margin + 5, y);
-      y += 6.5;
-    });
-
-  ensureSpace(32);
-  y += 4;
-  pdf.setFillColor(239, 246, 255);
-  pdf.setDrawColor(191, 219, 254);
-  pdf.roundedRect(margin, y, pageWidth - margin * 2, 28, 5, 5, "FD");
-  pdf.setTextColor(15, 23, 42);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(11);
-  pdf.text("Proximos passos", margin + 5, y + 9);
-  pdf.setTextColor(51, 65, 85);
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(8.5);
-  pdf.text(
-    pdf.splitTextToSize(
-      observations || "Validacao de escopo, parametrizacao municipal, implantacao guiada e ativacao dos perfis de acesso.",
-      pageWidth - margin * 2 - 10,
-    ),
-    margin + 5,
-    y + 17,
-  );
-
-  const totalPages = pdf.getNumberOfPages();
-  for (let page = 1; page <= totalPages; page += 1) {
-    pdf.setPage(page);
-    pdf.setTextColor(100, 116, 139);
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(8);
-    pdf.text("SIGAPRO - Sistema integrado de gestao e aprovacao de projetos", margin, pageHeight - 8);
-    pdf.text(`${responsibleRole || "Comercial institucional"} • ${page}/${totalPages}`, pageWidth - margin, pageHeight - 8, { align: "right" });
-  }
-
-  return pdf.output("blob");
-};
-
-const buildPdfHtml = ({
-  plans,
-  materialType,
-  templateTitle,
-  title,
-  subtitle,
-  customerName,
-  customerContact,
-  responsibleName,
-  responsibleRole,
-  customMessage,
-  validityDate,
-  observations,
-  hidePrices,
-}: {
-  plans: PlanItem[];
-  materialType: CommercialMaterialType;
-  templateTitle: string;
-  title: string;
-  subtitle: string;
-  customerName: string;
-  customerContact: string;
-  responsibleName: string;
-  responsibleRole: string;
-  customMessage: string;
-  validityDate: string;
-  observations: string;
-  hidePrices: boolean;
-}) => {
-  const safePlans = plans.length > 0 ? plans : [normalizePlan(null)];
-  const highlights = getPlanHighlights(safePlans);
-  const generatedAt = new Intl.DateTimeFormat("pt-BR").format(new Date());
-  const rows = safePlans
-    .map(
-      (plan) => `
-        <section class="plan-card">
-          <div class="plan-head">
-            <div>
-              <small>${escapeHtml(plan.accountLevel)}</small>
-              <h3>${escapeHtml(plan.name)}</h3>
-              <p>${escapeHtml(plan.subtitle)}</p>
-            </div>
-            ${plan.badge ? `<span>${escapeHtml(plan.badge)}</span>` : ""}
-          </div>
-          <strong class="price">${hidePrices ? "Sob consulta" : escapeHtml(formatCurrency(plan.price))}</strong>
-          <p class="cycle">${escapeHtml(billingLabels[plan.billingCycle])}</p>
-          <p>${escapeHtml(plan.description)}</p>
-          <ul>
-            ${(plan.featuresIncluded.length ? plan.featuresIncluded : ["Beneficios configuraveis pelo ambiente master."])
-              .slice(0, 7)
-              .map((feature) => `<li>${escapeHtml(feature)}</li>`)
-              .join("")}
-          </ul>
-        </section>
-      `,
-    )
-    .join("");
-
-  return `
-    <!doctype html>
-    <html lang="pt-BR">
-      <head>
-        <meta charset="utf-8" />
-        <title>${escapeHtml(title)}</title>
-        <style>
-          @page { size: A4; margin: 14mm; }
-          * { box-sizing: border-box; }
-          body { margin: 0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0f172a; background: #f8fafc; }
-          .page { min-height: 100vh; padding: 28px; background: linear-gradient(135deg, #ffffff 0%, #eff6ff 55%, #ecfeff 100%); }
-          .cover { overflow: hidden; border: 1px solid #dbeafe; border-radius: 30px; background: #ffffff; box-shadow: 0 24px 80px rgba(15, 23, 42, 0.13); }
-          .hero { padding: 34px; color: #fff; background: radial-gradient(circle at 20% 0%, rgba(56,189,248,0.34), transparent 35%), linear-gradient(135deg, #07111f, #0f2a44 62%, #0f766e); }
-          .brand { display: flex; align-items: center; gap: 14px; letter-spacing: .22em; text-transform: uppercase; font-weight: 800; }
-          .mark { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 18px; background: #fff; color: #0f766e; font-weight: 900; letter-spacing: -.08em; }
-          .hero h1 { max-width: 820px; margin: 30px 0 12px; font-size: 44px; line-height: .98; letter-spacing: -.055em; }
-          .hero p { max-width: 760px; margin: 0; color: #dbeafe; font-size: 16px; line-height: 1.65; }
-          .meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 18px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
-          .meta div { min-width: 0; border: 1px solid #e2e8f0; border-radius: 18px; padding: 14px; background: #fff; }
-          .meta small, .plan-card small, .block small { display: block; color: #64748b; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; font-weight: 800; }
-          .meta strong { display: block; margin-top: 6px; font-size: 13px; overflow-wrap: anywhere; }
-          .section { padding: 26px; border-bottom: 1px solid #e2e8f0; }
-          .section h2 { margin: 0 0 12px; font-size: 20px; letter-spacing: -.025em; }
-          .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-          .plan-card, .block { min-width: 0; border: 1px solid #e2e8f0; border-radius: 24px; padding: 20px; background: #fff; break-inside: avoid; }
-          .plan-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-          .plan-head h3 { margin: 7px 0 4px; font-size: 24px; letter-spacing: -.04em; }
-          .plan-head p, .cycle { margin: 0; color: #64748b; line-height: 1.5; }
-          .plan-head span { border: 1px solid #bfdbfe; border-radius: 999px; padding: 7px 10px; background: #eff6ff; color: #1d4ed8; font-size: 11px; font-weight: 800; }
-          .price { display: block; margin-top: 18px; font-size: 30px; letter-spacing: -.05em; }
-          ul { margin: 16px 0 0; padding: 0; list-style: none; }
-          li { margin-top: 9px; padding-left: 22px; position: relative; line-height: 1.45; color: #334155; }
-          li:before { content: ""; position: absolute; left: 0; top: 8px; width: 8px; height: 8px; border-radius: 99px; background: #0284c7; }
-          .footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 26px; color: #64748b; font-size: 12px; }
-          @media print { body { background: #fff; } .page { padding: 0; background: #fff; } .cover { box-shadow: none; border-radius: 0; } }
-          @media (max-width: 760px) { .meta, .grid { grid-template-columns: 1fr; } .hero h1 { font-size: 34px; } }
-        </style>
-      </head>
-      <body>
-        <main class="page">
-          <article class="cover">
-            <header class="hero">
-              <div class="brand"><div class="mark">S</div><div>SIGAPRO<br/><small>${escapeHtml(templateTitle)} - ${escapeHtml(materialType)}</small></div></div>
-              <h1>${escapeHtml(title)}</h1>
-              <p>${escapeHtml(subtitle)}</p>
-            </header>
-            <section class="meta">
-              <div><small>Cliente</small><strong>${escapeHtml(customerName || "Cliente institucional")}</strong></div>
-              <div><small>Contato</small><strong>${escapeHtml(customerContact || "A definir")}</strong></div>
-              <div><small>Responsavel</small><strong>${escapeHtml(responsibleName || "Equipe SIGAPRO")}</strong></div>
-              <div><small>Validade</small><strong>${escapeHtml(validityDate || "Sob alinhamento")}</strong></div>
-            </section>
-            <section class="section">
-              <h2>Leitura comercial</h2>
-              <p>${escapeHtml(customMessage || "O SIGAPRO centraliza protocolo, analise, financeiro, documentos e governanca municipal em uma plataforma segura, visual e preparada para operacoes publicas de alto padrao.")}</p>
-            </section>
-            <section class="section">
-              <h2>Planos selecionados</h2>
-              <div class="grid">${rows}</div>
-            </section>
-            <section class="section">
-              <h2>Diferenciais para decisao</h2>
-              <div class="grid">
-                ${highlights
-                  .slice(0, 6)
-                  .map((highlight) => `<div class="block"><small>Diferencial</small><p>${escapeHtml(highlight)}</p></div>`)
-                  .join("")}
-              </div>
-            </section>
-            <section class="section">
-              <h2>Proximos passos</h2>
-              <div class="grid">
-                <div class="block"><small>Implantacao</small><p>Validacao do escopo, parametrizacao municipal e configuracao dos perfis de acesso.</p></div>
-                <div class="block"><small>Suporte</small><p>Acompanhamento de ativacao com leitura operacional, ajustes de fluxo e apoio institucional.</p></div>
-              </div>
-              ${observations ? `<p><strong>Observacoes:</strong> ${escapeHtml(observations)}</p>` : ""}
-            </section>
-            <footer class="footer"><span>SIGAPRO - Sistema integrado de gestao e aprovacao de projetos</span><span>${escapeHtml(responsibleRole || "Comercial institucional")} - ${generatedAt}</span></footer>
-          </article>
-        </main>
-      </body>
-    </html>
-  `;
-};
-*/
-
 export function MasterPlansPage() {
   const navigate = useNavigate();
   const {
@@ -670,7 +332,26 @@ export function MasterPlansPage() {
   const [proposalValidity, setProposalValidity] = useState("");
   const [commercialObservations, setCommercialObservations] = useState("");
   const [hideCommercialPrices, setHideCommercialPrices] = useState(false);
+  const [commercialBusy,setCommercialBusy]=useState(false);
+  const commercialLock=useRef(false);
+  const [documentalQuotePrice,setDocumentalQuotePrice]=useState("");
+  const [documentalQuoteCycle,setDocumentalQuoteCycle]=useState<"mensal"|"anual">("mensal");
   const [generatedMaterials, setGeneratedMaterials] = useState<GeneratedMaterialRecord[]>([]);
+  const [historyLoading,setHistoryLoading]=useState(false);
+  const [historyError,setHistoryError]=useState("");
+  const historyScope=useRef(session.id);
+  historyScope.current=session.id;
+  useEffect(()=>{setGeneratedMaterials([]);setHistoryError("");},[session.id]);
+  useEffect(()=>{
+    if(view!=="gerador"||!["master_admin","master_ops"].includes(session.role))return;
+    let active=true;setHistoryLoading(true);setHistoryError("");
+    void listRemoteCommercialMaterials().then(rows=>{
+      if(!active)return;
+      const remote:GeneratedMaterialRecord[]=rows.map(row=>({...row,materialType:(["banner","folder","proposta"].includes(row.materialType)?row.materialType:"proposta") as CommercialMaterialType,templateId:(["executivo","premium","comparativo","personalizada"].includes(row.templateId)?row.templateId:"executivo") as CommercialTemplateId,customerContact:"",shareSlug:"",remoteConfirmed:true}));
+      setGeneratedMaterials(current=>[...current.filter(row=>!remote.some(item=>item.id===row.id)),...remote].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,8));
+    }).catch(error=>{if(active)setHistoryError(error instanceof Error?error.message:"Histórico indisponível.");}).finally(()=>{if(active)setHistoryLoading(false);});
+    return()=>{active=false;};
+  },[view,session.id,session.role]);
 
   const safePlans = useMemo(
     () =>
@@ -684,11 +365,17 @@ export function MasterPlansPage() {
     [institutions],
   );
   const safeAssignments = Array.isArray(planAssignments) ? planAssignments : [];
-  const activePlans = safePlans.filter((plan) => plan.isActive);
-  const publicPlans = safePlans.filter((plan) => plan.isActive && plan.isPublic);
-  const featuredPlan = safePlans.find((plan) => plan.isFeatured);
+  const activePlans = useMemo(()=>commercialPlanChoices(safePlans),[safePlans]);
+  const inactiveVisiblePlans = safePlans.filter(plan=>!plan.isActive&&plan.isVisibleInMaster);
+  const publicPlans = activePlans.filter(plan=>plan.isPublic&&!plan.isInternalOnly);
+  const featuredPlan = activePlans.find(plan=>plan.isFeatured);
   const shareLink = typeof window === "undefined" ? "/planos-publicos" : `${window.location.origin}/planos-publicos`;
-  const selectedCommercialPlans = safePlans.filter((plan) => selectedPlanIds.includes(plan.id));
+  const selectedCommercialPlans = activePlans.filter(plan=>selectedPlanIds.includes(plan.id));
+  const initializedCommercialSelection=useRef(false);
+  const documentalEligible=selectedCommercialPlans.some(plan=>hasAddonOffer(plan.modulesIncluded,DOCUMENTAL_ADDON));
+  const quoteCents=Math.round(Number(documentalQuotePrice)*100);
+  const invalidDocumentalQuote=Boolean(documentalEligible&&documentalQuotePrice.trim()&&(!Number.isSafeInteger(quoteCents)||quoteCents<=0||quoteCents>100000000000));
+  const documentalQuote=documentalEligible&&documentalQuotePrice.trim()&&!invalidDocumentalQuote?{priceCents:quoteCents,cycle:documentalQuoteCycle}:undefined;
   const commercialTemplate = commercialTemplates.find((template) => template.id === commercialTemplateId) ?? commercialTemplates[0];
   const commercialTitle = buildCommercialHeadline(selectedCommercialPlans, commercialMaterialType, customerName);
   const commercialSubtitle = buildCommercialSubtitle(selectedCommercialPlans, commercialTemplateId);
@@ -708,15 +395,15 @@ export function MasterPlansPage() {
   );
 
   useEffect(() => {
-    if (!assignmentPlanId && safePlans[0]?.id) {
-      setAssignmentPlanId(safePlans[0].id);
+    if (!assignmentPlanId && activePlans[0]?.id) {
+      setAssignmentPlanId(activePlans[0].id);
     }
-  }, [assignmentPlanId, safePlans]);
+  }, [assignmentPlanId, activePlans]);
 
   useEffect(() => {
     const fallbackName = activeProfile?.fullName?.trim() || session.name?.trim() || "Direção SIGAPRO";
     const fallbackRole = session.title?.trim() || "Diretor responsável SIGAPRO";
-    const fallbackEmail = activeProfile?.email?.trim() || session.email?.trim() || "contato@sigapro.govtech";
+    const fallbackEmail = activeProfile?.email?.trim() || session.email?.trim() || "";
 
     setResponsibleName((current) =>
       !current.trim() || current === "Equipe SIGAPRO" || current === "Direção SIGAPRO" ? fallbackName : current,
@@ -730,7 +417,7 @@ export function MasterPlansPage() {
   useEffect(() => {
     if (!selectedInstitutionId) return;
     const assignment = getInstitutionPlanAssignment(selectedInstitutionId);
-    setAssignmentPlanId(assignment?.planId ?? safePlans[0]?.id ?? "");
+    setAssignmentPlanId(assignment?.planId ?? activePlans[0]?.id ?? "");
     setAssignmentStatus(assignment?.contractStatus ?? "ativo");
     setAssignmentCycle(assignment?.billingCycle ?? "mensal");
     setAssignmentStart(assignment?.startsAt ?? "");
@@ -738,13 +425,13 @@ export function MasterPlansPage() {
     setAssignmentCustomPrice(assignment?.customPrice?.toString() ?? "");
     setAssignmentIsCustom(assignment?.isCustom ?? false);
     setAssignmentNotes(assignment?.billingNotes ?? "");
-  }, [getInstitutionPlanAssignment, safePlans, selectedInstitutionId]);
+  }, [getInstitutionPlanAssignment, activePlans, selectedInstitutionId]);
 
   useEffect(() => {
-    if (selectedPlanIds.length > 0 || safePlans.length === 0) return;
-    const defaults = safePlans.filter((plan) => plan.isFeatured || plan.isPublic).slice(0, 3);
-    setSelectedPlanIds((defaults.length > 0 ? defaults : safePlans.slice(0, 2)).map((plan) => plan.id));
-  }, [safePlans, selectedPlanIds.length]);
+    if(initializedCommercialSelection.current||!activePlans.length)return;
+    initializedCommercialSelection.current=true;
+    setSelectedPlanIds(activePlans.map(plan=>plan.id));
+  },[activePlans]);
 
   useEffect(() => {
     if (!selectedInstitution) return;
@@ -871,6 +558,7 @@ export function MasterPlansPage() {
       return;
     }
     const previous = safeAssignments.find((assignment) => assignment.municipalityId === selectedInstitutionId);
+    if(!activePlans.some(plan=>plan.id===assignmentPlanId)&&previous?.planId!==assignmentPlanId){setStatusMessage("Selecione um plano comercial ativo. Planos históricos não permitem novas contratações.");return;}
     try {
       await saveClientPlanAssignment({
         id: previous?.id,
@@ -895,10 +583,9 @@ export function MasterPlansPage() {
 
   const handleCopyShareLink = async () => {
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareLink);
-      }
-      setStatusMessage("Link compartilhável copiado.");
+      if (!navigator.clipboard?.writeText){setStatusMessage(`Link do catálogo público: ${shareLink}`);return;}
+      await navigator.clipboard.writeText(shareLink);
+      setStatusMessage("Link do catálogo público copiado.");
     } catch {
       setStatusMessage(`Link compartilhável: ${shareLink}`);
     }
@@ -910,11 +597,8 @@ export function MasterPlansPage() {
     );
   };
 
-  const persistGeneratedMaterials = (records: GeneratedMaterialRecord[]) => {
-    const nextRecords = records.slice(0, 8);
-    setGeneratedMaterials(nextRecords);
-    if (typeof window === "undefined") return;
-    window.localStorage.setItem("sigapro-commercial-materials", JSON.stringify(nextRecords));
+  const persistGeneratedMaterials = (record: GeneratedMaterialRecord) => {
+    setGeneratedMaterials(current=>[record,...current.filter(item=>item.id!==record.id)].slice(0,8));
   };
 
   const handleSignatureImageChange = (file?: File | null) => {
@@ -935,7 +619,9 @@ export function MasterPlansPage() {
     reader.readAsDataURL(file);
   };
 
-  const handleSaveCommercialMaterial = async (storage?: { pdfUrl?: string; objectKey?: string }) => {
+  const persistCommercialMaterial = async (storage?: { pdfUrl?: string; objectKey?: string; pdfSha256?: string; pdfSizeBytes?: number }) => {
+    const owner=session.id;
+    if(invalidDocumentalQuote){setStatusMessage("Informe um valor complementar válido.");return null;}
     if (!customerName.trim()) {
       setStatusMessage("Informe a Prefeitura ou cliente da proposta.");
       return null;
@@ -954,19 +640,19 @@ export function MasterPlansPage() {
       customerContact: customerContact.trim(),
       title: commercialTitle,
       subtitle: commercialSubtitle,
-      shareSlug: `sigapro-${Date.now().toString(36)}`,
+      shareSlug: `sigapro-${crypto.randomUUID()}`,
       createdAt: new Date().toISOString(),
     };
 
     if (!hasBackendEnv) {
-      persistGeneratedMaterials([record, ...generatedMaterials]);
+      if(historyScope.current===owner)persistGeneratedMaterials(record);
       setRemoteError("Banco oficial indisponível.");
       setStatusMessage("Material mantido apenas como rascunho local. Ele ainda não foi salvo no banco oficial.");
-      return record;
+      return null;
     }
 
     try {
-      await saveRemoteCommercialMaterial({
+      const officialId=await saveRemoteCommercialMaterial({
         planIds: record.planIds,
         materialType: record.materialType,
         modelType: record.templateId,
@@ -984,50 +670,54 @@ export function MasterPlansPage() {
         pdfUrl: storage?.pdfUrl,
         generatedContent: {
           customMessage,
+          documentalAddonQuote: documentalEligible ? (documentalQuote ?? {priceCents:null,cycle:documentalQuoteCycle}) : null,
           hidePrices: hideCommercialPrices,
           clientSource: selectedInstitutionId ? "municipality_registry" : "manual",
           selectedMunicipalityId: selectedInstitutionId || null,
           hasSignatureImage: Boolean(signatureImageDataUrl),
           pdfObjectKey: storage?.objectKey,
+          pdfSha256: storage?.pdfSha256,
+          pdfSizeBytes: storage?.pdfSizeBytes,
+          scopeVersion: "municipal-modular-v168",
           plans: selectedCommercialPlans.map((plan) => ({
             id: plan.id,
             name: plan.name,
             price: plan.price,
             billingCycle: plan.billingCycle,
             featuresIncluded: plan.featuresIncluded,
+            featuresExcluded: plan.featuresExcluded,
+            modulesIncluded: plan.modulesIncluded,
+            maxUsers: plan.maxUsers,
+            maxProcesses: plan.maxProcesses,
+            maxDepartments: plan.maxDepartments,
+            maxStorageGb: plan.maxStorageGb,
+            notes: plan.notes??"",
           })),
         },
       });
 
-      persistGeneratedMaterials([record, ...generatedMaterials]);
-      setRemoteError("");
-      setStatusMessage("Material comercial salvo no banco oficial e registrado no histórico do painel.");
-      return record;
+      if(!officialId)throw Error("O banco não confirmou o identificador do registro comercial.");
+      const saved={...record,id:officialId,remoteConfirmed:true,hasPdf:Boolean(storage?.pdfUrl)};
+      if(historyScope.current===owner){persistGeneratedMaterials(saved);setRemoteError("");setStatusMessage("Material comercial salvo no banco oficial e registrado no histórico do painel.");}
+      return saved;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Falha ao salvar material comercial no banco oficial.";
-      persistGeneratedMaterials([record, ...generatedMaterials]);
+      if(historyScope.current===owner)persistGeneratedMaterials(record);
       setRemoteError(message);
       setStatusMessage(`Material mantido como rascunho local. A gravação oficial falhou: ${message}`);
-      return record;
+      return null;
     }
   };
 
-  const handleCopyMaterialLink = async () => {
-    const record = await handleSaveCommercialMaterial();
-    if (!record) return;
-    const materialLink =
-      typeof window === "undefined" ? `/planos-publicos?material=${record.shareSlug}` : `${window.location.origin}/planos-publicos?material=${record.shareSlug}`;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(materialLink);
-      }
-      setStatusMessage("Link comercial controlado copiado.");
-    } catch {
-      setStatusMessage(`Link comercial: ${materialLink}`);
-    }
+  const runCommercialOperation=async(task:()=>Promise<void>)=>{
+    if(commercialLock.current)return;
+    commercialLock.current=true;setCommercialBusy(true);
+    try{await task();}catch(error){setStatusMessage(error instanceof Error?error.message:"Operação comercial não confirmada.");}
+    finally{commercialLock.current=false;setCommercialBusy(false);}
   };
-
-  const handleExportCommercialPdf = async () => {
+  const handleSaveCommercialMaterial=()=>runCommercialOperation(async()=>{await persistCommercialMaterial();});
+  const handleExportCommercialPdf = () => runCommercialOperation(async()=>{
+    if(invalidDocumentalQuote){setStatusMessage("Informe um valor complementar válido.");return;}
     if (!customerName.trim()) {
       setStatusMessage("Informe a Prefeitura ou cliente da proposta.");
       return;
@@ -1052,6 +742,7 @@ export function MasterPlansPage() {
       validityDate: proposalValidity,
       observations: commercialObservations,
       hidePrices: hideCommercialPrices,
+      documentalQuote,
       municipalityProfile,
     });
     const slug = `${slugifyPdfName(customerName || commercialTitle)}-${Date.now().toString(36)}`;
@@ -1066,44 +757,46 @@ export function MasterPlansPage() {
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1200);
 
-    let storageMeta: { pdfUrl?: string; objectKey?: string } = {};
+    let storageMeta: { pdfUrl?: string; objectKey?: string; pdfSha256?: string; pdfSizeBytes?: number } = {pdfSizeBytes:file.size};
     try {
       const bucket = (import.meta.env.VITE_R2_BUCKET_DOCUMENTOS as string | undefined) || "sigapro-documentos";
       const objectKey = `platform/commercial-materials/${fileName}`;
       const uploaded = await uploadFile({ bucket, objectKey, file });
-      storageMeta = { pdfUrl: uploaded.publicUrl, objectKey: uploaded.objectKey };
+      storageMeta = {...storageMeta,pdfUrl: uploaded.publicUrl, objectKey: uploaded.objectKey };
+      if(crypto.subtle){const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());storageMeta.pdfSha256=Array.from(new Uint8Array(digest)).map(byte=>byte.toString(16).padStart(2,"0")).join("");}
       setRemoteError("");
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Falha ao enviar o PDF para o R2.";
+      const message = error instanceof Error ? error.message : "Falha ao armazenar o PDF no repositório SIGAPRO.";
       setRemoteError(message);
     }
 
-    await handleSaveCommercialMaterial(storageMeta);
-    setStatusMessage(storageMeta.pdfUrl ? "PDF gerado, enviado ao R2 e salvo no historico comercial." : "PDF gerado e salvo; envio ao R2 ficou pendente.");
-  };
+    const saved=await persistCommercialMaterial(storageMeta);
+    if(saved)setStatusMessage(storageMeta.pdfUrl ? "PDF gerado, arquivado no SIGAPRO e salvo no histórico comercial." : "PDF gerado e registro comercial salvo; arquivamento do arquivo pendente.");
+    else setStatusMessage("PDF baixado; gravação do histórico comercial não confirmada. Confira o banco antes de repetir.");
+  });
 
   const renderPlanCard = (rawPlan: PlanItem, editable = true) => {
     const plan = normalizePlan(rawPlan);
     const included = plan.featuresIncluded.length > 0 ? plan.featuresIncluded : ["Benefícios configuráveis pelo ambiente master."];
 
     return (
-      <article key={plan.id} className="sig-dark-panel flex h-full min-w-0 flex-col overflow-hidden rounded-[26px] border border-slate-200 bg-white p-5 shadow-[0_14px_32px_rgba(15,23,42,0.07)]">
+      <article key={plan.id} data-master-plan-card="true" className="sig-dark-panel flex h-full min-w-0 max-w-full flex-col overflow-hidden rounded-[26px] border border-slate-200 bg-white p-4 shadow-[0_14px_32px_rgba(15,23,42,0.07)] [overflow-wrap:anywhere] sm:p-5">
         <div className="flex min-w-0 items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="sig-fit-title text-xl font-semibold text-slate-950" title={plan.name}>{plan.name}</p>
+              <p className="sig-fit-title max-w-full break-words text-xl font-semibold text-slate-950 [overflow-wrap:anywhere]" title={plan.name}>{plan.name}</p>
               {plan.badge ? <Badge className="sig-plan-dark-badge rounded-full bg-slate-950 px-3 py-1 !text-white hover:bg-slate-950">{plan.badge}</Badge> : null}
             </div>
             <p className="mt-1 sig-fit-copy text-sm leading-6 text-slate-500" title={plan.subtitle}>{plan.subtitle}</p>
           </div>
-          <Badge className={cn("rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em]", getPlanTone(plan))}>
+          <Badge data-master-plan-status={plan.isActive ? "active" : "inactive"} className={cn("max-w-full shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em]", getPlanTone(plan))}>
             {plan.isActive ? "Ativo" : "Inativo"}
           </Badge>
         </div>
 
-        <div className="mt-5 rounded-[22px] border border-slate-200 bg-slate-50 p-4">
+        <div data-master-plan-price-box="true" className="mt-5 min-w-0 rounded-[22px] border border-slate-200 bg-slate-50 p-4">
           <p className="text-[11px] uppercase tracking-[0.14em] text-slate-500">{plan.accountLevel}</p>
-          <p className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-slate-950">{formatCurrency(plan.price)}</p>
+          <p className="mt-2 max-w-full break-words text-2xl font-semibold tracking-[-0.04em] text-slate-950 [overflow-wrap:anywhere] sm:text-3xl">{plan.billingCycle==="personalizado"&&plan.price<=0?"Sob consulta":formatCurrency(plan.price)}</p>
           <p className="mt-1 text-sm text-slate-500">{billingLabels[plan.billingCycle]}</p>
         </div>
 
@@ -1118,11 +811,11 @@ export function MasterPlansPage() {
           ))}
         </div>
 
-        <div className="mt-5 grid gap-2 rounded-[20px] border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600 sm:grid-cols-2">
+        <div data-master-plan-limits="true" className="mt-5 grid min-w-0 grid-cols-1 gap-2 rounded-[20px] border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600 [overflow-wrap:anywhere] sm:grid-cols-2">
           <span>Usuários: {plan.maxUsers ?? "Ilimitado"}</span>
           <span>Processos: {plan.maxProcesses ?? "Ilimitado"}</span>
-          <span>Órgãos: {plan.maxDepartments ?? "Ilimitado"}</span>
-          <span>Arquivos: {plan.maxStorageGb ? `${plan.maxStorageGb} GB` : "Sob contrato"}</span>
+          <span>Unidades operacionais: {plan.maxDepartments ?? "Ilimitado"}</span>
+          <span>Armazenamento: {plan.maxStorageGb == null ? "Ilimitado" : `${plan.maxStorageGb} GB`}</span>
         </div>
 
         {editable ? (
@@ -1147,7 +840,7 @@ export function MasterPlansPage() {
 
   return (
     <PortalFrame eyebrow="Administrador Geral" title="Planos e níveis de conta">
-      <PageShell>
+      <PageShell className="sig-master-plans-page min-w-0">
         <PageHero
           eyebrow="Comercial master"
           title="Planos, níveis e contratos do SIGAPRO"
@@ -1207,13 +900,14 @@ export function MasterPlansPage() {
             <PageMainGrid>
               <PageMainContent>
                 <TableCard title="Planos em destaque" description="Visual comercial interno dos níveis configurados pelo master." icon={Layers3}>
-                  {safePlans.length === 0 ? (
+                  <MunicipalPlanComparison plans={activePlans} />
+            {activePlans.length === 0 ? (
                     <div className="rounded-[24px] border border-dashed border-slate-300 bg-slate-50 p-6 text-sm leading-6 text-slate-600">
                       Nenhum plano configurado. Crie o primeiro plano para iniciar a carteira comercial.
                     </div>
                   ) : (
-                    <div className="grid gap-4 xl:grid-cols-2 2xl:grid-cols-3">
-                      {safePlans.filter((plan) => plan.isVisibleInMaster).slice(0, 6).map((plan) => renderPlanCard(plan))}
+                    <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2 2xl:grid-cols-3">
+                      {activePlans.map(plan=>renderPlanCard(plan))}
                     </div>
                   )}
                 </TableCard>
@@ -1243,19 +937,20 @@ export function MasterPlansPage() {
         {view === "planos" ? (
           <TableCard
             title="Catálogo de planos"
-            description="Crie, edite, duplique, desative e controle visibilidade comercial."
+            description="Planos comerciais ativos e condições de contratação. Registros históricos ocultos são preservados no banco."
             icon={CreditCard}
             actions={<Button type="button" className="sig-force-dark-action rounded-full bg-slate-950 !text-white hover:bg-slate-900" onClick={() => openPlanDialog()}><Plus className="mr-2 h-4 w-4" />Novo plano</Button>}
           >
-            {safePlans.length === 0 ? (
+            {activePlans.length === 0 ? (
               <div className="rounded-[24px] border border-dashed border-slate-300 bg-slate-50 p-6 text-sm leading-6 text-slate-600">
                 Nenhum plano cadastrado.
               </div>
             ) : (
-              <div className="grid gap-4 xl:grid-cols-2 2xl:grid-cols-3">
-                {safePlans.map((plan) => renderPlanCard(plan))}
+              <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2 2xl:grid-cols-3">
+                {activePlans.map(plan=>renderPlanCard(plan))}
               </div>
             )}
+            {inactiveVisiblePlans.length>0&&<details className="mt-5 rounded-xl border border-border p-4"><summary className="cursor-pointer text-sm font-medium">Planos desativados ({inactiveVisiblePlans.length})</summary><div className="mt-4 grid gap-4 xl:grid-cols-2">{inactiveVisiblePlans.map(plan=>renderPlanCard(plan))}</div></details>}
           </TableCard>
         ) : null}
 
@@ -1311,7 +1006,8 @@ export function MasterPlansPage() {
                     <Select value={assignmentPlanId} onValueChange={setAssignmentPlanId}>
                       <SelectTrigger className="h-11 rounded-2xl"><SelectValue placeholder="Selecione" /></SelectTrigger>
                       <SelectContent>
-                        {safePlans.map((plan) => <SelectItem key={plan.id} value={plan.id}>{plan.name}</SelectItem>)}
+                        {activePlans.map(plan=><SelectItem key={plan.id} value={plan.id}>{plan.name}</SelectItem>)}
+                        {safePlans.filter(plan=>plan.id===getInstitutionPlanAssignment(selectedInstitutionId)?.planId&&!activePlans.some(active=>active.id===plan.id)).map(plan=><SelectItem key={plan.id} value={plan.id}>{plan.name} — vínculo histórico</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>
@@ -1347,11 +1043,12 @@ export function MasterPlansPage() {
                     <Label>Observações comerciais</Label>
                     <Textarea value={assignmentNotes} onChange={(event) => setAssignmentNotes(event.target.value)} rows={4} />
                   </div>
-                  <Button type="submit" className="sig-force-dark-action w-full rounded-full bg-slate-950 !text-white hover:bg-slate-900" disabled={!safePlans.length || !safeInstitutions.length}>
+                  <Button type="submit" className="sig-force-dark-action w-full rounded-full bg-slate-950 !text-white hover:bg-slate-900" disabled={!assignmentPlanId || !safeInstitutions.length}>
                     Salvar vínculo
                   </Button>
                 </form>
               </SectionCard>
+              {selectedInstitutionId&&<DocumentalAddonContract key={selectedInstitutionId+":"+getInstitutionPlanAssignment(selectedInstitutionId)?.planId+":"+getInstitutionPlanAssignment(selectedInstitutionId)?.contractStatus} municipalityId={selectedInstitutionId}/>}
             </PageSideContent>
           </PageMainGrid>
         ) : null}
@@ -1360,7 +1057,7 @@ export function MasterPlansPage() {
           <PageMainGrid>
             <PageMainContent>
               <TableCard title="Prévia compartilhável" description="Planos ativos e públicos que aparecerão somente para quem receber o link." icon={Share2}>
-                <div className="grid gap-4 xl:grid-cols-2 2xl:grid-cols-3">
+                <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2 2xl:grid-cols-3">
                   {publicPlans.length === 0 ? (
                     <div className="rounded-[24px] border border-dashed border-slate-300 bg-slate-50 p-6 text-sm leading-6 text-slate-600">
                       Nenhum plano público ativo. Marque pelo menos um plano como compartilhável.
@@ -1386,6 +1083,7 @@ export function MasterPlansPage() {
           </PageMainGrid>
         ) : null}
 
+        {view==="gerador"&&documentalEligible&&<section className="mb-4 grid gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground sm:grid-cols-2"><div className="sm:col-span-2"><h3 className="font-semibold">Complemento comercial · SIGAPRO Documental</h3><p className="text-sm text-muted-foreground">Opcional no Enterprise, com preço separado. Deixe em branco para apresentar sob consulta. Liberação condicionada à homologação.</p></div><label className="grid gap-1 text-sm">Valor adicional proposto (R$)<Input type="number" min="0.01" step="0.01" value={documentalQuotePrice} onChange={event=>setDocumentalQuotePrice(event.target.value)}/></label><label className="grid gap-1 text-sm">Recorrência<select className="rounded-md border border-border bg-background p-2" value={documentalQuoteCycle} onChange={event=>setDocumentalQuoteCycle(event.target.value as "mensal"|"anual")}><option value="mensal">Mensal</option><option value="anual">Anual</option></select></label></section>}
         {view === "gerador" ? (
           <PageMainGrid className="xl:grid-cols-[minmax(0,1.05fr)_minmax(380px,0.95fr)]">
             <PageMainContent>
@@ -1395,11 +1093,11 @@ export function MasterPlansPage() {
                 icon={Wand2}
                 actions={
                   <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" className="sig-dark-action-btn rounded-full text-slate-50" onClick={handleCopyMaterialLink} disabled={!selectedCommercialPlans.length}>
+                    <Button type="button" variant="outline" className="sig-dark-action-btn rounded-full text-slate-50" onClick={handleCopyShareLink} disabled={commercialBusy}>
                       <Copy className="mr-2 h-4 w-4 text-sky-200" />
-                      Copiar link
+                      Copiar catálogo
                     </Button>
-                    <Button type="button" className="sig-force-dark-action rounded-full bg-slate-950 !text-white hover:bg-slate-900" onClick={handleExportCommercialPdf} disabled={!selectedCommercialPlans.length}>
+                    <Button type="button" className="sig-force-dark-action rounded-full bg-slate-950 !text-white hover:bg-slate-900" onClick={handleExportCommercialPdf} disabled={commercialBusy||!selectedCommercialPlans.length||invalidDocumentalQuote}>
                       <FileDown className="mr-2 h-4 w-4" />
                       Exportar PDF
                     </Button>
@@ -1418,17 +1116,20 @@ export function MasterPlansPage() {
                       </Badge>
                     </div>
                     <div className="grid gap-3 lg:grid-cols-2">
-                      {safePlans.length === 0 ? (
+                      {activePlans.length === 0 ? (
                         <div className="rounded-[24px] border border-dashed border-slate-300 bg-slate-50 p-5 text-sm leading-6 text-slate-600">
                           Cadastre planos antes de gerar materiais comerciais.
                         </div>
                       ) : null}
-                      {safePlans.map((plan) => (
+                      {activePlans.map((plan) => (
                         <button
                           key={plan.id}
                           type="button"
+                          data-master-commercial-plan-card="true"
+                          data-selected={selectedPlanIds.includes(plan.id) ? "true" : "false"}
+                          aria-pressed={selectedPlanIds.includes(plan.id)}
                           className={cn(
-                            "min-w-0 rounded-[24px] border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(15,23,42,0.10)]",
+                            "min-w-0 max-w-full rounded-[24px] border p-4 text-left transition [overflow-wrap:anywhere] hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(15,23,42,0.10)]",
                             selectedPlanIds.includes(plan.id) ? "border-sky-300 bg-sky-50" : "border-slate-200 bg-white",
                           )}
                           onClick={() => toggleCommercialPlan(plan.id)}
@@ -1443,7 +1144,7 @@ export function MasterPlansPage() {
                             </span>
                           </div>
                           <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-slate-600">
-                            <span className="rounded-full bg-slate-100 px-3 py-1">{hideCommercialPrices ? "Sob consulta" : formatCurrency(plan.price)}</span>
+                            <span className="rounded-full bg-slate-100 px-3 py-1">{hideCommercialPrices || (plan.billingCycle==="personalizado"&&plan.price<=0) ? "Sob consulta" : formatCurrency(plan.price)}</span>
                             <span className="rounded-full bg-slate-100 px-3 py-1">{billingLabels[plan.billingCycle]}</span>
                             {plan.badge ? <span className="rounded-full bg-sky-100 px-3 py-1 text-sky-700">{plan.badge}</span> : null}
                           </div>
@@ -1464,15 +1165,18 @@ export function MasterPlansPage() {
                           <button
                             key={material.id}
                             type="button"
+                            data-master-commercial-format-card="true"
+                            data-selected={commercialMaterialType === material.id ? "true" : "false"}
+                            aria-pressed={commercialMaterialType === material.id}
                             className={cn(
-                              "min-w-0 rounded-[24px] border p-4 text-left transition hover:-translate-y-0.5",
+                              "min-w-0 max-w-full rounded-[24px] border p-4 text-left transition [overflow-wrap:anywhere] hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2",
                               commercialMaterialType === material.id ? "border-slate-950 bg-slate-950 text-white" : "border-slate-200 bg-white text-slate-950",
                             )}
                             onClick={() => setCommercialMaterialType(material.id)}
                           >
-                            <Icon className={cn("h-5 w-5", commercialMaterialType === material.id ? "text-sky-200" : "text-sky-600")} />
-                            <p className="mt-4 font-semibold">{material.title}</p>
-                            <p className={cn("mt-2 text-sm leading-5", commercialMaterialType === material.id ? "text-slate-300" : "text-slate-600")}>{material.description}</p>
+                            <Icon data-master-commercial-format-icon="true" className={cn("h-5 w-5", commercialMaterialType === material.id ? "text-sky-200" : "text-sky-600")} />
+                            <p data-master-commercial-format-title="true" className="mt-4 font-semibold">{material.title}</p>
+                            <p data-master-commercial-format-description="true" className={cn("mt-2 text-sm leading-5", commercialMaterialType === material.id ? "text-slate-300" : "text-slate-600")}>{material.description}</p>
                           </button>
                         );
                       })}
@@ -1546,7 +1250,7 @@ export function MasterPlansPage() {
                       <div className="space-y-2"><Label>Contato do cliente</Label><Input value={customerContact} onChange={(event) => setCustomerContact(event.target.value)} placeholder="Secretaria, gestor ou e-mail" /></div>
                       <div className="space-y-2"><Label>Responsavel SIGAPRO</Label><Input value={responsibleName} onChange={(event) => setResponsibleName(event.target.value)} /></div>
                       <div className="space-y-2"><Label>Cargo / assinatura</Label><Input value={responsibleRole} onChange={(event) => setResponsibleRole(event.target.value)} /></div>
-                      <div className="space-y-2"><Label>E-mail institucional da assinatura</Label><Input type="email" value={responsibleEmail} onChange={(event) => setResponsibleEmail(event.target.value)} placeholder="contato@sigapro.govtech" /></div>
+                      <div className="space-y-2"><Label>E-mail institucional da assinatura</Label><Input type="email" value={responsibleEmail} onChange={(event) => setResponsibleEmail(event.target.value)} placeholder="E-mail institucional" /></div>
                       <div className="space-y-2">
                         <Label>Assinatura digitalizada (opcional)</Label>
                         <Input
@@ -1584,20 +1288,20 @@ export function MasterPlansPage() {
 
             <PageSideContent>
               <SectionCard title="Preview premium" description="Visual de como o cliente recebera a proposta." icon={Presentation}>
-                  <div className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_22px_56px_rgba(15,23,42,0.12)]">
-                    <div className="bg-[radial-gradient(circle_at_15%_0%,rgba(56,189,248,0.38),transparent_34%),linear-gradient(135deg,#07111f,#10243a_58%,#0f766e)] p-6 text-white">
+                  <div data-master-commercial-preview="true" className="min-w-0 max-w-full overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_22px_56px_rgba(15,23,42,0.12)]">
+                    <div data-master-commercial-preview-hero="true" className="min-w-0 bg-[radial-gradient(circle_at_15%_0%,rgba(56,189,248,0.38),transparent_34%),linear-gradient(135deg,#07111f,#10243a_58%,#0f766e)] p-5 text-white [overflow-wrap:anywhere] sm:p-6">
                       <div className="flex items-center gap-3">
-                        <div className="grid h-11 w-11 place-items-center rounded-2xl bg-white text-sm font-black tracking-[-0.08em] text-emerald-700">S</div>
+                        <div data-master-preview-monogram="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-sm font-black tracking-[-0.08em] text-emerald-700">S</div>
                         <div>
                           <p className="text-xs font-bold uppercase tracking-[0.24em] text-sky-100">SIGAPRO</p>
                           <p className="text-xs text-slate-200">Material comercial inteligente</p>
                         </div>
                       </div>
-                      <h3 className="mt-8 text-3xl font-semibold tracking-[-0.06em] text-white">{commercialTitle}</h3>
-                      <p className="mt-3 text-sm leading-6 text-slate-100">{commercialSubtitle}</p>
+                      <h3 className="mt-7 max-w-full break-words text-2xl font-bold leading-tight tracking-[-0.04em] !text-white [overflow-wrap:anywhere] sm:text-3xl">{commercialTitle}</h3>
+                      <p className="mt-3 max-w-full break-words text-sm leading-6 !text-slate-100 [overflow-wrap:anywhere]">{commercialSubtitle}</p>
                     </div>
-                  <div className="grid gap-4 p-5">
-                    <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid min-w-0 gap-4 p-4 sm:p-5">
+                    <div className="grid min-w-0 grid-cols-1 gap-3 xl:grid-cols-2">
                       <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                         <p className="sig-label">Cliente</p>
                         <p className="mt-2 sig-fit-copy text-sm font-semibold text-slate-950">{customerName || "Cliente institucional"}</p>
@@ -1608,14 +1312,14 @@ export function MasterPlansPage() {
                       </div>
                     </div>
                     <div className="grid gap-3">
-                      {(selectedCommercialPlans.length > 0 ? selectedCommercialPlans : safePlans.slice(0, 2)).map((plan) => (
-                        <div key={plan.id} className="rounded-[22px] border border-slate-200 bg-white p-4">
-                          <div className="flex min-w-0 items-start justify-between gap-3">
+                      {selectedCommercialPlans.map((plan) => (
+                        <div key={plan.id} className="min-w-0 max-w-full rounded-[22px] border border-slate-200 bg-white p-4 [overflow-wrap:anywhere]">
+                          <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
                             <div className="min-w-0">
-                              <p className="sig-fit-title text-base font-semibold text-slate-950">{plan.name}</p>
-                              <p className="mt-1 sig-fit-copy text-sm text-slate-600">{plan.subtitle}</p>
+                              <p className="sig-fit-title max-w-full break-words text-base font-semibold text-slate-950 [overflow-wrap:anywhere]">{plan.name}</p>
+                              <p className="mt-1 sig-fit-copy max-w-full break-words text-sm text-slate-600 [overflow-wrap:anywhere]">{plan.subtitle}</p>
                             </div>
-                            <p className="shrink-0 text-sm font-semibold text-slate-950">{hideCommercialPrices ? "Sob consulta" : formatCurrency(plan.price)}</p>
+                            <p className="max-w-full break-words text-sm font-semibold text-slate-950 [overflow-wrap:anywhere]">{hideCommercialPrices || (plan.billingCycle==="personalizado"&&plan.price<=0) ? "Sob consulta" : formatCurrency(plan.price)}</p>
                           </div>
                         </div>
                       ))}
@@ -1632,11 +1336,11 @@ export function MasterPlansPage() {
                       </div>
                     </div>
                     <div className="grid gap-2">
-                      <Button type="button" className="sig-force-dark-action w-full rounded-full bg-slate-950 !text-white hover:bg-slate-900" onClick={handleExportCommercialPdf} disabled={!selectedCommercialPlans.length}>
+                      <Button type="button" className="sig-force-dark-action w-full rounded-full bg-slate-950 !text-white hover:bg-slate-900" onClick={handleExportCommercialPdf} disabled={commercialBusy||!selectedCommercialPlans.length||invalidDocumentalQuote}>
                         <FileDown className="mr-2 h-4 w-4" />
                         Gerar PDF profissional
                       </Button>
-                      <Button type="button" variant="outline" className="sig-dark-action-btn w-full rounded-full text-slate-50" onClick={() => void handleSaveCommercialMaterial()} disabled={!selectedCommercialPlans.length}>
+                      <Button type="button" variant="outline" className="sig-dark-action-btn w-full rounded-full text-slate-50" onClick={() => void handleSaveCommercialMaterial()} disabled={commercialBusy||!selectedCommercialPlans.length||invalidDocumentalQuote}>
                         <Sparkles className="mr-2 h-4 w-4 text-sky-200" />
                         Salvar material
                       </Button>
@@ -1645,9 +1349,11 @@ export function MasterPlansPage() {
                 </div>
               </SectionCard>
 
-              <SectionCard title="Historico recente" description="Materiais montados nesta estacao do painel master." icon={FileText}>
+              <SectionCard title="Histórico recente" description="Registros comerciais do banco oficial. Rascunhos não confirmados ficam apenas nesta sessão." icon={FileText}>
+                {historyLoading&&<p role="status" className="text-sm text-muted-foreground">Consultando histórico oficial…</p>}
+                {historyError&&<p role="alert" className="text-sm text-destructive break-words">{historyError}</p>}
                 <div className="grid gap-3">
-                  {generatedMaterials.length === 0 ? (
+                  {generatedMaterials.length === 0 && !historyLoading && !historyError ? (
                     <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm leading-6 text-slate-600">
                       Nenhum material salvo ainda.
                     </div>
@@ -1658,6 +1364,7 @@ export function MasterPlansPage() {
                         <div className="min-w-0">
                           <p className="sig-fit-title text-sm font-semibold text-slate-950">{material.title}</p>
                           <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">{material.materialType} / {material.templateId}</p>
+                          <p className="mt-2 text-xs text-muted-foreground">{material.remoteConfirmed?(material.hasPdf?"Registrado · PDF arquivado":"Registrado no banco"):"Rascunho não confirmado"}</p>
                         </div>
                         <Badge variant="outline" className="rounded-full border-slate-300 text-slate-600">{material.planIds.length} plano(s)</Badge>
                       </div>
@@ -1707,7 +1414,11 @@ export function MasterPlansPage() {
                     <div className="space-y-2"><Label>Benefícios incluídos</Label><Textarea rows={7} value={draft.featuresIncludedText} onChange={(event) => setDraft((current) => ({ ...current, featuresIncludedText: event.target.value }))} /></div>
                     <div className="space-y-2"><Label>Itens não incluídos</Label><Textarea rows={7} value={draft.featuresExcludedText} onChange={(event) => setDraft((current) => ({ ...current, featuresExcludedText: event.target.value }))} /></div>
                   </div>
-                  <div className="space-y-2"><Label>Módulos liberados</Label><Textarea rows={5} value={draft.modulesIncludedText} onChange={(event) => setDraft((current) => ({ ...current, modulesIncludedText: event.target.value }))} /></div>
+                  <fieldset className="min-w-0 space-y-3 rounded-xl border border-border p-4"><legend className="px-2 text-sm font-semibold">Licenciamento do SIGAPRO Municipal</legend>
+                    {!containsPlanModule(parseLines(draft.modulesIncludedText), MUNICIPAL_SCOPE_VERSION) && <p className="text-sm text-muted-foreground">Escopo ainda não formalizado. Revise os módulos antes de salvar.</p>}
+                    <div className="grid gap-3 sm:grid-cols-2">{MUNICIPAL_PLAN_MODULES.map(module=><label key={module.key} className="flex min-w-0 items-start gap-2 text-sm"><Checkbox disabled={module.key==="Assinatura"&&requiresOperationalSignature(parseLines(draft.modulesIncludedText))} checked={containsPlanModule(parseLines(draft.modulesIncludedText),module.key)} onCheckedChange={checked=>setDraft(current=>({...current,modulesIncludedText:toggleMunicipalModule(parseLines(current.modulesIncludedText),module.key,checked===true).join("\n")}))}/><span>{module.label}</span></label>)}</div>
+                    <p className="text-xs leading-relaxed text-muted-foreground">A assinatura operacional acompanha os módulos de emissão. Não equivale à gestão documental geral.</p><p className="text-xs leading-relaxed text-muted-foreground">{MUNICIPAL_SCOPE_NOTE}</p>
+                    </fieldset>
                 </div>
 
                 <div className="grid gap-4 self-start">

@@ -12,6 +12,12 @@ export interface ProtocolDraftForm {
   proprietarioRg: string;
   proprietarioTelefone: string;
   proprietarioEmail: string;
+  proprietarioEnderecoCobranca: string;
+  proprietarioNumeroCobranca: string;
+  proprietarioCepCobranca: string;
+  proprietarioBairroCobranca: string;
+  proprietarioCidadeCobranca: string;
+  proprietarioUfCobranca: string;
   lote: string;
   quadra: string;
   area: string;
@@ -29,6 +35,28 @@ export interface ProtocolDraftForm {
   tipoProfissional: string;
   empresaProfissional: string;
   registro: string;
+  conselhoProfissional: string;
+  inscricaoMunicipalProfissional: string;
+  responsabilidadeProjeto: string;
+  responsabilidadeExecucao: string;
+  execucaoMesmoResponsavel: boolean;
+  execucaoNome: string;
+  execucaoDocumento: string;
+  execucaoTipoProfissional: string;
+  execucaoConselho: string;
+  execucaoRegistro: string;
+  execucaoInscricaoMunicipal: string;
+  execucaoTelefone: string;
+  execucaoEmail: string;
+  protocolanteMesmoResponsavel: boolean;
+  protocolanteNome: string;
+  protocolanteDocumento: string;
+  protocolanteTipoProfissional: string;
+  protocolanteConselho: string;
+  protocolanteRegistro: string;
+  protocolanteInscricaoMunicipal: string;
+  protocolanteTelefone: string;
+  protocolanteEmail: string;
   telefone: string;
   email: string;
 }
@@ -41,12 +69,15 @@ export interface StoredUploadedFileItem {
   previewUrl?: string;
   storagePath?: string;
   fileSizeBytes?: number;
+  fileHash?: string;
 }
 
 export type ProtocolDraftEntryMode = "projeto" | "habite-se";
 
 export interface ProtocolDraftPayload {
   draftNumber: string;
+  /** Reference returned by the bank-side duplicate detection (not user-entered). */
+  linkedPreProtocol?: string;
   entryMode?: ProtocolDraftEntryMode;
   form: ProtocolDraftForm;
   files: Record<string, StoredUploadedFileItem[]>;
@@ -69,13 +100,19 @@ export const defaultProtocolDraftForm: ProtocolDraftForm = {
   proprietarioRg: "",
   proprietarioTelefone: "",
   proprietarioEmail: "",
+  proprietarioEnderecoCobranca: "",
+  proprietarioNumeroCobranca: "",
+  proprietarioCepCobranca: "",
+  proprietarioBairroCobranca: "",
+  proprietarioCidadeCobranca: "",
+  proprietarioUfCobranca: "",
   lote: "",
   quadra: "",
   area: "",
   uso: "",
   tipoEdificacao: "",
   tipoObra: "",
-  padraoConstrutivo: "medio",
+  padraoConstrutivo: "",
   processoAprovacao: "",
   numeroAlvara: "",
   dataConclusaoObra: "",
@@ -86,6 +123,28 @@ export const defaultProtocolDraftForm: ProtocolDraftForm = {
   tipoProfissional: "",
   empresaProfissional: "",
   registro: "",
+  conselhoProfissional: "",
+  inscricaoMunicipalProfissional: "",
+  responsabilidadeProjeto: "",
+  responsabilidadeExecucao: "",
+  execucaoMesmoResponsavel: true,
+  execucaoNome: "",
+  execucaoDocumento: "",
+  execucaoTipoProfissional: "",
+  execucaoConselho: "",
+  execucaoRegistro: "",
+  execucaoInscricaoMunicipal: "",
+  execucaoTelefone: "",
+  execucaoEmail: "",
+  protocolanteMesmoResponsavel: true,
+  protocolanteNome: "",
+  protocolanteDocumento: "",
+  protocolanteTipoProfissional: "",
+  protocolanteConselho: "",
+  protocolanteRegistro: "",
+  protocolanteInscricaoMunicipal: "",
+  protocolanteTelefone: "",
+  protocolanteEmail: "",
   telefone: "",
   email: "",
 };
@@ -198,7 +257,7 @@ export function createDraftNumber(
   const min = `${now.getMinutes()}`.padStart(2, "0");
   const sec = `${now.getSeconds()}`.padStart(2, "0");
   const prefix = entryMode === "habite-se" ? "HAB" : "PRE";
-  return `${prefix}-${y}${m}${d}-${h}${min}${sec}`;
+  return `${prefix}-${y}${m}${d}-${h}${min}${sec}-${crypto.randomUUID().slice(0,8)}`;
 }
 
 export function listProtocolDrafts(
@@ -293,7 +352,17 @@ export function saveProtocolDraft(
   if (typeof window === "undefined") return false;
 
   const drafts = listProtocolDrafts(sessionId, scopeId);
-  const normalizedPayload = normalizeDraft(payload);
+  const previous = drafts.find(draft => draft.draftNumber === payload.draftNumber);
+  // Keep the server-confirmed association through ordinary local edits; a new
+  // project identity must be evaluated independently instead of inheriting it.
+  const identityFields: Array<keyof ProtocolDraftForm> = ["titulo","tipo","endereco","documento","iptu","matricula","lote","quadra","processoAprovacao","numeroAlvara","modalidadeHabiteSe"];
+  const sameIdentity = previous && identityFields.every(field =>
+    String(previous.form[field] ?? "").trim().toLocaleLowerCase("pt-BR") ===
+    String(payload.form[field] ?? "").trim().toLocaleLowerCase("pt-BR"));
+  const normalizedPayload = normalizeDraft({
+    ...payload,
+    linkedPreProtocol: payload.linkedPreProtocol ?? (sameIdentity ? previous?.linkedPreProtocol : undefined),
+  });
   const next = [
     normalizedPayload,
     ...drafts.filter(
@@ -344,6 +413,7 @@ export function toStoredUploadedFiles(files: Record<string, UploadedFileItem[]>)
             : undefined,
         storagePath: item.storagePath,
         fileSizeBytes: item.fileSizeBytes ?? item.file?.size,
+        fileHash: item.fileHash,
       })),
     ]),
   ) as Record<string, StoredUploadedFileItem[]>;

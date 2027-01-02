@@ -1,11 +1,11 @@
+import { MunicipalPlanComparison } from "@/components/platform/MunicipalPlanComparison";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Building2, CheckCircle2, CreditCard, Layers3, ShieldCheck, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { usePlatformData } from "@/hooks/usePlatformData";
 import { loadPublicPlansCatalog } from "@/integrations/backend/platform";
-import { planCatalog, type PlanItem } from "@/lib/platform";
+import type { PlanItem } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 
 const toList = (value: unknown): string[] =>
@@ -77,7 +77,7 @@ function PublicPlanCard({ rawPlan }: { rawPlan: PlanItem }) {
       </div>
 
       <div className="mt-6 rounded-[24px] border border-slate-200 bg-[linear-gradient(180deg,#f8fafc_0%,#eef6ff_100%)] p-5">
-        <p className="text-[2rem] font-semibold tracking-[-0.06em] text-slate-950">{formatCurrency(plan.price)}</p>
+        <p className="text-[2rem] font-semibold tracking-[-0.06em] text-slate-950">{plan.billingCycle==="personalizado"&&plan.price<=0?"Sob consulta":formatCurrency(plan.price)}</p>
         <p className="mt-1 text-sm font-medium text-slate-500">{billingLabel[plan.billingCycle]}</p>
       </div>
 
@@ -95,14 +95,14 @@ function PublicPlanCard({ rawPlan }: { rawPlan: PlanItem }) {
       <div className="mt-6 grid gap-2 rounded-[22px] border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600 sm:grid-cols-2">
         <span>Usuários: {plan.maxUsers ?? "Ilimitado"}</span>
         <span>Processos: {plan.maxProcesses ?? "Ilimitado"}</span>
-        <span>Órgãos: {plan.maxDepartments ?? "Ilimitado"}</span>
-        <span>Arquivos: {plan.maxStorageGb ? `${plan.maxStorageGb} GB` : "Sob contrato"}</span>
+        <span>Unidades operacionais: {plan.maxDepartments ?? "Ilimitado"}</span>
+        <span>Armazenamento: {plan.maxStorageGb == null ? "Ilimitado" : `${plan.maxStorageGb} GB`}</span>
       </div>
 
       <div className="mt-auto pt-6">
         <Button asChild className="h-12 w-full rounded-full bg-slate-950 text-white hover:bg-slate-900">
-          <Link to="/acesso">
-            Solicitar acesso
+          <Link to={"/orcamento?plano="+encodeURIComponent(plan.name)}>
+            Solicitar orçamento
             <ArrowRight className="ml-2 h-4 w-4" />
           </Link>
         </Button>
@@ -112,17 +112,17 @@ function PublicPlanCard({ rawPlan }: { rawPlan: PlanItem }) {
 }
 
 export function PublicPlansPage() {
-  const { plans: internalPlans } = usePlatformData();
+  const [catalogState,setCatalogState]=useState<"loading"|"ready"|"error">("loading");
   const [remotePlans, setRemotePlans] = useState<PlanItem[]>([]);
 
   useEffect(() => {
     let active = true;
     void loadPublicPlansCatalog()
       .then((items) => {
-        if (active) setRemotePlans(Array.isArray(items) ? items : []);
+        if (active) {setRemotePlans(Array.isArray(items) ? items : []);setCatalogState("ready");}
       })
       .catch(() => {
-        if (active) setRemotePlans([]);
+        if (active) {setRemotePlans([]);setCatalogState("error");}
       });
     return () => {
       active = false;
@@ -130,19 +130,19 @@ export function PublicPlansPage() {
   }, []);
 
   const plans = useMemo(() => {
-    const source = remotePlans.length > 0 ? remotePlans : internalPlans.length > 0 ? internalPlans : planCatalog;
+    const source = remotePlans;
     return source
       .map((plan, index) => normalizePlan(plan, index))
       .filter((plan) => plan.isActive && plan.isPublic && !plan.isInternalOnly)
       .sort((left, right) => left.displayOrder - right.displayOrder || left.name.localeCompare(right.name, "pt-BR"));
-  }, [internalPlans, remotePlans]);
+  }, [remotePlans]);
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#eef4fb] text-slate-950">
       <section className="relative isolate px-5 py-6 sm:px-8 lg:px-10">
         <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_18%_18%,rgba(37,99,235,0.16),transparent_32%),radial-gradient(circle_at_82%_8%,rgba(20,184,166,0.14),transparent_30%),linear-gradient(180deg,#f8fbff_0%,#e9f1fa_100%)]" />
         <div className="mx-auto flex w-full max-w-[1480px] items-center justify-between gap-4 rounded-full border border-white/70 bg-white/78 px-5 py-3 shadow-[0_18px_54px_rgba(15,23,42,0.10)] backdrop-blur-xl">
-          <Link to="/" className="flex min-w-0 items-center gap-3">
+          <Link to="/apresentacao" className="flex min-w-0 items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-950 text-white">
               <Building2 className="h-5 w-5" />
             </span>
@@ -152,7 +152,7 @@ export function PublicPlansPage() {
             </span>
           </Link>
           <Button asChild className="rounded-full bg-slate-950 hover:bg-slate-900">
-            <Link to="/acesso">Acessar sistema</Link>
+            <Link to="/fale-com-vendas">Fale com vendas</Link>
           </Button>
         </div>
 
@@ -165,17 +165,17 @@ export function PublicPlansPage() {
               Planos para gestão pública digital.
             </h1>
             <p className="mt-6 max-w-[72ch] text-lg leading-8 text-slate-600">
-              Estruture protocolo, análise, financeiro, documentos e governança em uma plataforma institucional com níveis ajustáveis à realidade de cada prefeitura.
+              Estruture protocolo, análise, arrecadação e serviços municipais licenciados em uma plataforma institucional com níveis ajustáveis à realidade de cada prefeitura.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button asChild className="h-12 rounded-full bg-slate-950 px-7 hover:bg-slate-900">
-                <Link to="/acesso">
-                  Acessar sistema
+                <Link to="/fale-com-vendas">
+                  Fale com vendas
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
               </Button>
               <Button asChild variant="outline" className="h-12 rounded-full border-slate-300 bg-white px-7">
-                <a href="mailto:comercial@sigapro.com.br">Falar com atendimento</a>
+                <Link to="/orcamento">Solicitar orçamento</Link>
               </Button>
             </div>
           </div>
@@ -188,13 +188,13 @@ export function PublicPlansPage() {
                 </span>
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-200">Proposta modular</p>
-                  <p className="mt-1 text-lg font-semibold">Níveis editáveis pelo master</p>
+                  <p className="mt-1 text-lg font-semibold">Licenciamento conforme sua prefeitura</p>
                 </div>
               </div>
               <div className="mt-6 grid gap-3">
                 {([
-                  ["Planos ativos", String(plans.length), CreditCard],
-                  ["Módulos configuráveis", "6+", Layers3],
+                  ["Planos publicados", catalogState==="ready"?String(plans.length):"—", CreditCard],
+                  ["Escopo por contrato", "Modular", Layers3],
                   ["Governança multi-tenant", "Isolada", ShieldCheck],
                 ] as Array<[string, string, typeof CreditCard]>).map(([label, value, Icon]) => (
                   <div key={label as string} className="flex items-center justify-between gap-4 rounded-[22px] border border-white/10 bg-white/[0.06] p-4">
@@ -217,12 +217,13 @@ export function PublicPlansPage() {
         <div className="mx-auto grid w-full max-w-[1480px] gap-5 lg:grid-cols-3">
           {plans.length === 0 ? (
             <div className="rounded-[30px] border border-dashed border-slate-300 bg-white p-8 text-center text-sm leading-7 text-slate-600 lg:col-span-3">
-              Nenhum plano público ativo no momento.
+              {catalogState==="loading"?"Consultando planos publicados…":catalogState==="error"?"Não foi possível consultar os planos neste momento.":"Nenhum plano público ativo no momento."}<div className="mt-3"><Link to="/orcamento" className="font-semibold text-sky-800 underline">Solicitar proposta personalizada</Link></div>
             </div>
           ) : plans.map((plan) => (
             <PublicPlanCard key={plan.id} rawPlan={plan} />
           ))}
         </div>
+        <div className="mx-auto mt-8 w-full max-w-[1480px]"><MunicipalPlanComparison plans={plans}/></div>
       </section>
     </main>
   );

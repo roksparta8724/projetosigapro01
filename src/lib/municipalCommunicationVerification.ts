@@ -1,0 +1,1 @@
+export function municipalCommunicationVerificationUrl(hash:string|null|undefined,origin:string){const value=String(hash??"").trim();return /^[a-f0-9]{64}$/i.test(value)?origin.replace(/\/+$/,"")+"/v/MC"+value.toUpperCase():"";}

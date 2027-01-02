@@ -36,7 +36,13 @@ describe("Habite-se independent workflow", () => {
     expect(protocolPage).toContain('mode?: ProtocolEntryMode');
     expect(protocolPage).toContain('const isHabiteSeMode = mode === "habite-se"');
     expect(protocolPage).toContain('"PROCESSO DE HABITE-SE INDEPENDENTE"');
-    expect(protocolPage).toContain("standardProcessTypes");
+    // The restored municipal service catalogue replaces the old freeform selector
+    // while Habite-se remains a separate process route, not a selectable project type.
+    expect(protocolPage).toContain("getMunicipalServicesForCategory(selectedCategoryId)");
+    expect(protocolPage).toContain("!isHabiteSeMode ? (");
+    const catalog = read("src/lib/municipalServiceCatalog.ts");
+    expect(catalog).toContain("!isOccupancyPermitProcessType(service.type)");
+    expect(catalog).toContain('"available": false');
     expect(protocolPage).toContain(
       "Habite-se é um protocolo independente. Use a opção Solicitar Habite-se",
     );
@@ -55,9 +61,10 @@ describe("Habite-se independent workflow", () => {
 
   it("resumes each draft from the correct external service", () => {
     expect(externalDrafts).toContain("inferProtocolDraftEntryMode(draft)");
-    expect(externalDrafts).toContain('isHabiteSeDraft ? "/externo/habite-se"');
-    expect(externalDrafts).toContain('"Continuar Habite-se"');
-    expect(externalDrafts).toContain('"Continuar projeto"');
+    expect(externalDrafts).toContain('isHabiteSeDraft?"/externo/habite-se":"/externo/protocolar"');
+    expect(externalDrafts).toContain('?rascunho=${encodeURIComponent(draft.draftNumber)}');
+    expect(externalDrafts).toContain("row.linkedDraft ?");
+    expect(externalDrafts).toContain(": row.route}");
     expect(externalDrafts).toContain("Habite-se independente");
   });
 
@@ -93,8 +100,8 @@ describe("Habite-se independent workflow", () => {
     const backend = read("src/integrations/backend/platformImpl.ts");
     const migration = read("neon/migrations/20261018_habite_se_submission_preflight.sql");
 
-    expect(protocolPage).toContain('data-habite-se-document-lock="true"');
-    expect(protocolPage).toContain('data-protocol-required-documents-locked=');
+    expect(protocolPage).toContain('data-protocol-validation-feedback="true"');
+    expect(protocolPage).toContain("validationAttempted && pendingCount > 0");
     expect(protocolPage).toContain("missingRequired.length > 0");
     expect(protocolPage).toContain("Faltam documentos obrigatórios:");
     expect(backend).toContain("validate_habite_se_submission_v1");

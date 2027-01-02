@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildGuidePixPayload,
+  hasMunicipalBankAgreementConfigured,
   isBankBarcodeIntegrationReady,
   normalizeBankBarcode,
   normalizeDigitableLine,
   validateMunicipalPixKey,
 } from "@/lib/paymentCollection";
+import { buildPixPayload } from "@/lib/pix";
 import type { PaymentGuideEntry, TenantSettings } from "@/lib/platform";
 
 const settings = {
@@ -31,17 +33,24 @@ const guide = {
 } as PaymentGuideEntry;
 
 describe("municipal payment collection", () => {
-  it("generates a valid EMV PIX payload from the municipal settings", () => {
-    const payload = buildGuidePixPayload({
-      settings,
-      guide,
-      municipalityName: "Prefeitura Municipal",
-      municipalityCity: "Campo Limpo Paulista",
-    });
+  afterEach(() => vi.unstubAllEnvs());
 
-    expect(payload).toMatch(/^000201/);
-    expect(payload).toContain("BR.GOV.BCB.PIX");
-    expect(payload).toMatch(/6304[0-9A-F]{4}$/);
+  it("does not expose an existing real PIX payment from copied municipality data on isolated QA", () => {
+    vi.stubEnv("VITE_SIGAPRO_NEON_ISOLATED", "true");
+    expect(buildGuidePixPayload({ settings, guide })).toBe("");
+    expect(buildGuidePixPayload({
+      settings, guide: { ...guide, pixPayload: "000201TEST-ALREADY-EXISTS" },
+    })).toBe("");
+  });
+
+  it("preserves the original bank-registered Pix when municipal settings change", () => {
+    const pixPayload=buildPixPayload({key:"synthetic@example.invalid",merchantName:"TESTE",merchantCity:"TESTE",amount:guide.amount,txid:"SYNTHETIC"})!;
+    const registered={...guide,paymentProvider:"mercado_pago" as const,providerEnvironment:"production" as const,bankReference:"ORD_SYNTHETIC",bankPaymentId:"PAY_SYNTHETIC",pixPayload};
+    expect(buildGuidePixPayload({settings,guide:registered})).toBe(pixPayload);
+    expect(buildGuidePixPayload({settings:{...settings,chavePix:"changed@example.test"},guide:registered})).toBe(pixPayload);
+  });
+  it("never turns a saved municipal PIX key into a payable guide", () => {
+    expect(buildGuidePixPayload({settings,guide})).toBe("");
   });
 
   it("validates the PIX key according to the type selected by the administrator", () => {
@@ -57,7 +66,7 @@ describe("municipal payment collection", () => {
     expect(validateMunicipalPixKey("chave-invalida", "random").valid).toBe(false);
   });
 
-  it("ignores an invalid legacy pix_code and regenerates a valid BR Code", () => {
+  it("refuses invalid legacy pix_code rather than constructing a second instrument", () => {
     const payload = buildGuidePixPayload({
       settings,
       guide: { ...guide, pixPayload: "PIX|LEGADO|INVALIDO" },
@@ -65,30 +74,24 @@ describe("municipal payment collection", () => {
       municipalityCity: "Campo Limpo Paulista",
     });
 
-    expect(payload).not.toContain("PIX|LEGADO");
-    expect(payload).toMatch(/^000201/);
-    expect(payload).toMatch(/6304[0-9A-F]{4}$/);
+    expect(payload).toBe("");
   });
 
   it("never accepts an invented or malformed bank barcode", () => {
     expect(normalizeBankBarcode("123")).toBe("");
     expect(normalizeBankBarcode("1".repeat(44))).toBe("1".repeat(44));
-    expect(normalizeBankBarcode("2".repeat(48))).toBe("2".repeat(48));
+    expect(normalizeBankBarcode("2".repeat(48))).toBe("");
     expect(normalizeBankBarcode("3".repeat(47))).toBe("");
     expect(normalizeDigitableLine("2".repeat(47))).toBe("2".repeat(47));
     expect(normalizeDigitableLine("3".repeat(48))).toBe("3".repeat(48));
     expect(normalizeDigitableLine("4".repeat(44))).toBe("");
   });
 
-  it("only marks bank barcode integration ready with a bank and its agreement/API mode", () => {
-    expect(isBankBarcodeIntegrationReady(settings)).toBe(true);
-    expect(isBankBarcodeIntegrationReady({
-      ...settings,
-      bankAgreementCode: "",
-    })).toBe(false);
-    expect(isBankBarcodeIntegrationReady({
-      ...settings,
-      bankCollectionMode: "manual",
-    })).toBe(false);
+  it("distinguishes bank agreement registration from verified boleto issuing", () => {
+    expect(hasMunicipalBankAgreementConfigured(settings)).toBe(true);
+    expect(hasMunicipalBankAgreementConfigured({ ...settings, bankAgreementCode: "" })).toBe(false);
+    expect(hasMunicipalBankAgreementConfigured({ ...settings, bankCollectionMode: "manual" })).toBe(false);
+    expect(isBankBarcodeIntegrationReady(settings)).toBe(false);
+    expect(isBankBarcodeIntegrationReady({ ...settings, bankCollectionMode: "api" })).toBe(false);
   });
 });
