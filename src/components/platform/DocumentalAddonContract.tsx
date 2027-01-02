@@ -1,0 +1,26 @@
+import {useEffect,useRef,useState} from "react";
+import {databaseClient as db} from "@/integrations/backend/databaseClient";
+import {Button} from "@/components/ui/button";
+import {Input} from "@/components/ui/input";
+import {Files,LockKeyhole} from "lucide-react";
+
+type State="proposta"|"contratado"|"suspenso";
+type Cycle="mensal"|"anual"|"personalizado";
+type Addon={eligible:boolean;workspaceReady:boolean;contract:null|{municipality_id:string;state:State;price_cents:number|string;billing_cycle:Cycle}};
+export function DocumentalAddonContract({municipalityId}:{municipalityId:string}){
+ const [data,setData]=useState<Addon|null>(null),[error,setError]=useState(""),[notice,setNotice]=useState(""),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
+ const [state,setState]=useState<State>("proposta"),[price,setPrice]=useState(""),[cycle,setCycle]=useState<Cycle>("mensal");
+ const lock=useRef(false),generation=useRef(0);
+ const apply=(result:Addon)=>{setData(result);setState(result.contract?.state??"proposta");setPrice(result.contract?String(Number(result.contract.price_cents)/100):"");setCycle(result.contract?.billing_cycle??"mensal");};
+ useEffect(()=>{let active=true;generation.current++;setData(null);setError("");setNotice("");setLoading(true);if(!municipalityId||!db){setLoading(false);return;}void Promise.resolve(db.rpc("master_documental_addon_v161",{m:municipalityId,a:"get",payload:{}})).then(({data:result,error:problem})=>{if(!active)return;if(problem)throw Error(problem.message);if(typeof result?.eligible!=="boolean")throw Error("Contrato não confirmado.");apply(result);}).catch(problem=>{if(active)setError(problem instanceof Error?problem.message:"Não foi possível consultar o complemento.");}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;generation.current++;};},[municipalityId]);
+ const save=async()=>{if(!data||lock.current||(!data.eligible&&state!=="suspenso"))return;const cents=Math.round(Number(price)*100);if(!price.trim()||!Number.isSafeInteger(cents)||cents<0||cents>100000000000||(state==="contratado"&&cents<=0)){setError("Informe um valor adicional válido. Contratação exige valor positivo.");return;}lock.current=true;setBusy(true);setError("");setNotice("");const current=generation.current;try{const {data:result,error:problem}=await db.rpc("master_documental_addon_v161",{m:municipalityId,a:"save",payload:{state,priceCents:cents,billingCycle:cycle}});if(problem)throw Error(problem.message);if(result?.contract?.municipality_id!==municipalityId)throw Error("Gravação não confirmada.");if(generation.current===current){apply(result);setNotice("Condições comerciais registradas no banco.");}}catch(problem){if(generation.current===current)setError(problem instanceof Error?problem.message:"Não foi possível salvar.");}finally{lock.current=false;if(generation.current===current)setBusy(false);}};
+ return <section className="mt-5 space-y-3 rounded-xl border border-border bg-card p-4 text-card-foreground" aria-label="Complemento SIGAPRO Documental">
+ <div className="flex items-center gap-3"><Files className="h-5 w-5 shrink-0 text-muted-foreground"/><div><h3 className="font-semibold">SIGAPRO Documental</h3><p className="text-xs text-muted-foreground">Complemento independente · Enterprise</p></div></div>
+ <p className="text-sm text-muted-foreground">Valor adicional ao Municipal. O registro comercial não libera o ambiente documental antes da homologação do produto.</p>
+ {loading&&<p role="status" className="text-sm">Consultando contrato…</p>}
+ {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
+ {notice&&<p role="status" className="text-sm text-foreground">{notice}</p>}
+ {data&&!data.eligible&&<p className="text-sm text-muted-foreground">Disponível para contratação após vincular um plano Enterprise vigente.</p>}
+ {data&&(data.eligible||data.contract)&&<div className="grid gap-3"><label className="grid gap-1 text-sm">Situação comercial<select className="w-full rounded-md border border-border bg-background p-2" value={state} onChange={event=>setState(event.target.value as State)} disabled={busy}><option value="proposta" disabled={!data.eligible}>Em proposta</option><option value="contratado" disabled={!data.eligible}>Contratado — ativação pendente</option><option value="suspenso" disabled={!data.contract}>Suspenso</option></select></label><label className="grid gap-1 text-sm">Valor adicional (R$)<Input type="number" min="0" step="0.01" value={price} onChange={event=>setPrice(event.target.value)} disabled={busy}/></label><label className="grid gap-1 text-sm">Recorrência<select className="w-full rounded-md border border-border bg-background p-2" value={cycle} onChange={event=>setCycle(event.target.value as Cycle)} disabled={busy}><option value="mensal">Mensal</option><option value="anual">Anual</option><option value="personalizado">Personalizada</option></select></label><Button type="button" disabled={busy||(!data.eligible&&state!=="suspenso")} onClick={()=>void save()}>{busy?"Salvando…":"Salvar complemento"}</Button></div>}
+ <div className="flex items-start gap-2 rounded-lg bg-muted p-3 text-xs text-muted-foreground"><LockKeyhole className="h-4 w-4 shrink-0"/><span>Ambiente documental reservado à futura liberação técnica. O Municipal continua independente.</span></div></section>;
+}

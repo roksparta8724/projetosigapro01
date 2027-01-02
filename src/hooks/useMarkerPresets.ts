@@ -29,7 +29,6 @@ export type NewMarkerPreset = {
 
 export const SYSTEM_MARKER_IDS = new Set(["favorito", "prioridade", "pendencia", "retorno", "analise"]);
 
-const LEGACY_STORAGE_KEY = "sigapro-marker-presets";
 const MARKER_PRESETS_EVENT = "sigapro-marker-presets-updated";
 
 function buildStorageKey(profileId: string) {
@@ -147,15 +146,11 @@ export function useMarkerPresets() {
 
     const scopedKey = buildStorageKey(preferenceOwnerId);
     const scoped = safeParse(window.localStorage.getItem(scopedKey));
-    const legacy = scoped ? null : safeParse(window.localStorage.getItem(LEGACY_STORAGE_KEY));
-    const next = scoped ?? legacy ?? DEFAULT_PRESETS;
+    const next = scoped ?? DEFAULT_PRESETS;
 
     setPresets(next);
     setLoadedOwnerId(preferenceOwnerId);
 
-    if (!scoped && legacy) {
-      window.localStorage.setItem(scopedKey, JSON.stringify(legacy));
-    }
   }, [preferenceOwnerId]);
 
   useEffect(() => {

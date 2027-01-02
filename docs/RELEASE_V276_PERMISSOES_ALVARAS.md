@@ -1,0 +1,9 @@
+# V276 — Permissões de alvarás por unidade
+- Administração da Prefeitura → Alvarás e Licenças → Configuração municipal → Permissões de alvarás por unidade.
+- Consulta de alvarás publicados e autorização de decisão/emissão são controles independentes. A consulta adicional expõe o alvará e o PDF oficial, mas não anexos de identificação, dados financeiros ou ações sobre expedientes de outras unidades.
+- A emissão é delegada a um fiscal/supervisor específico, com vínculo ativo na mesma unidade e município e fundamento administrativo. Depois da designação, selecione a autoridade no modelo simplificado ou na modalidade; expedientes existentes não mudam automaticamente.
+- Revogação impede novas decisões e emissões pelo servidor delegado, preservando documentos publicados e atribuições ordinárias. Obras, Habite-se e Numeração Predial mantêm suas regras de Urbanismo.
+- Administrador municipal configura; não se torna autoridade emissora. TI, Protocolo e Financeiro não recebem privilégios adicionais pelo controle. Auditoria privada registra valores anteriores/novos, responsável e data. Concorrência administrativa verificada por versão.
+- Preservada a segregação entre requerente, parecer técnico, Financeiro e autoridade, assinatura pessoal, verificação e validade. O processo anterior de sucessão de Urbanismo permanece vigente; designações adicionais devem ser revisadas pelo administrador se o servidor sair da unidade.
+- Migração aditiva `20261229_zzzzzz_license_unit_permissions_v276.sql` deve ser aplicada antes do frontend. Nenhuma unidade recebe nova permissão automaticamente.
+- Homologação: 18 verificações de banco, com registros sintéticos integralmente revertidos; 23 testes de interface/contrato/assinatura direcionados e TypeScript aprovado. Não houve emissão de documento ou concessão real de permissão.

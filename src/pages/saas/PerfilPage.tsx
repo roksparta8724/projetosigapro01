@@ -1,42 +1,39 @@
 ﻿import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle,
   Building2,
   Camera,
   IdCard,
   KeyRound,
   Mail,
-  Settings2,
-  ShieldPlus,
   UserRound,
 } from "lucide-react";
 import { FileDropZone, type UploadedFileItem } from "@/components/platform/FileDropZone";
 import { ImageFrameEditor } from "@/components/platform/ImageFrameEditor";
 import { InstitutionalLogo } from "@/components/platform/InstitutionalLogo";
-import { PageHero } from "@/components/platform/PageHero";
 import { PortalFrame } from "@/components/platform/PortalFrame";
 import { InternalTabs } from "@/components/platform/InternalTabs";
 import { SectionCard } from "@/components/platform/SectionCard";
-import { StatCard } from "@/components/platform/StatCard";
-import { PageMainContent, PageMainGrid, PageShell, PageSideContent, PageStatsRow } from "@/components/platform/PageShell";
+import { MunicipalSelfPosition, municipalPositionRoles } from "@/components/platform/MunicipalSelfPosition";
+import { PageShell } from "@/components/platform/PageShell";
 import { UserAvatar } from "@/components/platform/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuthGateway } from "@/hooks/useAuthGateway";
 import { useMunicipality } from "@/hooks/useMunicipality";
 import { usePlatformData } from "@/hooks/usePlatformData";
 import { usePlatformSession } from "@/hooks/usePlatformSession";
-import { useUserMenuPreferences, type MenuPreferenceKey } from "@/hooks/useUserMenuPreferences";
+import { useUserMenuPreferences } from "@/hooks/useUserMenuPreferences";
 import { hasBackendEnv } from "@/integrations/backend/databaseClient";
 import { uploadFileToStorage } from "@/integrations/r2/storage";
 import { formatCep, lookupCepAddress } from "@/lib/cep";
-import { formatDisplayText, humanizeRoleLabel } from "@/lib/displayText";
+import { humanizeRoleLabel } from "@/lib/displayText";
 import { cn } from "@/lib/utils";
 import { DEFAULT_AVATAR_EDITOR_DIAMETER } from "@/lib/avatarCropGeometry";
-import { resolveProfileAvatarDisplayUrl } from "@/lib/profileAvatarDisplay";
+import { resolveProfileAvatarDisplayUrl, resolveProfileAvatarEditorUrl } from "@/lib/profileAvatarDisplay";
+import { useAuthorizedAvatarUrl } from "@/hooks/useAuthorizedAvatarUrl";
+import { resolveAuthorizedAvatarUrl } from "@/lib/privateAvatarRead";
 import { calculateMasterLogoCrop, findOpaqueWhiteFooterHeight } from "@/lib/masterLogoCrop";
 import type { InstitutionalLogoConfigVariant } from "@/lib/institutionBranding";
 import {
@@ -163,13 +160,12 @@ async function createCroppedMasterLogoFile(input: {
 }
 
 type ProfileSection =
-  | "visao-geral"
   | "dados-pessoais"
   | "foto-identidade"
   | "dados-profissionais"
   | "conta-seguranca"
-  | "vinculos"
-  | "historico";
+  | "cargo-funcao"
+  | "marca-plataforma";
 
 // Uma gravação RPC só confirma o registro; a foto precisa poder ser LIDA
 // pelo mesmo endpoint que a página e o cabeçalho usarão após o F5.
@@ -181,6 +177,16 @@ async function confirmSavedAvatarReadable(url: string): Promise<boolean> {
     return false;
   }
 
+  // The stable R2 path is never loaded anonymously or saved as a blob URL.
+  // Only this check creates a disposable, same-origin image URL.
+  let asset: Awaited<ReturnType<typeof resolveAuthorizedAvatarUrl>>;
+  try {
+    asset = await resolveAuthorizedAvatarUrl(url);
+  } catch {
+    return false;
+  }
+
+  try {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const readable = await new Promise<boolean>((resolve) => {
       const image = new Image();
@@ -196,13 +202,16 @@ async function confirmSavedAvatarReadable(url: string): Promise<boolean> {
       const timeout = window.setTimeout(() => complete(false), 8000);
       image.onload = () => complete(image.naturalWidth > 0 && image.naturalHeight > 0);
       image.onerror = () => complete(false);
-      image.src = url;
+      image.src = asset.url;
     });
     if (readable) return true;
     if (attempt < 2) await new Promise<void>((resolve) => window.setTimeout(resolve, 250 * (attempt + 1)));
   }
 
   return false;
+  } finally {
+    asset.revoke();
+  }
 }
 
 export function PerfilPage() {
@@ -210,8 +219,12 @@ export function PerfilPage() {
   const { municipality, scopeId, name: municipalityName, tenantSettingsCompat } = useMunicipality();
   const { authenticatedEmail, authenticatedUserId, authenticatedProfileId, updateEmail, updatePassword } = useAuthGateway();
   const { getUserProfile, saveUserProfile, institutions, getInstitutionSettings } = usePlatformData();
-  const { hiddenItems, loading: menuPrefsLoading, setItemHidden } = useUserMenuPreferences();
+  const { hiddenItems, loading: menuPrefsLoading, restoreDefaults } = useUserMenuPreferences();
+  const staffMunicipalityId = session.municipalityId || session.tenantId;
+  const canInformMunicipalPosition = municipalPositionRoles.includes(session.role) && Boolean(staffMunicipalityId) && session.id !== "unknown" && (authenticatedProfileId === session.id || (!authenticatedProfileId && authenticatedUserId === session.id));
   const isMasterRole = session.role === "master_admin" || session.role === "master_ops";
+  const isExternal = ["profissional_externo", "property_owner", "proprietario_consulta"].includes(session.role);
+  const showProfessionalData = session.role === "profissional_externo" || ["analista", "fiscal"].includes(session.role);
   const brandingUpdatedBy = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(session.id)
     ? session.id
     : session.email || session.name;
@@ -228,10 +241,15 @@ export function PerfilPage() {
   const [cepStatus, setCepStatus] = useState("");
   const [accountStatus, setAccountStatus] = useState("");
   const [saving, setSaving] = useState(false);
+  const [accountBusy, setAccountBusy] = useState<"email" | "password" | "menu" | null>(null);
+  const [accountError, setAccountError] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const editedFieldsRef = useRef(new Set<string>());
   const [avatarFiles, setAvatarFiles] = useState<UploadedFileItem[]>([]);
   const [avatarDraftDirty, setAvatarDraftDirty] = useState(false);
+  const [avatarEditorReady, setAvatarEditorReady] = useState(false);
   const [avatarMaskDiameter, setAvatarMaskDiameter] = useState(DEFAULT_AVATAR_EDITOR_DIAMETER);
-  const [section, setSection] = useState<ProfileSection>("visao-geral");
+  const [section, setSection] = useState<ProfileSection>("dados-pessoais");
   const avatarObjectUrlRef = useRef<string | null>(null);
   const avatarFrameDirtyRef = useRef(false);
   const avatarFrameEditVersionRef = useRef(0);
@@ -319,25 +337,11 @@ export function PerfilPage() {
   });
   const [accountForm, setAccountForm] = useState({
     currentEmail: authenticatedEmail ?? session.email,
-    nextEmail: authenticatedEmail ?? session.email,
+    nextEmail: "",
     currentPassword: "",
     nextPassword: "",
     confirmPassword: "",
   });
-
-  const menuPreferencesCatalog: {
-    key: MenuPreferenceKey;
-    label: string;
-    description: string;
-  }[] = [
-    { key: "notifications", label: "Notificações", description: "Alertas e avisos institucionais." },
-    { key: "history", label: "Histórico", description: "Linha do tempo das atividades do usuário." },
-    { key: "legislation", label: "Legislação", description: "Referências e normas da prefeitura." },
-    { key: "finance", label: "Financeiro", description: "Acesso rápido às rotinas financeiras." },
-    { key: "external", label: "Acesso Externo", description: "Portal para protocolos de profissionais externos." },
-    { key: "protocols", label: "Protocolos", description: "Atalhos de fluxo e criação de protocolos." },
-    { key: "analysis", label: "Análise", description: "Fila de análise técnica e etapas de revisão." },
-  ];
 
   useEffect(() => {
     if (!isMasterRole) {
@@ -458,8 +462,10 @@ export function PerfilPage() {
 
   useEffect(() => {
     if (!profile) return;
+    if (!editedFieldsRef.current.has("zipCode")) lastCepLookupRef.current = (profile.zipCode || "").replace(/\D/g, "");
 
-    setForm((current) => ({
+    setForm((current) => {
+      const next = {
       ...current,
       fullName: profile.fullName,
       email: profile.email,
@@ -487,18 +493,27 @@ export function PerfilPage() {
             useAvatarInHeader: Boolean(profile.avatarUrl || profile.avatarStorageRef),
           }),
       bio: profile.bio,
-    }));
+      };
+      for (const field of editedFieldsRef.current) {
+        const key = field as keyof typeof current;
+        Object.assign(next, { [key]: current[key] });
+      }
+      return next;
+    });
 
     if (avatarDraftDirty || avatarFrameDirtyRef.current || saving) return;
 
-    if (profile.avatarUrl) {
+    // O registro persistente no R2 é a fonte de verdade, inclusive quando
+    // avatar_url legado está vazio ou contém uma prévia temporária do navegador.
+    const savedAvatarDisplayUrl = resolveProfileAvatarDisplayUrl(profile);
+    if (savedAvatarDisplayUrl && !/^(?:blob:|data:)/i.test(savedAvatarDisplayUrl)) {
       setAvatarFiles([
         {
           id: "avatar-atual",
           fileName: "foto-perfil",
           mimeType: "image/*",
           sizeLabel: "imagem salva",
-          previewUrl: profile.avatarUrl,
+          previewUrl: savedAvatarDisplayUrl,
         },
       ]);
     } else {
@@ -533,15 +548,17 @@ export function PerfilPage() {
     setAccountForm((current) => ({
       ...current,
       currentEmail: authenticatedEmail ?? session.email,
-      nextEmail: authenticatedEmail ?? session.email,
+      nextEmail: "",
     }));
   }, [authenticatedEmail, session.email]);
 
   const setField = (field: keyof typeof form, value: string) => {
+    editedFieldsRef.current.add(field);
     setForm((current) => ({ ...current, [field]: value }));
   };
 
   const handleAvatarFilesSelected = (files: UploadedFileItem[]) => {
+    setAvatarEditorReady(false);
     const nextFile = files[0];
     if (!nextFile) {
       setAvatarFiles([]);
@@ -585,6 +602,8 @@ export function PerfilPage() {
   };
 
   useEffect(() => {
+    if (!isExternal || section !== "dados-pessoais") return;
+    let active = true;
     const cep = form.zipCode.replace(/\D/g, "");
     if (cep.length !== 8 || cep === lastCepLookupRef.current) {
       return;
@@ -594,6 +613,7 @@ export function PerfilPage() {
       void (async () => {
         try {
           const address = await lookupCepAddress(cep);
+          if (!active) return;
           lastCepLookupRef.current = cep;
 
           if (!address) {
@@ -612,13 +632,14 @@ export function PerfilPage() {
           }));
           setCepStatus("Endereço preenchido automaticamente pelo CEP.");
         } catch (lookupError) {
+          if (!active) return;
           setCepStatus(lookupError instanceof Error ? lookupError.message : "Não foi possível consultar o CEP agora.");
         }
       })();
     }, 350);
 
-    return () => window.clearTimeout(timeoutId);
-  }, [form.zipCode]);
+    return () => { active = false; window.clearTimeout(timeoutId); };
+  }, [form.zipCode, isExternal, section]);
 
   const updateAvatarFrame = ({ scale, offsetX, offsetY }: { scale: number; offsetX: number; offsetY: number }) => {
     const referenceRatio = DEFAULT_AVATAR_EDITOR_DIAMETER / Math.max(avatarMaskDiameter, 1);
@@ -894,79 +915,38 @@ export function PerfilPage() {
   };
 
   const handleUpdateEmail = async () => {
-    setAccountStatus("");
-    if (!accountForm.nextEmail.trim()) {
-      setAccountStatus("Informe o novo e-mail da conta.");
-      return;
+    if (accountBusy) return;
+    setAccountStatus(""); setAccountError(false);
+    const newEmail = normalizeProfileEmail(accountForm.nextEmail);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail) || newEmail === normalizeProfileEmail(accountForm.currentEmail)) {
+      setAccountError(true); setAccountStatus("Informe um novo e-mail válido, diferente do atual."); return;
     }
-
-    const result = await updateEmail(accountForm.nextEmail);
-    if (!result.ok) {
-      setAccountStatus(result.message || "Não foi possível atualizar o e-mail.");
-      return;
-    }
-
-    await saveUserProfile({
-      ...(profile ?? {
-        userId: profileUserId || session.id,
-        fullName: form.fullName,
-        email: form.email,
-        phone: form.phone,
-        cpfCnpj: form.cpfCnpj,
-        rg: form.rg,
-        birthDate: form.birthDate,
-        professionalType: form.professionalType,
-        registrationNumber: form.registrationNumber,
-        companyName: form.companyName,
-        addressLine: form.addressLine,
-        addressNumber: form.addressNumber,
-        addressComplement: form.addressComplement,
-        neighborhood: form.neighborhood,
-        city: form.city,
-        state: form.state,
-        zipCode: form.zipCode,
-        avatarUrl: form.avatarUrl,
-        avatarScale: form.avatarScale,
-        avatarOffsetX: form.avatarOffsetX,
-        avatarOffsetY: form.avatarOffsetY,
-        useAvatarInHeader: form.useAvatarInHeader,
-        bio: form.bio,
-      }),
-      email: accountForm.nextEmail.trim().toLowerCase(),
-    });
-
-    setForm((current) => ({ ...current, email: accountForm.nextEmail.trim().toLowerCase() }));
-    setAccountStatus(result.message || "Solicitação de troca de e-mail enviada.");
+    setAccountBusy("email");
+    try {
+      const result = await updateEmail(newEmail);
+      setAccountError(!result.ok);
+      setAccountStatus(result.message || (result.ok ? "Solicitação de alteração enviada." : "Não foi possível atualizar o e-mail."));
+      // Neon requires confirmation; do not replace the official profile email in advance.
+      if (result.ok) setAccountForm(current => ({ ...current, nextEmail: "" }));
+    } catch {
+      setAccountError(true); setAccountStatus("Não foi possível confirmar a alteração de e-mail. Verifique sua conta e tente novamente.");
+    } finally { setAccountBusy(null); }
   };
 
   const handleUpdatePassword = async () => {
-    setAccountStatus("");
-    if (!accountForm.currentPassword) {
-      setAccountStatus("Informe a senha atual.");
-      return;
-    }
-    if (accountForm.nextPassword.length < 8) {
-      setAccountStatus("A nova senha deve ter pelo menos 8 caracteres.");
-      return;
-    }
-    if (accountForm.nextPassword !== accountForm.confirmPassword) {
-      setAccountStatus("A confirmação da senha não confere.");
-      return;
-    }
-
-    const result = await updatePassword(accountForm.nextPassword, accountForm.currentPassword);
-    if (!result.ok) {
-      setAccountStatus(result.message || "Não foi possível atualizar a senha.");
-      return;
-    }
-
-    setAccountForm((current) => ({
-      ...current,
-      currentPassword: "",
-      nextPassword: "",
-      confirmPassword: "",
-    }));
-    setAccountStatus(result.message || "Senha atualizada com sucesso.");
+    if (accountBusy) return;
+    setAccountStatus(""); setAccountError(true);
+    if (!accountForm.currentPassword) { setAccountStatus("Informe a senha atual."); return; }
+    if (accountForm.nextPassword.length < 8) { setAccountStatus("A nova senha deve ter pelo menos 8 caracteres."); return; }
+    if (accountForm.nextPassword !== accountForm.confirmPassword) { setAccountStatus("A confirmação da senha não confere."); return; }
+    setAccountBusy("password"); setAccountError(false);
+    try {
+      const result = await updatePassword(accountForm.nextPassword, accountForm.currentPassword);
+      setAccountError(!result.ok);
+      setAccountStatus(result.message || (result.ok ? "Senha atualizada com sucesso." : "Não foi possível atualizar a senha."));
+      if (result.ok) setAccountForm(current => ({ ...current, currentPassword: "", nextPassword: "", confirmPassword: "" }));
+    } catch { setAccountError(true); setAccountStatus("Não foi possível confirmar a alteração de senha. Tente novamente."); }
+    finally { setAccountBusy(null); }
   };
 
   const handleSubmit = async (event: FormEvent, avatarOverride?: UploadedFileItem[]) => {
@@ -979,43 +959,58 @@ export function PerfilPage() {
     try {
       const stableSessionUserId = session.id && session.id !== "unknown" ? session.id : "";
       const userId = profileUserId || stableSessionUserId || authenticatedUserId || "";
-      if (!userId || userId === "unknown") {
-        setStatus("Não foi possível identificar a conta atual para vincular os dados salvos.");
+      if (!userId || userId === "unknown" || !profile) {
+        setStatus("Não foi possível carregar o cadastro atual. Atualize a página antes de salvar, para preservar seus dados.");
         return;
       }
 
-      const effectiveAvatarFiles = avatarOverride ?? avatarFiles;
-      let avatarUrl = avatarDraftDirty && effectiveAvatarFiles.length === 0
+      const editingPhoto = section === "foto-identidade";
+      const effectiveAvatarFiles = editingPhoto ? avatarOverride ?? avatarFiles : imageFiles(resolveProfileAvatarDisplayUrl(profile || {}), "foto-perfil");
+      let avatarUrl = editingPhoto && avatarDraftDirty && effectiveAvatarFiles.length === 0
         ? ""
         : effectiveAvatarFiles[0]?.previewUrl ?? form.avatarUrl;
-      let avatarStorageRef = avatarDraftDirty && effectiveAvatarFiles.length === 0
+      let avatarStorageRef = editingPhoto && avatarDraftDirty && effectiveAvatarFiles.length === 0
         ? ""
         : profile?.avatarStorageRef || profile?.avatarUrl || form.avatarUrl;
       const avatarUploadFile = effectiveAvatarFiles[0]?.file;
-      const avatarScale = form.avatarScale;
-      const avatarOffsetX = form.avatarOffsetX;
-      const avatarOffsetY = form.avatarOffsetY;
+      const avatarScale = editingPhoto ? form.avatarScale : profile?.avatarScale ?? 1;
+      const avatarOffsetX = editingPhoto ? form.avatarOffsetX : profile?.avatarOffsetX ?? 0;
+      const avatarOffsetY = editingPhoto ? form.avatarOffsetY : profile?.avatarOffsetY ?? 0;
 
       if (avatarUploadFile) {
         try {
-          setStatus("Enviando a foto ao armazenamento institucional R2...");
+          setStatus("Enviando a foto ao SIGAPRO Nuvem...");
           const uploaded = await uploadFileToStorage({
             bucket: "profile-assets",
             tenantId: activeInstitutionId,
+            platformScope: isMasterRole,
             userId,
             file: avatarUploadFile,
             folder: "avatars",
           });
           avatarStorageRef = uploaded.persistentRef;
-          avatarUrl = uploaded.publicUrl || effectiveAvatarFiles[0]?.previewUrl || form.avatarUrl;
+          // Nunca persistir blob:/data: do preview local como URL de foto.
+          // O backend não publica avatares no CDN; a referência R2 é estável.
+          avatarUrl = resolveProfileAvatarDisplayUrl({ avatarStorageRef });
+          if (!avatarUrl) {
+            throw new Error("Não foi possível validar a referência permanente da foto enviada.");
+          }
         } catch (error) {
-          setStatus(error instanceof Error ? error.message : "Falha ao enviar a foto para o R2.");
+          setStatus(error instanceof Error ? error.message : "Falha ao enviar a foto ao armazenamento SIGAPRO.");
           return;
         }
       }
 
+      // Recuperar também perfis históricos cujo avatar_url não foi preenchido,
+      // sem gravar outro blob temporário quando o usuário editar dados ou enquadramento.
+      if (!avatarUploadFile) {
+        const stableAvatarUrl = resolveProfileAvatarDisplayUrl({ avatarStorageRef });
+        if (stableAvatarUrl) avatarUrl = stableAvatarUrl;
+      }
+      if (/^(?:blob:|data:)/i.test(avatarUrl)) avatarUrl = "";
+
       const resolvedFullName = form.fullName.trim() || profile?.fullName || session.name || "Usuário autenticado";
-      const resolvedEmail = normalizeProfileEmail(form.email || profile?.email || authenticatedEmail || session.email);
+      const resolvedEmail = normalizeProfileEmail(authenticatedEmail || session.email || profile?.email || form.email);
 
       // Foto cadastrada aparece automaticamente em todos os avatares.
       // O valor legado false não pode esconder imagens salvas de contas antigas.
@@ -1062,20 +1057,31 @@ export function PerfilPage() {
         });
       }
 
-      setStatus("Confirmando foto e preferências no banco Neon...");
+      if (profile && section === "dados-profissionais") {
+        Object.assign(nextProfile, profile, { userId, email: resolvedEmail, professionalType: form.professionalType, registrationNumber: form.registrationNumber, companyName: isExternal ? form.companyName : profile.companyName });
+      } else if (profile && section === "dados-pessoais") {
+        Object.assign(nextProfile, profile, { userId, email: resolvedEmail, fullName: resolvedFullName, phone: form.phone, cpfCnpj: form.cpfCnpj, ...(isExternal ? { rg: form.rg, birthDate: form.birthDate, addressLine: form.addressLine, addressNumber: form.addressNumber, addressComplement: form.addressComplement, neighborhood: form.neighborhood, city: form.city, state: form.state, zipCode: form.zipCode } : {}) });
+      }
+      setStatus("Salvando no cadastro institucional...");
+
       const savedProfile = await saveUserProfile(nextProfile);
-      const savedAvatarUrl = savedProfile.avatarUrl || avatarUrl;
+      const savedFields = section === "dados-profissionais" ? ["professionalType", "registrationNumber", "companyName"] : section === "dados-pessoais" ? ["fullName", "phone", "cpfCnpj", "rg", "birthDate", "addressLine", "addressNumber", "addressComplement", "neighborhood", "city", "state", "zipCode"] : [];
+      savedFields.forEach(field => editedFieldsRef.current.delete(field));
+      const savedAvatarUrl = resolveProfileAvatarDisplayUrl({
+        avatarStorageRef: savedProfile.avatarStorageRef || avatarStorageRef,
+        avatarUrl: savedProfile.avatarUrl || avatarUrl,
+      });
       // Novo upload só é sucesso quando a imagem gravada volta a abrir, sem
       // usar blob local como prova. Alterações apenas do enquadramento não
       // precisam repetir a consulta da imagem.
       if (savedAvatarUrl && section === "foto-identidade") setStatus("Verificando a leitura da foto salva...");
       const avatarReadConfirmed = !savedAvatarUrl ||
         (!(avatarUploadFile || section === "foto-identidade") || await confirmSavedAvatarReadable(savedAvatarUrl));
-      if (avatarReadConfirmed) {
+      if (editingPhoto && avatarReadConfirmed) {
         setAvatarDraftDirty(false);
         if (avatarFrameEditVersionRef.current === editVersion) avatarFrameDirtyRef.current = false;
       }
-      if (savedAvatarUrl && avatarReadConfirmed) {
+      if (editingPhoto && savedAvatarUrl && avatarReadConfirmed) {
         setAvatarFiles([
           {
             id: `avatar-saved-${crypto.randomUUID()}`,
@@ -1086,17 +1092,19 @@ export function PerfilPage() {
           },
         ]);
       } else if (!savedAvatarUrl) {
-        setAvatarFiles([]);
+        if (editingPhoto) setAvatarFiles([]);
       }
       setForm((current) => ({
         ...current,
         fullName: savedProfile.fullName || resolvedFullName,
         email: savedProfile.email || resolvedEmail,
-        avatarUrl: avatarReadConfirmed ? savedAvatarUrl : current.avatarUrl,
-        avatarScale: savedProfile.avatarScale ?? avatarScale,
-        avatarOffsetX: savedProfile.avatarOffsetX ?? avatarOffsetX,
-        avatarOffsetY: savedProfile.avatarOffsetY ?? avatarOffsetY,
-        useAvatarInHeader: avatarReadConfirmed ? Boolean(savedAvatarUrl) : current.useAvatarInHeader,
+        ...(editingPhoto ? {
+          avatarUrl: avatarReadConfirmed ? savedAvatarUrl : current.avatarUrl,
+          avatarScale: savedProfile.avatarScale ?? avatarScale,
+          avatarOffsetX: savedProfile.avatarOffsetX ?? avatarOffsetX,
+          avatarOffsetY: savedProfile.avatarOffsetY ?? avatarOffsetY,
+          useAvatarInHeader: avatarReadConfirmed ? Boolean(savedAvatarUrl) : current.useAvatarInHeader,
+        } : {}),
       }));
       setStatus(
         avatarReadConfirmed
@@ -1119,16 +1127,17 @@ export function PerfilPage() {
   };
 
   const navItems = [
-    { value: "visao-geral", label: "Visão geral", helper: "Resumo e atalhos" },
-    { value: "dados-pessoais", label: "Dados pessoais", helper: "Contato e identificação" },
-    { value: "foto-identidade", label: "Foto e identidade", helper: "Imagem, corte e exibição" },
-    { value: "dados-profissionais", label: "Dados profissionais", helper: "Registro e atuação" },
-    { value: "conta-seguranca", label: "Conta e segurança", helper: "Acesso e proteção" },
-    { value: "vinculos", label: "Vínculos institucionais", helper: "Prefeitura, cargo e papel" },
-    { value: "historico", label: "Histórico", helper: "Ações recentes da conta" },
-  ] as const;
+    { value: "dados-pessoais", label: "Dados pessoais" },
+    { value: "foto-identidade", label: "Foto do perfil" },
+    ...(canInformMunicipalPosition ? [{ value: "cargo-funcao", label: "Cargo / função" }] : []),
+    ...(showProfessionalData ? [{ value: "dados-profissionais", label: "Registro profissional" }] : []),
+    { value: "conta-seguranca", label: "Conta e segurança" },
+    ...(isMasterRole ? [{ value: "marca-plataforma", label: "Marca da plataforma" }] : []),
+  ];
+  const activeSection = navItems.some(item => item.value === section) ? section : "dados-pessoais";
+  useEffect(() => { if (section !== activeSection) setSection(activeSection); }, [section, activeSection]);
 
-  const avatarPreviewUrl =
+  const avatarPreviewSourceUrl =
     avatarFiles[0]?.previewUrl ||
     (avatarDraftDirty
       ? ""
@@ -1136,6 +1145,8 @@ export function PerfilPage() {
           avatarUrl: form.avatarUrl,
           avatarStorageRef: profile?.avatarStorageRef,
         }));
+  const avatarAuthorizedUrl = useAuthorizedAvatarUrl(avatarPreviewSourceUrl, authenticatedUserId || authenticatedProfileId);
+  const avatarPreviewUrl = resolveProfileAvatarEditorUrl(avatarAuthorizedUrl);
   const avatarPreviewCrop = useMemo(
     () => ({
       scale: form.avatarScale,
@@ -1146,106 +1157,16 @@ export function PerfilPage() {
     [form.avatarOffsetX, form.avatarOffsetY, form.avatarScale],
   );
 
-  const displayFullName = formatDisplayText(form.fullName || session.name, "name", {
-    fallback: "Usuário institucional",
-    maxLength: 38,
-  });
-  const displayProfessionalRole = humanizeRoleLabel(form.professionalType || session.role, "Não informado");
-  const displayTechnicalProfile = formatDisplayText(session.role, "role", {
-    fallback: "Perfil não informado",
-    maxLength: 28,
-  });
-  const displayCurrentEmail = formatDisplayText(accountForm.currentEmail || session.email, "email", {
-    fallback: "E-mail não informado",
-    maxLength: 28,
-  });
-  const displayMunicipalityName = formatDisplayText(municipalityName || tenant?.name, "municipality", {
-    fallback: "Não vinculada",
-    maxLength: 48,
-  });
-  const displaySecretariat = formatDisplayText(tenantSettings?.secretariaResponsavel, "generic", {
-    fallback: "Não informada",
-    maxLength: 42,
-  });
-  const displayInstitutionEmail = formatDisplayText(tenantSettings?.email, "email", {
-    fallback: "Não informado",
-    maxLength: 28,
-  });
-  const displayRegistrationNumber = formatDisplayText(form.registrationNumber, "generic", {
-    fallback: "Não informado",
-    maxLength: 24,
-  });
-  const professionalDataState = form.registrationNumber ? displayRegistrationNumber : "Não informado";
-
-  const profileSummary = [
-    {
-      label: "Nome",
-      value: displayFullName,
-      helper: "Identificação principal da conta.",
-    },
-    {
-      label: "Perfil",
-      value: displayProfessionalRole,
-      helper: "Exibição nos fluxos institucionais.",
-    },
-    {
-      label: "Contato",
-      value: formatDisplayText(form.phone, "generic", {
-        fallback: "Telefone não informado",
-        maxLength: 26,
-      }),
-      helper: displayCurrentEmail,
-    },
-    {
-      label: "Secretaria",
-      value: displaySecretariat,
-      helper: "Área institucional associada ao acesso.",
-    },
-  ] as const;
-
-  const quickActions = [
-    { label: "Atualizar dados pessoais", value: "dados-pessoais" },
-    { label: "Atualizar dados profissionais", value: "dados-profissionais" },
-    { label: "Gerenciar conta e senha", value: "conta-seguranca" },
-  ] as const;
-
-  const statusIsError = /não foi possível|não confirmou|não foi validada|não foi salva|falha|erro|permission denied|indisponível|inválid/i.test(status);
+  const displayProfessionalRole = humanizeRoleLabel(session.role, "Perfil institucional");
+  const statusIsError = /não foi possível|não confirmou|não foi validada|não foi salva|falha|erro|permission denied|indisponível|inválid|selecione|no máximo/i.test(status);
+  const statusIsPending = saving || /preparada|pré-visualização|enquadramento alterado/i.test(status);
   const statusMessage = status ? (
-    <div
-      className={cn(
-        "rounded-2xl border px-4 py-3 text-sm",
-        statusIsError
-          ? "border-rose-200 bg-rose-50 text-rose-700"
-          : "border-emerald-100 bg-emerald-50 text-emerald-700",
-      )}
-    >
-      {status}
-    </div>
+    <div role={statusIsError ? "alert" : "status"} className={cn(
+      "rounded-xl border px-4 py-3 text-sm",
+      statusIsError ? "border-rose-200 bg-rose-50 text-rose-700" :
+        statusIsPending ? "border-sky-200 bg-sky-50 text-sky-800" : "border-emerald-100 bg-emerald-50 text-emerald-700",
+    )}>{status}</div>
   ) : null;
-
-  const historyItems = useMemo(
-    () => [
-      {
-        id: "perfil",
-        title: "Perfil institucional ativo",
-        detail: `Acesso principal com perfil ${displayTechnicalProfile}.`,
-        at: "Agora",
-      },
-      {
-        id: "conta",
-        title: "Canal da conta",
-        detail: displayCurrentEmail,
-        at: "Conta atual",
-      },
-      {
-        id: "vinculo",
-        title: "Vínculo institucional",
-        detail: displayMunicipalityName,
-        at: "Prefeitura vinculada",
-      },
-    ],
-    [displayCurrentEmail, displayMunicipalityName, displayTechnicalProfile],
-  );
 
   return (
     <PortalFrame eyebrow="MEU PERFIL" title="Conta, identidade e vínculos institucionais">
@@ -1294,185 +1215,32 @@ export function PerfilPage() {
           visibility: visible !important;
         }
       `}</style>
-      <PageShell>
-        <PageHero
-          eyebrow="Conta do usuário"
-          title="Gerencie seus dados pessoais, profissionais e de acesso"
-          description="Organize identidade, vínculos institucionais e segurança da conta em uma estrutura mais clara e agradável."
-          icon={UserRound}
-        />
+      <PageShell className="sig-personal-profile-v98">
+        <section data-personal-summary="true" className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900 sm:gap-5 sm:p-6">
+          <UserAvatar authenticatedOwnerId={authenticatedUserId || authenticatedProfileId} name={profile?.fullName || session.name} imageUrl={resolveProfileAvatarDisplayUrl(profile || {})} size="xl" crop={{ scale: profile?.avatarScale ?? 1, offsetX: profile?.avatarOffsetX ?? 0, offsetY: profile?.avatarOffsetY ?? 0, editorSize: DEFAULT_AVATAR_EDITOR_DIAMETER }} />
+          <div className="min-w-0 flex-1">
+            <h1 className="sig-fit-title break-words text-xl font-bold text-slate-950 dark:text-white">{profile?.fullName || session.name || "Meu perfil"}</h1>
+            {canInformMunicipalPosition && session.title && <p className="mt-1 break-words text-sm font-semibold text-foreground">{session.title}</p>}
+            <p className="mt-1 break-words text-sm text-muted-foreground">{displayProfessionalRole}{session.department ? " · " + session.department : ""}</p>
+            <p className="mt-1 break-words text-sm text-muted-foreground">{isMasterRole ? "SIGAPRO · Plataforma" : municipalityName || tenant?.name || "Conta SIGAPRO"}</p>
+          </div>
+        </section>
 
-        <InternalTabs
-          items={navItems as unknown as Array<{ value: string; label: string; helper?: string }>}
-          value={section}
-          onChange={(value) => setSection(value as ProfileSection)}
-          urlParam="secao"
-          persistInUrl
-        />
+        {!profile && <p role="status" className="rounded-xl border border-slate-200 bg-white p-3 text-sm text-muted-foreground dark:bg-slate-900">Aguardando o cadastro da conta para editar os dados com segurança.</p>}
+        <InternalTabs items={navItems} value={activeSection} onChange={(value) => { if (value === activeSection) return; setSection(value as ProfileSection); setStatus(""); setAccountStatus(""); }} urlParam="secao" persistInUrl wrap disabled={saving || Boolean(accountBusy)} />
 
-        {section === "visao-geral" ? (
-          <>
-            <PageStatsRow className="xl:grid-cols-4">
-              <StatCard
-                label="Perfil"
-                value={displayTechnicalProfile}
-                description="Permissão ativa na plataforma"
-                icon={ShieldPlus}
-                tone="default"
-                valueTitle={displayProfessionalRole}
-                valueClassName="line-clamp-1 text-[1.15rem] sm:text-[1.22rem]"
-              />
-              <StatCard
-                label="Prefeitura vinculada"
-                value={displayMunicipalityName}
-                description="Vínculo institucional em uso"
-                icon={Building2}
-                tone="blue"
-                valueTitle={municipalityName || tenant?.name || "Não vinculada"}
-                valueClassName="line-clamp-2 text-[1.08rem] sm:text-[1.16rem]"
-              />
-              <StatCard
-                label="Dados profissionais"
-                value={professionalDataState}
-                description="Registro usado nos fluxos técnicos"
-                icon={IdCard}
-                tone="amber"
-                valueTitle={form.registrationNumber || "Não informado"}
-                valueClassName={form.registrationNumber ? "line-clamp-1 text-[1.15rem] sm:text-[1.22rem]" : "line-clamp-1 text-[1.02rem] font-medium text-slate-500 sm:text-[1.08rem]"}
-              />
-              <StatCard
-                label="Conta verificada"
-                value={displayCurrentEmail}
-                description="Canal principal da conta"
-                icon={Mail}
-                tone="emerald"
-                valueTitle={accountForm.currentEmail || "Sem e-mail"}
-                valueClassName="line-clamp-1 text-[1.08rem] sm:text-[1.15rem]"
-              />
-            </PageStatsRow>
-
-            <SectionCard
-              title="Preferências do menu"
-              description="Escolha quais atalhos opcionais aparecem no menu lateral. Itens essenciais permanecem visíveis."
-              icon={Settings2}
-            >
-              <div className="space-y-3">
-                {menuPreferencesCatalog.map((item) => {
-                  const isHidden = hiddenItems.includes(item.key);
-                  return (
-                    <div
-                      key={item.key}
-                      className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 shadow-sm"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-900">{item.label}</p>
-                        <p className="text-xs text-slate-500">{item.description}</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs text-slate-500">
-                          {isHidden ? "Oculto" : "Visível"}
-                        </span>
-                        <Switch
-                          checked={!isHidden}
-                          disabled={menuPrefsLoading}
-                          onCheckedChange={async (checked) => {
-                            await setItemHidden(item.key, !checked);
-                          }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </SectionCard>
-
-            <PageMainGrid>
-              <PageMainContent>
-                <SectionCard title="Resumo do perfil" description="Identidade, vínculo institucional e dados mais usados na rotina.">
-                  <div className="grid gap-4 md:grid-cols-2">
-                    {profileSummary.map((item) => (
-                      <div key={item.label} className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
-                        <p className="sig-label">{item.label}</p>
-                        <p className="sig-fit-title mt-2 line-clamp-2 text-base font-semibold leading-6 text-slate-950" title={item.value}>
-                          {item.value}
-                        </p>
-                        <p className="sig-fit-copy mt-1 line-clamp-2 text-sm leading-6 text-slate-500" title={item.helper}>
-                          {item.helper}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </SectionCard>
-              </PageMainContent>
-
-              <PageSideContent>
-                <SectionCard title="Painel da conta" description="Identidade visual, atalhos e status institucional em uma leitura curta.">
-                  <div className="space-y-4">
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
-                      <p className="sig-label">Foto no cabeçalho</p>
-                      <p className="mt-2 text-base font-semibold text-slate-950">{form.avatarUrl ? "Foto exibida automaticamente" : "Aguardando foto cadastrada"}</p>
-                      <p className="mt-1 text-sm text-slate-500">A foto salva é exibida no cabeçalho e nos cartões institucionais.</p>
-                    </div>
-
-                    <div className="space-y-3">
-                      {quickActions.map((action) => (
-                        <Button
-                          key={action.value}
-                          type="button"
-                          variant="outline"
-                          className="w-full justify-start rounded-2xl"
-                          onClick={() => setSection(action.value)}
-                        >
-                          {action.label}
-                        </Button>
-                      ))}
-                    </div>
-
-                    <div className="grid gap-3">
-                      <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                        <div className="flex items-start justify-between gap-3">
-                          <p className="sig-label">Conta verificada</p>
-                          <Button type="button" variant="ghost" className="h-8 rounded-xl px-3 text-[11px] font-semibold text-slate-500 hover:text-slate-900" onClick={() => setSection("conta-seguranca")}>
-                            Editar
-                          </Button>
-                        </div>
-                        <p className="sig-fit-copy mt-2 text-sm font-semibold leading-6 text-slate-950" title={accountForm.currentEmail || session.email}>
-                          {displayCurrentEmail}
-                        </p>
-                        <p className="mt-1 text-sm text-slate-500">E-mail protegido exibido de forma resumida.</p>
-                      </div>
-                      <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                        <div className="flex items-start justify-between gap-3">
-                          <p className="sig-label">Prefeitura</p>
-                          <Button type="button" variant="ghost" className="h-8 rounded-xl px-3 text-[11px] font-semibold text-slate-500 hover:text-slate-900" onClick={() => setSection("vinculos")}>
-                            Editar
-                          </Button>
-                        </div>
-                        <p className="sig-fit-title mt-2 line-clamp-2 text-sm font-semibold leading-6 text-slate-950" title={municipalityName || tenant?.name || "Não vinculada"}>
-                          {displayMunicipalityName}
-                        </p>
-                        <p className="mt-1 text-sm text-slate-500">Vínculo institucional ativo no momento.</p>
-                      </div>
-                    </div>
-                  </div>
-                </SectionCard>
-
-              </PageSideContent>
-            </PageMainGrid>
-          </>
-        ) : null}
-
-        {section === "dados-pessoais" ? (
-          <SectionCard title="Dados pessoais" description="Identificação, contato e endereço do usuário." icon={UserRound}>
+        {activeSection === "dados-pessoais" ? (
+          <SectionCard title="Dados pessoais" description="Identificação e contato." icon={UserRound} className="sig-personal-form-v98">
             <form className="space-y-5" onSubmit={handleSubmit}>
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label>Nome completo</Label>
-                  <Input value={form.fullName} onChange={(event) => setField("fullName", event.target.value)} />
+                  <Label htmlFor="profile-full-name">Nome completo</Label>
+                  <Input id="profile-full-name" autoComplete="name" value={form.fullName} onChange={(event) => setField("fullName", event.target.value)} />
                 </div>
                 <div className="space-y-2">
-                  <Label>E-mail</Label>
-                  <Input value={form.email} onChange={(event) => setField("email", event.target.value)} />
+                  <Label htmlFor="profile-personal-email">E-mail</Label>
+                  <Input id="profile-personal-email" autoComplete="email" value={authenticatedEmail || session.email || form.email} readOnly aria-label="E-mail vinculado à conta" />
+                  <p className="text-xs text-muted-foreground">Para alterar, acesse Conta e segurança.</p>
                 </div>
               </div>
               <div className="grid gap-4 md:grid-cols-2">
@@ -1485,6 +1253,7 @@ export function PerfilPage() {
                   <Input value={form.cpfCnpj} onChange={(event) => setField("cpfCnpj", event.target.value)} />
                 </div>
               </div>
+              {isExternal && <>
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
                   <Label>RG</Label>
@@ -1541,8 +1310,9 @@ export function PerfilPage() {
                   {cepStatus}
                 </div>
               ) : null}
+              </>}
               {statusMessage}
-              <Button type="submit" className="sig-force-dark-action h-11 rounded-2xl bg-slate-950 px-6 !text-white hover:bg-slate-900" disabled={saving}>
+              <Button type="submit" className="sig-force-dark-action h-11 rounded-2xl bg-slate-950 px-6 !text-white hover:bg-slate-900" disabled={saving || !profile}>
                 {saving ? "Salvando..." : "Salvar dados pessoais"}
               </Button>
             </form>
@@ -1550,105 +1320,51 @@ export function PerfilPage() {
         ) : null}
 
         {section === "foto-identidade" ? (
-          <SectionCard title="Foto e identidade" description="Imagem de perfil, corte e exibição institucional." icon={Camera}>
+          <SectionCard title="Foto do perfil" description="Escolha e enquadre sua imagem." icon={Camera}>
             <div className="space-y-5">
-              <FileDropZone
-                title="Foto de perfil"
-                description="Arraste uma imagem ou selecione um arquivo para personalizar a conta."
-                accept="image/*"
-                multiple={false}
-                allowPreview
-                files={avatarFiles}
-                onFilesSelected={handleAvatarFilesSelected}
-                onFilesRemoved={handleAvatarFilesSelected}
-              />
-
-              {avatarFiles[0]?.previewUrl ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                  <div className="mb-4">
-                    <p className="text-base font-semibold text-slate-950">Enquadramento</p>
-                    <p className="mt-1 text-sm text-slate-500">O preview final é circular e 1:1. A imagem preenche todo o círculo, como em foto de perfil de rede social, sem faixas vazias nem deformação.</p>
-                  </div>
-                  <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(260px,0.8fr)]">
-                    <ImageFrameEditor
-                      imageUrl={avatarFiles[0].previewUrl}
-                      scale={form.avatarScale}
-                      offsetX={form.avatarOffsetX * avatarMaskDiameter / DEFAULT_AVATAR_EDITOR_DIAMETER}
-                      offsetY={form.avatarOffsetY * avatarMaskDiameter / DEFAULT_AVATAR_EDITOR_DIAMETER}
-                      onChange={updateAvatarFrame}
-                      onMetricsChange={({ frameWidth }) => {
-                        if (frameWidth > 0) setAvatarMaskDiameter((current) => Math.abs(current - frameWidth) > 0.1 ? frameWidth : current);
-                      }}
-                      label="Foto do perfil"
-                      hint="A imagem preenche todo o círculo. Arraste para escolher o enquadramento e use o zoom se quiser aproximar."
-                      fitMode="cover"
-                      minScale={1}
-                      shape="circle"
-                      frameClassName="w-full"
-                      wrapperClassName="border-slate-200 bg-white"
-                    />
-                    <div className="space-y-4 rounded-[24px] border border-slate-200 bg-[linear-gradient(180deg,#f8fbff_0%,#eef4fb_100%)] p-5">
-                      <div>
-                        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">Preview final</p>
-                        <p className="mt-1 text-sm leading-6 text-slate-500">Veja como a foto vai aparecer no perfil e no topo da plataforma.</p>
-                      </div>
-                      <div className="flex items-center gap-4 rounded-[24px] border border-white/80 bg-white/90 p-4 shadow-[0_10px_25px_rgba(15,23,42,0.08)]">
-                        <UserAvatar
-                          name={form.fullName || session.name}
-                          imageUrl={avatarPreviewUrl}
-                          size="xl"
-                          crop={avatarPreviewCrop}
-                        />
-                        <div className="min-w-0">
-                          <p className="truncate text-base font-semibold text-slate-950" title={form.fullName || session.name}>
-                            {form.fullName || session.name}
-                          </p>
-                          <p className="mt-1 truncate text-sm text-slate-500" title={displayProfessionalRole}>
-                            {displayProfessionalRole}
-                          </p>
-                        </div>
-                      </div>
-                      <div id="profile-preview-topbar-card" data-profile-dark-card="true" className="rounded-[24px] border border-slate-700 bg-slate-950 p-4 text-white">
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <p id="profile-preview-topbar-title" className="text-xs font-semibold uppercase tracking-[0.18em]">Topbar</p>
-                            <p id="profile-preview-topbar-copy" className="mt-1 text-sm">{avatarPreviewUrl ? "Foto exibida automaticamente no cabeçalho após salvar." : "Sem foto cadastrada: o topo mostra as iniciais."}</p>
-                          </div>
-                          <UserAvatar
-                            name={form.fullName || session.name}
-                            imageUrl={avatarPreviewUrl}
-                            size="md"
-                            className="border-white/20 bg-white/10"
-                            crop={avatarPreviewCrop}
-                            fallbackClassName="!bg-[linear-gradient(180deg,#ffffff_0%,#dde7f1_100%)] !text-[#17324a]"
-                          />
-                        </div>
-                      </div>
-                      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
-                        <p className="text-sm font-semibold text-slate-950">Enquadramento premium</p>
-                        <p className="mt-1 text-sm leading-6 text-slate-500">
-                          A imagem original é preservada em alta definição; o enquadramento fica salvo separadamente e pode ser reajustado depois.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                    <p className="text-sm font-semibold text-slate-950">Foto institucional no cabeçalho</p>
-                    <p className="mt-1 text-sm text-slate-500">
-                      Exibição automática após o salvamento. A imagem também aparece nos cartões que identificam a conta;
-                      as iniciais são usadas somente quando não há foto disponível.
-                    </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <input ref={avatarInputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={event => {
+                  const file = event.target.files?.[0]; event.target.value = "";
+                  if (!file) return;
+                  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 12 * 1024 * 1024) {
+                    setStatus("Selecione uma imagem JPG, PNG ou WEBP de no máximo 12 MB."); return;
+                  }
+                  if (avatarObjectUrlRef.current) URL.revokeObjectURL(avatarObjectUrlRef.current);
+                  const url = URL.createObjectURL(file); avatarObjectUrlRef.current = url;
+                  handleAvatarFilesSelected([{ id: crypto.randomUUID(), fileName: file.name, mimeType: file.type, sizeLabel: (file.size / 1024 / 1024).toFixed(1) + " MB", previewUrl: url, file }]);
+                }} />
+                <Button type="button" variant="outline" disabled={saving} onClick={() => avatarInputRef.current?.click()}><Camera className="mr-2 h-4 w-4" />{avatarPreviewSourceUrl ? "Trocar foto" : "Escolher foto"}</Button>
+                {avatarPreviewSourceUrl && <Button type="button" variant="outline" disabled={saving} onClick={() => handleAvatarFilesSelected([])}>Remover foto</Button>}
+                <span className="text-xs text-muted-foreground">JPG, PNG ou WEBP · até 12 MB</span>
+              </div>
+              {avatarPreviewUrl ? (
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(200px,0.6fr)]">
+                  <ImageFrameEditor imageUrl={avatarPreviewUrl} scale={form.avatarScale}
+                    offsetX={form.avatarOffsetX * avatarMaskDiameter / DEFAULT_AVATAR_EDITOR_DIAMETER}
+                    offsetY={form.avatarOffsetY * avatarMaskDiameter / DEFAULT_AVATAR_EDITOR_DIAMETER}
+                    onChange={updateAvatarFrame} notifyOnAutoClamp={false} onImageReadinessChange={setAvatarEditorReady}
+                    onMetricsChange={({ frameWidth }) => {
+                      if (frameWidth > 0) setAvatarMaskDiameter(current => Math.abs(current - frameWidth) > 0.1 ? frameWidth : current);
+                    }}
+                    label="Enquadramento da foto" hint="Arraste e ajuste o zoom; a imagem preenche todo o círculo."
+                    fitMode="cover" minScale={1} shape="circle" frameClassName="w-full" wrapperClassName="border-slate-200 bg-white"
+                  />
+                  <div className="flex min-w-0 flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 p-5 text-center dark:border-slate-700">
+                    <UserAvatar authenticatedOwnerId={authenticatedUserId || authenticatedProfileId} name={form.fullName || session.name} imageUrl={avatarPreviewUrl} size="xl" crop={avatarPreviewCrop} />
+                    <p className="text-sm font-semibold">Foto institucional no cabeçalho</p>
+                    <p className="text-xs text-muted-foreground">Exibição automática após o salvamento.</p>
                   </div>
                 </div>
-              ) : null}
-
+              ) : avatarPreviewSourceUrl ? <p role="status" className="rounded-xl border p-4 text-sm text-muted-foreground">Aguardando a leitura segura da foto. Se não aparecer, escolha uma nova imagem.</p> : <p className="text-sm text-muted-foreground">Sem foto: as iniciais do nome serão exibidas.</p>}
               {statusMessage}
+              <Button type="button" onClick={event => void handleSubmit(event as unknown as FormEvent)} disabled={saving || !profile || !avatarDraftDirty || (Boolean(avatarPreviewSourceUrl) && !avatarEditorReady)}>{saving ? "Salvando..." : "Salvar ajustes da foto"}</Button>
+            </div>
+          </SectionCard>
+        ) : null}
 
-              <Button type="button" className="sig-force-dark-action h-11 rounded-2xl bg-slate-950 px-6 !text-white hover:bg-slate-900" onClick={(event) => void handleSubmit(event as unknown as FormEvent)} disabled={saving}>
-                {saving ? "Salvando..." : "Salvar ajustes da foto"}
-              </Button>
+        {activeSection === "marca-plataforma" && isMasterRole ? (
+          <>
 
-              {isMasterRole ? (
                 <div className="pt-2">
                   <SectionCard
                     title="Identidade visual do Master"
@@ -1811,13 +1527,11 @@ export function PerfilPage() {
                     </div>
                   </SectionCard>
                 </div>
-              ) : null}
-            </div>
-          </SectionCard>
+          </>
         ) : null}
 
-        {section === "dados-profissionais" ? (
-          <SectionCard title="Dados profissionais" description="Registro, atuação e apresentação profissional do usuário." icon={IdCard}>
+        {activeSection === "dados-profissionais" && showProfessionalData ? (
+          <SectionCard title="Registro profissional" description="Atuação e registro utilizados nos expedientes." icon={IdCard} className="sig-personal-form-v98">
             <form className="space-y-5" onSubmit={handleSubmit}>
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
@@ -1829,191 +1543,50 @@ export function PerfilPage() {
                   <Input value={form.registrationNumber} onChange={(event) => setField("registrationNumber", event.target.value)} />
                 </div>
               </div>
-              <div className="space-y-2">
+              {isExternal && <div className="space-y-2">
                 <Label>Empresa ou órgão</Label>
                 <Input value={form.companyName} onChange={(event) => setField("companyName", event.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label>Resumo profissional</Label>
-                <Textarea rows={5} value={form.bio} onChange={(event) => setField("bio", event.target.value)} />
-              </div>
+              </div>}
               {statusMessage}
-              <Button type="submit" className="sig-force-dark-action h-11 rounded-2xl bg-slate-950 px-6 !text-white hover:bg-slate-900" disabled={saving}>
+              <Button type="submit" className="sig-force-dark-action h-11 rounded-2xl bg-slate-950 px-6 !text-white hover:bg-slate-900" disabled={saving || !profile}>
                 {saving ? "Salvando..." : "Salvar dados profissionais"}
               </Button>
             </form>
           </SectionCard>
         ) : null}
 
-        {section === "conta-seguranca" ? (
-          <div className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
-            <SectionCard title="Situação da conta" description="Resumo do acesso e das credenciais principais." icon={ShieldPlus}>
-              <div className="grid gap-4">
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="sig-label">Conta do usuário</p>
-                    <Button type="button" variant="ghost" className="h-8 rounded-xl px-3 text-[11px] font-semibold text-slate-500 hover:text-slate-900" onClick={() => setSection("conta-seguranca")}>
-                      Editar
-                    </Button>
-                  </div>
-                  <p className="sig-fit-copy mt-2 text-sm leading-6 text-slate-900" title={accountForm.currentEmail || "E-mail não informado"}>
-                    {displayCurrentEmail}
-                  </p>
-                  <p className="mt-1 text-sm text-slate-500">Canal principal para autenticação e notificações.</p>
-                </div>
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="sig-label">Nome vinculado</p>
-                    <Button type="button" variant="ghost" className="h-8 rounded-xl px-3 text-[11px] font-semibold text-slate-500 hover:text-slate-900" onClick={() => setSection("dados-pessoais")}>
-                      Editar
-                    </Button>
-                  </div>
-                  <p className="sig-fit-title mt-2 line-clamp-1 text-base font-semibold leading-6 text-slate-950" title={form.fullName || session.name}>
-                    {displayFullName}
-                  </p>
-                  <p className="mt-1 truncate text-sm text-slate-500" title={displayProfessionalRole}>
-                    {displayProfessionalRole}
-                  </p>
-                </div>
-              </div>
-            </SectionCard>
-
-            <SectionCard title="Conta e segurança" description="Atualize e-mail, senha e preferências críticas da conta." icon={KeyRound}>
-              <div className="grid gap-4 lg:grid-cols-2">
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-                  <div className="mb-3 flex items-center gap-2 text-slate-950">
-                    <Mail className="h-4 w-4" />
-                    <p className="text-sm font-semibold">Alterar e-mail da conta</p>
-                  </div>
-                  <div className="space-y-3">
-                    <div className="space-y-2">
-                      <Label>E-mail atual</Label>
-                      <Input value={accountForm.currentEmail} readOnly />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Novo e-mail</Label>
-                      <Input value={accountForm.nextEmail} onChange={(event) => setAccountField("nextEmail", event.target.value)} />
-                    </div>
-                    <Button type="button" variant="outline" className="w-full rounded-2xl" onClick={handleUpdateEmail}>
-                      Atualizar e-mail
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-                  <div className="mb-3 flex items-center gap-2 text-slate-950">
-                    <KeyRound className="h-4 w-4" />
-                    <p className="text-sm font-semibold">Alterar senha</p>
-                  </div>
-                  <div className="space-y-3">
-                    <div className="space-y-2">
-                      <Label>Senha atual</Label>
-                      <Input type="password" value={accountForm.currentPassword} onChange={(event) => setAccountField("currentPassword", event.target.value)} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Nova senha</Label>
-                      <Input type="password" value={accountForm.nextPassword} onChange={(event) => setAccountField("nextPassword", event.target.value)} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Confirmar nova senha</Label>
-                      <Input type="password" value={accountForm.confirmPassword} onChange={(event) => setAccountField("confirmPassword", event.target.value)} />
-                    </div>
-                    <p className="sig-field-help">Use no mínimo 8 caracteres para proteger o acesso institucional.</p>
-                    <Button type="button" className="sig-force-dark-action w-full rounded-2xl bg-slate-950 !text-white hover:bg-slate-900" onClick={handleUpdatePassword}>
-                      Atualizar senha
-                    </Button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50/70 p-4">
-                <div className="mb-2 flex items-center gap-2 text-red-600 dark:text-red-400">
-                  <AlertTriangle className="h-4 w-4" />
-                  <p className="text-sm font-semibold">Solicitar exclusão da conta</p>
-                </div>
-                <p className="text-sm leading-6 text-red-600 dark:text-red-400">
-                  A exclusão definitiva da autenticação exige validação administrativa. Em ambiente produtivo, a solicitação deve ser concluída pelo suporte ou pelo administrador master.
-                </p>
-              </div>
-
-              {accountStatus ? (
-                <div className="mt-4 rounded-2xl bg-slate-50 p-4 text-sm leading-6 text-slate-700">
-                  {accountStatus}
-                </div>
-              ) : null}
-            </SectionCard>
-          </div>
-        ) : null}
-
-        {section === "vinculos" ? (
-          <SectionCard title="Vínculos institucionais" description="Prefeitura vinculada, secretaria, perfil e relacionamento institucional." icon={Building2}>
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <p className="sig-label">Prefeitura vinculada</p>
-                  <Button type="button" variant="ghost" className="h-8 rounded-xl px-3 text-[11px] font-semibold text-slate-500 hover:text-slate-900" onClick={() => setSection("vinculos")}>
-                    Editar
-                  </Button>
-                </div>
-                <p className="sig-fit-title mt-2 line-clamp-2 text-base font-semibold leading-6 text-slate-950" title={municipalityName || tenant?.name || "Não vinculada"}>
-                  {displayMunicipalityName}
-                </p>
-                <p className="mt-1 text-sm text-slate-500">
-                  {municipality?.state || tenant?.state
-                    ? `${municipalityName || tenant?.name || "Prefeitura"} / ${municipality?.state || tenant?.state}`
-                    : "Sem vínculo institucional ativo"}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <p className="sig-label">Secretaria</p>
-                  <Button type="button" variant="ghost" className="h-8 rounded-xl px-3 text-[11px] font-semibold text-slate-500 hover:text-slate-900" onClick={() => setSection("vinculos")}>
-                    Editar
-                  </Button>
-                </div>
-                <p className="sig-fit-title mt-2 line-clamp-2 text-base font-semibold leading-6 text-slate-950" title={tenantSettings?.secretariaResponsavel || "Não informada"}>
-                  {displaySecretariat}
-                </p>
-                <p className="mt-1 text-sm text-slate-500">Área institucional associada a este acesso.</p>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <p className="sig-label">Perfil de acesso</p>
-                <span
-                  className="mt-2 inline-flex max-w-full items-center rounded-full border border-sky-100 bg-sky-50 px-3 py-1.5 text-sm font-semibold text-sky-800"
-                  title={displayProfessionalRole}
-                >
-                  <span className="truncate">{displayTechnicalProfile}</span>
-                </span>
-                <p className="mt-1 text-sm text-slate-500">Permissão ativa na plataforma.</p>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <p className="sig-label">Contato institucional</p>
-                <p className="sig-fit-copy mt-2 text-base font-semibold leading-6 text-slate-950" title={tenantSettings?.email || "Não informado"}>
-                  {displayInstitutionEmail}
-                </p>
-                <p className="mt-1 text-sm text-slate-500">Canal principal da comunicação oficial.</p>
-              </div>
+        {activeSection === "conta-seguranca" ? (
+          <SectionCard title="Conta e segurança" description="Gerencie suas credenciais de acesso." icon={KeyRound} className="sig-personal-form-v98">
+            <div className="grid gap-4 lg:grid-cols-2">
+              <form className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700" onSubmit={event => { event.preventDefault(); void handleUpdateEmail(); }}>
+                <h3 className="flex items-center gap-2 font-semibold"><Mail className="h-4 w-4" /> Alterar e-mail</h3>
+                <div className="space-y-2"><Label htmlFor="account-current-email">E-mail atual</Label><Input id="account-current-email" value={accountForm.currentEmail} readOnly /></div>
+                <div className="space-y-2"><Label htmlFor="account-next-email">Novo e-mail</Label><Input id="account-next-email" type="email" autoComplete="email" required value={accountForm.nextEmail} onChange={event => setAccountField("nextEmail", event.target.value)} /></div>
+                <p className="text-xs text-muted-foreground">A alteração depende da confirmação pelo e-mail enviado.</p>
+                <Button type="submit" disabled={Boolean(accountBusy)}>{accountBusy === "email" ? "Enviando..." : "Solicitar alteração"}</Button>
+              </form>
+              <form className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700" onSubmit={event => { event.preventDefault(); void handleUpdatePassword(); }}>
+                <h3 className="flex items-center gap-2 font-semibold"><KeyRound className="h-4 w-4" /> Alterar senha</h3>
+                <div className="space-y-2"><Label htmlFor="account-current-password">Senha atual</Label><Input id="account-current-password" type="password" autoComplete="current-password" required value={accountForm.currentPassword} onChange={event => setAccountField("currentPassword", event.target.value)} /></div>
+                <div className="space-y-2"><Label htmlFor="account-next-password">Nova senha</Label><Input id="account-next-password" type="password" autoComplete="new-password" minLength={8} required value={accountForm.nextPassword} onChange={event => setAccountField("nextPassword", event.target.value)} /></div>
+                <div className="space-y-2"><Label htmlFor="account-confirm-password">Confirmar nova senha</Label><Input id="account-confirm-password" type="password" autoComplete="new-password" minLength={8} required value={accountForm.confirmPassword} onChange={event => setAccountField("confirmPassword", event.target.value)} /></div>
+                <Button type="submit" disabled={Boolean(accountBusy)}>{accountBusy === "password" ? "Salvando..." : "Atualizar senha"}</Button>
+              </form>
             </div>
+            {!menuPrefsLoading && hiddenItems.length > 0 && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
+              <div><p className="font-semibold text-sm">Atalhos ocultados</p><p className="text-xs text-muted-foreground">Restaure os atalhos permitidos para sua conta, sem alterar permissões.</p></div>
+              <Button type="button" variant="outline" disabled={Boolean(accountBusy)} onClick={async () => {
+                setAccountBusy("menu"); setAccountStatus(""); setAccountError(false);
+                try { await restoreDefaults(); setAccountStatus("Atalhos restaurados."); }
+                catch { setAccountError(true); setAccountStatus("Não foi possível restaurar os atalhos. Tente novamente."); }
+                finally { setAccountBusy(null); }
+              }}>{accountBusy === "menu" ? "Restaurando..." : "Restaurar atalhos"}</Button>
+            </div>}
+            {accountStatus && <p role={accountError ? "alert" : "status"} className={cn("mt-4 rounded-xl border p-3 text-sm", accountError ? "border-rose-200 bg-rose-50 text-rose-700" : "border-emerald-200 bg-emerald-50 text-emerald-800")}>{accountStatus}</p>}
           </SectionCard>
         ) : null}
 
-        {section === "historico" ? (
-          <SectionCard title="Histórico da conta" description="Referências recentes da conta e do vínculo institucional." icon={ShieldPlus}>
-            <div className="space-y-3">
-              {historyItems.map((item) => (
-                <div key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="line-clamp-1 text-sm font-semibold text-slate-950" title={item.title}>{item.title}</p>
-                      <p className="mt-1 line-clamp-2 text-sm text-slate-500" title={item.detail}>{item.detail}</p>
-                    </div>
-                    <span className="shrink-0 text-xs text-slate-400">{item.at}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </SectionCard>
-        ) : null}
+        {activeSection === "cargo-funcao" && canInformMunicipalPosition && staffMunicipalityId ? <MunicipalSelfPosition key={staffMunicipalityId + ":" + session.id} municipalityId={staffMunicipalityId} profileId={session.id} /> : null}
       </PageShell>
     </PortalFrame>
   );

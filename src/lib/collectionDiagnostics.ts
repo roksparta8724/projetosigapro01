@@ -12,6 +12,9 @@ export function isCollectionSchemaMissing(message: string) {
 
 export function municipalCollectionError(error: unknown): string {
   const value = error instanceof Error ? error.message : String(error || "");
+  if (/query returned no rows/i.test(value)) {
+    return "O cadastro solicitado ainda não foi encontrado. Salve primeiro a conexão bancária ou a modalidade correspondente e tente novamente.";
+  }
   if (isCollectionAuthError(value)) {
     return "Sessão de acesso incompatível ou expirada (assinatura JWT/JWK). Saia do SIGAPRO e entre novamente no ambiente correto. Nenhum dado foi salvo. Se persistir, confira a configuração de autenticação do Neon.";
   }

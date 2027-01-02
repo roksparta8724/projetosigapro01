@@ -30,6 +30,7 @@ describe("pre-protocol draft continuation", () => {
 
   it("blocks payment continuation while required documents are missing", () => {
     expect(page).toContain("missingRequired.length > 0");
-    expect(page).toContain("Anexe todos os documentos obrigatórios antes de prosseguir para o pagamento");
+    expect(page).toContain('(!remotePreProtocolNumber || remoteDraftAction === "payment") && missingRequired.length > 0');
+    expect(page).toContain("Faltam documentos obrigatórios:");
   });
 });
