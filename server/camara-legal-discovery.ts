@@ -1,56 +1,13 @@
 import { readLimitedBody } from "./official-legal-sources.js";
-import { CAMARA_PAGE_SIZE, camaraDataUrl, camaraPdfUrl, validCamaraQuery, type CamaraLaw, type CamaraLawKind, type CamaraLawPage } from "../src/lib/camaraLegalDiscovery.js";
+import { camaraDataUrl, parseCamaraLawPage, validCamaraQuery, type CamaraLaw, type CamaraLawPage } from "../src/lib/camaraLegalDiscovery.js";
 import { getOfficialImportSources, type OfficialImportSource } from "../src/lib/officialLegalImport.js";
 import { CAMPO_LIMPO_PAULISTA_MUNICIPALITY_ID as CLP } from "../src/lib/urbanOfficialLegalSources.js";
 
+export {parseCamaraLawPage} from "../src/lib/camaraLegalDiscovery.js";
 const MAX_BYTES = 4 * 1024 * 1024;
 const TTL = 10 * 60_000;
 const cache = new Map<string, {expires: number; task: Promise<CamaraLawPage>}>();
 let lastRequest = 0;
-const record = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
-function clean(value: unknown, max: number) {
-  if (typeof value !== "string") return "";
-  return value.slice(0, max * 2).replace(/<[^>]*>/g, " ").replace(/&nbsp;|&#160;/gi, " ").replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
-}
-function lawKind(category: string): CamaraLawKind | null {
-  const key = category.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-  if (/^leis? (?:complementar|complementares)$/.test(key)) return "lei_complementar";
-  if (/^leis? (?:municipal|municipais|ordinaria|ordinarias)$/.test(key)) return "lei_ordinaria";
-  if (/^decretos?(?: legislativos?)?$/.test(key)) return "decreto";
-  return null;
-}
-function validDate(value: unknown, year: number) {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(value)) return null;
-  const day = value.slice(0, 10), parsed = new Date(day + "T00:00:00Z");
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day && Number(day.slice(0, 4)) === year ? day : null;
-}
-/** Validate the observed official envelope. Exclude personnel acts and all unknown
- * categories, discard unrelated fields, never infer applicability from "Ativa". */
-export function parseCamaraLawPage(raw: unknown, year: number, offset: number, fetchedAt: string): CamaraLawPage {
-  if (!validCamaraQuery(year, offset) || !record(raw) || raw.modulo !== "legislacao" || raw.ano !== year || raw.start_index !== offset ||
-      !Array.isArray(raw.dados) || raw.dados.length > CAMARA_PAGE_SIZE ||
-      raw.retornados !== raw.dados.length || typeof raw.total !== "number" || !Number.isSafeInteger(raw.total) || raw.total < 0 ||
-      raw.dados.length !== Math.min(CAMARA_PAGE_SIZE, Math.max(0, raw.total - offset)) ||
-      (raw.total > offset + raw.dados.length ? typeof raw.proximo !== "string" || !raw.proximo : raw.proximo !== null)) {
-    throw Error("CAMARA_FORMAT_INVALID");
-  }
-  const laws: CamaraLaw[] = [];
-  const seen = new Set<number>();
-  for (const row of raw.dados) {
-    if (!record(row)) throw Error("CAMARA_FORMAT_INVALID");
-    const category = clean(row.categoria, 100), kind = lawKind(category);
-    if (!kind) continue;
-    if (typeof row.id !== "number" || !Number.isSafeInteger(row.id) || row.id < 1 || row.id > 9999999999 || row.ano !== year || seen.has(row.id)) throw Error("CAMARA_FORMAT_INVALID");
-    const number = typeof row.numero === "number" ? String(row.numero) : clean(row.numero, 24);
-    if (!/^[0-9]{1,10}[A-Z]?$/.test(number)) throw Error("CAMARA_FORMAT_INVALID");
-    seen.add(row.id);
-    laws.push({id: row.id, year, number, kind, category, description: clean(row.descricao, 500),
-      reportedStatus: clean(row.situacao, 150) || "Não informada pela fonte", date: validDate(row.data, year),
-      sourceId: "camara-" + year + "-" + offset + "-" + row.id, pdfUrl: camaraPdfUrl(row.id)});
-  }
-  return {year, offset, totalRecords: raw.total, scannedRecords: raw.dados.length,
-    nextOffset: raw.proximo === null ? null : offset + CAMARA_PAGE_SIZE, fetchedAt, laws};
-}
 function sameApiQuery(target: URL, original: URL) {
   return target.protocol === "https:" && !target.port && !target.username && !target.password && !target.hash &&
     /^(?:www\.)?camaracampolimpo\.sp\.gov\.br$/.test(target.hostname) &&
